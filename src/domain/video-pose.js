@@ -1,6 +1,24 @@
-const TASKS_URL='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs';
-const WASM_URL='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm';
+const MEDIAPIPE_CDN_CANDIDATES=[
+  {name:'jsDelivr',bundle:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs',wasm:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm'},
+  {name:'unpkg',bundle:'https://unpkg.com/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs',wasm:'https://unpkg.com/@mediapipe/tasks-vision@0.10.22/wasm'}
+];
 const MODEL_URL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const SAMPLE_COUNT=12;
+const OVERLAY_SAMPLE_INDICES=new Set([0,1,3,4,6,7,9,11]);
+async function loadMediaPipeRuntime(){
+  const failures=[];
+  for(const candidate of MEDIAPIPE_CDN_CANDIDATES){
+    try{
+      const mp=await import(/* @vite-ignore */ candidate.bundle);
+      if(!mp?.FilesetResolver||!mp?.PoseLandmarker)throw new Error('API MediaPipe incomplète.');
+      const vision=await mp.FilesetResolver.forVisionTasks(candidate.wasm);
+      return {mp,vision,source:candidate.name};
+    }catch(error){
+      failures.push(candidate.name+': '+(error?.message||'chargement impossible'));
+    }
+  }
+  throw new Error('Le moteur MediaPipe ne peut pas être chargé. Vérifie la connexion puis réessaie. '+failures.join(' · '));
+}
 const CONNECTIONS=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[27,31],[28,30],[28,32],[15,17],[15,19],[16,18],[16,20]];
 export const calculateAngle2D=(a,b,c)=>{if(!a||!b||!c||[a,b,c].some(p=>(p.visibility??1)<.35))return null;const u=[a.x-b.x,a.y-b.y],v=[c.x-b.x,c.y-b.y],d=Math.hypot(...u)*Math.hypot(...v);if(!d)return null;return Math.round(Math.acos(Math.max(-1,Math.min(1,(u[0]*v[0]+u[1]*v[1])/d)))*180/Math.PI);};
 export function scaledVideoDimensions(width,height,maxDimension=720){
@@ -38,8 +56,7 @@ function drawOverlay(canvas,video,landmarks,previous=null,timestamp=0,angles={})
 export async function analyzeVideoPose(file){
   let landmarker,video,objectUrl,analysisCanvas;
   try{
-    const mp=await import(TASKS_URL);
-    const vision=await mp.FilesetResolver.forVisionTasks(WASM_URL);
+    const {mp,vision,source:runtimeSource}=await loadMediaPipeRuntime();
     const options={runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.45,minPosePresenceConfidence:.45,minTrackingConfidence:.45};
     try{landmarker=await mp.PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:'GPU'}});}
     catch(_){landmarker=await mp.PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:'CPU'}});}
@@ -47,8 +64,8 @@ export async function analyzeVideoPose(file){
     await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('Vidéo illisible pour la détection de pose.'));video.src=objectUrl;});
     const duration=Math.min(Number(video.duration)||0,600);if(!duration)throw new Error('Durée vidéo indisponible.');
     const frames=[],canvas=document.createElement('canvas');analysisCanvas=document.createElement('canvas');const analysisContext=analysisCanvas.getContext('2d',{alpha:false,willReadFrequently:false});if(!analysisContext)throw new Error('Canvas indisponible pour l’analyse vidéo.');const dimensions=scaledVideoDimensions(video.videoWidth,video.videoHeight,720);analysisCanvas.width=dimensions.width;analysisCanvas.height=dimensions.height;let overlay=null,bestVisibility=0,lastTimestamp=0;
-    for(let i=0;i<8;i++){
-      const seconds=duration*(i+.5)/8;
+    for(let i=0;i<SAMPLE_COUNT;i++){
+      const seconds=duration*(i+.5)/SAMPLE_COUNT;
       await new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=()=>reject(new Error('Impossible de parcourir la vidéo pour la détection de pose.'));video.currentTime=seconds;});
       analysisContext.clearRect(0,0,analysisCanvas.width,analysisCanvas.height);analysisContext.drawImage(video,0,0,analysisCanvas.width,analysisCanvas.height);
       const result=landmarker.detectForVideo(analysisCanvas,Math.max(lastTimestamp+1,Math.round(seconds*1000)));lastTimestamp=Math.max(lastTimestamp+1,Math.round(seconds*1000));
@@ -64,12 +81,12 @@ export async function analyzeVideoPose(file){
       const footSpacing=Number(Math.abs(landmarks[27].x-landmarks[28].x).toFixed(3));
       const jointAngles={left_knee:leftKnee,right_knee:rightKnee,left_elbow:leftElbow,right_elbow:rightElbow,left_hip:leftHip,right_hip:rightHip,left_arm_torso:leftArmTorso,right_arm_torso:rightArmTorso,leg_spread:legSpread};
       const previous=frames.length?frames[frames.length-1].landmarks:null;
-      const frameOverlay=visible>.35?drawOverlay(canvas,analysisCanvas,landmarks,previous,seconds,jointAngles):null;
+      const frameOverlay=OVERLAY_SAMPLE_INDICES.has(i)&&visible>.35?drawOverlay(canvas,analysisCanvas,landmarks,previous,seconds,jointAngles):null;
       frames.push({timestamp:Number(seconds.toFixed(2)),visibility:Number(visible.toFixed(2)),landmarks,joint_angles:jointAngles,foot_spacing_image_ratio:footSpacing,overlay_data_url:frameOverlay});
       if(visible>bestVisibility&&visible>.48){bestVisibility=visible;overlay=frameOverlay;}
     }
     if(!frames.length)return {available:false,reason:'Aucune silhouette complète détectée de façon exploitable.'};
-    return {available:true,model:'MediaPipe Pose Landmarker Lite',frames,overlay_data_url:overlay,summary:{frames_detected:frames.length,mean_visibility:Number((frames.reduce((s,f)=>s+f.visibility,0)/frames.length).toFixed(2)),best_frame_timestamp:frames.reduce((best,f)=>f.visibility>best.visibility?f:best,frames[0]).timestamp,measurements_note:'Angles bras-tronc, coude et ouverture des jambes estimés en 2D image. Flèches cyan : orientation des pieds ; flèches orange : déplacement apparent des chevilles entre images, indicateur de mouvement et non mesure de force.'}};
+    return {available:true,model:'MediaPipe Pose Landmarker Lite · '+runtimeSource,frames,overlay_data_url:overlay,summary:{frames_detected:frames.length,samples_requested:SAMPLE_COUNT,annotated_images:frames.filter(f=>Boolean(f.overlay_data_url)).length,mean_visibility:Number((frames.reduce((s,f)=>s+f.visibility,0)/frames.length).toFixed(2)),best_frame_timestamp:frames.reduce((best,f)=>f.visibility>best.visibility?f:best,frames[0]).timestamp,measurements_note:'12 instants sont échantillonnés sur la séquence ; jusqu’à 8 images sont annotées pour limiter le poids du bilan. Angles bras-tronc, coude et ouverture des jambes estimés en 2D image. Flèches cyan : orientation des pieds ; flèches orange : déplacement apparent des chevilles entre images, indicateur de mouvement et non mesure de force.'}};
   }catch(error){return {available:false,reason:error?.message||'Détection de pose indisponible.'};}
   finally{try{landmarker?.close();}catch{}if(objectUrl)URL.revokeObjectURL(objectUrl);if(video){video.removeAttribute('src');video.load();}if(analysisCanvas){analysisCanvas.width=0;analysisCanvas.height=0;}}
 }
