@@ -846,7 +846,9 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
 }
 async function retryVideoAnalysis(analysisId){
   const row=(state.videoAnalyses||[]).find(item=>item.id===analysisId);
-  if(!row||!row.video_path||!['uploaded','failed','processing'].includes(row.status)){toast('Cette vidéo ne peut pas être relancée.','error');return;}
+  const retryableStatus=['uploaded','failed','processing'].includes(row?.status);
+  const emptyCompleted=row?.status==='completed'&&row?.analysis_result?.pose_analysis?.available!==true;
+  if(!row||!row.video_path||(!retryableStatus&&!emptyCompleted)){toast('Cette vidéo ne peut pas être relancée.','error');return;}
   const request=row.analysis_result?.local_request||{};
   const theme=String(request.theme||'').trim(),objective=String(request.objective||'').trim();
   if(!theme||!objective){toast('Les paramètres pédagogiques de cette ancienne analyse sont absents.','error');return;}
