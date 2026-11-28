@@ -18,7 +18,7 @@ function normalizePose(value: any) {
   if (!value || value.available !== true || !Array.isArray(value.frames)) {
     return { available: false, reason: cleanText(value?.reason, 300) || "Aucun repère corporel exploitable n’a été détecté.", frames: [], summary: { frames_detected: 0, mean_visibility: 0 } };
   }
-  const frames = value.frames.slice(0, 8).map((frame: any) => {
+  const frames = value.frames.slice(0, 12).map((frame: any) => {
     const landmarks = Array.isArray(frame?.landmarks) ? frame.landmarks.slice(0, 33).map((point: any) => ({
       x: finite(point?.x) ?? 0,
       y: finite(point?.y) ?? 0,
@@ -72,7 +72,7 @@ function buildLocalReport(pose: any, theme: string, objective: string) {
   const frames = pose.frames || [];
   const visible = frames.filter((frame: any) => frame.visibility >= 0.45);
   const meanVisibility = pose.summary?.mean_visibility ?? 0;
-  const confidence = frames.length >= 7 && meanVisibility >= 0.8 ? "élevée" : frames.length >= 5 && meanVisibility >= 0.65 ? "moyenne" : "faible";
+  const confidence = frames.length >= 10 && meanVisibility >= 0.8 ? "élevée" : frames.length >= 8 && meanVisibility >= 0.65 ? "moyenne" : "faible";
   const keys = ["left_knee","right_knee","left_elbow","right_elbow","left_arm_torso","right_arm_torso","leg_spread"];
   const stats: Record<string, any> = {};
   for (const key of keys) stats[key] = angleStats(visible, key);
@@ -159,6 +159,7 @@ Deno.serve(async (req: Request) => {
   if (!/^[0-9a-f-]{36}$/i.test(analysisId)) return json({ error: "Identifiant d’analyse invalide." }, 400);
   const pose = normalizePose(payload?.pose_analysis);
   const serializedPoseLength = JSON.stringify(pose).length;
+  if (!pose.available || pose.frames.length < 3) return json({ error: pose.reason || "Détection corporelle insuffisante : aucune analyse technique fiable ne peut être produite." }, 422);
   if (serializedPoseLength > 7_000_000) return json({ error: "Les repères calculés sont trop volumineux. Essaie une vidéo plus courte." }, 413);
 
   const { data: analysis, error: readError } = await supabase
