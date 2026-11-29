@@ -25,3 +25,33 @@ test('uses the fallback until enough valid frame intervals are available',()=>{
 test('ignores invalid and implausible intervals when estimating cadence',()=>{
   assert.equal(estimateFrameDuration([0,-1,1,1/25,1/25,1/25]),Number((1/25).toFixed(6)));
 });
+
+import { videoMetricComparisonCompatibility } from './video-compare.js';
+
+const comparableVideoContext={
+  camera_view:'side',
+  handedness:'right',
+  criterion_id:'serve-toss',
+  criterion_label:'Lancer latéral prononcé',
+  subtheme:'Lancer'
+};
+test('allows metric comparison only for matching capture and technical context',()=>{
+  assert.deepEqual(videoMetricComparisonCompatibility(comparableVideoContext,{...comparableVideoContext},8,8.5),{compatible:true,reason:''});
+});
+test('blocks metric comparison across different or unknown camera views',()=>{
+  const different=videoMetricComparisonCompatibility(comparableVideoContext,{...comparableVideoContext,camera_view:'front'},8,8);
+  assert.equal(different.compatible,false);
+  assert.match(different.reason,/Angle de caméra/);
+  const unknown=videoMetricComparisonCompatibility({...comparableVideoContext,camera_view:'unknown'},comparableVideoContext,8,8);
+  assert.equal(unknown.compatible,false);
+});
+test('blocks metric comparison when player handedness differs or is missing',()=>{
+  const different=videoMetricComparisonCompatibility(comparableVideoContext,{...comparableVideoContext,handedness:'left'},8,8);
+  assert.equal(different.compatible,false);
+  assert.match(different.reason,/Latéralité/);
+});
+test('blocks metric comparison for a different criterion, subtheme or duration',()=>{
+  assert.equal(videoMetricComparisonCompatibility(comparableVideoContext,{...comparableVideoContext,criterion_id:'different',criterion_label:'Autre'},8,8).compatible,false);
+  assert.equal(videoMetricComparisonCompatibility(comparableVideoContext,{...comparableVideoContext,subtheme:'Contact'},8,8).compatible,false);
+  assert.equal(videoMetricComparisonCompatibility(comparableVideoContext,{...comparableVideoContext},8,12).compatible,false);
+});
