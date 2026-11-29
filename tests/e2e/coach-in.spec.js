@@ -77,6 +77,8 @@ async function mockBootstrap(page) {
 }
 
 async function boot(page, role = 'player') {
+  page.on('pageerror', error => console.log('[browser pageerror]', error.message));
+  page.on('console', message => { if (message.type() === 'error') console.log('[browser console]', message.text()); });
   await page.addInitScript((selectedRole) => {
     window.__E2E_ROLE__ = selectedRole;
     localStorage.setItem('coach-in-permissions-v1-coach-a', 'seen');
@@ -98,6 +100,9 @@ async function signIn(page) {
   await page.locator('input[name="email"]').fill('test@coach-in.test');
   await page.locator('input[name="password"]').fill('test-password-123');
   await page.locator('#auth-submit').click();
+  await page.waitForTimeout(250);
+  const authError = (await page.locator('#auth-error').textContent())?.trim();
+  if (authError) throw new Error('Mock authentication/workspace error: ' + authError);
   await expect(page.locator('#navigation .nav-item').first()).toBeVisible();
 }
 
