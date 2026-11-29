@@ -5095,3 +5095,6 @@ body.camera-fullscreen-open{overflow:hidden}
 .video-segment-window>label{display:grid;gap:6px;font-size:11px;color:#c5d5e7;font-weight:800}
 .video-segment-window input{width:100%;min-width:0}
 @media(max-width:600px){.video-segment-window{grid-template-columns:1fr 1fr}.video-segment-window>div{grid-column:1/-1}}
+
+/* Respect the native hidden attribute even when component styles set display. */
+[hidden]{display:none!important}
