@@ -68,3 +68,22 @@ test('does not invent an exercise when the criterion is not in the catalogue', (
   assert.equal(plan.status, 'no_catalogue_match');
   assert.deepEqual(plan.activities, []);
 });
+
+test('allows the coach to resolve an ambiguous criterion by selecting a curriculum intention', () => {
+  const matches = findVideoCurriculumMatches('Service', 'Coude haut');
+  const selectedId = matches[0].objective.id;
+  const plan = buildVideoLearningPlan({
+    theme: 'Service', criterion: 'Coude haut', selectedObjectiveId: selectedId, coachStatus: 'to_work'
+  });
+  assert.equal(plan.status, 'ready_for_coach_validation');
+  assert.equal(plan.objective.id, selectedId);
+  assert.ok(plan.activities.length >= 3);
+});
+
+test('does not prescribe a correction when the coach marks the criterion not observable', () => {
+  const plan = buildVideoLearningPlan({
+    theme: 'Coup droit', criterion: 'Prise de balle trop basse', coachStatus: 'not_observable'
+  });
+  assert.equal(plan.status, 'not_observable');
+  assert.deepEqual(plan.activities, []);
+});
