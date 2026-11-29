@@ -186,7 +186,7 @@ export function buildVideoPedagogicalGuide({
     evidenceRules: [
       'Repères corporels : positions et angles 2D descriptifs uniquement lorsque les articulations sont suffisamment visibles.',
       'Balle, raquette, effets, vitesse de balle, puissance et point de contact : non mesurés par ce moteur de pose ; à examiner sur la vidéo.',
-      'Timing du geste : l’analyse échantillonne environ 4 images par seconde ; elle ne permet pas de certifier un instant précis de contact ou de split-step.',
+      'Timing du geste : l’analyse échantillonne jusqu’à 10 instants par seconde, avec un plafond de 120 échantillons sur la séquence ; elle ne traite pas chaque image encodée et ne certifie donc pas l’instant précis du contact ou du split-step.',
       'Une variation d’angle n’est pas automatiquement une amélioration : elle doit être interprétée dans le contexte du coup, de la balle et de l’intention.'
     ],
     coachingSequence: [
