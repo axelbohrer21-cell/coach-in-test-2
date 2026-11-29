@@ -16,8 +16,11 @@ const types = {
 createServer(async (request, response) => {
   const url = new URL(request.url || '/', 'http://127.0.0.1:4173');
   if (url.pathname === '/api/config') {
-    response.writeHead(503, { 'content-type': 'application/json' });
-    response.end(JSON.stringify({ error: 'E2E route must be explicitly mocked by the test.' }));
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.end(JSON.stringify({
+      supabaseUrl: 'https://coach-in-e2e.supabase.co',
+      supabaseAnonKey: 'e2e-public-anon-key'
+    }));
     return;
   }
 
