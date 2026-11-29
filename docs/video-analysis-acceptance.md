@@ -125,3 +125,8 @@ Le choix de thème et de critère doit réutiliser le catalogue Coach In, sans c
 - Seules les mesures présentes dans les deux analyses avec au moins trois images valides sont affichées.
 - L'interface montre des écarts numériques, jamais une note automatique ni un jugement d'amélioration ; le coach interprète les différences selon la vidéo et le contexte.
 - Les métriques de déplacement apparent ne sont pas comparées entre vidéos de durées différentes.
+
+
+## Fiabilité de la galerie de pose — 29/11/2026
+- L’image de synthèse est choisie uniquement parmi les images effectivement annotées et exportées ; un score de visibilité élevé sur un échantillon sans image ne peut plus masquer les images disponibles.
+- Le repli serveur applique la même règle lorsqu’il doit reconstruire l’image de synthèse à partir des images annotées.
