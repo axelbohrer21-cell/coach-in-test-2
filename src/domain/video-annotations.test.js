@@ -14,3 +14,14 @@ test('renders SVG only from normalized safe annotations',()=>{
  const html=renderVideoAnnotationSvg([{id:'x',tool:'arrow',color:'#4da3ff',points:[{x:0,y:0},{x:1,y:1}]}],'analysis-1');
  assert.match(html,/marker-end="url\(#video-arrow-analysis-1-4da3ff\)"/);assert.match(html,/stroke="#4da3ff"/);assert.doesNotMatch(html,/javascript:/);
 });
+
+test('renders distinct arrow markers for each selected color',()=>{
+ const html=renderVideoAnnotationSvg([
+  {id:'a',tool:'arrow',color:'#ff5a5f',points:[{x:.1,y:.1},{x:.2,y:.2}]},
+  {id:'b',tool:'arrow',color:'#36d399',points:[{x:.3,y:.3},{x:.4,y:.4}]},
+ ],'colors');
+ assert.match(html,/video-arrow-colors-ff5a5f/);
+ assert.match(html,/video-arrow-colors-36d399/);
+ assert.match(html,/marker-end="url\(#video-arrow-colors-ff5a5f\)"/);
+ assert.match(html,/marker-end="url\(#video-arrow-colors-36d399\)"/);
+});
