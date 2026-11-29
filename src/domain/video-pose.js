@@ -3,7 +3,12 @@ const MEDIAPIPE_CDN_CANDIDATES=[
   {name:'unpkg',bundle:'https://unpkg.com/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs',wasm:'https://unpkg.com/@mediapipe/tasks-vision@0.10.22/wasm'}
 ];
 const MODEL_URL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
-const MIN_SAMPLES=12,MAX_SAMPLES=120,SAMPLES_PER_SECOND=10,MAX_OVERLAYS=8,MAX_ANALYSIS_WINDOW_SECONDS=15;
+const MIN_SAMPLES=10,MAX_SAMPLES=120,SAMPLES_PER_SECOND=10,MAX_OVERLAYS=8,MAX_ANALYSIS_WINDOW_SECONDS=15;
+export function calculatePoseSampleCount(durationSeconds){
+  const duration=Number(durationSeconds);
+  if(!Number.isFinite(duration)||duration<1)return 0;
+  return Math.max(MIN_SAMPLES,Math.min(MAX_SAMPLES,Math.floor(duration*SAMPLES_PER_SECOND)));
+}
 const overlayIndices=count=>new Set(Array.from({length:Math.min(MAX_OVERLAYS,count)},(_,i)=>Math.round(i*(count-1)/(Math.min(MAX_OVERLAYS,count)-1||1))));
 const midpoint=(a,b)=>a&&b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,visibility:Math.min(a.visibility??0,b.visibility??0)}:null;
 const lineTilt=(a,b)=>a&&b&&Math.min(a.visibility??0,b.visibility??0)>=.45?Number((Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI).toFixed(1)):null;
@@ -112,7 +117,7 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null}={})
     const analysisDuration=analysisEnd-analysisStart;
     if(analysisDuration<1)throw new Error('Choisis une séquence d’au moins 1 seconde.');
     if(analysisDuration>MAX_ANALYSIS_WINDOW_SECONDS)throw new Error('Pour une analyse précise, sélectionne une séquence de 15 secondes maximum.');
-    const sampleCount=Math.max(MIN_SAMPLES,Math.min(MAX_SAMPLES,Math.ceil(analysisDuration*SAMPLES_PER_SECOND)));
+    const sampleCount=calculatePoseSampleCount(analysisDuration);
     const OVERLAY_SAMPLE_INDICES=overlayIndices(sampleCount);
     const frames=[],canvas=document.createElement('canvas');analysisCanvas=document.createElement('canvas');const analysisContext=analysisCanvas.getContext('2d',{alpha:false,willReadFrequently:false});if(!analysisContext)throw new Error('Canvas indisponible pour l’analyse vidéo.');const dimensions=scaledVideoDimensions(video.videoWidth,video.videoHeight,720);analysisCanvas.width=dimensions.width;analysisCanvas.height=dimensions.height;let overlay=null,bestVisibility=0,lastTimestamp=0;
     for(let i=0;i<sampleCount;i++){
