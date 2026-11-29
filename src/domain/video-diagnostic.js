@@ -114,6 +114,7 @@ export function buildVideoPedagogicalGuide({
     side: 'Profil : utile pour examiner la séquence avant-arrière, l’inclinaison apparente du tronc et la flexion visible. Les rotations 3D et la profondeur réelle restent inconnues.',
     front: 'Face : utile pour comparer les alignements gauche/droite et la largeur apparente des appuis. La perspective peut déformer les distances.',
     rear: 'Dos : utile pour observer les alignements du tronc et des épaules pendant le déplacement. Le bras dominant et la raquette peuvent être masqués.',
+    three_quarter: 'Trois-quarts : donne du contexte sur l’orientation du corps et la profondeur, mais les angles 2D sont déformés par la perspective.',
     unknown: 'Angle non renseigné : interpréter les mesures avec prudence. Ne pas comparer les angles à ceux d’une autre vue de caméra.'
   };
   const metricCoverage = Object.entries(poseSummary.metrics || {}).map(([key, metric]) => ({
@@ -134,6 +135,13 @@ export function buildVideoPedagogicalGuide({
     handednessNote: 'Gauche et droite dans les mesures désignent les côtés anatomiques détectés dans l’image ; ils ne sont pas automatiquement assimilables au côté coup droit ou revers. Vérifier l’orientation et l’éventuel effet miroir de la vidéo.',
     cameraView,
     cameraAdvice: cameraAdvice[cameraView] || cameraAdvice.unknown,
+    captureSetup: [
+      'Stabiliser le téléphone sur trépied ou support ; éviter les panoramiques pendant le geste.',
+      'Garder le joueur entier dans le cadre, avec les deux pieds, la raquette et la balle visibles autant que possible.',
+      'Privilégier une lumière homogène, un arrière-plan contrasté et éviter les personnes qui masquent le joueur.',
+      'Si le téléphone le permet, filmer à 60 images/s ou plus pour faciliter le ralenti ; la cadence réelle doit être vérifiée dans les propriétés de la vidéo.',
+      'Conserver le même angle, la même distance et le même cadrage pour les comparaisons avant/après.'
+    ],
     captureQuality: { level: quality, label: qualityLabel, detectedFrames: detected, requestedSamples: requested, coverage: Number(coverage.toFixed(2)), meanVisibility: Number(meanVisibility.toFixed(2)), reasons: qualityReasons },
     selectedCriterion: String(criterionLabel || '').trim(),
     phaseGuide,
