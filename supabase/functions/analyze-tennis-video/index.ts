@@ -240,7 +240,7 @@ Deno.serve(async (req: Request) => {
   const serializedPoseLength = JSON.stringify(pose).length;
   const { data: analysis, error: readError } = await supabase
     .from("coach_video_analyses")
-    .select("id,coach_id,player_id,title,stroke_type,status")
+    .select("id,coach_id,player_id,title,stroke_type,status,analysis_result")
     .eq("id", analysisId).eq("coach_id", user.id).single();
   if (readError || !analysis) return json({ error: "Analyse introuvable ou accès refusé." }, 404);
   if (!pose.available || pose.frames.length < 3) {
@@ -257,13 +257,19 @@ Deno.serve(async (req: Request) => {
 
   try {
     const report = buildLocalReport(pose, cleanText(payload?.theme,100), cleanText(payload?.objective,300), {stroke_type:payload?.stroke_type,handedness:payload?.handedness,camera_view:payload?.camera_view,criterion_id:payload?.criterion_id,criterion_label:payload?.criterion_label,subtheme:payload?.subtheme});
+    // Preserve the original coach-selected context so interrupted analyses can be retried
+    // on the exact same player, criterion, handedness, camera view and time window.
+    const finalReport = {
+      ...report,
+      local_request: analysis.analysis_result?.local_request || null,
+    };
     const { error: saveError } = await supabase.from("coach_video_analyses").update({
-      status:"completed", analysis_result:report, analysis_error:null,
-      model_name:"MediaPipe Pose Landmarker Lite · local", confidence:report.confidence,
+      status:"completed", analysis_result:finalReport, analysis_error:null,
+      model_name:"MediaPipe Pose Landmarker Lite · local", confidence:finalReport.confidence,
       analyzed_at:new Date().toISOString(), updated_at:new Date().toISOString(),
     }).eq("id",analysisId).eq("coach_id",user.id);
     if (saveError) throw new Error("Analyse calculée mais impossible à enregistrer.");
-    return json({ success:true, analysis:report });
+    return json({ success:true, analysis:finalReport });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Erreur pendant l’analyse locale.";
     await supabase.from("coach_video_analyses").update({
