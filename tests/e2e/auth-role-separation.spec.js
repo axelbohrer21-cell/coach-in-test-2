@@ -1,46 +1,54 @@
 import { test, expect } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/src/bootstrap.js*', route => route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify({
-      supabaseUrl: 'https://coach-in-e2e.invalid',
-      supabaseAnonKey: 'e2e-anon-key'
-    })
-  }));
-
-  // The app shell is tested without reaching Supabase or using real credentials.
-  await page.route(/\/src\/bootstrap\.js(?:\?.*)?$/, route => route.fulfill({
-    status: 200,
-    contentType: 'text/javascript',
-    body: `
-      window.supabase = {
-        createClient: () => ({
-          auth: {
-            onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
-            getSession: async () => ({ data: { session: null }, error: null }),
-            signInWithPassword: async () => ({
-              data: null,
-              error: { message: 'Identifiants invalides' }
-            }),
-            signOut: async () => ({ error: null })
-          },
-          rpc: async () => ({ data: 'mock-coach-invite-token', error: null }),
-          removeChannel: async () => ({})
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/config') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          supabaseUrl: 'https://coach-in-e2e.invalid',
+          supabaseAnonKey: 'e2e-anon-key'
         })
-      };
-      try {
-        await import('./app.js');
-      } catch (error) {
-        const box = document.getElementById('auth-error');
-        if (box) {
-          box.textContent = 'Coach In n’a pas pu démarrer correctement. ' + error.message;
-          box.classList.remove('hidden');
-        }
-      }
-    `
-  }));
+      });
+    }
+    if (url.pathname === '/src/bootstrap.js') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'text/javascript',
+        body: `
+          window.supabase = {
+            createClient: () => ({
+              auth: {
+                onAuthStateChange: (callback) => {
+                  callback('INITIAL_SESSION', null);
+                  return { data: { subscription: { unsubscribe() {} } } };
+                },
+                getSession: async () => ({ data: { session: null }, error: null }),
+                signInWithPassword: async () => ({
+                  data: null,
+                  error: { message: 'Identifiants invalides' }
+                }),
+                signOut: async () => ({ error: null })
+              },
+              rpc: async () => ({ data: 'mock-coach-invite-token', error: null })
+            })
+          };
+          try {
+            await import('./app.js');
+          } catch (error) {
+            const box = document.getElementById('auth-error');
+            if (box) {
+              box.textContent = 'Coach In n’a pas pu démarrer correctement. ' + error.message;
+              box.classList.remove('hidden');
+            }
+          }
+        `
+      });
+    }
+    return route.continue();
+  });
 });
 
 test('unauthenticated visitor sees the player sign-up route, not an open coach sign-up', async ({ page }) => {
