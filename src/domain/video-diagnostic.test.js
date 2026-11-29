@@ -98,3 +98,13 @@ test('does not impose a universal elbow angle for the serve', () => {
   const guide = buildVideoPedagogicalGuide({ strokeType: 'serve', criterionLabel: 'Coude haut' });
   assert.match(guide.strokeVariantNote, /aucun angle unique/);
 });
+
+test('three-quarter camera guidance does not claim real depth or 3D rotation measurements', () => {
+  const guide = buildVideoPedagogicalGuide({
+    strokeType: 'forehand',
+    cameraView: 'three_quarter'
+  });
+  assert.match(guide.cameraAdvice, /orientation apparente/);
+  assert.match(guide.cameraAdvice, /profondeur réelle/);
+  assert.match(guide.cameraAdvice, /rotations 3D ne sont pas mesurées/);
+});
