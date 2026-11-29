@@ -59,20 +59,25 @@ const supabaseStub = `(() => {
   window.supabase = { createClient: () => client };
 })();`;
 
-async function allowMockSupabaseScript(page) {
-  await page.addInitScript(() => {
-    const appendChild = Node.prototype.appendChild;
-    Node.prototype.appendChild = function (node) {
-      if (node instanceof HTMLScriptElement && node.src.includes('supabase-js@2.119.2')) {
-        node.integrity = '';
+async function mockBootstrap(page) {
+  await page.route('**/src/bootstrap.js', route => route.fulfill({
+    status: 200,
+    contentType: 'text/javascript',
+    body: `${supabaseStub}
+      try {
+        await import('./app.js');
+      } catch (error) {
+        const box = document.getElementById('auth-error');
+        if (box) {
+          box.textContent = 'Coach In n’a pas pu démarrer correctement. ' + error.message;
+          box.classList.remove('hidden');
+        }
       }
-      return appendChild.call(this, node);
-    };
-  });
+    `
+  }));
 }
 
 async function boot(page, role = 'player') {
-  await allowMockSupabaseScript(page);
   await page.addInitScript((selectedRole) => {
     window.__E2E_ROLE__ = selectedRole;
     localStorage.setItem('coach-in-permissions-v1-coach-a', 'seen');
@@ -86,11 +91,7 @@ async function boot(page, role = 'player') {
       supabaseAnonKey: 'e2e-public-anon-key'
     })
   }));
-  await page.route('**/supabase-js@2.119.2/dist/umd/supabase.js', route => route.fulfill({
-    status: 200,
-    contentType: 'application/javascript',
-    body: supabaseStub
-  }));
+  await mockBootstrap(page);
   await page.goto('/');
 }
 
@@ -98,21 +99,16 @@ async function signIn(page) {
   await page.locator('input[name="email"]').fill('test@coach-in.test');
   await page.locator('input[name="password"]').fill('test-password-123');
   await page.locator('#auth-submit').click();
-  await expect(page.locator('#app-view')).toBeVisible();
+  await expect(page.locator('#navigation .nav-item').first()).toBeVisible();
 }
 
 test('configuration indisponible : l’application échoue proprement sans basculer vers une autre base', async ({ page }) => {
-  await allowMockSupabaseScript(page);
   await page.route('**/api/config', route => route.fulfill({
     status: 503,
     contentType: 'application/json',
     body: JSON.stringify({ error: 'configuration unavailable' })
   }));
-  await page.route('**/supabase-js@2.119.2/dist/umd/supabase.js', route => route.fulfill({
-    status: 200,
-    contentType: 'application/javascript',
-    body: supabaseStub
-  }));
+  await mockBootstrap(page);
 
   await page.goto('/');
   await expect(page.locator('#auth-error')).toBeVisible();
