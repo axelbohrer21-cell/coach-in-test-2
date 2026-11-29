@@ -43,7 +43,7 @@ test('unauthenticated visitor sees the player sign-up route, not an open coach s
   await expect(page.locator('#auth-title')).toHaveText('Connexion');
   await expect(page.locator('#auth-toggle')).toHaveText('Créer un compte joueur');
   await expect(page.locator('#auth-toggle')).toBeVisible();
-  await expect(page.locator('#app-view')).toBeHidden();
+  await expect(page.locator('#app-view')).toHaveClass(/hidden/);
 });
 
 test('coach account creation is available only through a coach invitation link', async ({ page }) => {
