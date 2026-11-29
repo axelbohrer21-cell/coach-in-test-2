@@ -5009,3 +5009,9 @@ body.camera-fullscreen-open{overflow:hidden}
 .video-coach-checklist article p{font-size:11px;line-height:1.45;margin:5px 0}
 .video-coach-checklist article small{font-size:10px;color:var(--accent,#4bd7c4)}
 @media(max-width:680px){.video-coach-checklist{grid-template-columns:1fr}}
+
+
+.video-checklist-form{display:grid;gap:10px}
+.video-coach-checklist article label{display:grid;gap:4px;margin-top:8px;font-size:10px}
+.video-coach-checklist article select,.video-coach-checklist article textarea{width:100%;min-width:0}
+.video-checklist-form>button{justify-self:start}
