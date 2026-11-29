@@ -18,10 +18,7 @@ test.beforeEach(async ({ page }) => {
       window.supabase = {
         createClient: () => ({
           auth: {
-            onAuthStateChange: (callback) => {
-              callback('INITIAL_SESSION', null);
-              return { data: { subscription: { unsubscribe() {} } } };
-            },
+            onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
             getSession: async () => ({ data: { session: null }, error: null }),
             signInWithPassword: async () => ({
               data: null,
@@ -29,7 +26,8 @@ test.beforeEach(async ({ page }) => {
             }),
             signOut: async () => ({ error: null })
           },
-          rpc: async () => ({ data: 'mock-coach-invite-token', error: null })
+          rpc: async () => ({ data: 'mock-coach-invite-token', error: null }),
+          removeChannel: async () => ({})
         })
       };
       await import('./app.js');
@@ -43,6 +41,7 @@ test('unauthenticated visitor sees the player sign-up route, not an open coach s
   await expect(page.locator('#auth-title')).toHaveText('Connexion');
   await expect(page.locator('#auth-toggle')).toHaveText('Créer un compte joueur');
   await expect(page.locator('#auth-toggle')).toBeVisible();
+  await expect(page.locator('#auth-error')).toHaveClass(/hidden/);
   await expect(page.locator('#app-view')).toHaveClass(/hidden/);
 });
 
