@@ -136,3 +136,16 @@ export async function analyzeVideoPose(file){
   }catch(error){return {available:false,reason:error?.message||'Détection de pose indisponible.'};}
   finally{try{landmarker?.close();}catch{}if(objectUrl)URL.revokeObjectURL(objectUrl);if(video){video.removeAttribute('src');video.load();}if(analysisCanvas){analysisCanvas.width=0;analysisCanvas.height=0;}}
 }
+
+/**
+ * Retourne uniquement les images-clés réellement annotées, dans l'ordre temporel.
+ * Les échantillons sans image restent disponibles pour les mesures mais ne polluent pas la galerie.
+ */
+export function selectAnnotatedPoseKeyframes(frames,max=8){
+  if(!Array.isArray(frames))return [];
+  const limit=Math.max(0,Math.min(8,Math.floor(Number(max)||0)));
+  return frames
+    .filter(frame=>Number.isFinite(Number(frame?.timestamp))&&frame.timestamp>=0&&typeof frame?.overlay_data_url==='string'&&/^data:image\\/jpeg;base64,/.test(frame.overlay_data_url))
+    .sort((a,b)=>a.timestamp-b.timestamp)
+    .slice(0,limit);
+}
