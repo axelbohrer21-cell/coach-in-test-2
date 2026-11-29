@@ -3,8 +3,51 @@ const MEDIAPIPE_CDN_CANDIDATES=[
   {name:'unpkg',bundle:'https://unpkg.com/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs',wasm:'https://unpkg.com/@mediapipe/tasks-vision@0.10.22/wasm'}
 ];
 const MODEL_URL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
-const SAMPLE_COUNT=12;
-const OVERLAY_SAMPLE_INDICES=new Set([0,1,3,4,6,7,9,11]);
+const MIN_SAMPLES=24,MAX_SAMPLES=60,SAMPLES_PER_SECOND=4,MAX_OVERLAYS=8;
+const overlayIndices=count=>new Set(Array.from({length:Math.min(MAX_OVERLAYS,count)},(_,i)=>Math.round(i*(count-1)/(Math.min(MAX_OVERLAYS,count)-1||1))));
+const midpoint=(a,b)=>a&&b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,visibility:Math.min(a.visibility??0,b.visibility??0)}:null;
+const lineTilt=(a,b)=>a&&b&&Math.min(a.visibility??0,b.visibility??0)>=.45?Number((Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI).toFixed(1)):null;
+const verticalLean=(top,bottom)=>top&&bottom&&Math.min(top.visibility??0,bottom.visibility??0)>=.45?Number((Math.atan2(top.x-bottom.x,bottom.y-top.y)*180/Math.PI).toFixed(1)):null;
+const angleDifference=(a,b)=>a===null||b===null?null:Number((((a-b+90)%180+180)%180-90).toFixed(1));
+export function calculateFrameMetrics(landmarks){
+  if(!Array.isArray(landmarks)||landmarks.length<33)return null;
+  const shoulders=midpoint(landmarks[11],landmarks[12]),hips=midpoint(landmarks[23],landmarks[24]),ankles=midpoint(landmarks[27],landmarks[28]);
+  const shoulderTilt=lineTilt(landmarks[11],landmarks[12]),pelvisTilt=lineTilt(landmarks[23],landmarks[24]);
+  const bodyHeight=shoulders&&ankles&&Math.hypot(shoulders.x-ankles.x,shoulders.y-ankles.y);
+  const visible=(...ids)=>ids.every(i=>(landmarks[i]?.visibility??0)>=.45);
+  const kneeL=visible(23,25,27)?calculateAngle2D(landmarks[23],landmarks[25],landmarks[27]):null;
+  const kneeR=visible(24,26,28)?calculateAngle2D(landmarks[24],landmarks[26],landmarks[28]):null;
+  const elbowL=visible(11,13,15)?calculateAngle2D(landmarks[11],landmarks[13],landmarks[15]):null;
+  const elbowR=visible(12,14,16)?calculateAngle2D(landmarks[12],landmarks[14],landmarks[16]):null;
+  return {
+    shoulder_tilt_deg:shoulderTilt,
+    pelvis_tilt_deg:pelvisTilt,
+    shoulder_pelvis_tilt_difference_deg:angleDifference(shoulderTilt,pelvisTilt),
+    trunk_lean_from_vertical_deg:verticalLean(shoulders,hips),
+    left_knee_interior_angle_deg:kneeL,right_knee_interior_angle_deg:kneeR,
+    left_knee_flexion_proxy_deg:kneeL===null?null:180-kneeL,
+    right_knee_flexion_proxy_deg:kneeR===null?null:180-kneeR,
+    left_elbow_interior_angle_deg:elbowL,right_elbow_interior_angle_deg:elbowR,
+    stance_width_to_body_height_ratio:bodyHeight&&bodyHeight>.001&&visible(27,28)?Number((Math.abs(landmarks[27].x-landmarks[28].x)/bodyHeight).toFixed(3)):null,
+    body_center_x:hips&&hips.visibility>=.45?Number(hips.x.toFixed(4)):null,
+    body_center_y:hips&&hips.visibility>=.45?Number(hips.y.toFixed(4)):null,
+    camera_plane_note:'Indicateurs géométriques 2D dépendants du cadrage ; ils ne mesurent ni la rotation 3D ni la qualité technique à eux seuls.'
+  };
+}
+export function summarizeFrameMetrics(frames){
+  const keys=['shoulder_tilt_deg','pelvis_tilt_deg','shoulder_pelvis_tilt_difference_deg','trunk_lean_from_vertical_deg','left_knee_flexion_proxy_deg','right_knee_flexion_proxy_deg','left_elbow_interior_angle_deg','right_elbow_interior_angle_deg','stance_width_to_body_height_ratio'];
+  const metrics={};
+  for(const key of keys){
+    const values=frames.map(f=>f.frame_metrics?.[key]).filter(v=>typeof v==='number'&&Number.isFinite(v)).sort((a,b)=>a-b);
+    if(values.length)metrics[key]={mean:Number((values.reduce((s,v)=>s+v,0)/values.length).toFixed(2)),min:values[0],max:values[values.length-1],median:Number(values[Math.floor(values.length/2)].toFixed(2)),valid_samples:values.length};
+  }
+  const centers=frames.map(f=>f.frame_metrics).filter(m=>typeof m?.body_center_x==='number'&&typeof m?.body_center_y==='number');
+  if(centers.length>1){
+    const path=centers.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.body_center_x-centers[i].body_center_x,p.body_center_y-centers[i].body_center_y),0);
+    metrics.body_center_path_image_ratio={total:Number(path.toFixed(4)),valid_samples:centers.length,note:'Déplacement apparent du centre du bassin dans l’image, non vitesse réelle.'};
+  }
+  return metrics;
+}
 async function loadMediaPipeRuntime(){
   const failures=[];
   for(const candidate of MEDIAPIPE_CDN_CANDIDATES){
@@ -63,9 +106,11 @@ export async function analyzeVideoPose(file){
     video=document.createElement('video');video.muted=true;video.playsInline=true;video.preload='metadata';objectUrl=URL.createObjectURL(file);
     await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('Vidéo illisible pour la détection de pose.'));video.src=objectUrl;});
     const duration=Math.min(Number(video.duration)||0,600);if(!duration)throw new Error('Durée vidéo indisponible.');
+    const sampleCount=Math.max(MIN_SAMPLES,Math.min(MAX_SAMPLES,Math.ceil(duration*SAMPLES_PER_SECOND)));
+    const OVERLAY_SAMPLE_INDICES=overlayIndices(sampleCount);
     const frames=[],canvas=document.createElement('canvas');analysisCanvas=document.createElement('canvas');const analysisContext=analysisCanvas.getContext('2d',{alpha:false,willReadFrequently:false});if(!analysisContext)throw new Error('Canvas indisponible pour l’analyse vidéo.');const dimensions=scaledVideoDimensions(video.videoWidth,video.videoHeight,720);analysisCanvas.width=dimensions.width;analysisCanvas.height=dimensions.height;let overlay=null,bestVisibility=0,lastTimestamp=0;
-    for(let i=0;i<SAMPLE_COUNT;i++){
-      const seconds=duration*(i+.5)/SAMPLE_COUNT;
+    for(let i=0;i<sampleCount;i++){
+      const seconds=duration*(i+.5)/sampleCount;
       await new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=()=>reject(new Error('Impossible de parcourir la vidéo pour la détection de pose.'));video.currentTime=seconds;});
       analysisContext.clearRect(0,0,analysisCanvas.width,analysisCanvas.height);analysisContext.drawImage(video,0,0,analysisCanvas.width,analysisCanvas.height);
       const result=landmarker.detectForVideo(analysisCanvas,Math.max(lastTimestamp+1,Math.round(seconds*1000)));lastTimestamp=Math.max(lastTimestamp+1,Math.round(seconds*1000));
@@ -80,13 +125,14 @@ export async function analyzeVideoPose(file){
       const legSpread=calculateAngle2D(landmarks[27],{...hipCenter,visibility:Math.min(landmarks[23].visibility,landmarks[24].visibility)},landmarks[28]);
       const footSpacing=Number(Math.abs(landmarks[27].x-landmarks[28].x).toFixed(3));
       const jointAngles={left_knee:leftKnee,right_knee:rightKnee,left_elbow:leftElbow,right_elbow:rightElbow,left_hip:leftHip,right_hip:rightHip,left_arm_torso:leftArmTorso,right_arm_torso:rightArmTorso,leg_spread:legSpread};
+      const frameMetrics=calculateFrameMetrics(landmarks);
       const previous=frames.length?frames[frames.length-1].landmarks:null;
       const frameOverlay=OVERLAY_SAMPLE_INDICES.has(i)&&visible>.35?drawOverlay(canvas,analysisCanvas,landmarks,previous,seconds,jointAngles):null;
-      frames.push({timestamp:Number(seconds.toFixed(2)),visibility:Number(visible.toFixed(2)),landmarks,joint_angles:jointAngles,foot_spacing_image_ratio:footSpacing,overlay_data_url:frameOverlay});
+      frames.push({timestamp:Number(seconds.toFixed(2)),visibility:Number(visible.toFixed(2)),landmarks,joint_angles:jointAngles,frame_metrics:frameMetrics,foot_spacing_image_ratio:footSpacing,overlay_data_url:frameOverlay});
       if(visible>bestVisibility&&visible>.48){bestVisibility=visible;overlay=frameOverlay;}
     }
     if(!frames.length)return {available:false,reason:'Aucune silhouette complète détectée de façon exploitable.'};
-    return {available:true,model:'MediaPipe Pose Landmarker Lite · '+runtimeSource,frames,overlay_data_url:overlay,summary:{frames_detected:frames.length,samples_requested:SAMPLE_COUNT,annotated_images:frames.filter(f=>Boolean(f.overlay_data_url)).length,mean_visibility:Number((frames.reduce((s,f)=>s+f.visibility,0)/frames.length).toFixed(2)),best_frame_timestamp:frames.reduce((best,f)=>f.visibility>best.visibility?f:best,frames[0]).timestamp,measurements_note:'12 instants sont échantillonnés sur la séquence ; jusqu’à 8 images sont annotées pour limiter le poids du bilan. Angles bras-tronc, coude et ouverture des jambes estimés en 2D image. Flèches cyan : orientation des pieds ; flèches orange : déplacement apparent des chevilles entre images, indicateur de mouvement et non mesure de force.'}};
+    return {available:true,model:'MediaPipe Pose Landmarker Lite · '+runtimeSource,frames,overlay_data_url:overlay,summary:{frames_detected:frames.length,samples_requested:sampleCount,annotated_images:frames.filter(f=>Boolean(f.overlay_data_url)).length,metrics:summarizeFrameMetrics(frames),mean_visibility:Number((frames.reduce((s,f)=>s+f.visibility,0)/frames.length).toFixed(2)),best_frame_timestamp:frames.reduce((best,f)=>f.visibility>best.visibility?f:best,frames[0]).timestamp,measurements_note:'12 instants sont échantillonnés sur la séquence ; jusqu’à 8 images sont annotées pour limiter le poids du bilan. Angles bras-tronc, coude et ouverture des jambes estimés en 2D image. Flèches cyan : orientation des pieds ; flèches orange : déplacement apparent des chevilles entre images, indicateur de mouvement et non mesure de force.'}};
   }catch(error){return {available:false,reason:error?.message||'Détection de pose indisponible.'};}
   finally{try{landmarker?.close();}catch{}if(objectUrl)URL.revokeObjectURL(objectUrl);if(video){video.removeAttribute('src');video.load();}if(analysisCanvas){analysisCanvas.width=0;analysisCanvas.height=0;}}
 }
