@@ -97,6 +97,8 @@ async function boot(page, role = 'player') {
 }
 
 async function signIn(page) {
+  const bootError = (await page.locator('#auth-error').textContent())?.trim();
+  if (bootError) throw new Error('Application boot failed: ' + bootError);
   await page.locator('input[name="email"]').fill('test@coach-in.test');
   await page.locator('input[name="password"]').fill('test-password-123');
   await page.locator('#auth-submit').click();
