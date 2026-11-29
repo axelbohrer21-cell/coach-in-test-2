@@ -9,7 +9,7 @@ test('normalizes, trims, limits and sorts timestamped comments',()=>{
 test('creates notes only for valid video positions and non-empty text',()=>{
   assert.equal(createVideoTimestampNote([],601,'Commentaire','id','now'),null);
   assert.equal(createVideoTimestampNote([],2,'   ','id','now'),null);
-  assert.deepEqual(createVideoTimestampNote([],2.345,'  Split-step  ','id','now'),{id:'id',timestamp:2.35,text:'Split-step',created_at:'now'});
+  assert.deepEqual(createVideoTimestampNote([],2.345,'  Split-step  ','id','now'),{id:'id',timestamp:2.35,text:'Split-step',phase:'',created_at:'now'});
 });
 test('formats a timestamp for a video seek control',()=>{
   assert.equal(formatVideoTimestamp(65.239),'01:05.24');
