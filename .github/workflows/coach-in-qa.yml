@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: ['qa/**']
+    branches: ['qa/**', 'feat/video-analysis-quality-2026-11-28']
   workflow_dispatch:
 
 permissions:
