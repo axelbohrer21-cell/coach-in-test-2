@@ -13,22 +13,21 @@ const supabaseStub = `(() => {
   };
 
   const query = (table) => {
-    const builder = {
-      select() { return this; },
-      eq() { return this; },
-      neq() { return this; },
-      in() { return this; },
-      order() { return this; },
-      limit() { return this; },
-      insert() { return this; },
-      update() { return this; },
-      delete() { return this; },
-      single() { return Promise.resolve({ data: table === 'profiles' ? profile : null, error: null }); },
-      maybeSingle() { return Promise.resolve({ data: table === 'profiles' ? profile : null, error: null }); },
-      then(resolve, reject) {
-        return Promise.resolve({ data: [], error: null }).then(resolve, reject);
+    let builder;
+    builder = new Proxy({}, {
+      get(_target, property) {
+        if (property === 'single') {
+          return async () => ({ data: table === 'profiles' ? profile : null, error: null });
+        }
+        if (property === 'maybeSingle') {
+          return async () => ({ data: null, error: null });
+        }
+        if (property === 'then') {
+          return (resolve, reject) => Promise.resolve({ data: [], error: null }).then(resolve, reject);
+        }
+        return () => builder;
       }
-    };
+    });
     return builder;
   };
 
@@ -44,7 +43,7 @@ const supabaseStub = `(() => {
     from: query,
     rpc: async (name, args) => {
       window.__e2eRpcCalls.push({ name, args });
-      return { data: 'e2e-booking-id', error: null };
+      return { data: name === 'request_private_booking' ? 'e2e-booking-id' : [], error: null };
     },
     storage: {
       from: () => ({
