@@ -5098,3 +5098,6 @@ body.camera-fullscreen-open{overflow:hidden}
 
 /* Respect the native hidden attribute even when component styles set display. */
 [hidden]{display:none!important}
+
+/* Honor the HTML hidden attribute even when component styles set display explicitly. */
+[hidden]{display:none!important}
