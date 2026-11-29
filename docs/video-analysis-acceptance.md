@@ -83,3 +83,28 @@ Le choix de thème et de critère doit réutiliser le catalogue Coach In, sans c
 - Une analyse d’un joueur ne doit jamais être visible à un joueur non associé ou non autorisé.
 - Le compte joueur ne doit jamais pouvoir modifier les annotations ou résultats du coach.
 - Aucune requête vidéo/image ne doit partir vers OpenAI ou un autre service d’IA.
+
+
+## Audit sécurité Supabase — 29/11/2026
+
+### Projets contrôlés
+- Projet « Coach In test » : revue et correction limitée à cet environnement.
+- Projet principal : lecture seule, aucune modification appliquée.
+
+### Correction appliquée en test
+- Les RPC publics `is_coach()` et `is_player()` sont désormais des wrappers `SECURITY INVOKER` vers les helpers `private.is_coach()` et `private.is_player()`.
+- Exécution retirée à `PUBLIC` et `anon`, conservée pour `authenticated`.
+- Vérification SQL après migration : les deux fonctions publiques sont bien `SECURITY INVOKER`, non exécutables par `anon`, exécutables par `authenticated`.
+- Migration suivie dans `supabase/migrations/20261129100000_use_invoker_public_role_helpers.sql` et appliquée uniquement au projet « Coach In test ».
+
+### Alertes restantes et qualification
+- `resolve_coach_referral_link(uuid)` reste une fonction privilégiée exposée à `anon` et `authenticated` pour permettre la résolution d’un lien de parrainage avant connexion. Le code vérifie l’existence du lien, le coach actif, l’absence d’utilisation et l’expiration ; l’identifiant UUID du lien est le secret porteur. À conserver sous surveillance et à tester contre l’énumération.
+- `create_coach_referral_invite()` reste privilégiée pour créer/renouveler le lien, avec vérification de `auth.uid()` et du rôle coach actif. Ne pas la convertir en invoker sans revoir les droits d’écriture et le flux de parrainage.
+- Les tables `coach_referral_invites`, `coach_referral_links`, `coach_referrals` et `push_delivery_log` ont RLS activé sans politique, mais les privilèges SQL vérifiés ne donnent aucun SELECT/INSERT à `anon` ou `authenticated`. Elles ne sont donc pas ouvertes via l’accès direct Data API dans l’état contrôlé ; garder ce verrouillage.
+- La protection contre les mots de passe compromis reste désactivée dans Auth. Son activation nécessite un réglage Auth dédié et une vérification du parcours de changement de mot de passe ; non modifiée ici.
+- Les alertes de politiques permissives multiples et d’index inutilisés sont des pistes d’optimisation, pas des preuves d’accès non autorisé. Aucune politique RLS ni aucun index n’a été supprimé.
+
+### Hors périmètre volontaire
+- Aucune modification sur le projet principal.
+- Aucune modification de production Vercel.
+- Aucun changement des liens coach-joueur, plannings, réservations, règles de partage vidéo ou permissions des joueurs.
