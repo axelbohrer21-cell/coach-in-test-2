@@ -100,3 +100,16 @@ test('best pose overlay is selected only from frames that actually contain an an
 test('best pose overlay is null when no frame image was exported',()=>{
   assert.equal(selectBestAnnotatedPoseFrame([{visibility:.99,overlay_data_url:null}]),null);
 });
+
+import { calculatePoseSampleCount } from './video-pose.js';
+
+test('pose sampling never exceeds ten requested frames per second',()=>{
+  assert.equal(calculatePoseSampleCount(1),10);
+  assert.equal(calculatePoseSampleCount(5.29),52);
+  assert.equal(calculatePoseSampleCount(15),120);
+  assert.equal(calculatePoseSampleCount(30),120);
+});
+test('pose sampling rejects windows shorter than one second and invalid durations',()=>{
+  assert.equal(calculatePoseSampleCount(.99),0);
+  assert.equal(calculatePoseSampleCount(Number.NaN),0);
+});
