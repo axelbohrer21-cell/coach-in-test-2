@@ -59,10 +59,11 @@ Périmètre : Vercel, GitHub, Supabase test et production, réservations, planni
 
 ## 7. Campagne E2E — mise en place
 
-- Playwright/Chromium ajouté à la campagne QA GitHub Actions.
-- Scénarios ajoutés : échec sûr si la configuration distante est indisponible ; invitation coach ; navigation coach ; navigation joueur ; demande de cours envoyée via la RPC attendue ; rejet d’une durée non autorisée avant appel réseau.
+- Playwright/Chromium ajouté à la campagne QA GitHub Actions ; **8 scénarios passent** sur le dernier commit.
+- Scénarios validés : démarrage sûr si la configuration distante est indisponible ; invitation coach ; navigation coach ; navigation joueur ; demande de cours via la RPC attendue ; rejet d’une durée non autorisée avant appel réseau.
 - Correction de routage : `<base href="/">` permet de charger les ressources depuis les URL profondes `/invitation/:uuid` ; le serveur E2E reproduit le fallback SPA de Vercel.
-- Ces scénarios utilisent un client Supabase simulé : ils valident le parcours navigateur et le contrat frontend, pas encore les droits RLS d’un vrai compte.
+- Correction CSS : les attributs HTML `hidden` restent effectivement masqués même sur les boutons stylés.
+- Les scénarios utilisent un client Supabase simulé : ils valident le parcours navigateur et le contrat frontend, pas encore les droits RLS d’un vrai compte.
 - La recette avec comptes réels Axel, Margaux et joueur, ainsi que l’essai iPhone Safari, restent à effectuer avant déploiement de la nouvelle analyse vidéo.
 
 ## Décisions de sécurité
