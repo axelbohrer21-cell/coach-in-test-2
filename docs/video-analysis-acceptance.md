@@ -156,3 +156,9 @@ Le suivi global des sept priorités est consigné dans `docs/coach-in-audit-seve
 - Des consignes spécifiques sont ajoutées lorsque le contexte est identifié : revers à une ou deux mains, retour de première ou deuxième balle, volée de coup droit ou de revers, lancer de service, hauteur du coude et rythme préparation-frappe.
 - Ces consignes restent des questions d'observation et des points de vigilance, jamais des conclusions automatiques.
 - Les exercices correctifs proposés par la fonction locale sont désormais déclenchés par le critère sélectionné lui-même, et non par le simple mot « service », « coup droit » ou « revers » présent dans le thème.
+
+### Garde-fou de prescription pédagogique
+- Une fiche d'exercice correctif n'est générée que si au moins 7 images sont détectées, si la visibilité moyenne atteint 58 % et si la couverture d'échantillonnage atteint 35 %.
+- En dessous de ce seuil, l'outil privilégie une recommandation de reprise de la prise de vue et ne propose pas d'exercice correctif automatique.
+- Les libellés d'interface distinguent maintenant la qualité de détection des points forts techniques du joueur.
+- Les propositions sont présentées comme des pistes à valider par le coach, jamais comme des défauts établis automatiquement.
