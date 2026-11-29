@@ -34,7 +34,7 @@ export function findVideoCurriculumMatches(theme, criterion, { duration = 60, cu
 }
 
 export function buildVideoLearningPlan({
-  theme, criterion, coachStatus = 'to_review', coachObservation = '', duration = 60, customExercises = []
+  theme, criterion, coachStatus = 'to_review', coachObservation = '', selectedObjectiveId = '', duration = 60, customExercises = []
 } = {}) {
   const matches = findVideoCurriculumMatches(theme, criterion, { duration, customExercises });
   if (!matches.length) {
@@ -45,7 +45,11 @@ export function buildVideoLearningPlan({
       matches: [], activities: []
     };
   }
-  if (matches.some(match => match.needs_coach_choice)) {
+  const isAmbiguous = matches.some(match => match.needs_coach_choice);
+  const selectedGoal = isAmbiguous && selectedObjectiveId
+    ? OBJECTIVES.find(goal => goal.id === selectedObjectiveId && matches.some(match => match.objective.id === selectedObjectiveId))
+    : null;
+  if (isAmbiguous && !selectedGoal) {
     return {
       status: 'coach_choice_required',
       coach_confirmation_required: true,
@@ -53,7 +57,17 @@ export function buildVideoLearningPlan({
       matches, activities: []
     };
   }
-  const match = matches[0];
+  const match = selectedGoal
+    ? { objective: objectiveSummary(selectedGoal), activities: buildCurriculumActivities(selectedGoal, duration, customExercises, criterion) }
+    : matches[0];
+  if (coachStatus === 'not_observable') {
+    return {
+      status: 'not_observable',
+      coach_confirmation_required: true,
+      message: 'Le critère n’est pas observable de façon suffisante sur cette vidéo. Aucune correction n’est proposée.',
+      objective: match.objective, matches, activities: []
+    };
+  }
   if (!['to_work', 'validated'].includes(coachStatus)) {
     return {
       status: 'awaiting_coach_review',
