@@ -896,7 +896,10 @@ async function saveCourtCalibration(analysisId){
     if(!valid.length)throw new Error('Les pieds ne sont pas assez visibles sur les images analysées pour estimer leur écart.');
     const mean=Number((valid.reduce((sum,value)=>sum+value,0)/valid.length).toFixed(2));
     const calibration={court_width_m:10.97,court_length_m:23.77,points,matrix,foot_distances:footDistances,mean_foot_spacing_m:mean,calibrated_at:new Date().toISOString(),method:'Homographie manuelle à partir des quatre intersections fond / couloir de double',caveat:'Estimation au sol à partir des repères de pieds 2D ; dépend de la caméra fixe, du bon placement des points et de la visibilité des chaussures.'};
-    const updated={...row.analysis_result,pose_analysis:{...pose,calibration}};
+    const {data:latest,error:readError}=await supabase.from('coach_video_analyses').select('analysis_result').eq('id',analysisId).eq('coach_id',state.user.id).single();
+    if(readError)throw readError;
+    const latestResult=latest?.analysis_result||{};
+    const updated={...latestResult,pose_analysis:{...(latestResult.pose_analysis||pose),calibration}};
     const {error}=await supabase.from('coach_video_analyses').update({analysis_result:updated,updated_at:new Date().toISOString()}).eq('id',analysisId).eq('coach_id',state.user.id);
     if(error)throw error;
     await dataService.loadCoachWorkspace(state.user.id);render('videos');
@@ -1027,7 +1030,9 @@ async function saveVideoChecklist(form){
     reviewed_at:new Date().toISOString(),
   }));
   try{
-    const analysisResult={...row.analysis_result,coach_checklist:checklist,coach_checklist_reviewed_at:new Date().toISOString()};
+    const {data:latest,error:readError}=await supabase.from('coach_video_analyses').select('analysis_result').eq('id',id).eq('coach_id',state.user.id).single();
+    if(readError)throw readError;
+    const analysisResult={...(latest?.analysis_result||{}),coach_checklist:checklist,coach_checklist_reviewed_at:new Date().toISOString()};
     const {error}=await supabase.from('coach_video_analyses').update({analysis_result:analysisResult,updated_at:new Date().toISOString()}).eq('id',id).eq('coach_id',state.user.id);
     if(error)throw error;
     await dataService.loadCoachWorkspace(state.user.id);render('videos');toast('Grille technique enregistrée.');
@@ -1044,7 +1049,9 @@ async function saveVideoAnnotations(analysisId){
   const analysis=(state.videoAnalyses||[]).find(row=>row.id===analysisId);
   const layer=$('[data-video-annotation-layer="'+analysisId+'"]');
   if(!analysis||analysis.coach_id!==state.user.id||!layer){toast('Cette analyse ne t’appartient pas.','error');return;}
-  const annotations=normalizeVideoAnnotations(videoAnnotationDrafts.get(analysisId)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]')));
+  let initialAnnotations=[];
+  try{initialAnnotations=normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));}catch(_){}
+  const annotations=normalizeVideoAnnotations(videoAnnotationDrafts.get(analysisId)||initialAnnotations);
   try{
     const {data:latest,error:readError}=await supabase.from('coach_video_analyses').select('analysis_result').eq('id',analysisId).eq('coach_id',state.user.id).single();
     if(readError)throw readError;
