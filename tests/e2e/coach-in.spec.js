@@ -24,7 +24,7 @@ const supabaseStub = `(() => {
       update() { return this; },
       delete() { return this; },
       single() { return Promise.resolve({ data: table === 'profiles' ? profile : null, error: null }); },
-      maybeSingle() { return Promise.resolve({ data: null, error: null }); },
+      maybeSingle() { return Promise.resolve({ data: table === 'profiles' ? profile : null, error: null }); },
       then(resolve, reject) {
         return Promise.resolve({ data: [], error: null }).then(resolve, reject);
       }
