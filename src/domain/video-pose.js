@@ -149,3 +149,33 @@ export function selectAnnotatedPoseKeyframes(frames,max=8){
     .sort((a,b)=>a.timestamp-b.timestamp)
     .slice(0,limit);
 }
+
+const COMPARABLE_POSE_METRICS={
+  shoulder_tilt_deg:{label:'Inclinaison des épaules',unit:'°'},
+  pelvis_tilt_deg:{label:'Inclinaison du bassin',unit:'°'},
+  trunk_lean_from_vertical_deg:{label:'Inclinaison du tronc',unit:'°'},
+  left_knee_flexion_proxy_deg:{label:'Flexion estimée genou gauche',unit:'°'},
+  right_knee_flexion_proxy_deg:{label:'Flexion estimée genou droit',unit:'°'},
+  left_elbow_interior_angle_deg:{label:'Angle du coude gauche',unit:'°'},
+  right_elbow_interior_angle_deg:{label:'Angle du coude droit',unit:'°'},
+  stance_width_to_body_height_ratio:{label:'Écartement relatif des appuis',unit:''}
+};
+/**
+ * Compare les moyennes descriptives de deux analyses compatibles.
+ * Ne classe jamais une variation comme amélioration : le coach l'interprète.
+ */
+export function comparePoseMetricSummaries(current,previous,{minSamples=3}={}){
+  if(!current||!previous||typeof current!=='object'||typeof previous!=='object')return [];
+  const minimum=Math.max(1,Math.floor(Number(minSamples)||3));
+  return Object.entries(COMPARABLE_POSE_METRICS).flatMap(([key,definition])=>{
+    const now=current[key],before=previous[key];
+    if(!Number.isFinite(now?.mean)||!Number.isFinite(before?.mean)||Number(now.valid_samples)<minimum||Number(before.valid_samples)<minimum)return [];
+    const currentValue=Number(now.mean),previousValue=Number(before.mean);
+    return [{
+      key,label:definition.label,unit:definition.unit,
+      current:currentValue,previous:previousValue,
+      delta:Number((currentValue-previousValue).toFixed(2)),
+      valid_samples:Math.min(Number(now.valid_samples),Number(before.valid_samples))
+    }];
+  });
+}
