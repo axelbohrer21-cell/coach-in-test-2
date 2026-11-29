@@ -108,3 +108,12 @@ Le choix de thème et de critère doit réutiliser le catalogue Coach In, sans c
 - Aucune modification sur le projet principal.
 - Aucune modification de production Vercel.
 - Aucun changement des liens coach-joueur, plannings, réservations, règles de partage vidéo ou permissions des joueurs.
+
+### Contrôle des accès vidéo et séparation multi-coach
+- Sur les deux projets, la vue `player_video_analyses` est configurée `security_invoker=true` et `security_barrier=true`, sans accès `anon`.
+- Sa fonction privée sous-jacente ne retourne que les analyses dont `player_id = auth.uid()`, `shared_with_player = true`, et dont le compte est un joueur actif.
+- Les politiques de `coach_video_analyses` limitent lecture, modification et suppression au `coach_id = auth.uid()`; l’insertion et la mise à jour vérifient aussi la relation coach-joueur.
+- Les politiques Storage du bucket privé `coach-in-videos` autorisent la lecture soit au coach propriétaire, soit au joueur qui voit l’analyse partagée via la vue dédiée. L’écriture et la suppression restent côté coach propriétaire.
+- Les politiques `coach_players`, `coach_weekly_availability`, `group_course_series`, `group_sessions`, `training_sessions` et `shared_court_occupancy` ont été comparées entre les deux projets : les restrictions par `auth.uid()`, propriétaire coach et relation active coach-joueur sont cohérentes.
+- Les comptes Axel et Margaux restent séparés au niveau des lignes de planning et des analyses ; un joueur peut consulter les contenus partagés par chacun, sans donner à un coach accès aux analyses privées de l’autre.
+- Différence à garder en tête : la politique Storage de test valide explicitement le format UUID des trois segments de chemin ; la politique du projet principal vérifie le bucket, la structure et les identifiants liés, mais ne reprend pas tous ces tests de format. Aucune modification de production appliquée.
