@@ -63,6 +63,7 @@ Périmètre : Vercel, GitHub, Supabase test et production, réservations, planni
 - Scénarios validés : démarrage sûr si la configuration distante est indisponible ; invitation coach ; navigation coach ; navigation joueur ; demande de cours via la RPC attendue ; rejet d’une durée non autorisée avant appel réseau.
 - Correction de routage : `<base href="/">` permet de charger les ressources depuis les URL profondes `/invitation/:uuid` ; le serveur E2E reproduit le fallback SPA de Vercel.
 - Correction CSS : les attributs HTML `hidden` restent effectivement masqués même sur les boutons stylés.
+- Le lien profond d’invitation a été vérifié sur le déploiement Vercel Preview : `/invitation/:uuid` renvoie bien l’application (HTTP 200), et `/api/config` pointe vers la base test.
 - Les scénarios utilisent un client Supabase simulé : ils valident le parcours navigateur et le contrat frontend, pas encore les droits RLS d’un vrai compte.
 - La recette avec comptes réels Axel, Margaux et joueur, ainsi que l’essai iPhone Safari, restent à effectuer avant déploiement de la nouvelle analyse vidéo.
 
