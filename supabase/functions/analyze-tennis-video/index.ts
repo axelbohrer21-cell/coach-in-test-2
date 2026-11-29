@@ -156,7 +156,7 @@ function buildLocalReport(pose: any, theme: string, objective: string, strokeCon
   };
   const strokeType=cleanText(strokeContext.stroke_type,40)||"general";
   const coachChecklist=(checklistTemplates[strokeType]||[["Préparation","Le joueur s’organise-t-il suffisamment tôt ?"],["Appuis et équilibre","Les appuis sont-ils adaptés à la situation ?"],["Zone de frappe","Le joueur trouve-t-il une distance de frappe confortable ?"],["Accompagnement","Le geste correspond-il à l’intention de jeu ?"],["Replacement","Le joueur retrouve-t-il une position utile ?"]]).map(([criterion,prompt],index)=>({id:"check_"+(index+1),criterion,prompt,status:"to_review",automation:"manual"}));
-  if(selectedDrill&&frames.length>=3){
+  if(selectedDrill&&frames.length>=7&&meanVisibility>=0.58&&detectionCoverage>=0.35){
     corrections.push({
       priority:"Priorité de travail proposée · à confirmer par le coach",
       observation:"Le critère sélectionné est « "+cleanText(objective,180)+" ». Les repères corporels disponibles ne suffisent pas à confirmer seuls une erreur technique sur ce point.",
