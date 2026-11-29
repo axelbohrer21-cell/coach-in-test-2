@@ -84,7 +84,7 @@ async function boot(page, role = 'player') {
     localStorage.setItem('coach-in-permissions-v1-coach-a', 'seen');
     localStorage.setItem('coach-in-permissions-v1-player-a', 'seen');
   }, role);
-  await page.route('**/api/config', route => route.fulfill({
+  await page.route('**/api/config*', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify({
@@ -109,7 +109,7 @@ async function signIn(page) {
 }
 
 test('configuration indisponible : l’application échoue proprement sans basculer vers une autre base', async ({ page }) => {
-  await page.route('**/api/config', route => route.fulfill({
+  await page.route('**/api/config*', route => route.fulfill({
     status: 503,
     contentType: 'application/json',
     body: JSON.stringify({ error: 'configuration unavailable' })
