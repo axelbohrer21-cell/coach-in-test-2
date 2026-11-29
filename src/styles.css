@@ -5001,3 +5001,11 @@ body.camera-fullscreen-open{overflow:hidden}
 .video-review-controls .btn{min-height:34px;padding:7px 10px;font-size:11px}
 .video-review-controls [aria-pressed="true"]{border-color:var(--accent,#4bd7c4);background:rgba(66,215,196,.13);color:var(--accent,#4bd7c4)}
 .video-review-player>small{line-height:1.4;opacity:.7}
+
+
+.video-coach-checklist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:10px}
+.video-coach-checklist article{padding:11px;border:1px solid var(--border-color,rgba(150,170,190,.22));border-radius:11px;background:var(--surface-secondary,rgba(120,140,160,.06))}
+.video-coach-checklist article strong{font-size:12px}
+.video-coach-checklist article p{font-size:11px;line-height:1.45;margin:5px 0}
+.video-coach-checklist article small{font-size:10px;color:var(--accent,#4bd7c4)}
+@media(max-width:680px){.video-coach-checklist{grid-template-columns:1fr}}
