@@ -648,7 +648,17 @@ $('#page-content').addEventListener('change',async event=>{
   if(event.target.matches('[data-video-compare-select]')){
     const panel=event.target.closest('.video-compare-panel'),video=panel?.querySelector('[data-video-compare-player]'),option=event.target.selectedOptions?.[0],url=option?.dataset.videoUrl||'';
     const metricTarget=panel?.querySelector('[data-video-metric-comparison]');
-    if(metricTarget){let current={},previous={};try{current=JSON.parse(panel.dataset.currentMetrics||'{}');previous=JSON.parse(option?.dataset.videoMetrics||'{}');}catch{}const differences=comparePoseMetricSummaries(current,previous);metricTarget.innerHTML=differences.length?'<b>Écarts des repères mesurés</b><small>Variation entre deux analyses comparables · ce n’est pas une note de progrès.</small><div class="video-technical-readout">'+differences.map(item=>'<article><strong>'+item.label+'</strong><span>Δ '+(item.delta>0?'+':'')+item.delta.toFixed(2)+item.unit+'</span><small>Avant '+item.previous.toFixed(2)+item.unit+' · Maintenant '+item.current.toFixed(2)+item.unit+' · '+item.valid_samples+' images valides minimum</small></article>').join('')+'</div>':'<small>Pas assez de mesures fiables communes pour comparer ces deux vidéos. Vérifie le cadrage et la visibilité des articulations.</small>';}
+    if(metricTarget){
+      if(!option?.value){
+        metricTarget.innerHTML='<small>Choisis une vidéo de référence pour comparer les repères mesurés.</small>';
+      }else if(option.dataset.videoMetricCompatible!=='true'){
+        metricTarget.innerHTML='<small>'+escapeHtml(option.dataset.videoMetricReason||'Les conditions ne permettent pas une comparaison métrique fiable.')+'</small>';
+      }else{
+        let current={},previous={};try{current=JSON.parse(panel.dataset.currentMetrics||'{}');previous=JSON.parse(option.dataset.videoMetrics||'{}');}catch{}
+        const differences=comparePoseMetricSummaries(current,previous);
+        metricTarget.innerHTML=differences.length?'<b>Écarts des repères mesurés</b><small>Variation entre deux analyses comparables · ce n’est pas une note de progrès.</small><div class="video-technical-readout">'+differences.map(item=>'<article><strong>'+item.label+'</strong><span>Δ '+(item.delta>0?'+':'')+item.delta.toFixed(2)+item.unit+'</span><small>Avant '+item.previous.toFixed(2)+item.unit+' · Maintenant '+item.current.toFixed(2)+item.unit+' · '+item.valid_samples+' images valides minimum</small></article>').join('')+'</div>':'<small>Pas assez de mesures fiables communes pour comparer ces deux vidéos. Vérifie le cadrage et la visibilité des articulations.</small>';
+      }
+    }
     if(panel){panel.dataset.sync='false';const syncButton=panel.querySelector('[data-video-compare-sync]');if(syncButton){syncButton.setAttribute('aria-pressed','false');syncButton.textContent='Synchroniser les lectures';}}
     if(video){
       if(url){video.src=url;video.hidden=false;panel.querySelector('.video-compare-videos').hidden=false;video.load();}
