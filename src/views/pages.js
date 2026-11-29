@@ -798,7 +798,7 @@ function videoPedagogicalGuideHtml(guide){
     '<div class="video-guide-context"><b>Angle de caméra</b><p>'+escapeHtml(guide.cameraAdvice)+'</p><b>Latéralité · '+escapeHtml(guide.handednessLabel)+'</b><p>'+escapeHtml(guide.handednessNote)+'</p>'+(guide.selectedCriterion?'<b>Critère exact sélectionné</b><p>'+escapeHtml(guide.selectedCriterion)+'</p>':'')+'</div>'+
     '<div class="video-guide-phases"><b>Les 4 temps de l’observation</b><div class="video-guide-phase-grid">'+guide.phaseGuide.map(phase=>'<article><span>'+phase.order+'</span><div><strong>'+escapeHtml(phase.label)+'</strong><p>'+escapeHtml(phase.question)+'</p><small>'+escapeHtml(phase.coachCue)+'</small></div></article>').join('')+'</div></div>'+
     '<details class="video-guide-details"><summary>Ce que la vidéo permet réellement de mesurer</summary><ul>'+guide.evidenceRules.map(rule=>'<li>'+escapeHtml(rule)+'</li>').join('')+'</ul></details>'+
-    '<details class="video-guide-details"><summary>Déroulé pédagogique recommandé</summary><ol>'+guide.coachingSequence.map(step=>'<li>'+escapeHtml(step.replace(/^\\d+\\. /,''))+'</li>').join('')+'</ol><p>'+escapeHtml(guide.progressionRule)+'</p></details></section>';
+    '<details class="video-guide-details"><summary>Déroulé pédagogique recommandé</summary><ol>'+guide.coachingSequence.map(step=>'<li>'+escapeHtml(step.replace(/^[0-9]+[.] /,''))+'</li>').join('')+'</ol><p>'+escapeHtml(guide.progressionRule)+'</p></details></section>';
 }
 
 function videoAnalysisPage(isCoach){
