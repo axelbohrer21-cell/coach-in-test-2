@@ -66,6 +66,7 @@ Le choix de thème et de critère doit réutiliser le catalogue Coach In, sans c
 - [x] Ralenti vidéo, navigation image par image (pas navigateur estimé à 1/30 s ; cadence exacte à confirmer selon le fichier).
 - [x] Première suite d’annotations persistantes sur la vidéo : flèche, ligne, cercle/zone, tracé libre, couleurs, annulation du dernier tracé et enregistrement coach.
 - [x] Commentaires du coach associés à des timestamps, enregistrés dans le résultat privé et consultables par le joueur uniquement après partage explicite.
+- [x] Étiquettes de phases manuelles (préparation, armement, accélération, contact, accompagnement, replacement) pour structurer la lecture sans prétendre détecter automatiquement ces phases.
 - [x] Première synchronisation de deux vidéos du même joueur : lecture, pause, vitesse et position (tolérance de dérive de 0,12 s).
 - [ ] Interprétation tennis spécifique fiable, fondée sur des signaux réellement mesurés.
 - [ ] Enrichir progressivement la bibliothèque d’exercices correctifs, en gardant les critères exacts du catalogue et une validation du coach.
