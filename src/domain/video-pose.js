@@ -145,7 +145,7 @@ export function selectAnnotatedPoseKeyframes(frames,max=8){
   if(!Array.isArray(frames))return [];
   const limit=Math.max(0,Math.min(8,Math.floor(Number(max)||0)));
   return frames
-    .filter(frame=>Number.isFinite(Number(frame?.timestamp))&&frame.timestamp>=0&&typeof frame?.overlay_data_url==='string'&&/^data:image\\/jpeg;base64,/.test(frame.overlay_data_url))
+    .filter(frame=>Number.isFinite(frame?.timestamp)&&frame.timestamp>=0&&typeof frame?.overlay_data_url==='string'&&/^data:image\/jpeg;base64,/.test(frame.overlay_data_url))
     .sort((a,b)=>a.timestamp-b.timestamp)
     .slice(0,limit);
 }
