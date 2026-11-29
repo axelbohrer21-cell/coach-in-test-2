@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/config*', route => route.fulfill({
+  await page.route('**/src/bootstrap.js*', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify({
