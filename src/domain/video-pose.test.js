@@ -54,3 +54,19 @@ test('summarizeFrameMetrics reports only metrics that have valid samples',()=>{
   assert.equal(result.body_center_path_image_ratio.valid_samples,3);
   assert.equal(result.left_knee_flexion_proxy_deg,undefined);
 });
+
+import { selectAnnotatedPoseKeyframes } from './video-pose.js';
+
+test('keyframe gallery keeps only real annotated images and orders them by timestamp',()=>{
+  const frames=[
+    {timestamp:2,overlay_data_url:'data:image/jpeg;base64,bbb'},
+    {timestamp:1,overlay_data_url:'data:image/jpeg;base64,aaa'},
+    {timestamp:1.5,overlay_data_url:null},
+    {timestamp:3,overlay_data_url:'https://example.test/frame.jpg'},
+  ];
+  assert.deepEqual(selectAnnotatedPoseKeyframes(frames).map(frame=>frame.timestamp),[1,2]);
+});
+test('keyframe gallery never exceeds eight images',()=>{
+  const frames=Array.from({length:12},(_,index)=>({timestamp:index,overlay_data_url:'data:image/jpeg;base64,frame'}));
+  assert.equal(selectAnnotatedPoseKeyframes(frames,20).length,8);
+});
