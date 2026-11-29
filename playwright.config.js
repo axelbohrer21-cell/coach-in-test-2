@@ -6,6 +6,8 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
+  timeout: 15_000,
+  expect: { timeout: 3_000 },
   reporter: 'list',
   use: {
     baseURL: 'http://127.0.0.1:4173',
