@@ -118,3 +118,10 @@ Le choix de thème et de critère doit réutiliser le catalogue Coach In, sans c
 - Les politiques `coach_players`, `coach_weekly_availability`, `group_course_series`, `group_sessions`, `training_sessions` et `shared_court_occupancy` ont été comparées entre les deux projets : les restrictions par `auth.uid()`, propriétaire coach et relation active coach-joueur sont cohérentes.
 - Les comptes Axel et Margaux restent séparés au niveau des lignes de planning et des analyses ; un joueur peut consulter les contenus partagés par chacun, sans donner à un coach accès aux analyses privées de l’autre.
 - Différence à garder en tête : la politique Storage de test valide explicitement le format UUID des trois segments de chemin ; la politique du projet principal vérifie le bucket, la structure et les identifiants liés, mais ne reprend pas tous ces tests de format. Aucune modification de production appliquée.
+
+
+## Comparaison longitudinale prudente — 29/11/2026
+- Les analyses peuvent comparer les moyennes descriptives de certains repères 2D entre deux vidéos du même joueur, du même type de coup, avec même angle caméra et même latéralité.
+- Seules les mesures présentes dans les deux analyses avec au moins trois images valides sont affichées.
+- L'interface montre des écarts numériques, jamais une note automatique ni un jugement d'amélioration ; le coach interprète les différences selon la vidéo et le contexte.
+- Les métriques de déplacement apparent ne sont pas comparées entre vidéos de durées différentes.
