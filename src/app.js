@@ -10,6 +10,7 @@ import { pushService } from './services/push.js';
 import { calculateAgeCategory, toLocalISO } from './domain/tennis.js';
 import { PLAYER_COLORS } from './domain/player-colors.js';
 import { normalizeVideoTimestampNotes, createVideoTimestampNote, formatVideoTimestamp } from './domain/video-notes.js';
+import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg } from './domain/video-annotations.js';
 import { isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, GROUP_SEASON } from './domain/group-calendar.js';
 import { groupCriteria, recommendChallenge, hasEvaluationContent } from './domain/progression.js';
 import { buildSeriesOccurrences } from './domain/group-series.js';
@@ -24,6 +25,7 @@ import { buildAdaptiveTrainingProgram } from './domain/intelligence.js';
 import { analyzeVideoPose } from './domain/video-pose.js';
 import { solveCourtHomography, calibratedFootDistances } from './domain/court-calibration.js';
 const courtCalibrationSelections=new Map();
+const videoAnnotationDrafts=new Map();
 
 const stableInviteMatch = window.location.pathname.match(/^\/invitation\/([0-9a-f-]{36})\/?$/i);
 let coachInviteToken = new URLSearchParams(window.location.search).get('coach_invite');
@@ -235,6 +237,52 @@ $('#page-content').addEventListener('click',async event=>{
  const remove=event.target.closest('[data-physical-delete]');
  if(remove){if(!confirm('Supprimer définitivement cette séance de ta bibliothèque ?'))return;try{await dataService.deletePhysicalProgram(remove.dataset.physicalDelete);state.physicalPrograms=(state.physicalPrograms||[]).filter(x=>x.id!==remove.dataset.physicalDelete);toast('Séance supprimée.');render('physical');}catch(error){toast(error.message||'Suppression impossible.','error');}}
 });
+function videoAnnotationPoint(event,layer){
+  const rect=layer.getBoundingClientRect();
+  if(!rect.width||!rect.height)return null;
+  return {x:Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),y:Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height))};
+}
+$('#page-content').addEventListener('pointerdown',event=>{
+  const layer=event.target.closest('[data-video-annotation-layer]');
+  if(!layer||layer.dataset.drawing!=='true')return;
+  const id=layer.dataset.videoId,point=videoAnnotationPoint(event,layer);
+  if(!point)return;
+  const tools=layer.closest('.video-review-player')?.querySelector('.video-annotation-tools');
+  const tool=tools?.querySelector('[data-video-annotation-tool]')?.value||'arrow';
+  const color=tools?.querySelector('[data-video-annotation-color]')?.value||'#ff5a5f';
+  const rows=videoAnnotationDrafts.has(id)?videoAnnotationDrafts.get(id):normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));
+  const draft=createVideoAnnotation({id:crypto.randomUUID(),tool,color,points:[point,{...point,x:Math.min(1,point.x+0.001),y:Math.min(1,point.y+0.001)}]});
+  if(!draft)return;
+  videoAnnotationDrafts.set(id,rows);
+  layer._videoAnnotationDraft=draft;
+  layer.setPointerCapture?.(event.pointerId);
+  event.preventDefault();
+});
+$('#page-content').addEventListener('pointermove',event=>{
+  const layer=event.target.closest('[data-video-annotation-layer]');
+  const draft=layer?._videoAnnotationDraft;
+  if(!layer||!draft||layer.dataset.drawing!=='true')return;
+  const point=videoAnnotationPoint(event,layer);if(!point)return;
+  if(draft.tool==='freehand'){if(draft.points.length<240)draft.points.push(point);}
+  else draft.points[1]=point;
+  const rows=videoAnnotationDrafts.get(layer.dataset.videoId)||[];
+  layer.innerHTML=renderVideoAnnotationSvg([...rows,draft],layer.dataset.videoId);
+  event.preventDefault();
+});
+const finishVideoAnnotation=event=>{
+  const layer=event.target.closest('[data-video-annotation-layer]');
+  const draft=layer?._videoAnnotationDraft;
+  if(!layer||!draft)return;
+  delete layer._videoAnnotationDraft;
+  const id=layer.dataset.videoId,rows=videoAnnotationDrafts.get(id)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));
+  const final=createVideoAnnotation(draft);
+  if(final){rows.push(final);videoAnnotationDrafts.set(id,rows);}
+  layer.innerHTML=renderVideoAnnotationSvg(rows,id);
+  event.preventDefault();
+};
+$('#page-content').addEventListener('pointerup',finishVideoAnnotation);
+$('#page-content').addEventListener('pointercancel',finishVideoAnnotation);
+
 $('#page-content').addEventListener('keydown', event=>{
   const card=event.target.closest('[data-calendar-event]');
   if(card&&(event.key==='Enter'||event.key===' ')){event.preventDefault();card.click();}
@@ -263,6 +311,20 @@ $('#page-content').addEventListener('click', async event=>{
     if(video){video.loop=!video.loop;videoLoop.setAttribute('aria-pressed',String(video.loop));videoLoop.textContent=video.loop?'Boucle activée':'Boucle';}
     return;
   }
+  const videoAnnotationToggle=event.target.closest('[data-video-annotation-toggle]');
+  if(videoAnnotationToggle){
+    const id=videoAnnotationToggle.dataset.videoId,layer=$('[data-video-annotation-layer="'+id+'"]');
+    if(layer){const active=layer.dataset.drawing!=='true';layer.dataset.drawing=String(active);layer.classList.toggle('is-drawing',active);videoAnnotationToggle.setAttribute('aria-pressed',String(active));videoAnnotationToggle.textContent=active?'Terminer le dessin':'＋ Annoter la vidéo';}
+    return;
+  }
+  const videoAnnotationUndo=event.target.closest('[data-video-annotation-undo]');
+  if(videoAnnotationUndo){
+    const id=videoAnnotationUndo.dataset.videoId,layer=$('[data-video-annotation-layer="'+id+'"]');
+    if(layer){const rows=videoAnnotationDrafts.get(id)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));rows.pop();videoAnnotationDrafts.set(id,rows);layer.innerHTML=renderVideoAnnotationSvg(rows,id);}
+    return;
+  }
+  const videoAnnotationSave=event.target.closest('[data-video-annotation-save]');
+  if(videoAnnotationSave){await saveVideoAnnotations(videoAnnotationSave.dataset.videoId);return;}
   const videoNoteSeek=event.target.closest('[data-video-note-seek]');
   if(videoNoteSeek){
     const video=$('[data-video-player="'+videoNoteSeek.dataset.videoId+'"]');
@@ -949,6 +1011,21 @@ async function saveVideoReview(form){
   const id=form.elements.analysis_id.value,review=String(form.elements.coach_review.value||'').trim();
   try{const {error}=await supabase.from('coach_video_analyses').update({coach_review:review,updated_at:new Date().toISOString()}).eq('id',id).eq('coach_id',state.user.id);if(error)throw error;await dataService.loadCoachWorkspace(state.user.id);render('videos');toast('Commentaire coach enregistré.');}
   catch(error){toast(error.message||'Impossible d’enregistrer le commentaire.','error');}
+}
+
+async function saveVideoAnnotations(analysisId){
+  const analysis=(state.videoAnalyses||[]).find(row=>row.id===analysisId);
+  const layer=$('[data-video-annotation-layer="'+analysisId+'"]');
+  if(!analysis||analysis.coach_id!==state.user.id||!layer){toast('Cette analyse ne t’appartient pas.','error');return;}
+  const annotations=normalizeVideoAnnotations(videoAnnotationDrafts.get(analysisId)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]')));
+  try{
+    const {data:latest,error:readError}=await supabase.from('coach_video_analyses').select('analysis_result').eq('id',analysisId).eq('coach_id',state.user.id).single();
+    if(readError)throw readError;
+    const analysisResult={...(latest?.analysis_result||{}),video_annotations:annotations};
+    const {error}=await supabase.from('coach_video_analyses').update({analysis_result:analysisResult,updated_at:new Date().toISOString()}).eq('id',analysisId).eq('coach_id',state.user.id);
+    if(error)throw error;
+    await dataService.loadCoachWorkspace(state.user.id);videoAnnotationDrafts.delete(analysisId);render('videos');toast('Annotations enregistrées sur la vidéo.');
+  }catch(error){toast(error.message||'Impossible d’enregistrer les annotations.','error');}
 }
 
 async function saveVideoTimestampNote(form){
