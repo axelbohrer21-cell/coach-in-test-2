@@ -68,7 +68,8 @@ Le choix de thème et de critère doit réutiliser le catalogue Coach In, sans c
 - [x] Commentaires du coach associés à des timestamps, enregistrés dans le résultat privé et consultables par le joueur uniquement après partage explicite.
 - [x] Première synchronisation de deux vidéos du même joueur : lecture, pause, vitesse et position (tolérance de dérive de 0,12 s).
 - [ ] Interprétation tennis spécifique fiable, fondée sur des signaux réellement mesurés.
-- [ ] Exercices correctifs issus d’une bibliothèque validée et reliés au critère observé.
+- [ ] Enrichir progressivement la bibliothèque d’exercices correctifs, en gardant les critères exacts du catalogue et une validation du coach.
+- [x] Première passerelle pédagogique : le critère exact choisi par le coach est rapproché du programme Coach In, qui propose une intention, un critère de réussite et une séquence de correction / exercices / transfert en jeu. Les suggestions ne sont pas présentées comme un diagnostic automatique.
 - [ ] Test réel sur iPhone Safari avec plusieurs formats et tailles de vidéos.
 - [ ] Vérifier la synchronisation sur vidéos de durées et fréquences d’images différentes, y compris les limites de fin de vidéo.
 - [ ] Test de bout en bout : import → stockage privé → calcul local → enregistrement → partage → consultation joueur.
