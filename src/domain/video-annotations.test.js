@@ -12,5 +12,5 @@ test('rejects malformed annotations and accepts valid freehand strokes',()=>{
 });
 test('renders SVG only from normalized safe annotations',()=>{
  const html=renderVideoAnnotationSvg([{id:'x',tool:'arrow',color:'#4da3ff',points:[{x:0,y:0},{x:1,y:1}]}],'analysis-1');
- assert.match(html,/marker-end="url\(#video-arrow-analysis-1\)"/);assert.match(html,/stroke="#4da3ff"/);assert.doesNotMatch(html,/javascript:/);
+ assert.match(html,/marker-end="url\(#video-arrow-analysis-1-4da3ff\)"/);assert.match(html,/stroke="#4da3ff"/);assert.doesNotMatch(html,/javascript:/);
 });
