@@ -50,6 +50,12 @@ Le choix de thème et de critère doit réutiliser le catalogue Coach In, sans c
 - Le coach garde la validation pédagogique finale.
 
 ## État du code audité le 29/11/2026
+
+### Nouveautés de la session
+- [x] Outils de dessin SVG superposés à la vidéo, coordonnées normalisées et sauvegarde dans `analysis_result.video_annotations`.
+- [x] Lecture des annotations en consultation joueur sans accès aux commandes d’édition.
+- [x] Tests unitaires de validation des outils, des coordonnées et du rendu SVG.
+- [ ] Test manuel tactile sur iPhone Safari, persistance après rechargement et vérification coach/joueur sur comptes réels.
 - [x] Analyse de pose MediaPipe exécutée localement.
 - [x] Jusqu’à huit images échantillonnées, horodatées et annotées par squelette.
 - [x] Mesures 2D de quelques angles articulaires et visibilité.
@@ -58,7 +64,7 @@ Le choix de thème et de critère doit réutiliser le catalogue Coach In, sans c
 - [x] Reprise du calcul à partir d’une vidéo déjà stockée après interruption.
 - [x] Réduction de la résolution d’inférence pour limiter la pression mémoire mobile.
 - [x] Ralenti vidéo, navigation image par image (pas navigateur estimé à 1/30 s ; cadence exacte à confirmer selon le fichier).
-- [ ] Outils complets de dessin/annotation persistante sur la vidéo.
+- [x] Première suite d’annotations persistantes sur la vidéo : flèche, ligne, cercle/zone, tracé libre, couleurs, annulation du dernier tracé et enregistrement coach.
 - [x] Commentaires du coach associés à des timestamps, enregistrés dans le résultat privé et consultables par le joueur uniquement après partage explicite.
 - [ ] Comparaison synchronisée de deux vidéos du même joueur.
 - [ ] Interprétation tennis spécifique fiable, fondée sur des signaux réellement mesurés.
