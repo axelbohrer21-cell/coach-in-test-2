@@ -32,7 +32,7 @@ test.beforeEach(async ({ page }) => {
           rpc: async () => ({ data: 'mock-coach-invite-token', error: null })
         })
       };
-      await import('./src/app.js');
+      await import('./app.js');
     `
   }));
 });
