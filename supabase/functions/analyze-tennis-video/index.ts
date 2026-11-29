@@ -109,7 +109,7 @@ function buildLocalReport(pose: any, theme: string, objective: string, strokeCon
     body_center_path_image_ratio:"Déplacement apparent du bassin dans l’image",
   };
   const technicalReadout = Object.entries(pose.summary?.metrics || {}).map(([key, value]: [string, any]) => ({
-    key, label:metricLabels[key] || key,
+    key, label:metricLabels[key] || key, unit:key.includes("ratio") ? "ratio image" : "°",
     mean:finite(value?.mean), min:finite(value?.min), max:finite(value?.max),
     total:finite(value?.total), valid_samples:finite(value?.valid_samples) ?? 0,
     note:value?.note || "Mesure descriptive 2D dépendante du cadrage ; à interpréter avec la vidéo.",
