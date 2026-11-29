@@ -70,3 +70,18 @@ test('keyframe gallery never exceeds eight images',()=>{
   const frames=Array.from({length:12},(_,index)=>({timestamp:index,overlay_data_url:'data:image/jpeg;base64,frame'}));
   assert.equal(selectAnnotatedPoseKeyframes(frames,20).length,8);
 });
+
+import { comparePoseMetricSummaries } from './video-pose.js';
+
+test('compares only metrics with enough valid samples and never assigns an improvement direction',()=>{
+  const current={trunk_lean_from_vertical_deg:{mean:8,valid_samples:5},left_knee_flexion_proxy_deg:{mean:40,valid_samples:1}};
+  const previous={trunk_lean_from_vertical_deg:{mean:5,valid_samples:4},left_knee_flexion_proxy_deg:{mean:44,valid_samples:6}};
+  const result=comparePoseMetricSummaries(current,previous);
+  assert.equal(result.length,1);
+  assert.equal(result[0].delta,3);
+  assert.equal(result[0].valid_samples,4);
+  assert.equal('improved' in result[0],false);
+});
+test('does not compare missing or non-numeric metric summaries',()=>{
+  assert.deepEqual(comparePoseMetricSummaries({}, {trunk_lean_from_vertical_deg:{mean:4,valid_samples:8}}),[]);
+});
