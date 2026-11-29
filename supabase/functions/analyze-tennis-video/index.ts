@@ -18,7 +18,7 @@ function normalizePose(value: any) {
   if (!value || value.available !== true || !Array.isArray(value.frames)) {
     return { available: false, reason: cleanText(value?.reason, 300) || "Aucun repère corporel exploitable n’a été détecté.", frames: [], summary: { frames_detected: 0, mean_visibility: 0 } };
   }
-  const frames = value.frames.slice(0, 12).map((frame: any) => {
+  const frames = value.frames.slice(0, 60).map((frame: any) => {
     const landmarks = Array.isArray(frame?.landmarks) ? frame.landmarks.slice(0, 33).map((point: any) => ({
       x: finite(point?.x) ?? 0,
       y: finite(point?.y) ?? 0,
