@@ -67,3 +67,9 @@ test('unknown shot types use a neutral general protocol, not an invented stroke 
   assert.equal(guide.strokeLabel, 'Geste général');
   assert.match(guide.phaseGuide[0].question, /situation de jeu/);
 });
+
+test('accepts the legacy service stroke key used by stored analyses', () => {
+  const guide = buildVideoPedagogicalGuide({ strokeType: 'service' });
+  assert.equal(guide.strokeLabel, 'Service');
+  assert.equal(guide.phaseGuide[0].label, 'Position de départ et lancer');
+});
