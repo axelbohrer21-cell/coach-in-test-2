@@ -80,3 +80,21 @@ test('includes a repeatable capture checklist and a three-quarter camera interpr
   assert.match(guide.captureSetup.join(' '), /même angle/);
   assert.match(guide.cameraAdvice, /Trois-quarts/);
 });
+
+test('adapts the coaching cue to a one-handed backhand rather than a generic backhand', () => {
+  const guide = buildVideoPedagogicalGuide({ strokeType: 'backhand', subtheme: 'Revers à une main' });
+  assert.match(guide.strokeVariantNote, /main libre/);
+  assert.match(guide.strokeVariantNote, /deux mains/);
+});
+
+test('distinguishes first-serve and second-serve return contexts', () => {
+  const first = buildVideoPedagogicalGuide({ strokeType: 'return', criterionLabel: 'Retour sur première balle' });
+  const second = buildVideoPedagogicalGuide({ strokeType: 'return', criterionLabel: 'Retour sur deuxième balle' });
+  assert.match(first.strokeVariantNote, /vitesse du service/);
+  assert.match(second.strokeVariantNote, /prise d’initiative/);
+});
+
+test('does not impose a universal elbow angle for the serve', () => {
+  const guide = buildVideoPedagogicalGuide({ strokeType: 'serve', criterionLabel: 'Coude haut' });
+  assert.match(guide.strokeVariantNote, /aucun angle unique/);
+});
