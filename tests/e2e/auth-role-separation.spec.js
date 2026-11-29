@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   }));
 
   // The app shell is tested without reaching Supabase or using real credentials.
-  await page.route('**/src/bootstrap.js*', route => route.fulfill({
+  await page.route(/\/src\/bootstrap\.js(?:\?.*)?$/, route => route.fulfill({
     status: 200,
     contentType: 'text/javascript',
     body: `
@@ -30,7 +30,15 @@ test.beforeEach(async ({ page }) => {
           removeChannel: async () => ({})
         })
       };
-      await import('./app.js');
+      try {
+        await import('./app.js');
+      } catch (error) {
+        const box = document.getElementById('auth-error');
+        if (box) {
+          box.textContent = 'Coach In n’a pas pu démarrer correctement. ' + error.message;
+          box.classList.remove('hidden');
+        }
+      }
     `
   }));
 });
