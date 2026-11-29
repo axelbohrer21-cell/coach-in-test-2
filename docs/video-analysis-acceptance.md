@@ -183,3 +183,6 @@ Le suivi global des sept priorités est consigné dans `docs/coach-in-audit-seve
 - Une piste validée suit quatre étapes : correction ciblée, répétition guidée, transfert en jeu et nouvelle vidéo comparable.
 - Tests unitaires ajoutés pour les critères ambigus, les critères inconnus, l'attente de validation coach et le cycle de progression.
 - Vérification GitHub Actions : tests de domaine Node 20 et Node 22 réussis sur le commit `b75451632e4312171ca364521819a5bbba78b522`. La recette navigateur et le test réel iPhone Safari restent à confirmer.
+
+- L'interface propose maintenant un choix explicite de l'intention pédagogique lorsqu'un critère est ambigu, puis une décision coach (à vérifier, à travailler, validé, non observable) avant d'afficher les exercices.
+- Les tests couvrent la résolution d'une correspondance ambiguë et le blocage de prescription lorsque le critère est déclaré non observable.
