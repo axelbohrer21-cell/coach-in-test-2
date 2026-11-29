@@ -57,7 +57,11 @@ function normalizePose(value: any) {
     overlay_data_url: rootOverlay || frames.filter((frame: any) => Boolean(frame.overlay_data_url)).reduce((best: any, frame: any) => !best || frame.visibility > best.visibility ? frame.overlay_data_url : best, null),
     summary: {
       frames_detected: frames.length,
+      samples_requested: Math.max(frames.length, Math.floor(finite(value.summary?.samples_requested) ?? frames.length)),
       mean_visibility: Number(meanVisibility.toFixed(2)),
+      detection_coverage: Number((Math.max(frames.length, Math.floor(finite(value.summary?.samples_requested) ?? frames.length)) > 0
+        ? frames.length / Math.max(frames.length, Math.floor(finite(value.summary?.samples_requested) ?? frames.length))
+        : 0).toFixed(2)),
       best_frame_timestamp: frames.reduce((best: any, frame: any) => !best || frame.visibility > best.visibility ? frame : best, null)?.timestamp ?? null,
       measurements_note: "Angles et rapports 2D estimés à partir des repères visibles. Les indicateurs restent dépendants du cadrage et ne sont pas des mesures biomécaniques certifiées.",
       metrics: value.summary?.metrics && typeof value.summary.metrics === "object" ? value.summary.metrics : {},
@@ -77,7 +81,13 @@ function buildLocalReport(pose: any, theme: string, objective: string, strokeCon
   const frames = pose.frames || [];
   const visible = frames.filter((frame: any) => frame.visibility >= 0.45);
   const meanVisibility = pose.summary?.mean_visibility ?? 0;
-  const confidence = frames.length >= 10 && meanVisibility >= 0.8 ? "élevée" : frames.length >= 8 && meanVisibility >= 0.65 ? "moyenne" : "faible";
+  const requestedSamples = Math.max(frames.length, Math.floor(finite(pose.summary?.samples_requested) ?? frames.length));
+  const detectionCoverage = requestedSamples > 0 ? frames.length / requestedSamples : 0;
+  const confidence = frames.length >= 12 && meanVisibility >= 0.78 && detectionCoverage >= 0.5
+    ? "élevée"
+    : frames.length >= 7 && meanVisibility >= 0.58 && detectionCoverage >= 0.35
+      ? "moyenne"
+      : "faible";
   const keys = ["left_knee","right_knee","left_elbow","right_elbow","left_arm_torso","right_arm_torso","leg_spread"];
   const stats: Record<string, any> = {};
   for (const key of keys) stats[key] = angleStats(visible, key);
@@ -199,7 +209,7 @@ function buildLocalReport(pose: any, theme: string, objective: string, strokeCon
     limitations,
     confidence,
     pose_analysis: pose,
-    local_analysis: { method:"MediaPipe Pose Landmarker Lite · mesures géométriques 2D et règles pédagogiques explicables", theme:cleanText(theme,100), objective:cleanText(objective,300), criterion_id:cleanText(strokeContext.criterion_id,100), criterion_label:criterionLabel, subtheme, stroke_type:cleanText(strokeContext.stroke_type,40)||"general", handedness:cleanText(strokeContext.handedness,10)||"right", camera_view:cleanText(strokeContext.camera_view,20)||"unknown", camera_context_note:"La vue de caméra influence les mesures 2D. Les vues ne sont pas interchangeables et ne permettent pas de reconstituer seules la biomécanique 3D.", angle_statistics:stats, frames_with_usable_visibility:visible.length },
+    local_analysis: { method:"MediaPipe Pose Landmarker Lite · mesures géométriques 2D et règles pédagogiques explicables", theme:cleanText(theme,100), objective:cleanText(objective,300), criterion_id:cleanText(strokeContext.criterion_id,100), criterion_label:criterionLabel, subtheme, stroke_type:cleanText(strokeContext.stroke_type,40)||"general", handedness:cleanText(strokeContext.handedness,10)||"right", camera_view:cleanText(strokeContext.camera_view,20)||"unknown", camera_context_note:"La vue de caméra influence les mesures 2D. Les vues ne sont pas interchangeables et ne permettent pas de reconstituer seules la biomécanique 3D.", angle_statistics:stats, frames_with_usable_visibility:visible.length, samples_requested:requestedSamples, detection_coverage:Number(detectionCoverage.toFixed(2)) },
   };
 }
 
