@@ -34,9 +34,17 @@ createServer(async (request, response) => {
   }
 
   try {
-    const body = await readFile(file);
+    let body;
+    let servedFile = file;
+    try {
+      body = await readFile(file);
+    } catch {
+      if (extname(file)) throw new Error('Static asset not found');
+      servedFile = resolve(root, 'index.html');
+      body = await readFile(servedFile);
+    }
     response.writeHead(200, {
-      'content-type': types[extname(file)] || 'application/octet-stream',
+      'content-type': types[extname(servedFile)] || 'application/octet-stream',
       'cache-control': 'no-store'
     });
     response.end(body);
