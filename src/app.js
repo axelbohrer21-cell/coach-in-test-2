@@ -244,6 +244,24 @@ $('#page-content').addEventListener('click', async event=>{
   if(bookSlot){bookingDialog({coachId:bookSlot.dataset.coach,date:bookSlot.dataset.date,time:bookSlot.dataset.time,court:bookSlot.dataset.court,courts:String(bookSlot.dataset.courts||bookSlot.dataset.court||'1').split(',').map(Number),maxDuration:Number(bookSlot.dataset.maxDuration||120)});return;}
   const rosterCard=event.target.closest('[data-player-card-edit]');
   if(rosterCard&&!event.target.closest('button,a,label,input,select,textarea,[data-player-sheet],[data-edit-player],[data-share-player]')){editPlayerDialog(rosterCard.dataset.playerCardEdit);return;}
+  const videoStep=event.target.closest('[data-video-step]');
+  if(videoStep){
+    const video=$('[data-video-player="'+videoStep.dataset.videoId+'"]');
+    if(video){video.pause();video.currentTime=Math.max(0,Math.min(Number.isFinite(video.duration)?video.duration:Infinity,video.currentTime+Number(videoStep.dataset.videoStep)/30));}
+    return;
+  }
+  const videoRate=event.target.closest('[data-video-rate]');
+  if(videoRate){
+    const video=$('[data-video-player="'+videoRate.dataset.videoId+'"]');
+    if(video){video.playbackRate=Number(videoRate.dataset.videoRate);video.parentElement.querySelectorAll('[data-video-rate]').forEach(button=>button.setAttribute('aria-pressed',String(button===videoRate)));}
+    return;
+  }
+  const videoLoop=event.target.closest('[data-video-loop]');
+  if(videoLoop){
+    const video=$('[data-video-player="'+videoLoop.dataset.videoId+'"]');
+    if(video){video.loop=!video.loop;videoLoop.setAttribute('aria-pressed',String(video.loop));videoLoop.textContent=video.loop?'Boucle activée':'Boucle';}
+    return;
+  }
   const calibrationCanvas=event.target.closest('[data-court-calibration]');
   if(calibrationCanvas){addCourtCalibrationPoint(calibrationCanvas,event);return;}
   const calibrateButton=event.target.closest('[data-court-calibrate]');
