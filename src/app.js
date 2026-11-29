@@ -11,7 +11,7 @@ import { calculateAgeCategory, toLocalISO } from './domain/tennis.js';
 import { PLAYER_COLORS } from './domain/player-colors.js';
 import { normalizeVideoTimestampNotes, createVideoTimestampNote, formatVideoTimestamp } from './domain/video-notes.js';
 import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg } from './domain/video-annotations.js';
-import { videoSyncCorrection, videoSyncPlaybackAction } from './domain/video-compare.js';
+import { videoSyncCorrection, videoSyncPlaybackAction, estimateFrameDuration } from './domain/video-compare.js';
 
 import { isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, GROUP_SEASON } from './domain/group-calendar.js';
 import { groupCriteria, recommendChallenge, hasEvaluationContent } from './domain/progression.js';
@@ -285,6 +285,37 @@ const finishVideoAnnotation=event=>{
 $('#page-content').addEventListener('pointerup',finishVideoAnnotation);
 $('#page-content').addEventListener('pointercancel',finishVideoAnnotation);
 
+const trackedVideoFramePlayers=new WeakSet();
+function trackPresentedVideoFrames(video){
+  if(!video||trackedVideoFramePlayers.has(video)||typeof video.requestVideoFrameCallback!=='function')return;
+  trackedVideoFramePlayers.add(video);
+  const intervals=[];
+  let previousMediaTime=null;
+  const onFrame=(_now,metadata)=>{
+    const mediaTime=Number(metadata?.mediaTime);
+    if(Number.isFinite(mediaTime)&&previousMediaTime!==null){
+      const interval=mediaTime-previousMediaTime;
+      if(interval>0&&interval<=.15){
+        intervals.push(interval);
+        if(intervals.length>24)intervals.shift();
+        if(intervals.length>=3){
+          const frameDuration=estimateFrameDuration(intervals);
+          video.dataset.frameDuration=String(frameDuration);
+          const status=video.closest('.video-review-player')?.querySelector('[data-video-frame-status]');
+          if(status)status.textContent='Cadence observée à environ '+(1/frameDuration).toFixed(2).replace('.',',')+' images/s pendant la lecture. Le pas utilise cette estimation ; les vidéos à cadence variable et les limites du navigateur peuvent créer un léger écart.';
+        }
+      }
+    }
+    if(Number.isFinite(mediaTime))previousMediaTime=mediaTime;
+    if(video.isConnected&&!video.paused&&!video.ended)video.requestVideoFrameCallback(onFrame);
+  };
+  video.requestVideoFrameCallback(onFrame);
+}
+$('#page-content').addEventListener('play',event=>{
+  const video=event.target.closest?.('[data-video-player]');
+  if(video)trackPresentedVideoFrames(video);
+},true);
+
 function syncVideoComparison(event){
   const source=event.target.closest?.('[data-video-compare-main],[data-video-compare-player]');
   if(!source)return;
@@ -317,7 +348,7 @@ $('#page-content').addEventListener('click', async event=>{
   const videoStep=event.target.closest('[data-video-step]');
   if(videoStep){
     const video=$('[data-video-player="'+videoStep.dataset.videoId+'"]');
-    if(video){video.pause();video.currentTime=Math.max(0,Math.min(Number.isFinite(video.duration)?video.duration:Infinity,video.currentTime+Number(videoStep.dataset.videoStep)/30));}
+    if(video){video.pause();const fallback=1/30,measured=Number(video.dataset.frameDuration),frameDuration=Number.isFinite(measured)&&measured>0?measured:fallback;video.currentTime=Math.max(0,Math.min(Number.isFinite(video.duration)?video.duration:Infinity,video.currentTime+Number(videoStep.dataset.videoStep)*frameDuration));}
     return;
   }
   const videoRate=event.target.closest('[data-video-rate]');
