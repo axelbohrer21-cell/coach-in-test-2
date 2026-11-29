@@ -32,11 +32,15 @@ function normalizePose(value: any) {
     const overlay = typeof frame?.overlay_data_url === "string" &&
       /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(frame.overlay_data_url) &&
       frame.overlay_data_url.length <= 1_200_000 ? frame.overlay_data_url : null;
+    const metricKeys = ["shoulder_tilt_deg","pelvis_tilt_deg","shoulder_pelvis_tilt_difference_deg","trunk_lean_from_vertical_deg","left_knee_interior_angle_deg","right_knee_interior_angle_deg","left_knee_flexion_proxy_deg","right_knee_flexion_proxy_deg","left_elbow_interior_angle_deg","right_elbow_interior_angle_deg","stance_width_to_body_height_ratio","body_center_x","body_center_y"];
+    const frameMetrics: Record<string, number | null> = {};
+    for (const key of metricKeys) frameMetrics[key] = finite(frame?.frame_metrics?.[key]);
     return {
       timestamp: Math.max(0, finite(frame?.timestamp) ?? 0),
       visibility: Math.max(0, Math.min(1, finite(frame?.visibility) ?? 0)),
       landmarks,
       joint_angles: angles,
+      frame_metrics: frameMetrics,
       foot_spacing_image_ratio: finite(frame?.foot_spacing_image_ratio) ?? 0,
       overlay_data_url: overlay,
     };
@@ -55,7 +59,8 @@ function normalizePose(value: any) {
       frames_detected: frames.length,
       mean_visibility: Number(meanVisibility.toFixed(2)),
       best_frame_timestamp: frames.reduce((best: any, frame: any) => !best || frame.visibility > best.visibility ? frame : best, null)?.timestamp ?? null,
-      measurements_note: "Angles 2D estimés à partir des repères visibles. Ce ne sont pas des mesures biomécaniques certifiées.",
+      measurements_note: "Angles et rapports 2D estimés à partir des repères visibles. Les indicateurs restent dépendants du cadrage et ne sont pas des mesures biomécaniques certifiées.",
+      metrics: value.summary?.metrics && typeof value.summary.metrics === "object" ? value.summary.metrics : {},
     },
     calibration: value.calibration && typeof value.calibration === "object" ? value.calibration : undefined,
   };
@@ -91,15 +96,56 @@ function buildLocalReport(pose: any, theme: string, objective: string) {
       ];
       return { phase: ["Premier repère","Repère intermédiaire","Dernier repère"][index], timestamp: frame.timestamp.toFixed(2) + " s", observation: "Mesures 2D estimées à cet instant : " + details.join(" ; ") + ". Il s’agit d’un relevé géométrique, pas d’une interprétation technique du geste." };
     }) : [];
+  const metricLabels: Record<string,string> = {
+    shoulder_tilt_deg:"Inclinaison de la ligne des épaules",
+    pelvis_tilt_deg:"Inclinaison de la ligne du bassin",
+    shoulder_pelvis_tilt_difference_deg:"Différence d’inclinaison épaules-bassin",
+    trunk_lean_from_vertical_deg:"Inclinaison apparente du tronc",
+    left_knee_flexion_proxy_deg:"Flexion estimée du genou gauche",
+    right_knee_flexion_proxy_deg:"Flexion estimée du genou droit",
+    left_elbow_interior_angle_deg:"Angle du coude gauche",
+    right_elbow_interior_angle_deg:"Angle du coude droit",
+    stance_width_to_body_height_ratio:"Écartement des appuis rapporté à la taille visible",
+    body_center_path_image_ratio:"Déplacement apparent du bassin dans l’image",
+  };
+  const technicalReadout = Object.entries(pose.summary?.metrics || {}).map(([key, value]: [string, any]) => ({
+    key, label:metricLabels[key] || key,
+    mean:finite(value?.mean), min:finite(value?.min), max:finite(value?.max),
+    total:finite(value?.total), valid_samples:finite(value?.valid_samples) ?? 0,
+    note:value?.note || "Mesure descriptive 2D dépendante du cadrage ; à interpréter avec la vidéo.",
+  })).filter((item:any)=>item.valid_samples>=4 || (item.key==="body_center_path_image_ratio"&&item.valid_samples>=4));
   const strengths: string[] = [];
-  if (frames.length) strengths.push("Repères corporels détectés sur " + frames.length + " image(s) échantillonnée(s) ; " + visible.length + " présentent une visibilité suffisante pour les mesures.");
-  if (meanVisibility >= 0.7) strengths.push("La silhouette est globalement bien détectée sur la séquence.");
+  if (frames.length) strengths.push("Repères corporels détectés sur " + frames.length + " images échantillonnées ; " + visible.length + " présentent une visibilité suffisante pour les mesures.");
+  if (meanVisibility >= 0.7) strengths.push("La silhouette est globalement bien détectée sur la séquence. Cela décrit la qualité de détection, pas la qualité du geste.");
   const corrections: any[] = [];
+  const objectiveText=(cleanText(objective,300)+" "+cleanText(theme,100)).toLocaleLowerCase("fr");
+  const drillCatalog = [
+    {match:/service|lancer|trophee|trophée/,name:"Service à blanc en trois temps",setup:"Sans chercher la puissance : répéter la préparation, la position armée puis l’accompagnement, 3 séries de 6 répétitions. Filmer de profil puis de derrière.",goal:"Conserver un lancer reproductible et une séquence fluide, validés visuellement par le coach.",success:"Au moins 5 répétitions sur 6 avec un lancer dans la zone choisie et un équilibre contrôlé."},
+    {match:/volee|volée/,name:"Volée bloquée et replacement",setup:"Le coach envoie 8 balles côté coup droit puis 8 côté revers. Préparer tôt, jouer devant soi, puis retrouver une base stable.",goal:"Prise de balle précoce et replacement après chaque volée.",success:"Enchaîner 6 volées sur 8 dans la zone demandée sans perdre l’équilibre."},
+    {match:/flexion|genou|jambes|position basse/,name:"Shadow swing avec flexion contrôlée",setup:"Réaliser 3 séries de 6 frappes à blanc. Fléchir progressivement les jambes à la préparation puis pousser au moment de la frappe, sans exagérer l’amplitude.",goal:"Coordonner flexion, poussée et équilibre sur le coup choisi.",success:"Réaliser 5 répétitions sur 6 avec une flexion contrôlée et une tête stable."},
+    {match:/rotation|epaule|épaule|preparation|préparation/,name:"Préparation épaules puis accélération",setup:"Sans balle, effectuer 3 séries de 8 répétitions : tourner les épaules à la préparation, marquer un temps, puis accompagner la frappe avec relâchement.",goal:"Dissocier la préparation du déclenchement du bras et conserver une séquence fluide.",success:"Le coach valide 6 répétitions sur 8 avec une préparation identifiable et sans précipitation."},
+    {match:/coude|bras|relachement|relâchement|poignet/,name:"Répétition du trajet de bras",setup:"Effectuer 3 séries de 8 gestes à vitesse lente, puis 8 frappes à intensité modérée. Le coach observe le trajet et le relâchement sans imposer un angle universel.",goal:"Rendre le trajet du bras régulier et adapté à la prise et au coup.",success:"Le joueur reproduit le trajet demandé sur 6 répétitions sur 8."},
+    {match:/distance|placement|appui|deplacement|déplacement|replacement|equilibre|équilibre/,name:"Pas d’ajustement avant la frappe",setup:"Sur 3 séries de 8 balles, le coach varie légèrement la profondeur et la largeur. Le joueur ajuste ses appuis avant de frapper puis se replace.",goal:"Trouver une distance de frappe confortable et terminer équilibré.",success:"Sur 6 balles sur 8, le joueur ajuste ses appuis avant la frappe et termine en équilibre."},
+    {match:/contact|point de frappe|frappe devant/,name:"Repère de zone de frappe",setup:"Le coach distribue des balles lentes et demande au joueur de frapper dans une zone repère placée devant le côté de frappe. 3 séries de 8 balles.",goal:"Stabiliser une zone de contact adaptée au coup et à la latéralité.",success:"Atteindre la zone de frappe convenue sur 6 balles sur 8."},
+    {match:/coup droit|revers|slice|lift/,name:"Répétition technique puis cible",setup:"Faire 6 gestes à blanc en insistant sur le critère choisi, puis 2 séries de 8 balles vers une grande cible. Alterner observation et répétition.",goal:"Transférer le critère technique dans une frappe réelle.",success:"Le coach observe le critère choisi sur 6 frappes sur 8."},
+  ];
+  const selectedDrill=drillCatalog.find(item=>item.match.test(objectiveText));
+  if(selectedDrill&&frames.length>=3){
+    corrections.push({
+      priority:"Priorité de travail proposée · à confirmer par le coach",
+      observation:"Le critère sélectionné est « "+cleanText(objective,180)+" ». Les repères corporels disponibles ne suffisent pas à confirmer seuls une erreur technique sur ce point.",
+      correction:"Revoir la séquence au ralenti et confirmer le point avec le joueur avant de corriger. Observer une répétition supplémentaire sous un angle complémentaire si nécessaire.",
+      exercise_name:selectedDrill.name,exercise_setup:selectedDrill.setup,
+      verification_goal:selectedDrill.goal,success_criteria:selectedDrill.success,
+      coach_confirmation_required:true,
+    });
+  }
   const limitations = [
-    "Cette version effectue une analyse géométrique locale des repères corporels ; elle ne produit pas encore une interprétation automatique fiable de la technique tennis.",
+    "Les mesures décrivent des repères corporels 2D. Elles ne permettent pas seules de valider un diagnostic technique tennis ; les points de correction restent à confirmer par le coach.",
     "Les angles sont calculés en 2D : la perspective, l’orientation de la caméra et les occultations peuvent modifier les valeurs.",
     "La vitesse de balle, les effets, la puissance, le point de contact raquette-balle et le timing exact ne sont pas mesurés.",
-    "Les valeurs ne doivent pas être comparées à un angle idéal universel : elles dépendent du coup, de la phase et du point de vue.",
+    "Les phases préparation, accélération, contact et accompagnement ne sont pas automatiquement identifiées avec fiabilité dans cette version ; les repères temporels sont des échantillons de la vidéo.",
+    "Aucun angle idéal universel n’est appliqué : les valeurs dépendent du coup, de la phase, de la latéralité et du point de vue.",
   ];
   if (!pose.available || frames.length < 3 || meanVisibility < 0.45) {
     corrections.push({
@@ -128,9 +174,13 @@ function buildLocalReport(pose: any, theme: string, objective: string) {
     summary,
     next_session_focus: focus,
     phases,
+    technical_readout: technicalReadout,
     strengths,
     corrections,
-    drills: [],
+    technical_readout: technicalReadout,
+    confidence_scope: "La confiance mesure uniquement la qualité et la quantité des repères corporels détectés, pas la justesse d’un diagnostic technique tennis.",
+    confidence_scope: "La confiance mesure uniquement la qualité et la quantité des repères corporels détectés, pas la justesse d’un diagnostic technique tennis.",
+    drills: selectedDrill ? [{name:selectedDrill.name,objective:selectedDrill.goal,setup:selectedDrill.setup,success_criteria:selectedDrill.success}] : [],
     limitations,
     confidence,
     pose_analysis: pose,
