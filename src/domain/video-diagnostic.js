@@ -82,6 +82,23 @@ const PROTOCOLS = {
   }
 };
 
+
+export function assessVideoMetricCompatibility(current = {}, previous = {}) {
+  const same = (a, b) => String(a || '').trim().toLocaleLowerCase('fr') === String(b || '').trim().toLocaleLowerCase('fr');
+  if (!current.strokeType || !same(current.strokeType, previous.strokeType)) return { compatible: false, reason: 'Type de coup différent ou non renseigné : comparaison vidéo possible, mais pas de comparaison des mesures.' };
+  if (!current.cameraView || current.cameraView === 'unknown' || !same(current.cameraView, previous.cameraView)) return { compatible: false, reason: 'Angle de caméra différent ou inconnu : les mesures 2D ne sont pas directement comparables.' };
+  if (!['left', 'right'].includes(current.handedness) || !same(current.handedness, previous.handedness)) return { compatible: false, reason: 'Latéralité différente ou non renseignée : les mesures ne sont pas directement comparables.' };
+  const sameCriterion = (current.criterionId && previous.criterionId && same(current.criterionId, previous.criterionId))
+    || (current.criterionLabel && previous.criterionLabel && same(current.criterionLabel, previous.criterionLabel));
+  if (!sameCriterion) return { compatible: false, reason: 'Critère technique différent ou non renseigné : comparaison vidéo possible, mais pas de comparaison des mesures.' };
+  if (!same(current.subtheme, previous.subtheme)) return { compatible: false, reason: 'Sous-thème différent : les gestes ne sont pas strictement comparables.' };
+  const a = Number(current.durationSeconds), b = Number(previous.durationSeconds);
+  if (!Number.isFinite(a) || !Number.isFinite(b) || a < 1 || b < 1 || Math.abs(a - b) > Math.max(1, a * .25)) {
+    return { compatible: false, reason: 'Durées de séquence trop différentes : les moyennes ne sont pas directement comparables.' };
+  }
+  return { compatible: true, reason: '' };
+}
+
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 
