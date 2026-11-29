@@ -691,7 +691,7 @@ $('#page-content').addEventListener('change',async event=>{
       const hint=form.querySelector('[data-video-criterion-hint]');
       if(hint)hint.textContent=rows.length+' geste(s) disponible(s), réunis dans une seule liste.';
     }
-    const strokeByTheme={'coup droit':'forehand','revers':'backhand','service':'service','retour':'return','retour de service':'return','volée':'volley','déplacements':'footwork'};
+    const strokeByTheme={'coup droit':'forehand','revers':'backhand','service':'serve','retour':'return','retour de service':'return','volée':'volley','déplacements':'footwork'};
     if(form?.elements.stroke_type)form.elements.stroke_type.value=strokeByTheme[normalize(theme)]||'general';
     return;
   }
