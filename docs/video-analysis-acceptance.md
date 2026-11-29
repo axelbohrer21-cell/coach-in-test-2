@@ -150,3 +150,9 @@ Le suivi global des sept priorités est consigné dans `docs/coach-in-audit-seve
 - MediaPipe Pose ne suit pas encore la balle ni la raquette et ne détermine pas le contact raquette-balle.
 - Les phases ne sont pas classées automatiquement par un modèle tennis entraîné ; elles restent un protocole d'observation coach.
 - Les suggestions d'exercices sont des propositions pédagogiques et ne doivent pas être considérées comme une correction validée tant que le coach n'a pas confirmé l'observation.
+
+### Précision par sous-type de geste
+- Le guide reprend le sous-thème exact sélectionné dans le catalogue et affiche le critère exact.
+- Des consignes spécifiques sont ajoutées lorsque le contexte est identifié : revers à une ou deux mains, retour de première ou deuxième balle, volée de coup droit ou de revers, lancer de service, hauteur du coude et rythme préparation-frappe.
+- Ces consignes restent des questions d'observation et des points de vigilance, jamais des conclusions automatiques.
+- Les exercices correctifs proposés par la fonction locale sont désormais déclenchés par le critère sélectionné lui-même, et non par le simple mot « service », « coup droit » ou « revers » présent dans le thème.
