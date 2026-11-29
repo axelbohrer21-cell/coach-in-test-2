@@ -100,3 +100,18 @@ test('best pose overlay is selected only from frames that actually contain an an
 test('best pose overlay is null when no frame image was exported',()=>{
   assert.equal(selectBestAnnotatedPoseFrame([{visibility:.99,overlay_data_url:null}]),null);
 });
+
+import { selectBestAnnotatedPoseFrame } from './video-pose.js';
+
+test('best pose overlay is selected only from frames that actually contain an annotated image',()=>{
+  const best={timestamp:2,visibility:.92,overlay_data_url:'data:image/jpeg;base64,best'};
+  const frames=[
+    {timestamp:1,visibility:.75,overlay_data_url:'data:image/jpeg;base64,available'},
+    {timestamp:2,visibility:.99,overlay_data_url:null},
+    best,
+  ];
+  assert.equal(selectBestAnnotatedPoseFrame(frames),best);
+});
+test('best pose overlay is null when no frame image was exported',()=>{
+  assert.equal(selectBestAnnotatedPoseFrame([{visibility:.99,overlay_data_url:null}]),null);
+});
