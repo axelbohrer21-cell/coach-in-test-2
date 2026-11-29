@@ -5060,3 +5060,6 @@ body.camera-fullscreen-open{overflow:hidden}
 .video-curriculum-activities section strong{font-size:12px}
 .video-curriculum-activities section p{font-size:11px;line-height:1.5;margin:6px 0;color:#c5d5e7}
 @media(max-width:560px){.video-curriculum-activities{grid-template-columns:1fr}}
+
+.video-phase-tag{display:inline-flex;margin-right:6px;padding:2px 6px;border-radius:5px;background:rgba(77,163,255,.14);color:#9de6ff;font-size:10px;font-style:normal;font-weight:800}
+.video-timestamp-note-form select{min-height:36px;padding:7px 9px}
