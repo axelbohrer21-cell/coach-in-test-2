@@ -18,7 +18,7 @@ Périmètre : Vercel, GitHub, Supabase test et production, réservations, planni
 - Les RPC publiques de demande, validation et annulation restent exécutables par `authenticated`, pas par `anon`.
 - La table `booking_requests` n’a pas de politique RLS d’insertion directe : le parcours normal passe par la RPC contrôlée.
 - Les contrôles déjà présents restent actifs : durée 60/90/120 minutes, délai minimal de 30 minutes, coach actif, relation coach-joueur, disponibilités publiées, cours collectifs et conflits de terrain.
-- Migrations appliquées en production : `20261129074118_fix_private_booking_cancellation_paris_timezone` et `20261129074228_reject_null_private_booking_court`.
+- Migrations appliquées en production : `20261129074118_fix_private_booking_cancellation_paris_timezone`, `20261129074228_reject_null_private_booking_court` et `20261129075711_restore_four_court_capacity_and_booking_court_selection`. Cette dernière aligne les fonctions de demande/validation sur la version testée tout en conservant le repli compatible avec le schéma actuel de production.
 
 ## 3. Compteurs Coach B — séparation vérifiée, divergence de données identifiée
 
@@ -47,7 +47,7 @@ Périmètre : Vercel, GitHub, Supabase test et production, réservations, planni
   - `shared_court_occupancy` en test possède `court_count`, `audience` et `shared_activity_id`, absents en production.
   - `group_course_series` en test utilise `court_count` et autorise l’absence de court assigné ; la production conserve `court_number` obligatoire.
 - Plusieurs migrations récentes de capacité en test dépendent de ces colonnes et fonctions. Elles ne sont pas rejouées en bloc en production : cela risquerait de créer des conflits de schéma ou d’altérer les réservations.
-- Les deux corrections de réservation appliquées en production sont enregistrées dans la branche avec les mêmes identifiants de migration que l’historique Supabase.
+- Les corrections de réservation appliquées en production sont enregistrées dans la branche avec les identifiants de migration de l’historique Supabase. La logique de demande/validation est alignée avec la version testée, mais utilise encore le mode de compatibilité tant que le schéma de capacité multi-courts n’a pas convergé.
 - Prochaine étape technique : reconstruire une migration de convergence idempotente, avec tests de capacité et de conflit sur les quatre terrains avant application.
 
 ## 6. Protection de la branche principale — non activée
