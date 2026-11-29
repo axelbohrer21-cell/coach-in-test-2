@@ -32,7 +32,7 @@ jobs:
           find src -type f -name '*.js' -print0 | xargs -0 -n1 node --check
 
   browser-e2e:
-    name: Browser smoke and role separation (Chromium)
+    name: Browser smoke, auth invitation and role separation (Chromium)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
