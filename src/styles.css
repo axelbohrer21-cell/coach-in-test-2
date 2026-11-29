@@ -5066,3 +5066,24 @@ body.camera-fullscreen-open{overflow:hidden}
 
 /* Keep the auth gate effective on desktop where .app has its own display rule. */
 .app.hidden{display:none!important}
+
+/* Guide pédagogique structuré de l'analyse vidéo */
+.video-pedagogical-guide{display:grid;gap:13px;padding:15px;border:1px solid rgba(200,243,106,.22);border-radius:16px;background:linear-gradient(145deg,rgba(22,43,57,.86),rgba(7,20,35,.82))}
+.video-guide-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.video-guide-heading h3{margin:3px 0 0;font-size:15px;color:#f1f7ff}
+.video-guide-quality,.video-guide-context{padding:11px 12px;border:1px solid rgba(120,160,190,.16);border-radius:11px;background:rgba(3,15,28,.42)}
+.video-guide-quality>b,.video-guide-context>b{font-size:11px;color:#c8f36a}
+.video-guide-quality p,.video-guide-context p{margin:5px 0;color:#c5d5e7;font-size:11px;line-height:1.55}
+.video-guide-quality ul,.video-guide-details ul,.video-guide-details ol{margin:6px 0 0;padding-left:19px;color:#c5d5e7;font-size:11px;line-height:1.65}
+.video-guide-phases>b{display:block;margin-bottom:8px;color:#9de6ff;font-size:12px}
+.video-guide-phase-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.video-guide-phase-grid article{display:grid;grid-template-columns:25px 1fr;gap:9px;padding:11px;border:1px solid rgba(100,150,190,.18);border-radius:11px;background:rgba(255,255,255,.025)}
+.video-guide-phase-grid article>span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:rgba(200,243,106,.13);color:#d7f78a;font-size:11px;font-weight:900}
+.video-guide-phase-grid strong{font-size:11px;color:#f1f7ff}
+.video-guide-phase-grid p{margin:5px 0;color:#d2dfec;font-size:11px;line-height:1.5}
+.video-guide-phase-grid small{display:block;color:#9fb4cb;font-size:10px;line-height:1.5}
+.video-guide-details{padding:10px 12px;border:1px solid rgba(100,150,190,.16);border-radius:10px;background:rgba(3,15,28,.32)}
+.video-guide-details summary{cursor:pointer;color:#9de6ff;font-size:11px;font-weight:800}
+.video-guide-details>p{margin:8px 0 0;color:#c5d5e7;font-size:11px;line-height:1.55}
+.tag-warning{background:rgba(255,179,110,.12)!important;color:#ffc18c!important;border-color:rgba(255,179,110,.25)!important}
+@media(max-width:620px){.video-guide-phase-grid{grid-template-columns:1fr}.video-guide-heading{align-items:flex-start}}
