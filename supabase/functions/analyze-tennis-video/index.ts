@@ -73,7 +73,7 @@ function angleStats(frames: any[], key: string) {
 }
 function formatAngle(value: number | null) { return value === null ? "non mesurable" : Math.round(value) + "°"; }
 
-function buildLocalReport(pose: any, theme: string, objective: string) {
+function buildLocalReport(pose: any, theme: string, objective: string, strokeContext: any = {}) {
   const frames = pose.frames || [];
   const visible = frames.filter((frame: any) => frame.visibility >= 0.45);
   const meanVisibility = pose.summary?.mean_visibility ?? 0;
@@ -182,7 +182,7 @@ function buildLocalReport(pose: any, theme: string, objective: string) {
     limitations,
     confidence,
     pose_analysis: pose,
-    local_analysis: { method:"MediaPipe Pose Landmarker Lite · calculs géométriques déterministes", theme:cleanText(theme,100), objective:cleanText(objective,300), angle_statistics:stats, frames_with_usable_visibility:visible.length },
+    local_analysis: { method:"MediaPipe Pose Landmarker Lite · mesures géométriques 2D et règles pédagogiques explicables", theme:cleanText(theme,100), objective:cleanText(objective,300), stroke_type:cleanText(strokeContext.stroke_type,40)||"general", handedness:cleanText(strokeContext.handedness,10)||"right", camera_view:cleanText(strokeContext.camera_view,20)||"unknown", camera_context_note:"La vue de caméra influence les mesures 2D. Les vues ne sont pas interchangeables et ne permettent pas de reconstituer seules la biomécanique 3D.", angle_statistics:stats, frames_with_usable_visibility:visible.length },
   };
 }
 
@@ -207,14 +207,17 @@ Deno.serve(async (req: Request) => {
   if (!/^[0-9a-f-]{36}$/i.test(analysisId)) return json({ error: "Identifiant d’analyse invalide." }, 400);
   const pose = normalizePose(payload?.pose_analysis);
   const serializedPoseLength = JSON.stringify(pose).length;
-  if (!pose.available || pose.frames.length < 3) return json({ error: pose.reason || "Détection corporelle insuffisante : aucune analyse technique fiable ne peut être produite." }, 422);
-  if (serializedPoseLength > 7_000_000) return json({ error: "Les repères calculés sont trop volumineux. Essaie une vidéo plus courte." }, 413);
-
   const { data: analysis, error: readError } = await supabase
     .from("coach_video_analyses")
     .select("id,coach_id,player_id,title,stroke_type,status")
     .eq("id", analysisId).eq("coach_id", user.id).single();
   if (readError || !analysis) return json({ error: "Analyse introuvable ou accès refusé." }, 404);
+  if (!pose.available || pose.frames.length < 3) {
+    const message=pose.reason || "Détection corporelle insuffisante : aucune analyse technique fiable ne peut être produite.";
+    await supabase.from("coach_video_analyses").update({status:"failed",analysis_error:message.slice(0,500),updated_at:new Date().toISOString()}).eq("id",analysisId).eq("coach_id",user.id);
+    return json({ error: message }, 422);
+  }
+  if (serializedPoseLength > 7_000_000) return json({ error: "Les repères calculés sont trop volumineux. Essaie une vidéo plus courte." }, 413);
 
   const { error: markError } = await supabase.from("coach_video_analyses")
     .update({ status:"processing", analysis_error:null, updated_at:new Date().toISOString() })
@@ -222,7 +225,7 @@ Deno.serve(async (req: Request) => {
   if (markError) return json({ error: "Impossible de démarrer l’analyse." }, 500);
 
   try {
-    const report = buildLocalReport(pose, cleanText(payload?.theme,100), cleanText(payload?.objective,300));
+    const report = buildLocalReport(pose, cleanText(payload?.theme,100), cleanText(payload?.objective,300), {stroke_type:payload?.stroke_type,handedness:payload?.handedness,camera_view:payload?.camera_view});
     const { error: saveError } = await supabase.from("coach_video_analyses").update({
       status:"completed", analysis_result:report, analysis_error:null,
       model_name:"MediaPipe Pose Landmarker Lite · local", confidence:report.confidence,
