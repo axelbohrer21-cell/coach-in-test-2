@@ -30,6 +30,15 @@ test('does not confuse detection quality with technical quality', () => {
   assert.match(guide.evidenceRules.join(' '), /pas automatiquement une amélioration/);
 });
 
+test('describes the real local sampling cadence without claiming frame-perfect timing', () => {
+  const guide = buildVideoPedagogicalGuide({ strokeType: 'forehand' });
+  const timingRule = guide.evidenceRules.find(rule => rule.startsWith('Timing du geste :'));
+  assert.match(timingRule, /jusqu’à 10 instants par seconde/);
+  assert.match(timingRule, /120 échantillons/);
+  assert.match(timingRule, /ne traite pas chaque image encodée/);
+  assert.doesNotMatch(timingRule, /4 images par seconde/);
+});
+
 test('downgrades weak capture and provides concrete retake evidence', () => {
   const guide = buildVideoPedagogicalGuide({
     strokeType: 'return',
