@@ -54,7 +54,7 @@ function normalizePose(value: any) {
     available: frames.length > 0,
     model: "MediaPipe Pose Landmarker Lite · traitement local",
     frames,
-    overlay_data_url: rootOverlay || frames.reduce((best: any, frame: any) => !best || frame.visibility > best.visibility ? frame.overlay_data_url : best, null),
+    overlay_data_url: rootOverlay || frames.filter((frame: any) => Boolean(frame.overlay_data_url)).reduce((best: any, frame: any) => !best || frame.visibility > best.visibility ? frame.overlay_data_url : best, null),
     summary: {
       frames_detected: frames.length,
       mean_visibility: Number(meanVisibility.toFixed(2)),
