@@ -668,7 +668,16 @@ $('#page-content').addEventListener('change',async event=>{
       toast('La vidéo dépasse la limite de 250 Mo.','error');input.value='';if(hint)hint.textContent='250 Mo maximum · 10 minutes maximum';return;
     }
     if(hint)hint.textContent=file.name+' · '+(file.size/1048576).toFixed(1)+' Mo · fichier sélectionné';
-    if(form){const submit=form.querySelector('button[type="submit"]');if(submit)submit.disabled=false;}
+    if(form){
+      const submit=form.querySelector('button[type="submit"]');if(submit)submit.disabled=false;
+      const startInput=form.elements.analysis_start_seconds,endInput=form.elements.analysis_end_seconds;
+      getVideoDuration(file).then(duration=>{
+        if(endInput){endInput.max=String(duration);endInput.value=String(Math.min(12,duration));}
+        if(startInput)startInput.max=String(Math.max(0,duration-1));
+        const segmentHint=form.querySelector('.video-segment-window .tiny');
+        if(segmentHint)segmentHint.textContent='Vidéo : '+duration.toFixed(1)+' s. Sélectionne une fenêtre de 1 à 15 secondes ; privilégie 5 à 12 secondes autour du geste.';
+      }).catch(error=>toast(error.message||'Durée vidéo illisible.','error'));
+    }
     return;
   }
   if(event.target.matches('#video-analysis-form [name="video_theme"]')){
