@@ -5101,3 +5101,5 @@ body.camera-fullscreen-open{overflow:hidden}
 
 /* Honor the HTML hidden attribute even when component styles set display explicitly. */
 [hidden]{display:none!important}
+
+#auth-view [hidden],#app-view [hidden]{display:none!important}
