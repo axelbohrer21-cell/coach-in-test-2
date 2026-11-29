@@ -162,3 +162,8 @@ Le suivi global des sept priorités est consigné dans `docs/coach-in-audit-seve
 - En dessous de ce seuil, l'outil privilégie une recommandation de reprise de la prise de vue et ne propose pas d'exercice correctif automatique.
 - Les libellés d'interface distinguent maintenant la qualité de détection des points forts techniques du joueur.
 - Les propositions sont présentées comme des pistes à valider par le coach, jamais comme des défauts établis automatiquement.
+
+### Reprise fiable et conservation des notes
+- Le contexte initial (`local_request`) est désormais conservé dans le résultat final : thème, objectif, type de coup, latéralité, angle de caméra, critère et bornes de séquence.
+- Une reprise après échec réutilise les mêmes paramètres et la même fenêtre vidéo.
+- La fonction fusionne le nouveau rapport avec les champs déjà enregistrés, afin de préserver les annotations, commentaires horodatés et autres notes coach éventuellement ajoutés avant une reprise.
