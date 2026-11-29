@@ -73,3 +73,10 @@ test('accepts the legacy service stroke key used by stored analyses', () => {
   assert.equal(guide.strokeLabel, 'Service');
   assert.equal(guide.phaseGuide[0].label, 'Position de départ et lancer');
 });
+
+test('includes a repeatable capture checklist and a three-quarter camera interpretation', () => {
+  const guide = buildVideoPedagogicalGuide({ strokeType: 'forehand', cameraView: 'three_quarter' });
+  assert.equal(guide.captureSetup.length, 5);
+  assert.match(guide.captureSetup.join(' '), /même angle/);
+  assert.match(guide.cameraAdvice, /Trois-quarts/);
+});
