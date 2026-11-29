@@ -5049,3 +5049,14 @@ body.camera-fullscreen-open{overflow:hidden}
 .video-timestamp-note-form label{display:grid;gap:6px}
 .video-timestamp-note-form textarea{width:100%;min-height:64px}
 @media(max-width:520px){.video-timestamp-item{grid-template-columns:62px 1fr;padding:9px}.video-timestamp-notes{padding:11px}}
+
+.video-curriculum-match{padding:12px 0;border-top:1px solid rgba(100,150,190,.16)}
+.video-curriculum-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.video-curriculum-title strong{font-size:13px}
+.video-curriculum-match>p{font-size:12px;line-height:1.55;margin:7px 0}
+.video-curriculum-activities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.video-curriculum-activities section{padding:10px;border:1px solid rgba(100,150,190,.15);border-radius:10px;background:rgba(255,255,255,.025)}
+.video-curriculum-activities section small{display:block;color:#9de6ff;font-size:10px;margin-bottom:5px}
+.video-curriculum-activities section strong{font-size:12px}
+.video-curriculum-activities section p{font-size:11px;line-height:1.5;margin:6px 0;color:#c5d5e7}
+@media(max-width:560px){.video-curriculum-activities{grid-template-columns:1fr}}
