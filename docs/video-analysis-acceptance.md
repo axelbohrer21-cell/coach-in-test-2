@@ -49,7 +49,7 @@ Le choix de thème et de critère doit réutiliser le catalogue Coach In, sans c
 - Une correction ou un exercice ne doit pas être attribué automatiquement à un joueur si le signal ne permet pas de le justifier.
 - Le coach garde la validation pédagogique finale.
 
-## État du code audité le 28/11/2026
+## État du code audité le 29/11/2026
 - [x] Analyse de pose MediaPipe exécutée localement.
 - [x] Jusqu’à huit images échantillonnées, horodatées et annotées par squelette.
 - [x] Mesures 2D de quelques angles articulaires et visibilité.
@@ -57,9 +57,9 @@ Le choix de thème et de critère doit réutiliser le catalogue Coach In, sans c
 - [x] Vidéo originale stockée dans un bucket privé ; partage joueur explicite.
 - [x] Reprise du calcul à partir d’une vidéo déjà stockée après interruption.
 - [x] Réduction de la résolution d’inférence pour limiter la pression mémoire mobile.
-- [ ] Ralenti et navigation image par image.
+- [x] Ralenti vidéo, navigation image par image (pas navigateur estimé à 1/30 s ; cadence exacte à confirmer selon le fichier).
 - [ ] Outils complets de dessin/annotation persistante sur la vidéo.
-- [ ] Commentaires du coach associés à des timestamps.
+- [x] Commentaires du coach associés à des timestamps, enregistrés dans le résultat privé et consultables par le joueur uniquement après partage explicite.
 - [ ] Comparaison synchronisée de deux vidéos du même joueur.
 - [ ] Interprétation tennis spécifique fiable, fondée sur des signaux réellement mesurés.
 - [ ] Exercices correctifs issus d’une bibliothèque validée et reliés au critère observé.
