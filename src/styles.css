@@ -4983,3 +4983,14 @@ body.camera-fullscreen-open{overflow:hidden}
  .fut-stat>strong{font-size:20px!important}
  .fut-card-foot{gap:6px!important;flex-wrap:wrap}
 }
+
+
+/* Coach In · tennis video pedagogy */
+.video-context-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.video-context-grid label{min-width:0}
+.video-technical-readout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
+.video-technical-readout article{display:flex;flex-direction:column;gap:5px;min-width:0;padding:12px;border:1px solid var(--border-color,rgba(150,170,190,.22));border-radius:12px;background:var(--surface-secondary,rgba(120,140,160,.06))}
+.video-technical-readout article strong{font-size:12px;line-height:1.35}
+.video-technical-readout article span{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums}
+.video-technical-readout article small{font-size:10px;opacity:.75;line-height:1.4}
+@media(max-width:680px){.video-context-grid{grid-template-columns:1fr}.video-technical-readout{grid-template-columns:1fr 1fr}}
