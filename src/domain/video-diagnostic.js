@@ -132,7 +132,7 @@ export function buildVideoPedagogicalGuide({
     side: 'Profil : utile pour examiner la séquence avant-arrière, l’inclinaison apparente du tronc et la flexion visible. Les rotations 3D et la profondeur réelle restent inconnues.',
     front: 'Face : utile pour comparer les alignements gauche/droite et la largeur apparente des appuis. La perspective peut déformer les distances.',
     rear: 'Dos : utile pour observer les alignements du tronc et des épaules pendant le déplacement. Le bras dominant et la raquette peuvent être masqués.',
-    three_quarter: 'Trois-quarts : donne du contexte sur l’orientation du corps et la profondeur, mais les angles 2D sont déformés par la perspective.',
+    three_quarter: 'Trois-quarts : aide à observer l’orientation apparente du corps. La profondeur réelle et les rotations 3D ne sont pas mesurées de façon fiable avec une seule caméra ; les angles 2D restent déformés par la perspective.',
     unknown: 'Angle non renseigné : interpréter les mesures avec prudence. Ne pas comparer les angles à ceux d’une autre vue de caméra.'
   };
   const metricCoverage = Object.entries(poseSummary.metrics || {}).map(([key, metric]) => ({
