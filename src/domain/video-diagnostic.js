@@ -90,10 +90,28 @@ export function buildVideoPedagogicalGuide({
   handedness = 'right',
   cameraView = 'unknown',
   criterionLabel = '',
+  subtheme = '',
   poseSummary = {},
   frameCount = 0
 } = {}) {
   const protocol = PROTOCOLS[strokeType] || (strokeType === 'service' ? PROTOCOLS.serve : PROTOCOLS.general);
+  const focusText = (String(subtheme || '') + ' ' + String(criterionLabel || '')).toLocaleLowerCase('fr');
+  let strokeVariantNote = '';
+  if (strokeType === 'backhand') {
+    if (/une main|1 main/.test(focusText)) strokeVariantNote = 'Revers à une main : observer le rôle de la main libre, la distance de frappe et l’organisation du bras dominant ; ne pas transposer automatiquement les repères du revers à deux mains.';
+    else if (/deux mains|2 mains/.test(focusText)) strokeVariantNote = 'Revers à deux mains : observer la coordination des deux bras, le rôle de la main non dominante et le placement du bassin ; ne pas juger le coude isolément.';
+  } else if (strokeType === 'return') {
+    if (/premiere|première|1ere|1ère/.test(focusText)) strokeVariantNote = 'Retour de première : tenir compte du temps disponible, de la compacité de préparation et de la vitesse du service avant d’évaluer le choix de retour.';
+    else if (/deuxieme|deuxième|2eme|2ème/.test(focusText)) strokeVariantNote = 'Retour de deuxième : tenir compte de la possibilité de prise d’initiative, de la position dans le court et du choix de cible ; replacer le geste dans le projet tactique.';
+  } else if (strokeType === 'volley') {
+    if (/coup droit|\bcd\b/.test(focusText)) strokeVariantNote = 'Volée de coup droit : vérifier la préparation du côté dominant, le contact devant soi et l’équilibre vers la zone visée.';
+    else if (/revers/.test(focusText)) strokeVariantNote = 'Volée de revers : vérifier la préparation spécifique du revers, l’aide de la main libre si elle est utilisée et la stabilité au contact.';
+  } else if (strokeType === 'serve' || strokeType === 'service') {
+    if (/lancer/.test(focusText)) strokeVariantNote = 'Lancer : observer la zone latérale choisie, la hauteur, la reproductibilité et la synchronisation avec la montée des bras ; la balle n’est pas suivie automatiquement.';
+    else if (/coude/.test(focusText)) strokeVariantNote = 'Coude : examiner la hauteur et le confort dans la position armée selon le joueur ; aucun angle unique ne doit être imposé.';
+    else if (/rythme|preparation|préparation/.test(focusText)) strokeVariantNote = 'Rythme préparation-frappe : observer la continuité et la synchronisation de la séquence, sans déduire le timing exact à partir des seuls échantillons de pose.';
+  }
+
   const meanVisibility = finite(poseSummary.mean_visibility) ? clamp(poseSummary.mean_visibility, 0, 1) : 0;
   const detected = Number.isFinite(Number(poseSummary.frames_detected)) ? Math.max(0, Number(poseSummary.frames_detected)) : frameCount;
   const requested = Number.isFinite(Number(poseSummary.samples_requested)) ? Math.max(detected, Number(poseSummary.samples_requested)) : frameCount;
@@ -144,6 +162,8 @@ export function buildVideoPedagogicalGuide({
     ],
     captureQuality: { level: quality, label: qualityLabel, detectedFrames: detected, requestedSamples: requested, coverage: Number(coverage.toFixed(2)), meanVisibility: Number(meanVisibility.toFixed(2)), reasons: qualityReasons },
     selectedCriterion: String(criterionLabel || '').trim(),
+    selectedSubtheme: String(subtheme || '').trim(),
+    strokeVariantNote,
     phaseGuide,
     measurableMetrics: enoughMetricCoverage,
     evidenceRules: [
