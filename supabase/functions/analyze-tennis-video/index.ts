@@ -62,6 +62,10 @@ function normalizePose(value: any) {
       detection_coverage: Number((Math.max(frames.length, Math.floor(finite(value.summary?.samples_requested) ?? frames.length)) > 0
         ? frames.length / Math.max(frames.length, Math.floor(finite(value.summary?.samples_requested) ?? frames.length))
         : 0).toFixed(2)),
+      analysis_start_seconds: finite(value.summary?.analysis_start_seconds),
+      analysis_end_seconds: finite(value.summary?.analysis_end_seconds),
+      analysis_duration_seconds: finite(value.summary?.analysis_duration_seconds),
+      sample_rate_hz: finite(value.summary?.sample_rate_hz),
       best_frame_timestamp: frames.reduce((best: any, frame: any) => !best || frame.visibility > best.visibility ? frame : best, null)?.timestamp ?? null,
       measurements_note: "Angles et rapports 2D estimés à partir des repères visibles. Les indicateurs restent dépendants du cadrage et ne sont pas des mesures biomécaniques certifiées.",
       metrics: value.summary?.metrics && typeof value.summary.metrics === "object" ? value.summary.metrics : {},
