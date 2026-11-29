@@ -9,6 +9,7 @@ import { notificationService } from './services/notifications.js';
 import { pushService } from './services/push.js';
 import { calculateAgeCategory, toLocalISO } from './domain/tennis.js';
 import { PLAYER_COLORS } from './domain/player-colors.js';
+import { normalizeVideoTimestampNotes, createVideoTimestampNote, formatVideoTimestamp } from './domain/video-notes.js';
 import { isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, GROUP_SEASON } from './domain/group-calendar.js';
 import { groupCriteria, recommendChallenge, hasEvaluationContent } from './domain/progression.js';
 import { buildSeriesOccurrences } from './domain/group-series.js';
@@ -260,6 +261,13 @@ $('#page-content').addEventListener('click', async event=>{
   if(videoLoop){
     const video=$('[data-video-player="'+videoLoop.dataset.videoId+'"]');
     if(video){video.loop=!video.loop;videoLoop.setAttribute('aria-pressed',String(video.loop));videoLoop.textContent=video.loop?'Boucle activée':'Boucle';}
+    return;
+  }
+  const videoNoteSeek=event.target.closest('[data-video-note-seek]');
+  if(videoNoteSeek){
+    const video=$('[data-video-player="'+videoNoteSeek.dataset.videoId+'"]');
+    const timestamp=Number(videoNoteSeek.dataset.timestamp);
+    if(video&&Number.isFinite(timestamp)){video.pause();video.currentTime=Math.max(0,Math.min(Number.isFinite(video.duration)?video.duration:timestamp,timestamp));}
     return;
   }
   const calibrationCanvas=event.target.closest('[data-court-calibration]');
@@ -622,6 +630,8 @@ $('#page-content').addEventListener('submit',async event=>{
   if(videoForm){event.preventDefault();await submitVideoAnalysis(videoForm);return;}
   const reviewForm=event.target.closest('#video-review-form');
   if(reviewForm){event.preventDefault();await saveVideoReview(reviewForm);return;}
+  const timestampNoteForm=event.target.closest('.video-timestamp-note-form');
+  if(timestampNoteForm){event.preventDefault();await saveVideoTimestampNote(timestampNoteForm);return;}
   const checklistForm=event.target.closest('.video-checklist-form');
   if(checklistForm){event.preventDefault();await saveVideoChecklist(checklistForm);return;}
   const videoValidationForm=event.target.closest('.video-validation-form');
@@ -939,6 +949,25 @@ async function saveVideoReview(form){
   const id=form.elements.analysis_id.value,review=String(form.elements.coach_review.value||'').trim();
   try{const {error}=await supabase.from('coach_video_analyses').update({coach_review:review,updated_at:new Date().toISOString()}).eq('id',id).eq('coach_id',state.user.id);if(error)throw error;await dataService.loadCoachWorkspace(state.user.id);render('videos');toast('Commentaire coach enregistré.');}
   catch(error){toast(error.message||'Impossible d’enregistrer le commentaire.','error');}
+}
+
+async function saveVideoTimestampNote(form){
+  const analysisId=form.elements.analysis_id.value;
+  const text=String(form.elements.note_text.value||'').trim();
+  const analysis=(state.videoAnalyses||[]).find(row=>row.id===analysisId);
+  const video=$('[data-video-player="'+analysisId+'"]');
+  if(!analysis||analysis.coach_id!==state.user.id){toast('Cette analyse ne t’appartient pas.','error');return;}
+  if(!video||!Number.isFinite(video.currentTime)){toast('La position de lecture est indisponible.','error');return;}
+  if(!text){toast('Écris un commentaire avant de l’ajouter.','error');return;}
+  try{
+    const notes=normalizeVideoTimestampNotes(analysis.analysis_result?.timestamped_notes);
+    const note=createVideoTimestampNote(notes,video.currentTime,text,crypto.randomUUID(),new Date().toISOString());
+    const analysisResult={...(analysis.analysis_result||{}),timestamped_notes:note?[...notes,note].sort((a,b)=>a.timestamp-b.timestamp):notes};
+    if(!note)throw new Error('Le commentaire ou son horodatage est invalide.');
+    const {error}=await supabase.from('coach_video_analyses').update({analysis_result:analysisResult,updated_at:new Date().toISOString()}).eq('id',analysisId).eq('coach_id',state.user.id);
+    if(error)throw error;
+    await dataService.loadCoachWorkspace(state.user.id);render('videos');toast('Commentaire ajouté à '+formatVideoTimestamp(note.timestamp)+'.');
+  }catch(error){toast(error.message||'Impossible d’enregistrer ce commentaire.','error');}
 }
 
 async function validateVideoAnalysis(form){
