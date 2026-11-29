@@ -4994,3 +4994,10 @@ body.camera-fullscreen-open{overflow:hidden}
 .video-technical-readout article span{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums}
 .video-technical-readout article small{font-size:10px;opacity:.75;line-height:1.4}
 @media(max-width:680px){.video-context-grid{grid-template-columns:1fr}.video-technical-readout{grid-template-columns:1fr 1fr}}
+
+
+.video-review-player{display:grid;gap:9px}
+.video-review-controls{display:flex;flex-wrap:wrap;gap:6px}
+.video-review-controls .btn{min-height:34px;padding:7px 10px;font-size:11px}
+.video-review-controls [aria-pressed="true"]{border-color:var(--accent,#4bd7c4);background:rgba(66,215,196,.13);color:var(--accent,#4bd7c4)}
+.video-review-player>small{line-height:1.4;opacity:.7}
