@@ -109,7 +109,7 @@ Le suivi global des sept priorités est consigné dans `docs/coach-in-audit-seve
 ### Réservations : corrections de production
 - `private.cancel_private_booking` convertit maintenant le créneau local avec `AT TIME ZONE 'Europe/Paris'` avant le calcul du délai de 24 heures. Migration : `20261129074118_fix_private_booking_cancellation_paris_timezone.sql`.
 - `private.request_private_booking` rejette explicitement un numéro de court `NULL` ou hors de 1 à 4. Migration : `20261129074228_reject_null_private_booking_court.sql`.
-- Les deux migrations ont été appliquées au projet principal ; les RPC restent réservées aux utilisateurs authentifiés.
+- Les trois migrations de réservation ont été appliquées au projet principal : annulation Europe/Paris (`20261129074118`), rejet du court NULL (`20261129074228`) et alignement des fonctions de demande/validation sur la version testée avec repli compatible (`20261129075711`). Les RPC restent réservées aux utilisateurs authentifiés.
 
 ### Qualification des alertes restantes
 - Les fonctions de parrainage privilégiées répondent à des parcours pré-authentification ou d’écriture contrôlée ; ne pas les convertir sans revoir leur flux et leurs privilèges.
