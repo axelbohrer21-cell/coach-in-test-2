@@ -167,3 +167,9 @@ Le suivi global des sept priorités est consigné dans `docs/coach-in-audit-seve
 - Le contexte initial (`local_request`) est désormais conservé dans le résultat final : thème, objectif, type de coup, latéralité, angle de caméra, critère et bornes de séquence.
 - Une reprise après échec réutilise les mêmes paramètres et la même fenêtre vidéo.
 - La fonction fusionne le nouveau rapport avec les champs déjà enregistrés, afin de préserver les annotations, commentaires horodatés et autres notes coach éventuellement ajoutés avant une reprise.
+
+### Comparaison avant / après sécurisée
+- La comparaison des vidéos reste disponible pour le même joueur, le même coup, la même vue caméra et la même latéralité.
+- Les écarts de mesures 2D ne s'affichent que si le critère et le sous-thème sont identiques et si la durée des séquences diffère de 25 % maximum (avec une tolérance minimale d'une seconde).
+- Si un contexte manque ou diffère, la lecture vidéo côte à côte reste possible, mais les écarts métriques sont masqués avec une explication.
+- Les mesures comparées ne sont jamais présentées comme un score de progrès : elles restent des variations descriptives à interpréter avec le coach.
