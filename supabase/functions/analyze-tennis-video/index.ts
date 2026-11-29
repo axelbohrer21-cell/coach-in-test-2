@@ -130,6 +130,16 @@ function buildLocalReport(pose: any, theme: string, objective: string, strokeCon
     {match:/coup droit|revers|slice|lift/,name:"Répétition technique puis cible",setup:"Faire 6 gestes à blanc en insistant sur le critère choisi, puis 2 séries de 8 balles vers une grande cible. Alterner observation et répétition.",goal:"Transférer le critère technique dans une frappe réelle.",success:"Le coach observe le critère choisi sur 6 frappes sur 8."},
   ];
   const selectedDrill=drillCatalog.find(item=>item.match.test(objectiveText));
+  const checklistTemplates: Record<string, Array<[string,string]>> = {
+    forehand:[["Lecture et préparation","Le joueur identifie-t-il la trajectoire et prépare-t-il avant le rebond ?"],["Organisation des appuis","La base est-elle adaptée à la hauteur et à la profondeur de balle ?"],["Rotation et placement","Les épaules et le bassin s’organisent-ils avant l’accélération ?"],["Zone de frappe","Le contact se fait-il dans une zone confortable et suffisamment devant le corps ?"],["Accompagnement","La raquette poursuit-elle la direction et l’intention choisies ?"],["Replacement","Le joueur retrouve-t-il une position utile après la frappe ?"]],
+    backhand:[["Préparation et prise","La préparation et la prise sont-elles adaptées au revers à une ou deux mains ?"],["Rotation des épaules","Le joueur s’organise-t-il tôt avec les épaules ?"],["Distance à la balle","Les appuis permettent-ils de conserver un espace de frappe confortable ?"],["Zone de frappe","Le contact est-il effectué dans la zone adaptée à la forme de revers ?"],["Accompagnement","Le bras libre et le tronc accompagnent-ils le geste sans déséquilibre ?"],["Replacement","Le joueur récupère-t-il après la frappe ?"]],
+    serve:[["Position de départ","La posture et le placement des pieds sont-ils stables et adaptés ?"],["Lancer de balle","Le lancer est-il reproductible et dans la zone de frappe souhaitée ?"],["Position armée","La position trophée est-elle coordonnée et confortable ?"],["Poussée des jambes","L’impulsion est-elle coordonnée avec la montée du bras ?"],["Boucle et accélération","Le relâchement et la trajectoire de raquette sont-ils fluides ?"],["Point de contact","Le contact est-il effectué haut et dans la zone recherchée ?"],["Réception et équilibre","La réception permet-elle de se rééquilibrer et d’enchaîner ?"]],
+    volley:[["Position d’attente","La raquette reste-t-elle prête devant le corps ?"],["Déclenchement","Le split-step et le premier déplacement sont-ils synchronisés ?"],["Préparation courte","Le geste reste-t-il compact, sans grand armé arrière ?"],["Contact","La prise de balle est-elle précoce et devant le corps ?"],["Accompagnement et replacement","Le joueur contrôle-t-il la direction puis se replace-t-il ?"]],
+    slice:[["Préparation","La préparation est-elle précoce et adaptée à la balle ?"],["Orientation de raquette","La face de raquette est-elle adaptée à l’intention de trajectoire ?"],["Zone de contact","Le contact est-il réalisé devant et à une hauteur confortable ?"],["Trajectoire","Le geste accompagne-t-il la balle dans la direction choisie ?"],["Équilibre","Le joueur conserve-t-il son équilibre pendant et après la frappe ?"],["Replacement","Le joueur retrouve-t-il une position utile ?"]],
+    smash:[["Placement sous la balle","Le joueur ajuste-t-il ses pas pour se placer sous la trajectoire ?"],["Préparation","La main libre aide-t-elle à suivre la balle et à organiser le corps ?"],["Position armée","La préparation du bras est-elle fluide et confortable ?"],["Contact","Le contact est-il haut et devant le corps ?"],["Impulsion et réception","L’impulsion est-elle maîtrisée et la réception équilibrée ?"],["Enchaînement","Le joueur retrouve-t-il rapidement une position de jeu ?"]],
+  };
+  const strokeType=cleanText(strokeContext.stroke_type,40)||"general";
+  const coachChecklist=(checklistTemplates[strokeType]||[["Préparation","Le joueur s’organise-t-il suffisamment tôt ?"],["Appuis et équilibre","Les appuis sont-ils adaptés à la situation ?"],["Zone de frappe","Le joueur trouve-t-il une distance de frappe confortable ?"],["Accompagnement","Le geste correspond-il à l’intention de jeu ?"],["Replacement","Le joueur retrouve-t-il une position utile ?"]]).map(([criterion,prompt],index)=>({id:"check_"+(index+1),criterion,prompt,status:"to_review",automation:"manual"}));
   if(selectedDrill&&frames.length>=3){
     corrections.push({
       priority:"Priorité de travail proposée · à confirmer par le coach",
@@ -175,6 +185,7 @@ function buildLocalReport(pose: any, theme: string, objective: string, strokeCon
     next_session_focus: focus,
     phases,
     technical_readout: technicalReadout,
+    coach_checklist: coachChecklist,
     strengths,
     corrections,
     confidence_scope: "La confiance mesure uniquement la qualité et la quantité des repères corporels détectés, pas la justesse d’un diagnostic technique tennis.",
