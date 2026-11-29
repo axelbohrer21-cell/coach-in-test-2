@@ -108,3 +108,23 @@ test('three-quarter camera guidance does not claim real depth or 3D rotation mea
   assert.match(guide.cameraAdvice, /profondeur réelle/);
   assert.match(guide.cameraAdvice, /rotations 3D ne sont pas mesurées/);
 });
+
+test('allows metric comparison only with same stroke, view, handedness, criterion and similar duration', async () => {
+  const { assessVideoMetricCompatibility } = await import('./video-diagnostic.js');
+  const base = {
+    strokeType: 'forehand',
+    cameraView: 'side',
+    handedness: 'right',
+    criterionId: 'criterion-1',
+    criterionLabel: 'Régularité coup droit',
+    subtheme: 'Coup droit',
+    durationSeconds: 8
+  };
+  assert.equal(assessVideoMetricCompatibility(base, { ...base }).compatible, true);
+  assert.equal(assessVideoMetricCompatibility(base, { ...base, cameraView: 'front' }).compatible, false);
+  assert.equal(assessVideoMetricCompatibility(base, { ...base, handedness: 'left' }).compatible, false);
+  assert.equal(assessVideoMetricCompatibility(base, { ...base, criterionId: 'criterion-2', criterionLabel: 'Variation' }).compatible, false);
+  assert.equal(assessVideoMetricCompatibility(base, { ...base, subtheme: 'Revers' }).compatible, false);
+  assert.equal(assessVideoMetricCompatibility(base, { ...base, durationSeconds: 13 }).compatible, false);
+  assert.equal(assessVideoMetricCompatibility(base, { ...base, cameraView: 'unknown' }).compatible, false);
+});
