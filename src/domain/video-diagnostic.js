@@ -93,7 +93,7 @@ export function buildVideoPedagogicalGuide({
   poseSummary = {},
   frameCount = 0
 } = {}) {
-  const protocol = PROTOCOLS[strokeType] || PROTOCOLS.general;
+  const protocol = PROTOCOLS[strokeType] || (strokeType === 'service' ? PROTOCOLS.serve : PROTOCOLS.general);
   const meanVisibility = finite(poseSummary.mean_visibility) ? clamp(poseSummary.mean_visibility, 0, 1) : 0;
   const detected = Number.isFinite(Number(poseSummary.frames_detected)) ? Math.max(0, Number(poseSummary.frames_detected)) : frameCount;
   const requested = Number.isFinite(Number(poseSummary.samples_requested)) ? Math.max(detected, Number(poseSummary.samples_requested)) : frameCount;
