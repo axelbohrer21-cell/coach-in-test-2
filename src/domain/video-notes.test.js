@@ -15,3 +15,10 @@ test('formats a timestamp for a video seek control',()=>{
   assert.equal(formatVideoTimestamp(65.239),'01:05.24');
   assert.equal(formatVideoTimestamp(-1),'—');
 });
+
+test('preserves only known tennis phases on timestamped comments',()=>{
+ const rows=normalizeVideoTimestampNotes([{id:'p',timestamp:3,text:'Contact devant',phase:'contact'},{id:'x',timestamp:4,text:'Autre',phase:'unknown'}]);
+ assert.equal(rows[0].phase,'contact');assert.equal(rows[1].phase,'');
+ assert.equal(createVideoTimestampNote([],3,'Contact','id','now','contact').phase,'contact');
+ assert.equal(createVideoTimestampNote([],3,'Contact','id','now','unknown'),null);
+});
