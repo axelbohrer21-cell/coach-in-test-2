@@ -614,6 +614,8 @@ $('#page-content').addEventListener('submit',async event=>{
   if(videoForm){event.preventDefault();await submitVideoAnalysis(videoForm);return;}
   const reviewForm=event.target.closest('#video-review-form');
   if(reviewForm){event.preventDefault();await saveVideoReview(reviewForm);return;}
+  const checklistForm=event.target.closest('.video-checklist-form');
+  if(checklistForm){event.preventDefault();await saveVideoChecklist(checklistForm);return;}
   const videoValidationForm=event.target.closest('.video-validation-form');
   if(videoValidationForm){event.preventDefault();await validateVideoAnalysis(videoValidationForm);return;}
   const followupForm=event.target.closest('.video-followup-form');
@@ -905,6 +907,24 @@ async function deleteVideoAnalysis(id){
     await dataService.loadCoachWorkspace(state.user.id);render('videos');
     toast('Vidéo et analyse supprimées.');
   }catch(error){toast(error.message||'Impossible de supprimer cette vidéo.','error');}
+}
+
+async function saveVideoChecklist(form){
+  const id=form.elements.analysis_id.value;
+  const row=(state.videoAnalyses||[]).find(item=>item.id===id);
+  if(!row||!Array.isArray(row.analysis_result?.coach_checklist)){toast('Grille technique introuvable.','error');return;}
+  const checklist=row.analysis_result.coach_checklist.map((item,index)=>({
+    ...item,
+    status:['to_review','validated','to_work','not_observable'].includes(form.elements['status_'+index]?.value)?form.elements['status_'+index].value:'to_review',
+    coach_note:String(form.elements['note_'+index]?.value||'').trim().slice(0,500),
+    reviewed_at:new Date().toISOString(),
+  }));
+  try{
+    const analysisResult={...row.analysis_result,coach_checklist:checklist,coach_checklist_reviewed_at:new Date().toISOString()};
+    const {error}=await supabase.from('coach_video_analyses').update({analysis_result:analysisResult,updated_at:new Date().toISOString()}).eq('id',id).eq('coach_id',state.user.id);
+    if(error)throw error;
+    await dataService.loadCoachWorkspace(state.user.id);render('videos');toast('Grille technique enregistrée.');
+  }catch(error){toast(error.message||'Impossible d’enregistrer la grille technique.','error');}
 }
 
 async function saveVideoReview(form){
