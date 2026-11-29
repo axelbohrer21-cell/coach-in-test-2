@@ -126,8 +126,3 @@ Le suivi global des sept priorités est consigné dans `docs/coach-in-audit-seve
 ## Fiabilité de la galerie de pose — 29/11/2026
 - L’image de synthèse est choisie uniquement parmi les images effectivement annotées et exportées ; un score de visibilité élevé sur un échantillon sans image ne peut plus masquer les images disponibles.
 - Le repli serveur applique la même règle lorsqu’il doit reconstruire l’image de synthèse à partir des images annotées.
-
- 
-## Fiabilité de la galerie de pose — 29/11/2026
-- L’image de synthèse est choisie uniquement parmi les images effectivement annotées et exportées ; un score de visibilité élevé sur un échantillon sans image ne peut plus masquer les images disponibles.
-- Le repli serveur applique la même règle lorsqu’il doit reconstruire l’image de synthèse à partir des images annotées.
