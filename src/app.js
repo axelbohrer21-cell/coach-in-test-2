@@ -517,6 +517,14 @@ $('#dialog-content').addEventListener('change',event=>{
   
 });
 $('#page-content').addEventListener('change',async event=>{
+  if(event.target.matches('[data-video-compare-select]')){
+    const panel=event.target.closest('.video-compare-panel'),video=panel?.querySelector('[data-video-compare-player]'),option=event.target.selectedOptions?.[0],url=option?.dataset.videoUrl||'';
+    if(video){
+      if(url){video.src=url;video.hidden=false;panel.querySelector('.video-compare-videos').hidden=false;video.load();}
+      else{video.pause();video.removeAttribute('src');video.load();video.hidden=true;panel.querySelector('.video-compare-videos').hidden=true;}
+    }
+    return;
+  }
   if(event.target.matches('#video-analysis-form [name="video"]')){
     const input=event.target,form=input.form,file=input.files?.[0];
     const hint=input.closest('.video-file-label')?.querySelector('small');
