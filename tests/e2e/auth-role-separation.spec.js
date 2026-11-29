@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   }));
 
   // The app shell is tested without reaching Supabase or using real credentials.
-  await page.route('**/src/bootstrap.js', route => route.fulfill({
+  await page.route('**/src/bootstrap.js*', route => route.fulfill({
     status: 200,
     contentType: 'text/javascript',
     body: `
