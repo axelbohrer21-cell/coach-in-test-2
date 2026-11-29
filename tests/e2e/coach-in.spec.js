@@ -58,22 +58,37 @@ const supabaseStub = `(() => {
   window.supabase = { createClient: () => client };
 })();`;
 
-async function mockBootstrap(page) {
-  await page.route('**/src/bootstrap.js*', route => route.fulfill({
-    status: 200,
-    contentType: 'text/javascript',
-    body: `${supabaseStub}
-      try {
-        await import('./app.js');
-      } catch (error) {
-        const box = document.getElementById('auth-error');
-        if (box) {
-          box.textContent = 'Coach In n’a pas pu démarrer correctement. ' + error.message;
-          box.classList.remove('hidden');
-        }
-      }
-    `
-  }));
+async function mockBootstrap(page, { configStatus = 200 } = {}) {
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/config') {
+      return route.fulfill({
+        status: configStatus,
+        contentType: 'application/json',
+        body: JSON.stringify(configStatus === 200
+          ? { supabaseUrl: 'https://coach-in-e2e.supabase.co', supabaseAnonKey: 'e2e-public-anon-key' }
+          : { error: 'configuration unavailable' })
+      });
+    }
+    if (url.pathname === '/src/bootstrap.js') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'text/javascript',
+        body: `${supabaseStub}
+          try {
+            await import('./app.js');
+          } catch (error) {
+            const box = document.getElementById('auth-error');
+            if (box) {
+              box.textContent = 'Coach In n’a pas pu démarrer correctement. ' + error.message;
+              box.classList.remove('hidden');
+            }
+          }
+        `
+      });
+    }
+    return route.continue();
+  });
 }
 
 async function boot(page, role = 'player') {
@@ -84,14 +99,6 @@ async function boot(page, role = 'player') {
     localStorage.setItem('coach-in-permissions-v1-coach-a', 'seen');
     localStorage.setItem('coach-in-permissions-v1-player-a', 'seen');
   }, role);
-  await page.route('**/api/config*', route => route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify({
-      supabaseUrl: 'https://coach-in-e2e.supabase.co',
-      supabaseAnonKey: 'e2e-public-anon-key'
-    })
-  }));
   await mockBootstrap(page);
   await page.goto('/');
 }
@@ -109,12 +116,7 @@ async function signIn(page) {
 }
 
 test('configuration indisponible : l’application échoue proprement sans basculer vers une autre base', async ({ page }) => {
-  await page.route('**/api/config*', route => route.fulfill({
-    status: 503,
-    contentType: 'application/json',
-    body: JSON.stringify({ error: 'configuration unavailable' })
-  }));
-  await mockBootstrap(page);
+  await mockBootstrap(page, { configStatus: 503 });
 
   await page.goto('/');
   await expect(page.locator('#auth-error')).toBeVisible();
