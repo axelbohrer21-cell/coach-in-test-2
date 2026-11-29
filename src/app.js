@@ -11,6 +11,7 @@ import { calculateAgeCategory, toLocalISO } from './domain/tennis.js';
 import { PLAYER_COLORS } from './domain/player-colors.js';
 import { normalizeVideoTimestampNotes, createVideoTimestampNote, formatVideoTimestamp } from './domain/video-notes.js';
 import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg } from './domain/video-annotations.js';
+import { videoSyncCorrection, videoSyncPlaybackAction } from './domain/video-compare.js';
 import { isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, GROUP_SEASON } from './domain/group-calendar.js';
 import { groupCriteria, recommendChallenge, hasEvaluationContent } from './domain/progression.js';
 import { buildSeriesOccurrences } from './domain/group-series.js';
@@ -283,6 +284,25 @@ const finishVideoAnnotation=event=>{
 $('#page-content').addEventListener('pointerup',finishVideoAnnotation);
 $('#page-content').addEventListener('pointercancel',finishVideoAnnotation);
 
+function syncVideoComparison(event){
+  const source=event.target.closest?.('[data-video-compare-main],[data-video-compare-player]');
+  if(!source)return;
+  const panel=source.closest('.video-review-player')?.querySelector('.video-compare-panel');
+  if(!panel||panel.dataset.sync!=='true')return;
+  const primary=panel.querySelector('[data-video-compare-main]'),secondary=panel.querySelector('[data-video-compare-player]');
+  if(!primary||!secondary)return;
+  const target=source===primary?secondary:primary;
+  const action=videoSyncPlaybackAction(event.type,target.paused);
+  if(action==='play'){target.play().catch(()=>{});return;}
+  if(action==='pause'){target.pause();return;}
+  if(event.type==='ratechange'){target.playbackRate=source.playbackRate;return;}
+  if(['timeupdate','seeked','loadedmetadata'].includes(event.type)){
+    const correction=videoSyncCorrection(source.currentTime,target.currentTime);
+    if(correction!==null&&Number.isFinite(target.duration))target.currentTime=Math.min(correction,target.duration);
+  }
+}
+for(const eventName of ['play','pause','timeupdate','seeked','ratechange','loadedmetadata'])$('#page-content').addEventListener(eventName,syncVideoComparison,true);
+
 $('#page-content').addEventListener('keydown', event=>{
   const card=event.target.closest('[data-calendar-event]');
   if(card&&(event.key==='Enter'||event.key===' ')){event.preventDefault();card.click();}
@@ -309,6 +329,12 @@ $('#page-content').addEventListener('click', async event=>{
   if(videoLoop){
     const video=$('[data-video-player="'+videoLoop.dataset.videoId+'"]');
     if(video){video.loop=!video.loop;videoLoop.setAttribute('aria-pressed',String(video.loop));videoLoop.textContent=video.loop?'Boucle activée':'Boucle';}
+    return;
+  }
+  const videoCompareSync=event.target.closest('[data-video-compare-sync]');
+  if(videoCompareSync){
+    const panel=videoCompareSync.closest('.video-compare-panel');
+    if(panel){const active=panel.dataset.sync!=='true';panel.dataset.sync=String(active);videoCompareSync.setAttribute('aria-pressed',String(active));videoCompareSync.textContent=active?'Synchronisation activée':'Synchroniser les lectures';if(active){const primary=panel.querySelector('[data-video-compare-main]'),secondary=panel.querySelector('[data-video-compare-player]');if(primary&&secondary){secondary.currentTime=primary.currentTime;secondary.playbackRate=primary.playbackRate;if(!primary.paused)secondary.play().catch(()=>{});}}}
     return;
   }
   const videoAnnotationToggle=event.target.closest('[data-video-annotation-toggle]');
@@ -589,6 +615,7 @@ $('#dialog-content').addEventListener('change',event=>{
 $('#page-content').addEventListener('change',async event=>{
   if(event.target.matches('[data-video-compare-select]')){
     const panel=event.target.closest('.video-compare-panel'),video=panel?.querySelector('[data-video-compare-player]'),option=event.target.selectedOptions?.[0],url=option?.dataset.videoUrl||'';
+    if(panel){panel.dataset.sync='false';const syncButton=panel.querySelector('[data-video-compare-sync]');if(syncButton){syncButton.setAttribute('aria-pressed','false');syncButton.textContent='Synchroniser les lectures';}}
     if(video){
       if(url){video.src=url;video.hidden=false;panel.querySelector('.video-compare-videos').hidden=false;video.load();}
       else{video.pause();video.removeAttribute('src');video.load();video.hidden=true;panel.querySelector('.video-compare-videos').hidden=true;}
