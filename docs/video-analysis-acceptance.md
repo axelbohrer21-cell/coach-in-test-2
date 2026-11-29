@@ -173,3 +173,13 @@ Le suivi global des sept priorités est consigné dans `docs/coach-in-audit-seve
 - Les écarts de mesures 2D ne s'affichent que si le critère et le sous-thème sont identiques et si la durée des séquences diffère de 25 % maximum (avec une tolérance minimale d'une seconde).
 - Si un contexte manque ou diffère, la lecture vidéo côte à côte reste possible, mais les écarts métriques sont masqués avec une explication.
 - Les mesures comparées ne sont jamais présentées comme un score de progrès : elles restent des variations descriptives à interpréter avec le coach.
+
+
+## Fiabilisation pédagogique — 29/11/2026
+- Les correspondances entre analyse vidéo et programme d'entraînement exigent un libellé de critère exact issu du catalogue Coach In.
+- Si un critère exact renvoie plusieurs intentions pédagogiques, aucune liste d'exercices n'est prescrite automatiquement ; le coach doit identifier la situation de jeu réellement travaillée.
+- Si aucun critère exact n'existe dans le catalogue, aucune correction ni aucun exercice n'est inventé.
+- Une observation non validée par le coach reste en attente ; elle ne devient pas automatiquement une priorité de travail.
+- Une piste validée suit quatre étapes : correction ciblée, répétition guidée, transfert en jeu et nouvelle vidéo comparable.
+- Tests unitaires ajoutés pour les critères ambigus, les critères inconnus, l'attente de validation coach et le cycle de progression.
+- Vérification GitHub Actions : tests de domaine Node 20 et Node 22 réussis sur le commit `b75451632e4312171ca364521819a5bbba78b522`. La recette navigateur et le test réel iPhone Safari restent à confirmer.
