@@ -118,7 +118,9 @@ function buildLocalReport(pose: any, theme: string, objective: string, strokeCon
   if (frames.length) strengths.push("Repères corporels détectés sur " + frames.length + " images échantillonnées ; " + visible.length + " présentent une visibilité suffisante pour les mesures.");
   if (meanVisibility >= 0.7) strengths.push("La silhouette est globalement bien détectée sur la séquence. Cela décrit la qualité de détection, pas la qualité du geste.");
   const corrections: any[] = [];
-  const objectiveText=(cleanText(objective,300)+" "+cleanText(theme,100)).toLocaleLowerCase("fr");
+  const criterionLabel=cleanText(strokeContext.criterion_label,180);
+  const subtheme=cleanText(strokeContext.subtheme,120);
+  const objectiveText=(cleanText(objective,300)+" "+cleanText(theme,100)+" "+criterionLabel+" "+subtheme).toLocaleLowerCase("fr");
   const drillCatalog = [
     {match:/service|lancer|trophee|trophée/,name:"Service à blanc en trois temps",setup:"Sans chercher la puissance : répéter la préparation, la position armée puis l’accompagnement, 3 séries de 6 répétitions. Filmer de profil puis de derrière.",goal:"Conserver un lancer reproductible et une séquence fluide, validés visuellement par le coach.",success:"Au moins 5 répétitions sur 6 avec un lancer dans la zone choisie et un équilibre contrôlé."},
     {match:/retour/,name:"Retour de service avec intention",setup:"Alterner 8 premières balles et 8 deuxièmes balles simulées. Ajuster la position de départ, déclencher le split-step à la frappe adverse et choisir une grande zone de retour.",goal:"Stabiliser le déclenchement, la préparation compacte et l’intention de retour selon le type de service.",success:"Atteindre la zone convenue sur 6 retours sur 8, avec un replacement immédiat."},
@@ -197,7 +199,7 @@ function buildLocalReport(pose: any, theme: string, objective: string, strokeCon
     limitations,
     confidence,
     pose_analysis: pose,
-    local_analysis: { method:"MediaPipe Pose Landmarker Lite · mesures géométriques 2D et règles pédagogiques explicables", theme:cleanText(theme,100), objective:cleanText(objective,300), stroke_type:cleanText(strokeContext.stroke_type,40)||"general", handedness:cleanText(strokeContext.handedness,10)||"right", camera_view:cleanText(strokeContext.camera_view,20)||"unknown", camera_context_note:"La vue de caméra influence les mesures 2D. Les vues ne sont pas interchangeables et ne permettent pas de reconstituer seules la biomécanique 3D.", angle_statistics:stats, frames_with_usable_visibility:visible.length },
+    local_analysis: { method:"MediaPipe Pose Landmarker Lite · mesures géométriques 2D et règles pédagogiques explicables", theme:cleanText(theme,100), objective:cleanText(objective,300), criterion_id:cleanText(strokeContext.criterion_id,100), criterion_label:criterionLabel, subtheme, stroke_type:cleanText(strokeContext.stroke_type,40)||"general", handedness:cleanText(strokeContext.handedness,10)||"right", camera_view:cleanText(strokeContext.camera_view,20)||"unknown", camera_context_note:"La vue de caméra influence les mesures 2D. Les vues ne sont pas interchangeables et ne permettent pas de reconstituer seules la biomécanique 3D.", angle_statistics:stats, frames_with_usable_visibility:visible.length },
   };
 }
 
@@ -240,7 +242,7 @@ Deno.serve(async (req: Request) => {
   if (markError) return json({ error: "Impossible de démarrer l’analyse." }, 500);
 
   try {
-    const report = buildLocalReport(pose, cleanText(payload?.theme,100), cleanText(payload?.objective,300), {stroke_type:payload?.stroke_type,handedness:payload?.handedness,camera_view:payload?.camera_view});
+    const report = buildLocalReport(pose, cleanText(payload?.theme,100), cleanText(payload?.objective,300), {stroke_type:payload?.stroke_type,handedness:payload?.handedness,camera_view:payload?.camera_view,criterion_id:payload?.criterion_id,criterion_label:payload?.criterion_label,subtheme:payload?.subtheme});
     const { error: saveError } = await supabase.from("coach_video_analyses").update({
       status:"completed", analysis_result:report, analysis_error:null,
       model_name:"MediaPipe Pose Landmarker Lite · local", confidence:report.confidence,
