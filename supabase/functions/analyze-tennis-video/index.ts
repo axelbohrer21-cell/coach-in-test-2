@@ -259,9 +259,13 @@ Deno.serve(async (req: Request) => {
     const report = buildLocalReport(pose, cleanText(payload?.theme,100), cleanText(payload?.objective,300), {stroke_type:payload?.stroke_type,handedness:payload?.handedness,camera_view:payload?.camera_view,criterion_id:payload?.criterion_id,criterion_label:payload?.criterion_label,subtheme:payload?.subtheme});
     // Preserve the original coach-selected context so interrupted analyses can be retried
     // on the exact same player, criterion, handedness, camera view and time window.
+    const previousResult = analysis.analysis_result && typeof analysis.analysis_result === "object"
+      ? analysis.analysis_result
+      : {};
     const finalReport = {
+      ...previousResult,
       ...report,
-      local_request: analysis.analysis_result?.local_request || null,
+      local_request: previousResult.local_request || null,
     };
     const { error: saveError } = await supabase.from("coach_video_analyses").update({
       status:"completed", analysis_result:finalReport, analysis_error:null,
