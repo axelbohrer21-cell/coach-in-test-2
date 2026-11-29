@@ -126,3 +126,27 @@ Le suivi global des sept priorités est consigné dans `docs/coach-in-audit-seve
 ## Fiabilité de la galerie de pose — 29/11/2026
 - L’image de synthèse est choisie uniquement parmi les images effectivement annotées et exportées ; un score de visibilité élevé sur un échantillon sans image ne peut plus masquer les images disponibles.
 - Le repli serveur applique la même règle lorsqu’il doit reconstruire l’image de synthèse à partir des images annotées.
+
+## Renforcement pédagogique et précision temporelle — 29/11/2026
+
+### Fenêtre de geste ciblée
+- L'original complet reste stocké dans le bucket privé, mais le coach sélectionne une fenêtre d'analyse de 1 à 15 secondes.
+- Le formulaire propose par défaut les 12 premières secondes, puis ajuste la fin à la durée réelle de la vidéo.
+- L'analyse locale échantillonne jusqu'à 10 images par seconde, plafonnées à 120 échantillons, au lieu d'étaler un maximum de 60 images sur toute une vidéo de 10 minutes.
+- Les bornes début/fin sont enregistrées dans `analysis_result.local_request` afin que la reprise d'une analyse réutilise exactement la même séquence.
+- Les résultats consignent les bornes temporelles, la durée analysée, le nombre d'échantillons et la cadence effective.
+- Recommandation d'usage : isoler 5 à 12 secondes autour du geste, sans couper la préparation ni la fin du mouvement.
+
+### Guide d'observation spécifique au coup
+- Protocoles distincts pour coup droit, revers, service, volée, retour, déplacements, slice et smash.
+- Chaque protocole organise l'observation en quatre temps, avec une question de coaching et des repères visuels à contrôler.
+- Le guide rappelle les contraintes de la caméra, la latéralité et le fait que gauche/droite désignent des côtés anatomiques de l'image, pas automatiquement le côté coup droit/revers.
+- Le niveau de confiance de détection tient désormais compte du nombre d'images, de la visibilité moyenne et de la couverture des échantillons.
+- Les échantillons initial, intermédiaire et final ne sont plus présentés comme des phases automatiquement détectées : ils sont explicitement nommés « repères temporels échantillonnés ».
+- Le guide sépare ce qui est mesuré par les repères corporels 2D de ce qui doit être contrôlé visuellement (balle, raquette, effets, contact, timing, intention tactique).
+- La progression recommandée conserve un seul objectif observable à la fois et demande une comparaison dans des conditions de prise de vue comparables.
+
+### Limites qui restent explicites
+- MediaPipe Pose ne suit pas encore la balle ni la raquette et ne détermine pas le contact raquette-balle.
+- Les phases ne sont pas classées automatiquement par un modèle tennis entraîné ; elles restent un protocole d'observation coach.
+- Les suggestions d'exercices sont des propositions pédagogiques et ne doivent pas être considérées comme une correction validée tant que le coach n'a pas confirmé l'observation.
