@@ -15,7 +15,7 @@ import { PLAYER_COLORS } from '../domain/player-colors.js';
 import { normalizeVideoTimestampNotes, formatVideoTimestamp, videoPhaseLabel } from '../domain/video-notes.js';
 import { normalizeVideoAnnotations, renderVideoAnnotationSvg } from '../domain/video-annotations.js';
 import { findVideoCurriculumMatches } from '../domain/video-pedagogy.js';
-import { buildVideoPedagogicalGuide } from '../domain/video-diagnostic.js';
+import { buildVideoPedagogicalGuide, assessVideoMetricCompatibility } from '../domain/video-diagnostic.js';
 import { selectAnnotatedPoseKeyframes, selectBestAnnotatedPoseFrame, comparePoseMetricSummaries } from '../domain/video-pose.js';
 import { PHYSICAL_CRITERIA, physicalTemplates, physicalExercise, buildPhysicalProgram, buildTemplateSession, recommendPhysicalCycles } from '../domain/physical-training.js';
 
@@ -830,13 +830,24 @@ function videoAnalysisPage(isCoach){
     const comparisonRows=rows.filter(other=>other.id!==row.id&&other.player_id===row.player_id&&other.stroke_type===row.stroke_type&&other.camera_view===row.camera_view&&other.handedness===row.handedness&&other.video_url);
     const comparisonOptions=comparisonRows.map(other=>{
       const otherResult=other.analysis_result||{},otherLocal=otherResult.local_analysis||{},metrics=otherResult.pose_analysis?.summary?.metrics||{};
-      const sameCriterion=Boolean(currentLocalContext.criterion_id&&otherLocal.criterion_id&&currentLocalContext.criterion_id===otherLocal.criterion_id)||Boolean(currentLocalContext.criterion_label&&otherLocal.criterion_label&&currentLocalContext.criterion_label===otherLocal.criterion_label);
-      const sameSubtheme=String(currentLocalContext.subtheme||'')===String(otherLocal.subtheme||'');
-      const currentDuration=Number(pose.summary?.analysis_duration_seconds),otherDuration=Number(otherResult.pose_analysis?.summary?.analysis_duration_seconds);
-      const similarDuration=Number.isFinite(currentDuration)&&Number.isFinite(otherDuration)&&Math.abs(currentDuration-otherDuration)<=Math.max(1,currentDuration*.25);
-      const metricCompatible=sameCriterion&&sameSubtheme&&similarDuration;
-      const reason=!sameCriterion?'Critère technique différent ou non renseigné : comparaison vidéo possible, mais pas de comparaison des mesures.':!sameSubtheme?'Sous-thème différent : les gestes ne sont pas strictement comparables.':!similarDuration?'Durées de séquence trop différentes : les moyennes ne sont pas directement comparables.':'';
-      return '<option value="'+other.id+'" data-video-url="'+escapeHtml(other.video_url)+'" data-video-metrics="'+escapeHtml(JSON.stringify(metrics))+'" data-video-metric-compatible="'+String(metricCompatible)+'" data-video-metric-reason="'+escapeHtml(reason)+'">'+escapeHtml(other.title)+' · '+formatDate(other.created_at,{day:'2-digit',month:'short',year:'numeric'})+'</option>';
+      const compatibility=assessVideoMetricCompatibility({
+        strokeType:row.stroke_type,
+        cameraView:row.camera_view||currentLocalContext.camera_view,
+        handedness:row.handedness||currentLocalContext.handedness,
+        criterionId:currentLocalContext.criterion_id,
+        criterionLabel:currentLocalContext.criterion_label,
+        subtheme:currentLocalContext.subtheme,
+        durationSeconds:pose.summary?.analysis_duration_seconds
+      },{
+        strokeType:other.stroke_type,
+        cameraView:other.camera_view||otherLocal.camera_view,
+        handedness:other.handedness||otherLocal.handedness,
+        criterionId:otherLocal.criterion_id,
+        criterionLabel:otherLocal.criterion_label,
+        subtheme:otherLocal.subtheme,
+        durationSeconds:otherResult.pose_analysis?.summary?.analysis_duration_seconds
+      });
+      return '<option value="'+other.id+'" data-video-url="'+escapeHtml(other.video_url)+'" data-video-metrics="'+escapeHtml(JSON.stringify(metrics))+'" data-video-metric-compatible="'+String(compatibility.compatible)+'" data-video-metric-reason="'+escapeHtml(compatibility.reason)+'">'+escapeHtml(other.title)+' · '+formatDate(other.created_at,{day:'2-digit',month:'short',year:'numeric'})+'</option>';
     }).join('');
     const savedAnnotations=normalizeVideoAnnotations(result.video_annotations);
     const annotationLayer='<svg class="video-annotation-layer" data-video-annotation-layer data-video-id="'+row.id+'" data-drawing="false" data-initial-annotations="'+escapeHtml(JSON.stringify(savedAnnotations))+'" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="Annotations pédagogiques sur la vidéo" role="img">'+renderVideoAnnotationSvg(savedAnnotations,row.id)+'</svg>';
