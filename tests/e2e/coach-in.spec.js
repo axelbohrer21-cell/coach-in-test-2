@@ -59,7 +59,20 @@ const supabaseStub = `(() => {
   window.supabase = { createClient: () => client };
 })();`;
 
+async function allowMockSupabaseScript(page) {
+  await page.addInitScript(() => {
+    const appendChild = Node.prototype.appendChild;
+    Node.prototype.appendChild = function (node) {
+      if (node instanceof HTMLScriptElement && node.src.includes('supabase-js@2.119.2')) {
+        node.integrity = '';
+      }
+      return appendChild.call(this, node);
+    };
+  });
+}
+
 async function boot(page, role = 'player') {
+  await allowMockSupabaseScript(page);
   await page.addInitScript((selectedRole) => {
     window.__E2E_ROLE__ = selectedRole;
     localStorage.setItem('coach-in-permissions-v1-coach-a', 'seen');
@@ -89,6 +102,7 @@ async function signIn(page) {
 }
 
 test('configuration indisponible : l’application échoue proprement sans basculer vers une autre base', async ({ page }) => {
+  await allowMockSupabaseScript(page);
   await page.route('**/api/config', route => route.fulfill({
     status: 503,
     contentType: 'application/json',
