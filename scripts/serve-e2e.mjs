@@ -21,7 +21,8 @@ createServer(async (request, response) => {
     return;
   }
 
-  const relative = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
+  const invitationRoute = /^\/invitation\/[0-9a-f-]{36}\/?$/i.test(url.pathname);
+  const relative = decodeURIComponent(url.pathname === '/' || invitationRoute ? '/index.html' : url.pathname);
   const file = resolve(root, '.' + relative);
   if (file !== root && !file.startsWith(root + sep)) {
     response.writeHead(403);
