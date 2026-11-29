@@ -88,37 +88,33 @@ Le choix de thème et de critère doit réutiliser le catalogue Coach In, sans c
 
 ## Audit sécurité Supabase — 29/11/2026
 
-### Projets contrôlés
-- Projet « Coach In test » : revue et correction limitée à cet environnement.
-- Projet principal : lecture seule, aucune modification appliquée.
+Le suivi global des sept priorités est consigné dans `docs/coach-in-audit-seven-priorities.md`.
 
-### Correction appliquée en test
-- Les RPC publics `is_coach()` et `is_player()` sont désormais des wrappers `SECURITY INVOKER` vers les helpers `private.is_coach()` et `private.is_player()`.
-- Exécution retirée à `PUBLIC` et `anon`, conservée pour `authenticated`.
-- Vérification SQL après migration : les deux fonctions publiques sont bien `SECURITY INVOKER`, non exécutables par `anon`, exécutables par `authenticated`.
-- Migration suivie dans `supabase/migrations/20261129100000_use_invoker_public_role_helpers.sql` et appliquée uniquement au projet « Coach In test ».
+### Fonctions et permissions
+- Sur les deux projets, `public.is_coach()` et `public.is_player()` sont des wrappers `SECURITY INVOKER` vers les helpers privés.
+- La migration `20261129073723_use_invoker_public_role_helpers.sql` a été appliquée au projet « Coach In test » ; production avait déjà cette configuration.
+- `resolve_coach_referral_link(uuid)` reste privilégiée pour résoudre un lien avant connexion. Elle vérifie le lien, le coach actif, l’absence d’utilisation et l’expiration ; l’identifiant UUID sert de jeton porteur.
+- `create_coach_referral_invite()` reste privilégiée pour créer/renouveler un lien, avec vérification de `auth.uid()` et du rôle coach actif.
+- Les tables internes de parrainage et le journal de notifications ont RLS activé sans politique ; les privilèges SQL contrôlés ne donnent pas d’accès direct SELECT/INSERT à `anon` ou `authenticated`.
+- La protection contre les mots de passe compromis reste désactivée dans Auth ; activation à prévoir après recette dédiée.
 
-### Alertes restantes et qualification
-- `resolve_coach_referral_link(uuid)` reste une fonction privilégiée exposée à `anon` et `authenticated` pour permettre la résolution d’un lien de parrainage avant connexion. Le code vérifie l’existence du lien, le coach actif, l’absence d’utilisation et l’expiration ; l’identifiant UUID du lien est le secret porteur. À conserver sous surveillance et à tester contre l’énumération.
-- `create_coach_referral_invite()` reste privilégiée pour créer/renouveler le lien, avec vérification de `auth.uid()` et du rôle coach actif. Ne pas la convertir en invoker sans revoir les droits d’écriture et le flux de parrainage.
-- Les tables `coach_referral_invites`, `coach_referral_links`, `coach_referrals` et `push_delivery_log` ont RLS activé sans politique, mais les privilèges SQL vérifiés ne donnent aucun SELECT/INSERT à `anon` ou `authenticated`. Elles ne sont donc pas ouvertes via l’accès direct Data API dans l’état contrôlé ; garder ce verrouillage.
-- La protection contre les mots de passe compromis reste désactivée dans Auth. Son activation nécessite un réglage Auth dédié et une vérification du parcours de changement de mot de passe ; non modifiée ici.
-- Les alertes de politiques permissives multiples et d’index inutilisés sont des pistes d’optimisation, pas des preuves d’accès non autorisé. Aucune politique RLS ni aucun index n’a été supprimé.
+### Accès vidéo et séparation multi-coach
+- La vue `player_video_analyses` est `security_invoker=true` et `security_barrier=true`, sans accès `anon`.
+- Elle ne retourne que les analyses du joueur connecté explicitement partagées et liées à un compte joueur actif.
+- Les politiques de `coach_video_analyses` limitent lecture, modification et suppression au coach propriétaire ; l’insertion et la mise à jour vérifient la relation coach-joueur.
+- Le bucket `coach-in-videos` reste privé : lecture par le coach propriétaire ou le joueur via une analyse partagée ; écriture et suppression réservées au coach.
+- Les politiques des plannings, cours collectifs, séances et réservations conservent les filtres d’identité, de propriétaire coach et de relation active coach-joueur.
+- Axel et Margaux gardent des lignes de planning et des analyses séparées.
 
-### Hors périmètre volontaire
-- Aucune modification sur le projet principal.
-- Aucune modification de production Vercel.
-- Aucun changement des liens coach-joueur, plannings, réservations, règles de partage vidéo ou permissions des joueurs.
+### Réservations : corrections de production
+- `private.cancel_private_booking` convertit maintenant le créneau local avec `AT TIME ZONE 'Europe/Paris'` avant le calcul du délai de 24 heures. Migration : `20261129074118_fix_private_booking_cancellation_paris_timezone.sql`.
+- `private.request_private_booking` rejette explicitement un numéro de court `NULL` ou hors de 1 à 4. Migration : `20261129074228_reject_null_private_booking_court.sql`.
+- Les deux migrations ont été appliquées au projet principal ; les RPC restent réservées aux utilisateurs authentifiés.
 
-### Contrôle des accès vidéo et séparation multi-coach
-- Sur les deux projets, la vue `player_video_analyses` est configurée `security_invoker=true` et `security_barrier=true`, sans accès `anon`.
-- Sa fonction privée sous-jacente ne retourne que les analyses dont `player_id = auth.uid()`, `shared_with_player = true`, et dont le compte est un joueur actif.
-- Les politiques de `coach_video_analyses` limitent lecture, modification et suppression au `coach_id = auth.uid()`; l’insertion et la mise à jour vérifient aussi la relation coach-joueur.
-- Les politiques Storage du bucket privé `coach-in-videos` autorisent la lecture soit au coach propriétaire, soit au joueur qui voit l’analyse partagée via la vue dédiée. L’écriture et la suppression restent côté coach propriétaire.
-- Les politiques `coach_players`, `coach_weekly_availability`, `group_course_series`, `group_sessions`, `training_sessions` et `shared_court_occupancy` ont été comparées entre les deux projets : les restrictions par `auth.uid()`, propriétaire coach et relation active coach-joueur sont cohérentes.
-- Les comptes Axel et Margaux restent séparés au niveau des lignes de planning et des analyses ; un joueur peut consulter les contenus partagés par chacun, sans donner à un coach accès aux analyses privées de l’autre.
-- Différence à garder en tête : la politique Storage de test valide explicitement le format UUID des trois segments de chemin ; la politique du projet principal vérifie le bucket, la structure et les identifiants liés, mais ne reprend pas tous ces tests de format. Aucune modification de production appliquée.
-
+### Qualification des alertes restantes
+- Les fonctions de parrainage privilégiées répondent à des parcours pré-authentification ou d’écriture contrôlée ; ne pas les convertir sans revoir leur flux et leurs privilèges.
+- Les alertes de politiques permissives multiples et d’index inutilisés sont à examiner, mais ne prouvent pas à elles seules un accès non autorisé.
+- Les projets Supabase présentent encore des différences de schéma sur la capacité multi-courts ; elles sont documentées dans l’audit global et ne sont pas synchronisées en bloc.
 
 ## Comparaison longitudinale prudente — 29/11/2026
 - Les analyses peuvent comparer les moyennes descriptives de certains repères 2D entre deux vidéos du même joueur, du même type de coup, avec même angle caméra et même latéralité.
