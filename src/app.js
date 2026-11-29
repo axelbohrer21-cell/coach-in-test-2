@@ -12,6 +12,7 @@ import { PLAYER_COLORS } from './domain/player-colors.js';
 import { normalizeVideoTimestampNotes, createVideoTimestampNote, formatVideoTimestamp } from './domain/video-notes.js';
 import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg } from './domain/video-annotations.js';
 import { videoSyncCorrection, videoSyncPlaybackAction, estimateFrameDuration } from './domain/video-compare.js';
+import { buildVideoLearningPlan } from './domain/video-pedagogy.js';
 
 import { isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, GROUP_SEASON } from './domain/group-calendar.js';
 import { groupCriteria, recommendChallenge, hasEvaluationContent } from './domain/progression.js';
@@ -645,6 +646,28 @@ $('#dialog-content').addEventListener('change',event=>{
   
 });
 $('#page-content').addEventListener('change',async event=>{
+  if(event.target.matches('[data-video-curriculum-objective], [data-video-curriculum-status]')){
+    const choice=event.target.closest('[data-video-curriculum-choice]');
+    if(choice){
+      const objectiveId=choice.querySelector('[data-video-curriculum-objective]')?.value||'';
+      const coachStatus=choice.querySelector('[data-video-curriculum-status]')?.value||'to_review';
+      const target=choice.querySelector('[data-video-curriculum-result]');
+      if(target){
+        const plan=buildVideoLearningPlan({
+          theme:choice.dataset.theme,
+          criterion:choice.dataset.criterion,
+          selectedObjectiveId:objectiveId,
+          coachStatus
+        });
+        if(plan.status==='ready_for_coach_validation'){
+          target.innerHTML='<p><b>Intention :</b> '+escapeHtml(plan.objective.intent)+'</p><p><b>Réussite attendue :</b> '+escapeHtml(plan.success_measure)+'</p><div class="video-curriculum-activities">'+plan.activities.map(activity=>'<section><small>'+escapeHtml(String(activity.minutes))+' min · '+(activity.kind==='corrective'?'Correction':activity.kind==='game'?'Transfert en jeu':'Exercice')+'</small><strong>'+escapeHtml(activity.name)+'</strong><p>'+escapeHtml(activity.procedure||activity.setup||'')+'</p>'+(activity.scoring?'<p><b>Mesure de réussite :</b> '+escapeHtml(activity.scoring)+'</p>':'')+'</section>').join('')+'</div><small>Proposition pédagogique : validation finale du coach requise.</small>';
+        }else{
+          target.innerHTML='<small>'+escapeHtml(plan.message||'Choisis une intention et vérifie le critère.')+'</small>';
+        }
+      }
+    }
+    return;
+  }
   if(event.target.matches('[data-video-compare-select]')){
     const panel=event.target.closest('.video-compare-panel'),video=panel?.querySelector('[data-video-compare-player]'),option=event.target.selectedOptions?.[0],url=option?.dataset.videoUrl||'';
     const metricTarget=panel?.querySelector('[data-video-metric-comparison]');
