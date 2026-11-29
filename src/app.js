@@ -1076,6 +1076,7 @@ async function saveVideoAnnotations(analysisId){
 async function saveVideoTimestampNote(form){
   const analysisId=form.elements.analysis_id.value;
   const text=String(form.elements.note_text.value||'').trim();
+  const phase=String(form.elements.phase?.value||'');
   const analysis=(state.videoAnalyses||[]).find(row=>row.id===analysisId);
   const video=$('[data-video-player="'+analysisId+'"]');
   if(!analysis||analysis.coach_id!==state.user.id){toast('Cette analyse ne t’appartient pas.','error');return;}
@@ -1085,7 +1086,7 @@ async function saveVideoTimestampNote(form){
     let note=null;
     await patchVideoAnalysisResult(analysisId,current=>{
       const notes=normalizeVideoTimestampNotes(current.timestamped_notes);
-      note=createVideoTimestampNote(notes,video.currentTime,text,crypto.randomUUID(),new Date().toISOString());
+      note=createVideoTimestampNote(notes,video.currentTime,text,crypto.randomUUID(),new Date().toISOString(),phase);
       if(!note)throw new Error('Le commentaire ou son horodatage est invalide.');
       return {...current,timestamped_notes:[...notes,note].sort((a,b)=>a.timestamp-b.timestamp)};
     });
