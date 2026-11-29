@@ -795,7 +795,7 @@ function videoPedagogicalGuideHtml(guide){
   const qualityClass=guide.captureQuality.level==='good'?'tag-green':guide.captureQuality.level==='limited'?'tag':'tag-warning';
   return '<section class="video-pedagogical-guide"><div class="video-guide-heading"><div><p class="eyebrow">LECTURE TECHNIQUE GUIDÉE</p><h3>Protocole d’observation · '+escapeHtml(guide.strokeLabel)+'</h3></div><span class="tag '+qualityClass+'">'+escapeHtml(guide.captureQuality.label)+'</span></div>'+
     '<div class="video-guide-quality"><b>Fiabilité de la prise de vue</b><p>'+escapeHtml(guide.captureQuality.detectedFrames)+' images détectées sur '+escapeHtml(guide.captureQuality.requestedSamples)+' échantillons · visibilité moyenne '+Math.round(guide.captureQuality.meanVisibility*100)+' %</p><ul>'+guide.captureQuality.reasons.map(reason=>'<li>'+escapeHtml(reason)+'</li>').join('')+'</ul></div>'+
-    '<div class="video-guide-context"><b>Angle de caméra</b><p>'+escapeHtml(guide.cameraAdvice)+'</p><b>Latéralité · '+escapeHtml(guide.handednessLabel)+'</b><p>'+escapeHtml(guide.handednessNote)+'</p>'+(guide.selectedCriterion?'<b>Critère exact sélectionné</b><p>'+escapeHtml(guide.selectedCriterion)+'</p>':'')+'</div>'+
+    '<div class="video-guide-context"><b>Angle de caméra</b><p>'+escapeHtml(guide.cameraAdvice)+'</p><b>Latéralité · '+escapeHtml(guide.handednessLabel)+'</b><p>'+escapeHtml(guide.handednessNote)+'</p>'+(guide.selectedSubtheme?'<b>Sous-thème</b><p>'+escapeHtml(guide.selectedSubtheme)+'</p>':'')+(guide.selectedCriterion?'<b>Critère exact sélectionné</b><p>'+escapeHtml(guide.selectedCriterion)+'</p>':'')+(guide.strokeVariantNote?'<b>Point de vigilance spécifique</b><p>'+escapeHtml(guide.strokeVariantNote)+'</p>':'')+'</div>'+
     '<div class="video-guide-phases"><b>Les 4 temps de l’observation</b><div class="video-guide-phase-grid">'+guide.phaseGuide.map(phase=>'<article><span>'+phase.order+'</span><div><strong>'+escapeHtml(phase.label)+'</strong><p>'+escapeHtml(phase.question)+'</p><small>'+escapeHtml(phase.coachCue)+'</small></div></article>').join('')+'</div></div>'+
     '<details class="video-guide-details"><summary>Préparer une prise de vue fiable</summary><ul>'+guide.captureSetup.map(item=>'<li>'+escapeHtml(item)+'</li>').join('')+'</ul></details>'+
     '<details class="video-guide-details"><summary>Ce que la vidéo permet réellement de mesurer</summary><ul>'+guide.evidenceRules.map(rule=>'<li>'+escapeHtml(rule)+'</li>').join('')+'</ul></details>'+
@@ -816,6 +816,7 @@ function videoAnalysisPage(isCoach){
       handedness:result.local_analysis?.handedness||'right',
       cameraView:result.local_analysis?.camera_view||'unknown',
       criterionLabel:result.local_analysis?.criterion_label||'',
+      subtheme:result.local_analysis?.subtheme||'',
       poseSummary:pose.summary||{},
       frameCount:poseFrames.length
     });
