@@ -129,7 +129,7 @@ export async function analyzeVideoPose(file){
       const previous=frames.length?frames[frames.length-1].landmarks:null;
       const frameOverlay=OVERLAY_SAMPLE_INDICES.has(i)&&visible>.35?drawOverlay(canvas,analysisCanvas,landmarks,previous,seconds,jointAngles):null;
       frames.push({timestamp:Number(seconds.toFixed(2)),visibility:Number(visible.toFixed(2)),landmarks,joint_angles:jointAngles,frame_metrics:frameMetrics,foot_spacing_image_ratio:footSpacing,overlay_data_url:frameOverlay});
-      if(visible>bestVisibility&&visible>.48){bestVisibility=visible;overlay=frameOverlay;}
+      if(frameOverlay&&visible>bestVisibility&&visible>.48){bestVisibility=visible;overlay=frameOverlay;}
     }
     if(!frames.length)return {available:false,reason:'Aucune silhouette complète détectée de façon exploitable.'};
     return {available:true,model:'MediaPipe Pose Landmarker Lite · '+runtimeSource,frames,overlay_data_url:overlay,summary:{frames_detected:frames.length,samples_requested:sampleCount,annotated_images:frames.filter(f=>Boolean(f.overlay_data_url)).length,metrics:summarizeFrameMetrics(frames),mean_visibility:Number((frames.reduce((s,f)=>s+f.visibility,0)/frames.length).toFixed(2)),best_frame_timestamp:frames.reduce((best,f)=>f.visibility>best.visibility?f:best,frames[0]).timestamp,measurements_note:sampleCount+' instants sont échantillonnés sur la séquence (environ 4 par seconde, plafonnés à 60) ; jusqu’à 8 images sont annotées pour limiter le poids du bilan. Angles bras-tronc, coude et ouverture des jambes estimés en 2D image. Flèches cyan : orientation des pieds ; flèches orange : déplacement apparent des chevilles entre images, indicateur de mouvement et non mesure de force.'}};
@@ -178,4 +178,14 @@ export function comparePoseMetricSummaries(current,previous,{minSamples=3}={}){
       valid_samples:Math.min(Number(now.valid_samples),Number(before.valid_samples))
     }];
   });
+}
+
+/** Choisit la meilleure image déjà annotée, sans confondre visibilité et présence d'une image exportée. */
+export function selectBestAnnotatedPoseFrame(frames){
+  if(!Array.isArray(frames))return null;
+  return frames.reduce((best,frame)=>{
+    const validImage=typeof frame?.overlay_data_url==='string'&&/^data:image\/jpeg;base64,/.test(frame.overlay_data_url);
+    if(!validImage||!Number.isFinite(frame?.visibility))return best;
+    return !best||frame.visibility>best.visibility?frame:best;
+  },null);
 }
