@@ -94,7 +94,7 @@ function buildLocalReport(pose: any, theme: string, objective: string) {
         "coudes G/D : " + formatAngle(a.left_elbow) + " / " + formatAngle(a.right_elbow),
         "bras-tronc G/D : " + formatAngle(a.left_arm_torso) + " / " + formatAngle(a.right_arm_torso),
       ];
-      return { phase: ["Premier repère","Repère intermédiaire","Dernier repère"][index], timestamp: frame.timestamp.toFixed(2) + " s", observation: "Mesures 2D estimées à cet instant : " + details.join(" ; ") + ". Il s’agit d’un relevé géométrique, pas d’une interprétation technique du geste." };
+      return { phase: ["Échantillon initial","Échantillon intermédiaire","Échantillon final"][index], timestamp: frame.timestamp.toFixed(2) + " s", observation: "Mesures 2D estimées à cet instant : " + details.join(" ; ") + ". Il s’agit d’un relevé géométrique, pas d’une interprétation technique du geste." };
     }) : [];
   const metricLabels: Record<string,string> = {
     shoulder_tilt_deg:"Inclinaison de la ligne des épaules",
@@ -177,8 +177,6 @@ function buildLocalReport(pose: any, theme: string, objective: string) {
     technical_readout: technicalReadout,
     strengths,
     corrections,
-    technical_readout: technicalReadout,
-    confidence_scope: "La confiance mesure uniquement la qualité et la quantité des repères corporels détectés, pas la justesse d’un diagnostic technique tennis.",
     confidence_scope: "La confiance mesure uniquement la qualité et la quantité des repères corporels détectés, pas la justesse d’un diagnostic technique tennis.",
     drills: selectedDrill ? [{name:selectedDrill.name,objective:selectedDrill.goal,setup:selectedDrill.setup,success_criteria:selectedDrill.success}] : [],
     limitations,
