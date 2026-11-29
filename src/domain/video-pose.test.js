@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateAngle2D, scaledVideoDimensions } from './video-pose.js';
+import { calculateAngle2D, scaledVideoDimensions, calculateFrameMetrics, summarizeFrameMetrics } from './video-pose.js';
 
 test('calculateAngle2D returns a right angle for perpendicular segments',()=>{
   const point=(x,y)=>({x,y,visibility:1});
@@ -26,4 +26,31 @@ test('scaledVideoDimensions never enlarges small video',()=>{
 });
 test('scaledVideoDimensions rejects invalid dimensions',()=>{
   assert.deepEqual(scaledVideoDimensions(0,1080),{width:0,height:0});
+});
+
+test('calculateFrameMetrics returns measurable 2D body geometry without inventing missing joints',()=>{
+  const points=Array.from({length:33},()=>({x:.5,y:.5,z:0,visibility:1}));
+  points[11]={x:.4,y:.3,visibility:1}; points[12]={x:.6,y:.3,visibility:1};
+  points[23]={x:.43,y:.55,visibility:1}; points[24]={x:.57,y:.55,visibility:1};
+  points[25]={x:.43,y:.72,visibility:1}; points[26]={x:.57,y:.72,visibility:1};
+  points[27]={x:.4,y:.92,visibility:1}; points[28]={x:.6,y:.92,visibility:1};
+  points[13]={x:.35,y:.4,visibility:1}; points[15]={x:.3,y:.5,visibility:1};
+  points[14]={x:.65,y:.4,visibility:1}; points[16]={x:.7,y:.5,visibility:1};
+  const metrics=calculateFrameMetrics(points);
+  assert.equal(metrics.shoulder_tilt_deg,0);
+  assert.equal(metrics.pelvis_tilt_deg,0);
+  assert.equal(metrics.shoulder_pelvis_tilt_difference_deg,0);
+  assert.ok(metrics.stance_width_to_body_height_ratio>0);
+  assert.equal(metrics.camera_plane_note.includes('2D'),true);
+});
+test('summarizeFrameMetrics reports only metrics that have valid samples',()=>{
+  const result=summarizeFrameMetrics([
+    {frame_metrics:{trunk_lean_from_vertical_deg:5,body_center_x:.4,body_center_y:.5}},
+    {frame_metrics:{trunk_lean_from_vertical_deg:9,body_center_x:.5,body_center_y:.5}},
+    {frame_metrics:{trunk_lean_from_vertical_deg:null,body_center_x:.6,body_center_y:.5}},
+  ]);
+  assert.equal(result.trunk_lean_from_vertical_deg.valid_samples,2);
+  assert.equal(result.trunk_lean_from_vertical_deg.mean,7);
+  assert.equal(result.body_center_path_image_ratio.valid_samples,3);
+  assert.equal(result.left_knee_flexion_proxy_deg,undefined);
 });
