@@ -307,7 +307,7 @@ function trackPresentedVideoFrames(video){
       }
     }
     if(Number.isFinite(mediaTime))previousMediaTime=mediaTime;
-    if(video.isConnected&&!video.paused&&!video.ended)video.requestVideoFrameCallback(onFrame);
+    if(video.isConnected)video.requestVideoFrameCallback(onFrame);
   };
   video.requestVideoFrameCallback(onFrame);
 }
