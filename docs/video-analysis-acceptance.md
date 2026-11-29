@@ -66,10 +66,11 @@ Le choix de thème et de critère doit réutiliser le catalogue Coach In, sans c
 - [x] Ralenti vidéo, navigation image par image (pas navigateur estimé à 1/30 s ; cadence exacte à confirmer selon le fichier).
 - [x] Première suite d’annotations persistantes sur la vidéo : flèche, ligne, cercle/zone, tracé libre, couleurs, annulation du dernier tracé et enregistrement coach.
 - [x] Commentaires du coach associés à des timestamps, enregistrés dans le résultat privé et consultables par le joueur uniquement après partage explicite.
-- [ ] Comparaison synchronisée de deux vidéos du même joueur.
+- [x] Première synchronisation de deux vidéos du même joueur : lecture, pause, vitesse et position (tolérance de dérive de 0,12 s).
 - [ ] Interprétation tennis spécifique fiable, fondée sur des signaux réellement mesurés.
 - [ ] Exercices correctifs issus d’une bibliothèque validée et reliés au critère observé.
 - [ ] Test réel sur iPhone Safari avec plusieurs formats et tailles de vidéos.
+- [ ] Vérifier la synchronisation sur vidéos de durées et fréquences d’images différentes, y compris les limites de fin de vidéo.
 - [ ] Test de bout en bout : import → stockage privé → calcul local → enregistrement → partage → consultation joueur.
 
 ## Tests de recette
