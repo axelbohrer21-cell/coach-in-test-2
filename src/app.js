@@ -974,6 +974,11 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
   let analysisId=null,videoPath=null,uploaded=false,recordCreated=false;
   try{
     const duration=await getVideoDuration(file);
+    const analysisStart=Number(form.elements.analysis_start_seconds?.value??0);
+    const analysisEnd=Number(form.elements.analysis_end_seconds?.value??Math.min(12,duration));
+    if(!Number.isFinite(analysisStart)||!Number.isFinite(analysisEnd)||analysisStart<0||analysisEnd>duration||analysisEnd-analysisStart<1||analysisEnd-analysisStart>15){
+      throw new Error('Sélectionne une fenêtre valide de 1 à 15 secondes, comprise dans la vidéo.');
+    }
     analysisId=crypto.randomUUID();
     const extension=file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4';
     videoPath=state.user.id+'/'+playerId+'/'+analysisId+'/original.'+extension;
@@ -984,12 +989,12 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
       id:analysisId,coach_id:state.user.id,player_id:playerId,title,stroke_type:stroke,
       video_path:videoPath,video_mime:videoMime,video_size_bytes:file.size,
       duration_seconds:Number(duration.toFixed(2)),status:'uploaded',
-      analysis_result:{local_request:{theme,objective,stroke_type:stroke,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:selectedCriterion.criterion,subtheme:selectedCriterion.subtheme||theme}}
+      analysis_result:{local_request:{theme,objective,stroke_type:stroke,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:selectedCriterion.criterion,subtheme:selectedCriterion.subtheme||theme,analysis_start_seconds:analysisStart,analysis_end_seconds:analysisEnd}}
     });
     if(insertError)throw insertError;
     recordCreated=true;
     button.textContent='Détection locale sur le téléphone…';
-    const poseAnalysis=await analyzeVideoPose(file);
+    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:analysisStart,endSeconds:analysisEnd});
     button.textContent='Enregistrement du bilan…';
     await runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType:stroke,handedness,cameraView,criterionId,criterionLabel:selectedCriterion.criterion,subtheme:selectedCriterion.subtheme||theme});
     toast('Analyse terminée. Vérifie les observations avant de les transmettre au joueur.');
@@ -1021,7 +1026,7 @@ async function retryVideoAnalysis(analysisId){
     await supabase.from('coach_video_analyses').update({status:'processing',analysis_error:null,updated_at:new Date().toISOString()}).eq('id',analysisId).eq('coach_id',state.user.id);
     render('videos');
     toast('Reprise de l’analyse locale sur cet appareil…');
-    const poseAnalysis=await analyzeVideoPose(file);
+    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:request.analysis_start_seconds??0,endSeconds:request.analysis_end_seconds??null});
     await runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType:request.stroke_type||row.stroke_type||'general',handedness:request.handedness||'right',cameraView:request.camera_view||'unknown',criterionId:request.criterion_id||'',criterionLabel:request.criterion_label||'',subtheme:request.subtheme||''});
     await dataService.loadCoachWorkspace(state.user.id);render('videos');
     toast('Analyse terminée. Vérifie les observations avant de les transmettre au joueur.');
