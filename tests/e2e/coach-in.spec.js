@@ -59,7 +59,7 @@ const supabaseStub = `(() => {
 })();`;
 
 async function mockBootstrap(page) {
-  await page.route('**/src/bootstrap.js', route => route.fulfill({
+  await page.route(/\/src\/bootstrap\.js(?:\?.*)?$/, route => route.fulfill({
     status: 200,
     contentType: 'text/javascript',
     body: `${supabaseStub}
