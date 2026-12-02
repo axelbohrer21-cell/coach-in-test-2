@@ -69,7 +69,7 @@ test('indisponibilité : tient compte de l’heure Europe/Paris sur toute la dur
 
 
 
-test('capacité partagée : autorise un terrain restant malgré un collectif non affecté d’un autre coach', () => {
+test('capacité partagée : bloque un collectif multi-terrains sans affectation précise', () => {
   const capacity = ['10:00','10:30','11:00','11:30'].map(slot_start => ({
     session_date: '2026-12-07', slot_start, available_courts: 1, capacity_known: true
   }));
@@ -84,8 +84,25 @@ test('capacité partagée : autorise un terrain restant malgré un collectif non
     clubCourtCapacity: capacity,
     capacitySupported: true
   });
-  assert.deepEqual(result.courts, [1, 2, 3, 4]);
-  assert.deepEqual(result.durationsByCourt[1], [60, 90, 120]);
+  assert.deepEqual(result.courts, []);
+});
+
+test('occupation anonymisée : bloque uniquement le terrain précis d’un autre coach', () => {
+  const capacity = ['10:00','10:30','11:00','11:30'].map(slot_start => ({
+    session_date: '2026-12-07', slot_start, available_courts: 3, capacity_known: true
+  }));
+  const result = getAvailableBookingOptions({
+    coachId, date: '2026-12-07', time: '10:00',
+    weeklyAvailability: availability,
+    occupancy: [{
+      coach_id: '__other_coach__', session_date: '2026-12-07',
+      start_time: '10:00:00', end_time: '12:00:00',
+      court_number: 2, status: 'accepted'
+    }],
+    clubCourtCapacity: capacity,
+    capacitySupported: true
+  });
+  assert.deepEqual(result.courts, [1, 3, 4]);
 });
 
 test('capacité partagée : bloque les réservations si une occupation a une capacité inconnue', () => {
