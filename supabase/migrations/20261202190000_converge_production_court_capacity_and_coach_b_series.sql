@@ -65,18 +65,6 @@ alter table public.training_sessions drop constraint if exists training_sessions
 alter table public.training_sessions add constraint training_sessions_court_count_check check (court_count=1);
 
 
-CREATE OR REPLACE FUNCTION private.max_club_court_occupancy(p_start timestamp without time zone, p_end timestamp without time zone, p_exclude_source_kind text, p_exclude_source_id uuid, p_add_group_count smallint)
- RETURNS integer
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-  select private.max_club_court_occupancy(
-    p_start,p_end,p_exclude_source_kind,p_exclude_source_id,p_add_group_count,null,null
-  );
-$function$;
-
-
 CREATE OR REPLACE FUNCTION private.max_club_court_occupancy(p_start timestamp without time zone, p_end timestamp without time zone, p_exclude_source_kind text, p_exclude_source_id uuid, p_add_group_count smallint, p_add_shared_activity_id uuid, p_add_coach_id uuid)
  RETURNS integer
  LANGUAGE plpgsql
@@ -149,6 +137,20 @@ begin
   select coalesce(max(occupied_courts),0)::integer into v_max from totals;
   return v_max;
 end;
+$function$;
+
+
+
+
+CREATE OR REPLACE FUNCTION private.max_club_court_occupancy(p_start timestamp without time zone, p_end timestamp without time zone, p_exclude_source_kind text, p_exclude_source_id uuid, p_add_group_count smallint)
+ RETURNS integer
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select private.max_club_court_occupancy(
+    p_start,p_end,p_exclude_source_kind,p_exclude_source_id,p_add_group_count,null,null
+  );
 $function$;
 
 
