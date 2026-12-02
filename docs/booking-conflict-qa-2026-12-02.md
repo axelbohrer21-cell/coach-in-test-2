@@ -64,6 +64,8 @@ Test transactionnel direct des gardes serveur :
 - première réservation Axel à 12 h 30 acceptée ;
 - seconde réservation Axel à 13 h 30 acceptée ;
 - réservation Margaux à 12 h 30 pour le même joueur refusée par le contrôle anti-chevauchement inter-coachs ;
+- RPC publique `review_private_booking` appelée sous `authenticated` : une demande Axel est acceptée et le statut `accepted` est relu avant rollback ;
+- garde de dates en PRODUCTION : lundi de Pâques 29 mars 2027 refusé, 8 mai 2027 accepté ;
 - rollback complet ; zéro ligne synthétique conservée.
 
 La migration corrective n'a pas été appliquée de façon persistante en PRODUCTION.
