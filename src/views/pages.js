@@ -335,10 +335,11 @@ function playerCoachPlanningPage() {
       const slotDateStart=new Date(date);slotDateStart.setHours(hour,minute,0,0);
       const slotDateEnd=new Date(date);slotDateEnd.setHours(Math.floor(slotEnd/60),slotEnd%60,0,0);
       const blocked=(state.playerUnavailability||[]).some(row=>row.coach_id===selected.id&&new Date(row.starts_at)<slotDateEnd&&new Date(row.ends_at)>slotDateStart);
-      const rule=rules.find(row=>slotStart>=toMinutes(row.start_time)&&slotStart+60<=toMinutes(row.end_time));
+      const matchingRules=rules.filter(row=>slotStart>=toMinutes(row.start_time)&&slotStart+60<=toMinutes(row.end_time));
+      const rule=matchingRules[0]||null;
       const leadTimeOk=slotDateStart.getTime()>=Date.now()+30*60*1000;
       const privateOccupied=events.some(event=>event.source_kind!=='group_session'&&toMinutes(event.start_time)<slotEnd&&toMinutes(event.start_time)+event.duration>slotStart&&!['cancelled','canceled','annulé','annulee'].includes(String(event.status||'').toLowerCase()));
-      const candidateCourts=rule?.court_number?[Number(rule.court_number)]:[1,2,3,4];
+      const candidateCourts=[...new Set(matchingRules.flatMap(row=>row.court_number==null?[1,2,3,4]:[Number(row.court_number)]))];
       const bookableCourts=rule&&leadTimeOk&&!disabled&&!blockedByGroup&&!privateOccupied&&!blocked&&isPrivateLessonDateAllowed(iso)
         ?candidateCourts.filter(court=>availableBookingDurations({coachId:selected.id,date:iso,time,court,weeklyAvailability:state.weeklyAvailability||[],occupancy:[...(state.sharedCourtOccupancy||[]),...(state.otherCoachCourtOccupancy||[])],unavailability:state.playerUnavailability||[]}).length>0):[];
       const available=Boolean(bookableCourts.length);
