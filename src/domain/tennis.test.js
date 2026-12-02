@@ -110,7 +110,7 @@ test('réservation : durées limitées aux plages, occupations et absences réel
   assert.deepEqual(availableBookingDurations({...base,occupancy:[{coach_id:'coach-a',session_date:'2026-12-01',start_time:'11:00',end_time:'12:00',status:'scheduled',source_kind:'group_session',court_number:null}]}),[60]);
   assert.deepEqual(availableBookingDurations({...base,occupancy:[{coach_id:'coach-b',session_date:'2026-12-01',start_time:'11:00',end_time:'12:00',status:'scheduled',source_kind:'group_session',court_number:null}]}),[60]);
   assert.deepEqual(availableBookingDurations({...base,occupancy:[{coach_id:'coach-b',session_date:'2026-12-01',start_time:'11:00',end_time:'12:00',status:'scheduled',source_kind:'group_session',court_number:2}]}),[60,90,120]);
-  assert.deepEqual(availableBookingDurations({...base,unavailability:[{coach_id:'coach-a',starts_at:'2026-12-01T10:30:00+01:00',ends_at:'2026-12-01T11:00:00+01:00'}]}),[60]);
+  assert.deepEqual(availableBookingDurations({...base,unavailability:[{coach_id:'coach-a',starts_at:'2026-12-01T10:30:00',ends_at:'2026-12-01T11:00:00'}]}),[60]);
   assert.deepEqual(availableBookingDurations({...base,time:'10:15'}),[]);
   assert.deepEqual(availableBookingDurations({...base,time:'10:30'}),[60,90]);
   assert.deepEqual(availableBookingDurations({...base,now:new Date('2026-12-01T09:31:00')}),[]);
