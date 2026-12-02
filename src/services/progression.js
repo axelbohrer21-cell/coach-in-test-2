@@ -156,13 +156,14 @@ return evaluation;
         measuredValue: currentValue, targetValue: challenge.target_value, operator: 'lte'
       });
     } else {
-      // Conserver le fonctionnement des défis manuels fondés sur une mesure saisie.
+      // Un défi mesuré ne change que lorsqu'un nouveau bilan fournit sa mesure.
       const match = selectedRows.find(row => row.criterion_id === challenge.criterion_id && row.criterion_type === 'improvement');
-      success = Boolean(match) && challengeEvaluationResult({
+      if (!match) return true;
+      success = challengeEvaluationResult({
         measuredValue: match.measured_value, targetValue: challenge.target_value,
         operator: challenge.comparison_operator || 'gte'
       });
-      currentValue = match?.measured_value ?? challenge.current_value;
+      currentValue = match.measured_value ?? challenge.current_value;
     }
 
     const nextCount = success ? Number(challenge.consecutive_successes || 0) + 1 : 0;
