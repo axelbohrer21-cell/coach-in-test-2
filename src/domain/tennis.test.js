@@ -100,26 +100,26 @@ test('réservation : refuse une date calendaire impossible', () => {
 });
 
 
-test('réservation : capacité des 4 terrains, co-animation et absences', () => {
+test('réservation : capacité globale, conflits directs et absences', () => {
   const now = new Date(2026, 10, 30, 8, 0, 0);
   const bookingDate = '2026-12-01';
   const weekday = ((new Date(2026, 11, 1).getDay() + 6) % 7) + 1;
+  const fullCapacity = ['10:00','10:30','11:00','11:30'].map(slot_start=>({session_date:bookingDate,slot_start,available_courts:4,capacity_known:true}));
   const base = {
     coachId:'coach-a', date:bookingDate, time:'10:00', court:1, now,
     weeklyAvailability:[{coach_id:'coach-a',weekday,start_time:'09:00',end_time:'12:00',active:true}],
-    occupancy:[], unavailability:[]
+    occupancy:[], unavailability:[], clubCourtCapacity:fullCapacity
   };
   assert.deepEqual(availableBookingDurations(base),[60,90,120]);
   assert.deepEqual(availableBookingDurations({...base,occupancy:[{id:'g1',coach_id:'coach-a',session_date:bookingDate,start_time:'11:00',end_time:'12:00',status:'scheduled',source_kind:'group_session',court_number:null,court_count:1}]}),[60]);
-  assert.deepEqual(availableBookingDurations({...base,occupancy:[{id:'g2',coach_id:'coach-b',session_date:bookingDate,start_time:'11:00',end_time:'12:00',status:'scheduled',source_kind:'group_session',court_number:null,court_count:3}]}),[60,90,120]);
-  assert.deepEqual(availableBookingDurations({...base,occupancy:[{id:'g3',coach_id:'coach-b',session_date:bookingDate,start_time:'11:00',end_time:'12:00',status:'scheduled',source_kind:'group_session',court_number:null,court_count:null}]}),[60]);
-  assert.deepEqual(availableBookingDurations({...base,time:'10:30',occupancy:[{id:'g3',coach_id:'coach-b',session_date:bookingDate,start_time:'11:00',end_time:'12:00',status:'scheduled',source_kind:'group_session',court_number:null,court_count:null}]}),[]);
+  const threeCourts = fullCapacity.map(row=>['11:00','11:30'].includes(row.slot_start)?{...row,available_courts:1}:row);
+  assert.deepEqual(availableBookingDurations({...base,clubCourtCapacity:threeCourts}),[60,90,120]);
+  const unknownCapacity = fullCapacity.map(row=>['11:00','11:30'].includes(row.slot_start)?{...row,available_courts:0,capacity_known:false}:row);
+  assert.deepEqual(availableBookingDurations({...base,clubCourtCapacity:unknownCapacity}),[60]);
+  assert.deepEqual(availableBookingDurations({...base,time:'10:30',clubCourtCapacity:unknownCapacity}),[]);
   assert.deepEqual(availableBookingDurations({...base,occupancy:[{id:'b1',coach_id:'coach-b',session_date:bookingDate,start_time:'11:00',end_time:'12:00',status:'accepted',source_kind:'booking',court_number:2,court_count:1}]}),[60,90,120]);
   assert.deepEqual(availableBookingDurations({...base,occupancy:[{id:'b2',coach_id:'coach-b',session_date:bookingDate,start_time:'10:30',end_time:'12:00',status:'accepted',source_kind:'booking',court_number:1,court_count:1}]}),[]);
-  assert.deepEqual(availableBookingDurations({...base,occupancy:[
-    {id:'g4a',coach_id:'coach-b',session_date:bookingDate,start_time:'11:00',end_time:'12:00',status:'scheduled',source_kind:'group_session',shared_activity_id:'shared-1',court_count:1},
-    {id:'g4b',coach_id:'coach-c',session_date:bookingDate,start_time:'11:00',end_time:'12:00',status:'scheduled',source_kind:'group_session',shared_activity_id:'shared-1',court_count:3}
-  ]}),[60,90,120]);
+  assert.deepEqual(availableBookingDurations({...base,clubCourtCapacity:[]}),[]);
   assert.deepEqual(availableBookingDurations({...base,unavailability:[{coach_id:'coach-a',starts_at:new Date(2026,11,1,11,0).toISOString(),ends_at:new Date(2026,11,1,11,30).toISOString()}]}),[60]);
   assert.deepEqual(availableBookingDurations({...base,time:'10:15'}),[]);
   assert.deepEqual(availableBookingDurations({...base,time:'10:30'}),[60,90]);
