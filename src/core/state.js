@@ -14,6 +14,7 @@ export const state = {
   sharedCourtOccupancy: [],
   clubCourtCapacity: [],
   supportsCourtCapacity: false,
+  playerUnavailability: [],
   library: [],
   customSessionExercises: [],
   sessionObjectives: [],
@@ -46,7 +47,7 @@ export const state = {
 export function resetState() {
   Object.assign(state, {
     user: null, profile: null, players: [], sessions: [], physicalPrograms: [], physicalTrainingPlan: null, evaluations: [], groupSessions: [], groupSeries: [], groupCourseCancellations: [],
-    bookingRequests: [], sharedCourtOccupancy: [], clubCourtCapacity: [], supportsCourtCapacity: false, library: [], customSessionExercises: [], sessionObjectives: [], notifications: [], notificationPreferences: null, criteria: [], evaluationCriteria: [],
+    bookingRequests: [], sharedCourtOccupancy: [], clubCourtCapacity: [], supportsCourtCapacity: false, playerUnavailability: [], library: [], customSessionExercises: [], sessionObjectives: [], notifications: [], notificationPreferences: null, criteria: [], evaluationCriteria: [],
     challenges: [], achievements: [], playerCoaches: [], playerCoachHistory: [], coachInvitations: [], coachPlayerShares: [], adminCoaches: [], weeklyAvailability: [], weather: null, messages: [], videoAnalyses: [], videoCorrectionFollowups: [], playerProfileDetails: null, playerProfileDetailsById: {}, matchJournal: [], clubEvents: [], messagePartnerId: '', currentPage: 'dashboard', planningWeekOffset: 0,
     filters: { playerType: 'all', search: '', libraryCategory: 'all', librarySearch: '' }
   });
