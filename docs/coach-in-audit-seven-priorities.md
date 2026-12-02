@@ -120,3 +120,37 @@ Les chiffres ci-dessous remplacent les comptages du contrôle du 29 novembre ; l
 - La compilation Vercel Preview et les contrôles CI complets doivent encore être relancés sur le dernier commit après l'intégration de capacité et du formulaire dynamique.
 - La recette navigateur avec comptes réels Axel, Margaux et joueur reste nécessaire pour certifier les permissions RLS et les notifications. Aucun résultat de recette réelle n'est revendiqué.
 - Aucun commit direct sur main, aucune fusion en production, aucune migration de production et aucun changement de variables Vercel n'ont été effectués.
+
+
+---
+
+## Addendum 2 — sécurisation des notifications et état final (2 décembre 2026)
+
+### Notifications push — correction déployée en TEST et PRODUCTION
+
+- Une incohérence de contrat a été trouvée entre le trigger PostgreSQL et l'Edge Function : le trigger envoyait un objet record complet, alors que le traitement devait s'appuyer sur l'identifiant d'une notification persistée.
+- Le trigger envoie maintenant uniquement le nom de la table et l'identifiant de notification. L'Edge Function relit le contenu et le destinataire depuis Supabase avec sa clé service role ; elle ne fait plus confiance à un destinataire ou à un message fourni par l'appelant.
+- L'appel interne est authentifié par un secret dédié dans Supabase Vault. L'URL du projet, la clé anon de passerelle et le secret interne sont stockés séparément dans Vault pour chaque environnement. La RPC de vérification est exécutable uniquement par service_role.
+- La nouvelle Edge Function est déployée dans TEST et PRODUCTION. Test de bout en bout dans les deux environnements avec un compte sans abonnement push : le journal atteint no_subscriptions, puis les lignes de test sont supprimées. Aucun appareil réel n'a reçu de notification de test.
+- Les RPC publiques de parrainage ont également été durcies en TEST et PRODUCTION : wrappers SECURITY INVOKER, logique privilégiée dans private, droits EXECUTE limités. L'advisor ne signale plus de fonction SECURITY DEFINER exposée aux rôles anon/authenticated.
+
+### État comparé des Edge Functions
+
+- send-web-push : même code source sécurisé en TEST et PRODUCTION ; numéros de version propres à chaque projet.
+- analyze-tennis-video : version 14 en TEST contre version 6 en PRODUCTION. Le schéma des tables vidéo est identique ; la version 14 correspond à la branche de travail. Elle n'est pas promue isolément tant que le frontend vidéo complet n'a pas passé la recette.
+- manage-coaches : versions numérotées différemment, mais code source identique entre TEST et PRODUCTION.
+
+### Dérive de migrations — précision importante
+
+- Comptage actualisé : 133 migrations en TEST et 108 en PRODUCTION.
+- Les historiques ne sont pas simplement décalés de 25 versions : les deux environnements ont des versions différentes pour plusieurs migrations fonctionnellement équivalentes. Il ne faut donc pas rejouer automatiquement toutes les versions absentes d'un côté.
+- La comparaison du schéma public montre toujours 9 colonnes de capacité présentes en TEST et absentes en PRODUCTION, ainsi que 5 différences de nullabilité ou de valeur par défaut. Les lignes actuelles de production ne contiennent aucune valeur NULL dans les cinq colonnes concernées ; une migration de convergence reste néanmoins à préparer et à valider avant le frontend complet.
+- Aucune migration de capacité 4 terrains ni modification des plannings hebdomadaires Axel/Margaux n'a été appliquée à PRODUCTION.
+
+### Validation de livraison
+
+- Dernière prévisualisation Vercel créée depuis le commit de finalisation ; le build doit atteindre READY avant clôture.
+- Les fichiers JavaScript modifiés ont passé un contrôle syntaxique statique. Les tests transactionnels de réservation et le parcours de notification push ont été exécutés sur les bases concernées.
+- GitHub Actions n'a renvoyé aucun workflow run pour les commits créés via l'intégration. Aucun résultat CI complet ni recette navigateur iPhone n'est revendiqué.
+- Alerte de sécurité restante dans les deux projets : protection Auth contre les mots de passe compromis désactivée. Le connecteur ne permet pas de modifier ce réglage ; il doit être activé dans le Dashboard Supabase, Authentication / Security.
+- Le frontend complet reste sur la branche de travail. La production conserve le frontend actuel tant que la convergence du schéma et la recette complète ne sont pas validées.
