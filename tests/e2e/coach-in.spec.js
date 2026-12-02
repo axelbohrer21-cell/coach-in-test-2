@@ -145,6 +145,20 @@ test('un joueur voit son planning et ses réservations, sans les outils privés 
   await expect(page.locator('#navigation')).not.toContainText('Analyse vidéo');
 });
 
+
+test('responsive mobile viewport stays within screen width after player sign-in', async ({ page }) => {
+  await boot(page, 'player');
+  await signIn(page);
+
+  const dimensions = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    content: document.documentElement.scrollWidth
+  }));
+
+  expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport + 1);
+  await expect(page.locator('#app-view')).toBeVisible();
+});
+
 test('une demande de cours passe par la RPC atomique avec le coach, le créneau, la durée et le court choisis', async ({ page }) => {
   await boot(page, 'player');
   await signIn(page);
