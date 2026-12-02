@@ -1782,7 +1782,9 @@ function updateBookingDialogAvailability(form, preferredDuration=null, preferred
     time,
     weeklyAvailability:state.weeklyAvailability||[],
     occupancy:state.sharedCourtOccupancy||[],
-    unavailability:state.playerUnavailability||[]
+    unavailability:state.playerUnavailability||[],
+    clubCourtCapacity:state.clubCourtCapacity||[],
+    capacitySupported:state.supportsCourtCapacity===true
   });
   const courtSelect=form.elements.court;
   const courts=options.courts||[];
