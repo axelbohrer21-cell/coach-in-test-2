@@ -137,9 +137,11 @@ export function getAvailableBookingOptions({
           const eventEnd = timeToMinutes(row.end_time);
           if (eventStart === null || eventEnd === null) return true;
           if (!overlaps(start, end, eventStart, eventEnd)) return false;
-          // Without an explicit court assignment, the occupied court cannot be inferred safely.
-          if (row.court_number == null) return true;
-          return Number(row.court_number) === court;
+          if (row.court_number != null) return Number(row.court_number) === court;
+          // A known multi-court collective is accounted for by the aggregate capacity RPC.
+          if (capacityIsActive && row.source_kind === 'group_session' && row.court_count != null) return false;
+          // Unknown court occupancy blocks every court rather than guessing.
+          return true;
         });
         return !blockedByOccupancy;
       });
