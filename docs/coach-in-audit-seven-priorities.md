@@ -108,7 +108,7 @@ Les chiffres ci-dessous remplacent les comptages du contrôle du 29 novembre ; l
 
 ### Dérive TEST / PRODUCTION — blocage avant déploiement
 
-- Comptage actualisé : 131 versions de migration en TEST contre 108 en production.
+- Comptage actualisé : 133 versions de migration en TEST contre 108 en production.
 - Les deux projets ont les mêmes 39 tables publiques, mais TEST possède 9 colonnes supplémentaires liées à la capacité multi-terrains : booking_requests.court_count, group_course_series.court_count et shared_activity_id, group_sessions.court_count et shared_activity_id, shared_court_occupancy.court_count, audience et shared_activity_id, training_sessions.court_count.
 - Cinq colonnes ont aussi des nullabilités ou valeurs par défaut différentes : evaluations.created_by, evaluations.coach_private_notes, group_course_series.court_number, profiles.email et training_sessions.created_by.
 - Cette divergence interdit de promouvoir le code capacité directement en production. La séquence de migrations de convergence doit être exécutée et vérifiée avant le déploiement frontend ; aucune migration de capacité ni aucun changement de données n'a été appliqué à la production.
@@ -117,6 +117,6 @@ Les chiffres ci-dessous remplacent les comptages du contrôle du 29 novembre ; l
 ### État de livraison
 
 - Les corrections sont isolées dans la branche de travail et les migrations de données ont été appliquées uniquement à TEST.
-- La compilation Vercel Preview et les contrôles CI complets doivent encore être relancés sur le dernier commit après l'intégration de capacité et du formulaire dynamique.
+- Le déploiement Vercel Preview du commit 1705397 est READY. Les tests de domaine et le contrôle de syntaxe passent sur Node 20 et Node 22 ; le test navigateur Chromium est encore en cours au moment de cette mise à jour.
 - La recette navigateur avec comptes réels Axel, Margaux et joueur reste nécessaire pour certifier les permissions RLS et les notifications. Aucun résultat de recette réelle n'est revendiqué.
 - Aucun commit direct sur main, aucune fusion en production, aucune migration de production et aucun changement de variables Vercel n'ont été effectués.
