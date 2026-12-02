@@ -455,8 +455,12 @@ function planningPage() {
       const groupEvents=events.filter(event=>(event.kind==='group'||event.kind==='stage'||event.kind==='recurring-group')&&event.status!=='cancelled').map(event=>({ ...event, start:timeToMinutes(event.time), end:timeToMinutes(event.time)+event.duration })).sort((a,b)=>a.start-b.start);
       const groupBlocks=groupEvents.reduce((blocks,event)=>{
         const last=blocks[blocks.length-1];
-        if(last&&event.start<=last.end){last.end=Math.max(last.end,event.end);last.kinds.add(event.kind);}
-        else blocks.push({ ...event, end:event.end, kinds:new Set([event.kind]) });
+        if(last&&event.start<last.end){
+          last.end=Math.max(last.end,event.end);
+          last.kinds.add(event.kind);
+          if(event.audience)last.audiences.add(event.audience);
+          last.courtsUsed=last.courtsUsed==null||event.courtsUsed==null?null:Number(last.courtsUsed)+Number(event.courtsUsed);
+        } else blocks.push({ ...event, end:event.end, kinds:new Set([event.kind]), audiences:new Set(event.audience?[event.audience]:[]) });
         return blocks;
       },[]);
       const blockedByGroup=groupBlocks.find(event=>event.start<slotEnd&&event.end>slotStart);
@@ -466,7 +470,11 @@ function planningPage() {
       const occupiedEnd=Boolean(blockedByGroup&&blockedEnd>slotStart&&blockedEnd<=slotEnd);
       const occupiedClass=blockedByGroup?(occupiedStart?'is-group-start':occupiedEnd?'is-group-end':'is-group-middle'):'';
       const groupFrameHeight=Math.max(30,Math.ceil((blockedEnd-blockedStart)/30)*30);
-      const groupLabel=blockedByGroup&&occupiedStart?'<div class="calendar-group-frame-label" style="--group-frame-height:'+groupFrameHeight+'px"><span class="calendar-lock" aria-hidden="true">🔒</span><span>'+ (blockedByGroup.kinds.has('stage')?'STAGE ENFANTS':'COURS COLLECTIF')+'</span><small>'+clock(String(Math.floor(blockedStart/60)).padStart(2,'0')+':'+String(blockedStart%60).padStart(2,'0'))+'–'+clock(String(Math.floor(blockedEnd/60)).padStart(2,'0')+':'+String(blockedEnd%60))+'</small></div>':'';
+      const groupHasChildren=blockedByGroup?.audiences?.has('enfants');
+      const groupHasAdults=blockedByGroup?.audiences?.has('adultes');
+      const groupAudienceText=blockedByGroup?.kinds?.has('stage')?'STAGE ENFANTS':groupHasChildren&&groupHasAdults?'COURS COLLECTIFS ENFANTS + ADULTES':groupHasChildren?'COURS COLLECTIF ENFANTS':groupHasAdults?'COURS COLLECTIF ADULTES':'COURS COLLECTIF';
+      const groupCourtsText=blockedByGroup?.courtsUsed?blockedByGroup.courtsUsed+' terrain'+(blockedByGroup.courtsUsed>1?'s':'')+' utilisé'+(blockedByGroup.courtsUsed>1?'s':''):'';
+      const groupLabel=blockedByGroup&&occupiedStart?'<div class="calendar-group-frame-label" style="--group-frame-height:'+groupFrameHeight+'px"><span class="calendar-lock" aria-hidden="true">🔒</span><span>'+groupAudienceText+'</span><small>'+clock(String(Math.floor(blockedStart/60)).padStart(2,'0')+':'+String(blockedStart%60))+'–'+clock(String(Math.floor(blockedEnd/60)).padStart(2,'0')+':'+String(blockedEnd%60))+(groupCourtsText?' · '+groupCourtsText:'')+'</small></div>':'';
       const groupFrame=blockedByGroup?'<div class="calendar-group-frame '+occupiedClass+'">'+groupLabel+'</div>':cards;
       const activeInSlot=inSlot.filter(event=>(event.kind!=='group'&&event.kind!=='stage')||event.status!=='cancelled');
       const privateOccupied=events.some(event=>(event.kind==='session'||event.kind==='booking')&&timeToMinutes(event.time)<slotEnd&&timeToMinutes(event.time)+Math.max(30,Number(event.duration||60))>slotStart);
