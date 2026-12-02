@@ -156,11 +156,25 @@ export function getAvailableBookingOptions({
   };
 }
 
-/** Cancellation is allowed at exactly 24 hours before the Europe/Paris local start. */
+function parisLocalDateTimeToEpoch(dateISO, minutes) {
+  const targetWall = wallClockScalar(dateISO, minutes);
+  let guess = targetWall;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const observedWall = parisTimestampScalar(new Date(guess));
+    if (observedWall === null) return null;
+    const correction = targetWall - observedWall;
+    if (correction === 0) return guess;
+    guess += correction;
+  }
+  return null;
+}
+
+/** Cancellation is allowed at exactly 24 real hours before the Europe/Paris local start. */
 export function canCancelBookingInParis(date, time, now = new Date(), minimumHours = 24) {
   const start = timeToMinutes(time);
   if (!validISODate(date) || start === null) return false;
-  const nowParis = parisTimestampScalar(now);
-  if (nowParis === null) return false;
-  return wallClockScalar(date, start) - nowParis >= Number(minimumHours) * 60 * 60_000;
+  const sessionStart = parisLocalDateTimeToEpoch(date, start);
+  const nowEpoch = new Date(now).getTime();
+  if (sessionStart === null || !Number.isFinite(nowEpoch)) return false;
+  return sessionStart - nowEpoch >= Number(minimumHours) * 60 * 60_000;
 }
