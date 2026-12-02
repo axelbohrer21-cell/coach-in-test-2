@@ -48,3 +48,10 @@ QA relancée après correction des quatre échecs de tests du premier passage : 
 - Les 123 lignes Coach A sans `series_id` sont exclusivement des stages enfants de vacances (Toussaint, Noël, hiver et printemps) ; elles sont ponctuelles et doivent rester hors des séries hebdomadaires. Elles ne sont pas des cours collectifs orphelins.
 - Le compte joueur de recette est bien relié aux deux coachs, Axel et Margaux. Les liens coach-joueur n'ont pas été modifiés par les migrations de capacité.
 - Ces contrôles sont des lectures de la base TEST ; ils ne remplacent pas la recette visuelle réelle sur les comptes personnels.
+
+
+## Vérification de l'environnement PRODUCTION
+
+- Le déploiement PRODUCTION actuel répond HTTP 200 sur la page d'accueil et sur `/api/config`.
+- La configuration PRODUCTION pointe vers `https://hniguulywwoakfqfxgrh.supabase.co`, et non vers le projet TEST.
+- Le déploiement Production actuellement actif est le commit de correction du calendrier Zone B/Pâques 2027 ; il ne contient pas les changements de capacité et de réservation de la PR #65.
