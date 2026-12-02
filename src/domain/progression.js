@@ -95,6 +95,23 @@ export function challengeEvaluationResult({ measuredValue, targetValue, operator
   return measured >= target;
 }
 
+/** Retourne null lorsqu'un défi manuel ne dispose pas d'une mesure exploitable. */
+export function evaluateManualChallenge(selectedRows = [], challenge = {}) {
+  const match = selectedRows.find(row =>
+    row.criterion_id === challenge.criterion_id && row.criterion_type === 'improvement'
+  );
+  if (!match || match.measured_value === null || match.measured_value === undefined || match.measured_value === '') return null;
+  return {
+    currentValue: match.measured_value,
+    success: challengeEvaluationResult({
+      measuredValue: match.measured_value,
+      targetValue: challenge.target_value,
+      operator: challenge.comparison_operator || 'gte'
+    })
+  };
+}
+
+
 export function radarPoints(scores, size = 220) {
   const axes = [
     ['Technique', scores?.technical_score], ['Tactique', scores?.tactical_score],
