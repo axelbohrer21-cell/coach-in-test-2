@@ -58,6 +58,61 @@ export function validateBooking({ date, time, duration, court, now = new Date() 
   return true;
 }
 
+
+/**
+ * Durées réellement réservables pour un coach, une date, une heure et un terrain.
+ * Le calcul client reflète les règles de réservation ; la RPC PostgreSQL reste l'autorité finale.
+ */
+export function availableBookingDurations({
+  coachId, date, time, court, weeklyAvailability = [], occupancy = [],
+  unavailability = [], now = new Date(), minLeadMinutes = 30
+}) {
+  if (!coachId || !/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !/^([01]\d|2[0-3]):([0-5]\d)$/.test(time || '')) return [];
+  const [, hour, minute] = time.match(/^([01]\d|2[0-3]):([0-5]\d)$/).map(Number);
+  if (![0, 30].includes(minute) || ![1, 2, 3, 4].includes(Number(court))) return [];
+  const [year, month, day] = date.split('-').map(Number);
+  const localStart = new Date(year, month - 1, day, hour, minute, 0, 0);
+  if (localStart.getFullYear() !== year || localStart.getMonth() !== month - 1 || localStart.getDate() !== day) return [];
+  if (localStart.getTime() < now.getTime() + minLeadMinutes * 60000) return [];
+  const startMinute = hour * 60 + minute;
+  const weekday = ((new Date(year, month - 1, day).getDay() + 6) % 7) + 1;
+  const courtNumber = Number(court);
+  const activeStatuses = new Set(['pending', 'accepted', 'confirmed', 'scheduled', 'completed']);
+  const coachRules = weeklyAvailability.filter(row =>
+    row.coach_id === coachId && row.active !== false && Number(row.weekday) === weekday
+    && startMinute >= toMinutes(row.start_time) && startMinute + 60 <= toMinutes(row.end_time)
+    && (row.court_number == null || Number(row.court_number) === courtNumber)
+  );
+  if (!coachRules.length) return [];
+  const toMinutes = value => {
+    const [h, m] = String(value || '00:00').slice(0, 5).split(':').map(Number);
+    return h * 60 + (m || 0);
+  };
+  const relevantOccupancy = occupancy.filter(row =>
+    row.session_date === date && activeStatuses.has(String(row.status || '').toLowerCase())
+    && row.coach_id && (row.coach_id === coachId || row.court_number == null || Number(row.court_number) === courtNumber)
+  );
+  const unavailable = unavailability.some(row =>
+    row.coach_id === coachId && row.starts_at && row.ends_at
+    && new Date(row.starts_at).getTime() < localStart.getTime() + 120 * 60000
+    && new Date(row.ends_at).getTime() > localStart.getTime()
+  );
+  if (unavailable) return [];
+  return [60, 90, 120].filter(duration => {
+    const endMinute = startMinute + duration;
+    if (!coachRules.some(row => endMinute <= toMinutes(row.end_time))) return false;
+    return !relevantOccupancy.some(row => {
+      const rowStart = toMinutes(row.start_time);
+      const rowEnd = toMinutes(row.end_time);
+      const overlaps = rowStart < endMinute && rowEnd > startMinute;
+      if (!overlaps) return false;
+      // Le coach ne peut pas donner deux cours simultanément ; un autre coach
+      // ne bloque que le terrain choisi (ou tous les terrains si le sien est inconnu).
+      return row.coach_id === coachId || row.court_number == null || Number(row.court_number) === courtNumber;
+    });
+  });
+}
+
 export function canPlayerCancel(sessionStart, now = new Date()) {
   const start = new Date(sessionStart);
   return Number.isFinite(start.getTime()) && start.getTime() - now.getTime() >= 24 * 60 * 60 * 1000;
