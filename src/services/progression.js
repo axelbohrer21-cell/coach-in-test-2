@@ -158,12 +158,14 @@ return evaluation;
     } else {
       // Un défi mesuré ne change que lorsqu'un nouveau bilan fournit sa mesure.
       const match = selectedRows.find(row => row.criterion_id === challenge.criterion_id && row.criterion_type === 'improvement');
-      if (!match) return true;
+      // Une mesure absente ne constitue ni une réussite ni un échec :
+      // le défi conserve son état jusqu'à une observation exploitable.
+      if (!match || match.measured_value === null || match.measured_value === undefined || match.measured_value === '') return true;
       success = challengeEvaluationResult({
         measuredValue: match.measured_value, targetValue: challenge.target_value,
         operator: challenge.comparison_operator || 'gte'
       });
-      currentValue = match.measured_value ?? challenge.current_value;
+      currentValue = match.measured_value;
     }
 
     const nextCount = success ? Number(challenge.consecutive_successes || 0) + 1 : 0;
