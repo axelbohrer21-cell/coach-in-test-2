@@ -30,3 +30,6 @@ Cette branche de recette est basée sur la branche de travail de finalisation. E
 - La protection Auth contre les mots de passe compromis reste à activer dans le Dashboard Supabase.
 
 QA push trigger: run automated tests and syntax checks on this branch.
+
+
+QA relancée après correction des quatre échecs de tests du premier passage : restauration de canPlayerCancel, attentes cohérentes pour les créneaux bloqués et test du délai de 30 minutes sur un départ à la demi-heure.
