@@ -1779,12 +1779,13 @@ function updateBookingDialogAvailability(form, preferredDuration=null, preferred
   const previousCourt=Number(preferredCourt??form.elements.court?.value);
   const previousDuration=Number(preferredDuration??form.querySelector('input[name="duration"]:checked')?.value);
   const dateAllowed=!date||isPrivateLessonDateAllowed(date);
-  const options=dateAllowed?getAvailableBookingOptions({
+  const capacityReady=state.supportsCourtCapacity===true||state.supportsOtherCoachOccupancy===true;
+  const options=dateAllowed&&capacityReady?getAvailableBookingOptions({
     coachId,
     date,
     time,
     weeklyAvailability:state.weeklyAvailability||[],
-    occupancy:state.sharedCourtOccupancy||[],
+    occupancy:[...(state.sharedCourtOccupancy||[]),...(state.playerOtherCoachOccupancy||[])],
     unavailability:state.playerUnavailability||[],
     clubCourtCapacity:state.clubCourtCapacity||[],
     capacitySupported:state.supportsCourtCapacity===true
@@ -1807,6 +1808,9 @@ function updateBookingDialogAvailability(form, preferredDuration=null, preferred
     feedback.hidden=false;
   }else if(!dateAllowed){
     feedback.textContent='Les cours particuliers ne sont pas disponibles le dimanche, pendant les vacances scolaires ou les jours fériés (sauf le 8 mai).';
+    feedback.hidden=false;
+  }else if(!capacityReady){
+    feedback.textContent='La disponibilité des terrains du club ne peut pas être vérifiée pour le moment. Réessaie plus tard.';
     feedback.hidden=false;
   }else if(!courts.length){
     feedback.textContent='Aucun terrain n’est disponible pour ce coach à cette date et à cette heure. Choisis un autre créneau.';
