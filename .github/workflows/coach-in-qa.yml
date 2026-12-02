@@ -34,6 +34,7 @@ jobs:
   browser-e2e:
     name: Browser smoke, auth invitation and role separation (Chromium)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -44,6 +45,6 @@ jobs:
       - name: Install browser test dependencies
         run: npm install --no-audit --no-fund
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - name: Run browser E2E tests
         run: npm run test:e2e
