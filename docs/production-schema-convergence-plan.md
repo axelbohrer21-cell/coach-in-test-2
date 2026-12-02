@@ -224,3 +224,12 @@ Le nombre de versions (137 TEST / 110 PRODUCTION) ne représente pas un simple �
 - Playwright Chromium : 8/8 réussis.
 - Trois workflows GitHub Actions : SUCCESS.
 - Vercel Preview du commit `0220508fd89fc5029a1a06828686a102ed918820` : READY, URL `https://coach-in-test-2-dnzh3j8ov-coaching-axel1.vercel.app`.
+
+
+### Garde croisée joueur / coach — vérification finale
+
+- Le trigger `booking_requests_coach_overlap_guard` et sa fonction `private.guard_coach_booking_overlap()` sont présents dans TEST et PRODUCTION.
+- Le serveur bloque un chevauchement du même joueur entre deux coachs, un chevauchement du même coach avec un cours particulier, une séance individuelle ou un collectif, et un terrain déjà occupé.
+- Tests transactionnels dans les deux bases : Axel à 10 h puis Margaux à 10 h pour le même joueur sont refusés ; Margaux à 11 h est acceptée ; une séance d'Axel bloque une demande simultanée de Margaux.
+- Versions locales appliquées : TEST `20261202154747`, PRODUCTION `20261202154801`. Le fichier canonique est versionné dans la branche sous `20261202190000_guard_player_cross_coach_booking_overlap.sql`.
+- Aucun cours ou réservation de recette n'a été conservé ; toutes les transactions de test ont été annulées.
