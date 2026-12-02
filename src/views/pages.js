@@ -1,7 +1,7 @@
 import { state } from '../core/state.js';
 import { escapeHtml, formatDate, formatTime } from '../core/dom.js';
 import { emptyState, playerName, sessionCard, statCard } from './shared.js';
-import { toLocalISO, countDistinctValidations } from '../domain/tennis.js';
+import { toLocalISO, countDistinctValidations, availableBookingDurations } from '../domain/tennis.js';
 import { recommendChallenge, radarPoints, selectRecentObservationDays, aggregateDailyScores } from '../domain/progression.js';
 import { buildCoachIntelligence } from '../domain/intelligence.js';
 import { OBJECTIVES } from '../domain/session-curriculum.js';
@@ -335,11 +335,14 @@ function playerCoachPlanningPage() {
       const slotDateStart=new Date(date);slotDateStart.setHours(hour,minute,0,0);
       const slotDateEnd=new Date(date);slotDateEnd.setHours(Math.floor(slotEnd/60),slotEnd%60,0,0);
       const blocked=(state.playerUnavailability||[]).some(row=>row.coach_id===selected.id&&new Date(row.starts_at)<slotDateEnd&&new Date(row.ends_at)>slotDateStart);
-      const rule=rules.find(row=>slotStart>=toMinutes(row.start_time)&&slotEnd<=toMinutes(row.end_time));
+      const rule=rules.find(row=>slotStart>=toMinutes(row.start_time)&&slotStart+60<=toMinutes(row.end_time));
       const leadTimeOk=slotDateStart.getTime()>=Date.now()+30*60*1000;
       const privateOccupied=events.some(event=>event.source_kind!=='group_session'&&toMinutes(event.start_time)<slotEnd&&toMinutes(event.start_time)+event.duration>slotStart&&!['cancelled','canceled','annulé','annulee'].includes(String(event.status||'').toLowerCase()));
-      const available=Boolean(rule&&!disabled&&!blockedByGroup&&!privateOccupied&&!blocked&&leadTimeOk&&isPrivateLessonDateAllowed(iso));
-      const addButton=available?'<button type="button" class="calendar-hour-slot" data-book-slot data-coach="'+escapeHtml(selected.id)+'" data-date="'+iso+'" data-time="'+time+'" data-court="'+escapeHtml(String(rule.court_number||1))+'" aria-label="Demander un cours à '+clock(time)+'" title="Demander un cours particulier"></button>':'';
+      const candidateCourts=rule?.court_number?[Number(rule.court_number)]:[1,2,3,4];
+      const bookableCourts=rule&&leadTimeOk&&!disabled&&!blockedByGroup&&!privateOccupied&&!blocked&&isPrivateLessonDateAllowed(iso)
+        ?candidateCourts.filter(court=>availableBookingDurations({coachId:selected.id,date:iso,time,court,weeklyAvailability:state.weeklyAvailability||[],occupancy:state.sharedCourtOccupancy||[],unavailability:state.playerUnavailability||[]}).length>0):[];
+      const available=Boolean(bookableCourts.length);
+      const addButton=available?'<button type="button" class="calendar-hour-slot" data-book-slot data-coach="'+escapeHtml(selected.id)+'" data-date="'+iso+'" data-time="'+time+'" data-court="'+escapeHtml(String(bookableCourts[0]))+'" aria-label="Demander un cours à '+clock(time)+'" title="Demander un cours particulier"></button>':'';
       const groupFrame=blockedByGroup?'<div class="calendar-group-frame '+occupiedClass+'">'+groupLabel+'</div>':cards+(blocked?'<span class="player-calendar-unavailable player-calendar-blocked">Indisponible</span>':'')+addButton;
       return '<div class="calendar-hour-row '+(blockedByGroup?'calendar-hour-row-group-occupied':'')+'"><span class="calendar-hour-label">'+clock(time)+'</span><div class="calendar-hour-content">'+groupFrame+'</div></div>';
     }).join('');
