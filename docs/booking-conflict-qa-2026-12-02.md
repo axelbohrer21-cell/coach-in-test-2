@@ -29,7 +29,7 @@ Les fonctions de demande et de validation répétaient également des contrôles
 
 Fichier ajouté :
 
-`supabase/migrations/20261202220000_reconcile_private_booking_conflict_guards.sql`
+`supabase/migrations/20261202162154_reconcile_private_booking_conflict_guards.sql`
 
 La migration :
 - ignore les séances d'entraînement annulées dans les contrôles de demande et de validation ;
