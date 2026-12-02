@@ -112,3 +112,22 @@ Comparaison en lecture seule effectuée le 2 décembre 2026 après les dernière
 ### Conclusion technique
 
 La convergence ne consiste pas à ajouter seulement neuf colonnes. Elle doit également réconcilier les RPC de réservation, les helpers d'accès, les synchronisations d'occupation, les triggers et les quatre politiques RLS manquantes, tout en conservant les deux fonctions et les triggers spécifiques PRODUCTION qui assurent le lien joueur-coach et la protection des rôles. Chaque objet doit être comparé individuellement et testé avec les rôles coach/joueur avant migration PRODUCTION.
+
+
+## Vérification RLS sous rôle authentifié — lecture seule, transaction annulée
+
+Des requêtes SQL ont été exécutées avec `SET LOCAL ROLE authenticated` et un `auth.uid()` correspondant à chacun des trois comptes de recette, puis annulées par `ROLLBACK`.
+
+### Supabase TEST
+
+- Axel : 18 séries, 680 cours collectifs, 683 occupations partagées, 2 évaluations visibles.
+- Margaux : 8 séries, 249 cours collectifs (247 actifs + 2 annulés), 247 occupations partagées, aucune évaluation visible.
+- Joueur lié aux deux coachs : 930 occupations partagées (683 + 247), 2 évaluations propres ; aucune série ni ligne brute de cours collectifs exposée directement.
+
+### Supabase PRODUCTION
+
+- Axel : 18 séries, 680 cours collectifs, 688 occupations partagées, 3 évaluations et 2 séances d'entraînement visibles.
+- Margaux : aucune série, 217 lignes de cours collectifs (215 actives + 2 annulées), 215 occupations partagées, aucune évaluation visible.
+- Joueur lié aux deux coachs : 903 occupations partagées (688 + 215), 3 évaluations et 2 séances d'entraînement propres ; aucune série ni ligne brute de cours collectifs exposée directement.
+
+Ces résultats confirment la séparation des lignes coach et l'agrégation des occupations des deux coachs pour le joueur dans les deux environnements. Ils ne remplacent pas la recette des invitations, notifications et écrans avec de vraies sessions navigateur. Ils confirment aussi que la production ne possède pas encore les huit séries Margaux et les 32 occurrences supplémentaires présentes en TEST.
