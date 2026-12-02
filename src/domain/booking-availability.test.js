@@ -45,13 +45,12 @@ test('occupation : un terrain non attribué bloque prudemment les quatre terrain
     weeklyAvailability: availability,
     occupancy: [{
       coach_id: 'coach-b', session_date: '2026-12-07',
-      start_time: '11:00:00', end_time: '12:00:00',
+      start_time: '10:30:00', end_time: '12:00:00',
       court_number: null, court_count: 1, status: 'scheduled'
     }]
   });
-  assert.deepEqual(result.courts, [1, 2, 3, 4]);
-  assert.deepEqual(result.durationsByCourt[1], [60]);
-  assert.deepEqual(result.durationsByCourt[4], [60]);
+  assert.deepEqual(result.courts, []);
+  assert.deepEqual(result.durationsByCourt, {});
 });
 
 test('indisponibilité : tient compte de l’heure Europe/Paris sur toute la durée', () => {
