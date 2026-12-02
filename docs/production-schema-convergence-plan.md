@@ -197,3 +197,13 @@ Le nombre de versions (137 TEST / 110 PRODUCTION) ne représente pas un simple �
 - Ce trigger redondant a été retiré de `booking_requests` dans les deux environnements. La garde canonique `booking_requests_date_availability_guard` continue de protéger les demandes `pending` et `accepted` contre les dimanches, vacances Zone B, jours fériés et absences du coach.
 - La fonction générique `guard_coach_in_schedule_dates()` est conservée pour les autres tables auxquelles elle est attachée.
 - Test transactionnel PRODUCTION : création d'une demande sur une date ouvrée, déplacement de cette réservation au lundi de Pâques avec statut `cancelled` accepté ; une nouvelle demande active le même jour férié reste refusée. Transaction annulée, aucune ligne conservée.
+
+
+## Fallback d'occupation anonymisée — ajout du 2 décembre
+
+- Lorsque `get_club_court_capacity` n'existe pas encore (cas PRODUCTION), l'espace joueur appelle désormais `get_player_other_coach_occupancy`, RPC déjà présente dans les deux bases.
+- Cette RPC ne retourne que la date, les heures, le numéro de terrain et le statut ; elle n'expose ni nom ni identifiant des autres coachs.
+- Le formulaire de réservation combine les occupations des coachs liés et ces occupations anonymisées. Un terrain déjà affecté est retiré des choix ; une occupation sans terrain connu bloque par sécurité. Si aucune des deux sources de capacité n'est disponible, la demande est fermée.
+- Limite volontaire : en l'absence du compteur global, une occupation multi-terrains sans affectation précise peut masquer des terrains pourtant libres. C'est un faux négatif prudent, pas un risque de double réservation. La migration complète de capacité quatre terrains reste nécessaire pour retrouver l'affichage précis des terrains restants.
+- Tests ajoutés : un autre coach occupant le terrain 2 laisse les terrains 1, 3 et 4 disponibles ; une occupation sans terrain affecté bloque les quatre.
+- Dernière campagne sur le commit `96daf31641c96daa7c5b3886af1df5f71dccc5bc` : 189/189 tests Node 20, 189/189 Node 22, syntaxe JavaScript valide, 8/8 tests Playwright Chromium ; Vercel Preview READY à `https://coach-in-test-2-dh1mews07-coaching-axel1.vercel.app`.
