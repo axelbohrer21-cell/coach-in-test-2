@@ -100,19 +100,21 @@ test('réservation : refuse une date calendaire impossible', () => {
 
 
 test('réservation : durées limitées aux plages, occupations et absences réelles', () => {
-  const now = new Date('2026-12-01T08:00:00');
+  const now = new Date(2026, 10, 30, 8, 0, 0);
+  const bookingDate = '2026-12-01';
+  const weekday = ((new Date(2026, 11, 1).getDay() + 6) % 7) + 1;
   const base = {
-    coachId:'coach-a', date:'2026-12-01', time:'10:00', court:1, now,
-    weeklyAvailability:[{coach_id:'coach-a',weekday:2,start_time:'09:00',end_time:'12:00',active:true}],
+    coachId:'coach-a', date:bookingDate, time:'10:00', court:1, now,
+    weeklyAvailability:[{coach_id:'coach-a',weekday,start_time:'09:00',end_time:'12:00',active:true}],
     occupancy:[], unavailability:[]
   };
   assert.deepEqual(availableBookingDurations(base),[60,90,120]);
-  assert.deepEqual(availableBookingDurations({...base,occupancy:[{coach_id:'coach-a',session_date:'2026-12-01',start_time:'11:00',end_time:'12:00',status:'scheduled',source_kind:'group_session',court_number:null}]}),[60]);
+  assert.deepEqual(availableBookingDurations({...base,occupancy:[{coach_id:'coach-a',session_date:bookingDate,start_time:'11:00',end_time:'12:00',status:'scheduled',source_kind:'group_session',court_number:null}]}),[60]);
   assert.deepEqual(availableBookingDurations({...base,occupancy:[{coach_id:'coach-b',session_date:'2026-12-01',start_time:'11:00',end_time:'12:00',status:'scheduled',source_kind:'group_session',court_number:null}]}),[60]);
   assert.deepEqual(availableBookingDurations({...base,occupancy:[{coach_id:'coach-b',session_date:'2026-12-01',start_time:'11:00',end_time:'12:00',status:'scheduled',source_kind:'group_session',court_number:2}]}),[60,90,120]);
-  assert.deepEqual(availableBookingDurations({...base,unavailability:[{coach_id:'coach-a',starts_at:'2026-12-01T11:00:00',ends_at:'2026-12-01T11:30:00'}]}),[60]);
+  assert.deepEqual(availableBookingDurations({...base,unavailability:[{coach_id:'coach-a',starts_at:new Date(2026, 11, 1, 11, 0).toISOString(),ends_at:new Date(2026, 11, 1, 11, 30).toISOString()}]}),[60]);
   assert.deepEqual(availableBookingDurations({...base,time:'10:15'}),[]);
-  assert.throws(() => validateBooking({date:'2026-12-01',time:'10:15',duration:60,court:1,now}), /heure pile ou à la demi-heure/);
+  assert.throws(() => validateBooking({date:bookingDate,time:'10:15',duration:60,court:1,now}), /heure pile ou à la demi-heure/);
   assert.deepEqual(availableBookingDurations({...base,time:'10:30'}),[60,90]);
   assert.deepEqual(availableBookingDurations({...base,now:new Date('2026-12-01T09:31:00')}),[]);
 });
