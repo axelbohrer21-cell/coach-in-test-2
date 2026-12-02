@@ -43,9 +43,7 @@ async function loadOtherCoachCourtOccupancy() {
     ...row,
     id:'other-coach:'+row.session_date+':'+row.start_time+':'+String(row.court_number??'unknown')+':'+index,
     coach_id:'__other_coach__',
-    source_kind:'other_coach',
     source_id:null,
-    court_count:null,
     shared_activity_id:null,
     audience:null
   }));
