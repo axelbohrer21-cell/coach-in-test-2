@@ -47,3 +47,25 @@ test('refuse un cycle si les bilans sont concentrés sur moins de trois journée
  const result=buildAdaptiveTrainingProgram({player,evaluations:same});
  assert.equal(result.ready,false);assert.equal(result.sessions.length,0);
 });
+
+
+test('isole strictement les bilans, séances, vidéos et défis du coach connecté',()=>{
+ const scopedEvaluations=evaluations.map((row,index)=>({...row,created_by:index<2?'coach-a':'coach-b'}));
+ const criteria=[
+  {evaluation_id:'e3',criterion_id:'c1',criterion:'Revers en défense',criterion_type:'improvement'},
+  {evaluation_id:'e2',criterion_id:'c1',criterion:'Revers en défense',criterion_type:'improvement'},
+  {evaluation_id:'e1',criterion_id:'c1',criterion:'Revers en défense',criterion_type:'improvement'}
+ ];
+ const result=buildCoachIntelligence({
+  players:[player],coachId:'coach-a',evaluations:scopedEvaluations,evaluationCriteria:criteria,
+  sessions:[{id:'s-a',player_id:'p1',created_by:'coach-a',session_date:'2026-11-10'},{id:'s-b',player_id:'p1',created_by:'coach-b',session_date:'2026-11-11'}],
+  videoAnalyses:[{id:'v-a',player_id:'p1',coach_id:'coach-a'},{id:'v-b',player_id:'p1',coach_id:'coach-b'}],
+  challenges:[{id:'c-a',player_id:'p1',coach_id:'coach-a',status:'active'},{id:'c-b',player_id:'p1',coach_id:'coach-b',status:'active'}]
+ });
+ assert.equal(result.insights[0].reportCount,2);
+ assert.equal(result.insights[0].observationDayCount,2);
+ assert.equal(result.insights[0].priority,null);
+ assert.equal(result.insights[0].sessionCount,1);
+ assert.equal(result.insights[0].videoCount,1);
+ assert.equal(result.insights[0].activeChallenge.id,'c-a');
+});
