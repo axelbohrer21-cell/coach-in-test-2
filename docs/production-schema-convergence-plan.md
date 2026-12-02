@@ -75,3 +75,40 @@ Aucune modification de schéma, de données ou de fonctions n'est appliquée à 
 - L'intégration Cloudflare est encore attachée au dépôt et publie des statuts GitHub (Pages/Workers). Elle n'est pas la plateforme de livraison retenue ; Vercel reste la plateforme de référence. Le retrait de l'intégration Cloudflare nécessite l'accès au compte Cloudflare, non disponible dans cette session.
 - La protection Supabase contre les mots de passe compromis reste désactivée sur TEST et PRODUCTION. Aucun outil disponible dans cette session ne permet de changer ce paramètre Auth ; il reste à activer dans Supabase Dashboard > Authentication > Security.
 - Les différences de schéma et d'historique listées plus haut restent le verrou avant migration de convergence et fusion de la branche.
+
+
+## Inventaire approfondi des objets SQL — comparaison TEST / PRODUCTION
+
+Comparaison en lecture seule effectuée le 2 décembre 2026 après les dernières migrations TEST.
+
+### Fonctions PostgreSQL
+
+- 74 fonctions dans les schémas `public` et `private` en TEST, 64 en PRODUCTION.
+- 12 fonctions existent uniquement en TEST :
+  - capacité et occupation partagée : `get_club_court_capacity` (public/private), `max_club_court_occupancy` (deux signatures), `guard_group_shared_court_capacity`, `guard_training_shared_court_capacity`, `clear_group_course_court_assignment` ;
+  - réservation joueur : `get_private_booking_suggestions` ;
+  - notifications/push : `notify_player_new_evaluation`, `register_push_subscription` (public/private) ;
+  - rôle : `prevent_profile_role_change`.
+- 2 fonctions existent uniquement en PRODUCTION : `link_player_to_coach_after_booking_acceptance` et `protect_profile_role`. Ne pas les supprimer : leur comportement doit être comparé aux remplaçants TEST avant toute convergence.
+- 34 fonctions présentes des deux côtés ont des définitions différentes. Les différences touchent notamment les RPC de réservation, les fonctions de disponibilité inter-coachs, les helpers de rôles/RLS, les synchronisations d'occupations, les notifications et les invitations. Une mise à jour en bloc des fonctions est exclue.
+
+### Triggers
+
+- 25 triggers applicatifs en TEST contre 24 en PRODUCTION.
+- TEST uniquement : `group_course_series_no_court_assignment`, `guard_group_shared_court_capacity`, `guard_training_shared_court_capacity`, `profiles_role_immutable`.
+- PRODUCTION uniquement : `guard_booking_request_dates`, `link_player_to_coach_after_booking_acceptance_trigger`, `protect_profile_role_trigger`.
+- La garde de date PRODUCTION a été inspectée : elle bloque les dimanches, vacances Zone B, jours fériés (29 mars 2027 inclus) et absences coach. Les résultats SQL confirment 29 mars bloqué, 5 avril ouvré et 8 mai autorisé. Il ne faut donc pas remplacer cette garde avant d'avoir comparé les triggers et leurs dépendances.
+
+### Politiques RLS
+
+- 75 politiques publiques en TEST contre 71 en PRODUCTION.
+- Les quatre politiques présentes en TEST mais absentes en PRODUCTION sont :
+  - `evaluations_player_select` : lecture par le joueur de ses propres évaluations ;
+  - `training_sessions_player_select` : lecture par le joueur de ses propres séances ;
+  - `profiles_select_self` : lecture de son propre profil ;
+  - `profiles_select_invitation_participant` : lecture des profils impliqués dans une invitation coach-joueur en attente.
+- Ces politiques sont limitées par `auth.uid()` et/ou par une invitation en attente. Leur absence en PRODUCTION peut expliquer des écrans joueur incomplets ; elles doivent être validées sur les comptes de recette avant ajout.
+
+### Conclusion technique
+
+La convergence ne consiste pas à ajouter seulement neuf colonnes. Elle doit également réconcilier les RPC de réservation, les helpers d'accès, les synchronisations d'occupation, les triggers et les quatre politiques RLS manquantes, tout en conservant les deux fonctions et les triggers spécifiques PRODUCTION qui assurent le lien joueur-coach et la protection des rôles. Chaque objet doit être comparé individuellement et testé avec les rôles coach/joueur avant migration PRODUCTION.
