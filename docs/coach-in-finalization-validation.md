@@ -31,5 +31,11 @@ Cette branche de recette est basée sur la branche de travail de finalisation. E
 
 QA push trigger: run automated tests and syntax checks on this branch.
 
+## Vérification du déploiement Preview protégé
+
+- Vercel Preview est protégé par Vercel Authentication. Le test HTTP anonyme de GitHub Actions reçoit donc volontairement la page « Protected by Vercel Authentication » ; ce n'est pas une panne de l'application.
+- Contrôle effectué via l'accès Vercel authentifié : la page d'accueil répond HTTP 200, le titre Coach In est servi, `src/app.js` répond HTTP 200 et `/api/config` pointe bien vers le projet Supabase TEST `whyylgiscrpqoahdzdkv.supabase.co`.
+- La protection Vercel est conservée ; aucun bypass permanent ni désactivation de protection n'a été créé.
+
 
 QA relancée après correction des quatre échecs de tests du premier passage : restauration de canPlayerCancel, attentes cohérentes pour les créneaux bloqués et test du délai de 30 minutes sur un départ à la demi-heure.
