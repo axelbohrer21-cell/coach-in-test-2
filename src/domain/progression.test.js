@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hasEvaluationContent, validateEvaluationCriteria, newlyUnlockedAchievements, recommendChallenge, challengeEvaluationResult, radarPoints, selectRecentObservationDays, evaluateManualChallenge } from './progression.js';
+import { hasEvaluationContent, validateEvaluationCriteria, newlyUnlockedAchievements, recommendChallenge, challengeEvaluationResult, radarPoints, selectRecentObservationDays, evaluateManualChallenge, aggregateDailyScores } from './progression.js';
 
 test('un bilan doit contenir au moins une note ou un critère', () => {
   assert.equal(hasEvaluationContent({}, []), false);
@@ -84,4 +84,19 @@ test('a manual challenge ignores missing measurements instead of counting them a
   assert.deepEqual(evaluateManualChallenge([
     { criterion_id: 'return', criterion_type: 'improvement', measured_value: 6 }
   ], challenge), { currentValue: 6, success: false });
+});
+
+
+test('daily score chart averages multiple reports from the same day', () => {
+  const daily = aggregateDailyScores([
+    { evaluated_at: '2026-12-02T09:00:00Z', technical_score: 10 },
+    { evaluated_at: '2026-12-02T16:00:00Z', technical_score: 14 },
+    { evaluated_at: '2026-12-01T10:00:00Z', technical_score: 8 },
+    { evaluated_at: '2026-12-03T10:00:00Z', technical_score: null },
+    { evaluated_at: '2026-12-04T10:00:00Z', technical_score: 22 }
+  ], 'technical_score');
+  assert.deepEqual(daily, [
+    { date: '2026-12-01', value: 8, reportCount: 1 },
+    { date: '2026-12-02', value: 12, reportCount: 2 }
+  ]);
 });
