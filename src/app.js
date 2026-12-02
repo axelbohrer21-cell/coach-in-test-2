@@ -1905,7 +1905,17 @@ $('#dialog-content').addEventListener('submit',async event=>{
       await dataService.createAvailability({coach_id:state.user.id,weekday:Number(values.weekday),start_time:values.start_time,end_time:values.end_time,court_number:values.court_number?Number(values.court_number):null,active:true});
       toast('Disponibilité ajoutée. Les joueurs associés pourront demander ces créneaux.');
     } else if(form.id==='booking-form'){
-      await bookingService.request({coachId:values.coach_id,date:values.date,time:values.time,duration:values.duration,court:values.court});toast('Demande envoyée. Elle est en attente de validation.');
+      const feedback=form.querySelector('[data-booking-feedback]');
+      const fail=message=>{if(feedback){feedback.textContent=message;feedback.hidden=false;}throw new Error(message);};
+      const coachId=String(values.coach_id||'').trim();
+      if(!coachId)fail('Choisis un coach avant d’envoyer ta demande.');
+      if(!(state.playerCoaches||[]).some(coach=>coach.id===coachId))fail('Ce coach n’est pas associé à ton compte. Actualise la page ou contacte ton entraîneur.');
+      if(!values.date||!values.time)fail('Choisis une date et une heure valides.');
+      if(![60,90,120].includes(Number(values.duration)))fail('Choisis une durée : 1 h, 1 h 30 ou 2 h.');
+      if(![1,2,3,4].includes(Number(values.court)))fail('Choisis un terrain disponible.');
+      if(feedback){feedback.textContent='';feedback.hidden=true;}
+      await bookingService.request({coachId,date:values.date,time:values.time,duration:values.duration,court:values.court});
+      toast('Demande envoyée. Elle est en attente de validation.');
     } else if(form.id==='share-player-form'){
       await dataService.inviteCoachToPlayer(values.player_id,values.coach_email.trim().toLowerCase());toast('Invitation envoyée au coach. Le partage sera actif après son acceptation.');
     } else if(form.id==='group-series-form'){
@@ -1993,6 +2003,11 @@ toast('Joueur ajouté à ton effectif.');
   }catch(error){
     form.dataset.submitting='false';
     submitButtons.forEach(button=>{button.disabled=false;button.textContent=button.dataset.originalText||'Enregistrer';});
+    if(form.id==='booking-form'){
+      const feedback=form.querySelector('[data-booking-feedback]');
+      if(feedback){feedback.textContent=error.message||'Impossible d’envoyer la demande. Vérifie les informations et réessaie.';feedback.hidden=false;}
+      console.error('Coach In · demande de réservation',error);
+    }
     toast(error.message||'Une erreur est survenue.','error');
   }
 });
