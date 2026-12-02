@@ -1,4 +1,4 @@
-import { getAvailableBookingOptions } from './booking-availability.js';
+import { getAvailableBookingOptions, canCancelBookingInParis } from './booking-availability.js';
 /** Règles métier pures : testables sans navigateur ni Supabase. */
 export const EVALUATION_SECTORS = Object.freeze([
   { key: 'technical_score', label: 'Technique' },
@@ -42,6 +42,22 @@ export function calculateAgeCategory(birthDate, seasonYear = new Date().getFullY
   if (age <= 16) return '16 ans';
   if (age <= 18) return '18 ans';
   return 'Senior';
+}
+
+/** Maintains the legacy cancellation API using the Europe/Paris 24-hour rule. */
+export function canPlayerCancel(sessionDateTime, now = new Date()) {
+  const session = new Date(sessionDateTime);
+  if (!Number.isFinite(session.getTime())) return false;
+  const dateParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(session);
+  const timeParts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  }).formatToParts(session);
+  const part = (parts, type) => parts.find(item => item.type === type)?.value;
+  const date = [part(dateParts,'year'),part(dateParts,'month'),part(dateParts,'day')].join('-');
+  const time = [part(timeParts,'hour'),part(timeParts,'minute')].join(':');
+  return canCancelBookingInParis(date, time, now);
 }
 
 export function validateBooking({ date, time, duration, court, now = new Date() }) {
