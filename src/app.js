@@ -8,6 +8,7 @@ import { bookingService } from './services/booking.js';
 import { notificationService } from './services/notifications.js';
 import { pushService } from './services/push.js';
 import { calculateAgeCategory, toLocalISO } from './domain/tennis.js';
+import { getAvailableBookingOptions } from './domain/booking-availability.js';
 import { PLAYER_COLORS } from './domain/player-colors.js';
 import { normalizeVideoTimestampNotes, createVideoTimestampNote, formatVideoTimestamp } from './domain/video-notes.js';
 import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg } from './domain/video-annotations.js';
@@ -633,6 +634,7 @@ $('#dialog-content').addEventListener('click',async event=>{
 });
 
 $('#dialog-content').addEventListener('change',event=>{
+  if(event.target.form?.id==='booking-form'&&['coach_id','date','time','court'].includes(event.target.name)){updateBookingDialogAvailability(event.target.form);}
   if(event.target.name==='player_id'&&event.target.form?.id==='evaluation-form'){updateEvaluationSessionOptions(event.target.value);}
   if(event.target.matches('input[name=criterion]')){
     const row=event.target.closest('.criterion-measure-row');
@@ -1766,16 +1768,75 @@ function groupSessionDialog(sessionId=''){
   const session=state.groupSessions.find(x=>x.id===sessionId)||{}; const editing=Boolean(sessionId); const selectedCourtCount=session.court_count==null?(editing?'':1):Number(session.court_count);
   showDialog(`<div class="dialog-head"><div><p class="eyebrow">COURS COLLECTIF</p><h2>${editing?'Modifier ce cours':'Ajouter un cours collectif'}</h2></div><button class="btn icon-btn" data-close>✕</button></div><form id="group-session-form" class="form-grid"><input type="hidden" name="id" value="${sessionId}"><label class="span-2">Intitulé<input name="title" required value="${escapeHtml(session.title||'')}" placeholder="Ex. Entraînement adultes"></label><label>Date<input name="session_date" type="date" required value="${session.session_date||toLocalISO(new Date())}"></label><label>Public<select name="audience"><option value="adultes" ${session.audience==='adultes'?'selected':''}>Adultes</option><option value="enfants" ${session.audience==='enfants'?'selected':''}>Enfants</option></select></label><label>Début<input name="start_time" type="time" required value="${session.start_time||'18:00'}"></label><label>Fin<input name="end_time" type="time" required value="${session.end_time||'19:30'}"></label><label>Nombre de terrains utilisés<select name="court_count" required><option value="" ${selectedCourtCount===''?'selected':'disabled'}>Choisir</option>${[1,2,3,4].map(n=>`<option value="${n}" ${selectedCourtCount===n?'selected':''}>${n} terrain${n>1?'s':''}</option>`).join('')}</select></label><label>Thème<input name="theme" value="${escapeHtml(session.theme||'')}"></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button class="btn primary">${editing?'Enregistrer les modifications':'Enregistrer'}</button></div></form>`);
 }
+function updateBookingDialogAvailability(form, preferredDuration=null, preferredCourt=null){
+  if(!form||form.id!=='booking-form')return;
+  const coachId=form.elements.coach_id?.value||'';
+  const date=form.elements.date?.value||'';
+  const time=form.elements.time?.value||'';
+  const previousCourt=Number(preferredCourt??form.elements.court?.value);
+  const previousDuration=Number(preferredDuration??form.querySelector('input[name="duration"]:checked')?.value);
+  const options=getAvailableBookingOptions({
+    coachId,
+    date,
+    time,
+    weeklyAvailability:state.weeklyAvailability||[],
+    occupancy:state.sharedCourtOccupancy||[],
+    unavailability:state.playerUnavailability||[]
+  });
+  const courtSelect=form.elements.court;
+  const courts=options.courts||[];
+  courtSelect.innerHTML=courts.length
+    ?courts.map(court=>'<option value="'+court+'">Terrain '+court+'</option>').join('')
+    :'<option value="">Aucun terrain disponible</option>';
+  courtSelect.disabled=!courts.length;
+  const selectedCourt=courts.includes(previousCourt)?previousCourt:(courts[0]||null);
+  if(selectedCourt!==null)courtSelect.value=String(selectedCourt);
+  const durations=selectedCourt?(options.durationsByCourt[selectedCourt]||[]):[];
+  const durationContainer=form.querySelector('[data-booking-duration-options]');
+  const selectedDuration=durations.includes(previousDuration)?previousDuration:(durations[0]||null);
+  durationContainer.innerHTML=durations.map(minutes=>'<label class="booking-duration-option '+(selectedDuration===minutes?'active':'')+'"><input type="radio" name="duration" value="'+minutes+'" '+(selectedDuration===minutes?'checked':'')+' required><span><strong>'+(minutes===60?'1 heure':minutes===90?'1 h 30':'2 heures')+'</strong></span></label>').join('');
+  const feedback=form.querySelector('[data-booking-feedback]');
+  if(!courts.length){
+    feedback.textContent='Aucun terrain n’est disponible pour ce coach à cette date et à cette heure. Choisis un autre créneau.';
+    feedback.hidden=false;
+  }else if(!durations.length){
+    feedback.textContent='Aucune durée de cours ne reste disponible sur ce terrain. Choisis un autre terrain ou un autre horaire.';
+    feedback.hidden=false;
+  }else{
+    feedback.textContent='';
+    feedback.hidden=true;
+  }
+  const submit=form.querySelector('button[type="submit"]');
+  if(submit)submit.disabled=!durations.length;
+  const summary=form.querySelector('[data-booking-slot-summary]');
+  if(summary){
+    const dateLabel=date?new Date(date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}):'À choisir';
+    summary.textContent=dateLabel+' · '+(time?time.replace(':','h'):'horaire à choisir');
+  }
+}
 function bookingDialog(prefill={}){
-  const maxDuration=Number(prefill.maxDuration||120);
-  const availableDurations=[60,90,120].filter(minutes=>minutes<=maxDuration);
-  const selectedDuration=availableDurations.includes(Number(prefill.duration))?Number(prefill.duration):(availableDurations[0]||60);
-  const durationChoices=availableDurations.map(minutes=>`<label class="booking-duration-option ${selectedDuration===minutes?'active':''}"><input type="radio" name="duration" value="${minutes}" ${selectedDuration===minutes?'checked':''} required><span><strong>${minutes===60?'1 heure':minutes===90?'1 h 30':'2 heures'}</strong></span></label>`).join('');
-  const courtOptions=(Array.isArray(prefill.courts)&&prefill.courts.length?prefill.courts:(prefill.court?[Number(prefill.court)]:[1,2,3,4])).map(Number).filter(court=>[1,2,3,4].includes(court));
-  const selectedCourt=courtOptions.includes(Number(prefill.court))?Number(prefill.court):(courtOptions[0]||1);
-  const courtChoices=courtOptions.map(court=>`<option value="${court}" ${selectedCourt===court?'selected':''}>Terrain ${court}</option>`).join('');
+  const coaches=state.playerCoaches||[];
+  const selectedCoach=coaches.find(coach=>coach.id===prefill.coachId)||coaches[0];
+  const initialOptions=getAvailableBookingOptions({
+    coachId:selectedCoach?.id||'',
+    date:prefill.date||'',
+    time:prefill.time||'',
+    weeklyAvailability:state.weeklyAvailability||[],
+    occupancy:state.sharedCourtOccupancy||[],
+    unavailability:state.playerUnavailability||[]
+  });
+  const initialCourt=initialOptions.courts.includes(Number(prefill.court))?Number(prefill.court):(initialOptions.courts[0]||null);
+  const initialDurations=initialCourt?(initialOptions.durationsByCourt[initialCourt]||[]):[];
+  const initialDuration=initialDurations.includes(Number(prefill.duration))?Number(prefill.duration):(initialDurations[0]||null);
+  const coachOptions=coaches.map((coach,index)=>{
+    const coachName=[coach.first_name,coach.last_name].filter(Boolean).join(' ').trim()||('Coach '+(index+1));
+    return '<option value="'+escapeHtml(coach.id)+'" '+(selectedCoach?.id===coach.id?'selected':'')+'>'+escapeHtml(coachName)+'</option>';
+  }).join('');
+  const courtChoices=initialOptions.courts.map(court=>'<option value="'+court+'" '+(initialCourt===court?'selected':'')+'>Terrain '+court+'</option>').join('');
+  const durationChoices=initialDurations.map(minutes=>'<label class="booking-duration-option '+(initialDuration===minutes?'active':'')+'"><input type="radio" name="duration" value="'+minutes+'" '+(initialDuration===minutes?'checked':'')+' required><span><strong>'+(minutes===60?'1 heure':minutes===90?'1 h 30':'2 heures')+'</strong></span></label>').join('');
   const selectedDate=prefill.date?new Date(prefill.date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}):'À choisir';
-  showDialog(`<div class="dialog-head"><div><p class="eyebrow">COURS PARTICULIER</p><h2>Demander ce créneau</h2></div><button class="btn icon-btn" data-close>✕</button></div><div class="booking-selected-slot"><span>CRÉNEAU SÉLECTIONNÉ</span><strong>${selectedDate} · ${prefill.time?prefill.time.replace(':','h'):'horaire à choisir'}</strong><small>Ta demande sera envoyée au coach pour validation.</small></div><form id="booking-form" class="form-grid"><label class="span-2">Coach<select name="coach_id" required data-prefill-coach="${prefill.coachId||""}">${(state.playerCoaches||[]).map(c=>`<option value="${c.id}" ${prefill.coachId===c.id?"selected":""}>${escapeHtml(c.first_name)} ${escapeHtml(c.last_name)}</option>`).join('')}</select></label><label>Date<input name="date" type="date" required min="${toLocalISO(new Date())}" value="${prefill.date||""}"></label><label>Heure<input name="time" type="time" required value="${prefill.time||""}"></label><fieldset class="booking-duration-field span-2"><legend>Choisis la durée de ton cours</legend><div class="booking-duration-options">${durationChoices}</div></fieldset><label>Terrain<select name="court" required>${courtChoices}</select></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button class="btn primary">Envoyer la demande</button></div></form>`);
+  showDialog('<div class="dialog-head"><div><p class="eyebrow">COURS PARTICULIER</p><h2>Demander ce créneau</h2></div><button class="btn icon-btn" data-close>✕</button></div><div class="booking-selected-slot"><span>CRÉNEAU SÉLECTIONNÉ</span><strong data-booking-slot-summary>'+selectedDate+' · '+(prefill.time?prefill.time.replace(':','h'):'horaire à choisir')+'</strong><small>Ta demande sera envoyée au coach pour validation.</small></div><form id="booking-form" class="form-grid"><label class="span-2">Coach<select name="coach_id" required '+(coaches.length?'':'disabled')+'>'+coachOptions+'</select></label><label>Date<input name="date" type="date" required min="'+toLocalISO(new Date())+'" value="'+(prefill.date||'')+'"></label><label>Heure<input name="time" type="time" step="1800" required value="'+(prefill.time||'')+'"></label><fieldset class="booking-duration-field span-2"><legend>Choisis la durée de ton cours</legend><div class="booking-duration-options" data-booking-duration-options>'+durationChoices+'</div><p class="feedback" data-booking-feedback role="status" aria-live="polite" '+(initialDurations.length?'hidden':'')+'>'+(initialOptions.courts.length?'Aucune durée disponible sur ce terrain.':'Aucun terrain disponible pour ce créneau.')+'</p></fieldset><label>Terrain<select name="court" required '+(initialOptions.courts.length?'':'disabled')+'>'+(courtChoices||'<option value="">Aucun terrain disponible</option>')+'</select></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button type="submit" class="btn primary" '+(initialDurations.length?'':'disabled')+'>Envoyer la demande</button></div></form>');
+  updateBookingDialogAvailability($('#booking-form'),prefill.duration,prefill.court);
 }
 function sharePlayerDialog(playerId){
   const player=state.players.find(item=>item.id===playerId); if(!player)return;
