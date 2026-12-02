@@ -160,7 +160,7 @@ export const dataService = {
     ]);
     const playerCoaches = coachDirectory.filter(row => linkedCoachIds.includes(row.id));
     const activeCoachIds = playerCoaches.map(row => row.id);
-    const sharedCourtOccupancy = activeCoachIds.length ? await unwrap(supabase.from('shared_court_occupancy').select('id,coach_id,session_date,start_time,end_time,court_number,source_kind,source_id,status').in('coach_id',activeCoachIds).order('session_date').order('start_time')) : [];
+    const sharedCourtOccupancy = activeCoachIds.length ? await unwrap(supabase.from('shared_court_occupancy').select('id,coach_id,session_date,start_time,end_time,court_number,court_count,shared_activity_id,source_kind,source_id,status').in('coach_id',activeCoachIds).order('session_date').order('start_time')) : [];
     const weeklyAvailability = activeCoachIds.length ? await unwrap(supabase.from('coach_weekly_availability').select('*').in('coach_id',activeCoachIds).eq('active',true).order('weekday').order('start_time')) : [];
     const { data: playerUnavailability = [], error: unavailabilityError } = activeCoachIds.length
       ? await supabase.rpc('get_player_coach_unavailability', { p_coach_ids: activeCoachIds })
