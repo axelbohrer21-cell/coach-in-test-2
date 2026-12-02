@@ -19,6 +19,38 @@ function isMissingCapacityFeature(error) {
     || message.includes('schema cache');
 }
 
+function parisISODate(date = new Date()) {
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);
+  const get=type=>parts.find(part=>part.type===type)?.value||'';
+  return get('year')+'-'+get('month')+'-'+get('day');
+}
+
+function addDaysToISODate(isoDate,days) {
+  const date=new Date(isoDate+'T12:00:00Z');
+  date.setUTCDate(date.getUTCDate()+days);
+  return date.toISOString().slice(0,10);
+}
+
+async function loadOtherCoachCourtOccupancy() {
+  const startDate=parisISODate();
+  const endDate=addDaysToISODate(startDate,366);
+  const {data,error}=await supabase.rpc('get_player_other_coach_occupancy',{
+    p_start_date:startDate,
+    p_end_date:endDate
+  });
+  if(error)throw error;
+  return (data||[]).map((row,index)=>({
+    ...row,
+    id:'other-coach:'+row.session_date+':'+row.start_time+':'+String(row.court_number??'unknown')+':'+index,
+    coach_id:'__other_coach__',
+    source_kind:'other_coach',
+    source_id:null,
+    court_count:null,
+    shared_activity_id:null,
+    audience:null
+  }));
+}
+
 async function loadClubCourtCapacity() {
   const now=new Date();
   const startDate=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
@@ -202,7 +234,12 @@ export const dataService = {
     ]);
     const playerCoaches = coachDirectory.filter(row => linkedCoachIds.includes(row.id));
     const activeCoachIds = playerCoaches.map(row => row.id);
-    const [sharedCourtOccupancy,clubCourtCapacityResult] = await Promise.all([loadSharedCourtOccupancy(activeCoachIds),activeCoachIds.length?loadClubCourtCapacity():Promise.resolve({rows:[],supported:false})]);
+    const [linkedCourtOccupancy,otherCoachCourtOccupancy,clubCourtCapacityResult] = await Promise.all([
+      loadSharedCourtOccupancy(activeCoachIds),
+      activeCoachIds.length?loadOtherCoachCourtOccupancy():Promise.resolve([]),
+      activeCoachIds.length?loadClubCourtCapacity():Promise.resolve({rows:[],supported:false})
+    ]);
+    const sharedCourtOccupancy=[...linkedCourtOccupancy,...otherCoachCourtOccupancy];
     const weeklyAvailability = activeCoachIds.length ? await unwrap(supabase.from('coach_weekly_availability').select('*').in('coach_id',activeCoachIds).eq('active',true).order('weekday').order('start_time')) : [];
     const { data: playerUnavailability = [], error: unavailabilityError } = activeCoachIds.length
       ? await supabase.rpc('get_player_coach_unavailability', { p_coach_ids: activeCoachIds })
