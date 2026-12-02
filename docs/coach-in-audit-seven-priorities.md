@@ -227,3 +227,11 @@ Cette section remplace les anciennes mentions indiquant que les migrations de ca
 - Les privilèges PRODUCTION ont été corrigés : UPDATE sur `profiles` est accordé pour permettre au coach de modifier la fiche d'un joueur lié, conformément à la politique RLS ; INSERT/UPDATE/DELETE directs sur `coach_players` sont retirés car les liens sont gérés par RPC/Edge Function ; UPDATE sur `coach_session_favorites` est retiré car aucune politique UPDATE n'existe. Test : Axel peut mettre à jour le profil du joueur lié, mais pas le profil de Margaux.
 - Le code de l'Edge Function `analyze-tennis-video` est identique dans le dépôt, TEST v14 et PRODUCTION v7. Il ne contient pas d'appel à une API d'IA externe ; l'analyse de pose est locale au navigateur via MediaPipe. Les ressources du modèle sont téléchargées depuis des CDN, mais les images/vidéos ne sont pas envoyées à ces services.
 - Les tests WebKit au format iPhone passent. Ils restent une émulation WebKit mobile et ne remplacent pas une validation physique sur iPhone Safari avec caméra réelle.
+
+
+### Dernière correction des conflits de réservation — PRODUCTION
+
+- La migration `20261202162604_reconcile_private_booking_conflict_guards.sql` est appliquée en PRODUCTION après dry-run transactionnel. TEST avait appliqué la même logique sous `20261202162154`.
+- Les séances d'entraînement annulées ne bloquent plus les demandes ; les séances actives d'un autre coach bloquent toujours une réservation simultanée pour le même joueur.
+- Test PRODUCTION : séance Margaux annulée à 10 h 30 → demande Axel autorisée ; séance Margaux prévue à 12 h → demande Axel refusée pour le même joueur. Rollback complet.
+- La garde de date PRODUCTION utilise maintenant le helper commun Zone B/jours fériés.
