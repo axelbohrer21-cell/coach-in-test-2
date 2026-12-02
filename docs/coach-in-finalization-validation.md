@@ -40,3 +40,9 @@
 - Aucun avertissement SECURITY DEFINER exposé à `anon` ou `authenticated` après les corrections push et parrainage.
 - Les quatre tables internes `coach_referral_invites`, `coach_referral_links`, `coach_referrals` et `push_delivery_log` ont RLS activé sans policy directe ; c'est volontaire, l'accès passe par les RPC/Edge Functions autorisées.
 - Les advisors PERFORMANCE signalent plusieurs policies SELECT permissives sur les mêmes tables (9 en TEST, 7 en PRODUCTION) et des index non encore utilisés. Les policies restent séparées par rôle et relation coach/joueur ; aucune consolidation ni suppression d'index n'a été faite sans preuve qu'elle préserve exactement les règles d'accès.
+
+## Correction du déclencheur historique des vacances
+
+Un ancien déclencheur PRODUCTION continuait d'utiliser une fonction de calendrier qui incluait les jours de reprise scolaire et le 5 avril 2027. Les fonctions `is_zone_b_school_holiday`, `is_private_lesson_date_allowed` et `guard_coach_in_schedule_dates` ont été synchronisées en TEST et PRODUCTION par la migration `20261202200000_sync_zone_b_school_holiday_rules.sql`.
+
+Tests PRODUCTION rollbackés : jours de reprise autorisés, dernier jour des vacances bloqué, 5 avril autorisé, lundi de Pâques 29 mars bloqué ; cours collectif adulte du 5 avril accepté et du 29 mars refusé.
