@@ -22,14 +22,15 @@ Cette branche de recette est basée sur la branche de travail de finalisation. E
 - Vérifier les créneaux collectifs et le compteur de terrains.
 - Vérifier le parcours mobile Safari.
 
-## Limites de promotion
+## État de promotion après convergence
 
-- TEST uniquement pour les migrations de capacité et de parrainage de cette campagne.
-- Aucun déploiement Production, aucune migration Production et aucun changement de variables Vercel.
-- La divergence de schéma TEST/Production doit être résolue avant toute promotion.
-- La protection Auth contre les mots de passe compromis reste à activer dans le Dashboard Supabase.
-
-QA push trigger: run automated tests and syntax checks on this branch.
+- Les migrations de capacité, de séries Coach B, de confidentialité des indisponibilités et de synchronisation des occupations ont été appliquées et vérifiées en PRODUCTION.
+- Le schéma public TEST/PRODUCTION est maintenant identique : 447 colonnes, aucune différence de type, nullabilité ou valeur par défaut.
+- Les Edge Functions vidéo et push sont déployées en PRODUCTION ; le code de l'analyse vidéo est identique à TEST.
+- Le frontend PRODUCTION n'est pas encore mis à jour : la PR #65 reste ouverte en attente de la dernière campagne CI/Preview et de sa fusion.
+- Ne pas exécuter un supabase db push global sans réparation préalable de l'historique de migrations, qui conserve des versions locales différentes entre TEST et PRODUCTION.
+- La protection Auth contre les mots de passe compromis reste à activer dans Supabase Dashboard / Authentication / Security.
+- La recette réelle caméra/vidéo sur iPhone Safari reste à effectuer ; les tests Chromium ne certifient pas ce parcours physique.
 
 ## Vérification du déploiement Preview protégé
 
