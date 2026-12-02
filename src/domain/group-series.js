@@ -102,8 +102,13 @@ export function buildDailyGroupCourseSummary({
   const series = coachId ? groupSeries.filter(row => row.coach_id === coachId) : groupSeries;
   // Les séries annuelles servent aussi à découvrir les compteurs même si leurs dates
   // n'ont pas encore toutes été générées dans group_sessions.
+  const existingSeriesDates = new Set(sessions
+    .filter(row=>row.series_id&&row.session_date)
+    .map(row=>String(row.series_id)+'|'+String(row.session_date)));
   const seriesOccurrences = series.flatMap(item => {
-    try { return buildSeriesOccurrences(item); } catch { return []; }
+    try {
+      return buildSeriesOccurrences(item).filter(row=>!existingSeriesDates.has(String(row.series_id)+'|'+String(row.session_date)));
+    } catch { return []; }
   });
   const overview = buildDaySeriesOverview({
     groupSessions:[...sessions,...seriesOccurrences],
