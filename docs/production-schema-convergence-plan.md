@@ -288,3 +288,14 @@ Les sections précédentes décrivent l'état avant convergence. Les contrôles 
 - Les trois politiques RLS player-only redondantes ont été supprimées en TEST ; elles étaient déjà absentes en PRODUCTION. Test authenticated après suppression : le joueur conserve son profil et ses deux bilans. Les deux bases ont maintenant 72 politiques publiques.
 - Le dernier contrôle sécurité conserve quatre tables internes sans politique RLS directe, mais leurs ACL ne donnent aucun accès SELECT à anon ou authenticated ; elles restent réservées à postgres/service_role.
 - Deux tâches ne peuvent pas être certifiées automatiquement : activer la protection Auth contre les mots de passe compromis dans Supabase Dashboard / Authentication / Security, et faire la recette caméra/vidéo réelle sur iPhone Safari. Les tests Chromium ne remplacent pas cette dernière.
+
+
+### Convergence complémentaire vidéo et privilèges — 2 décembre 2026
+
+- TEST et PRODUCTION ont désormais les mêmes 44 jeux de privilèges `authenticated` sur les tables/vues publiques.
+- Correction PRODUCTION : droit UPDATE manquant sur `coach_video_analyses`, nécessaire pour partager/mettre à jour une analyse vidéo. La politique RLS continue de limiter l'opération au coach propriétaire et lié.
+- Correction PRODUCTION : droit UPDATE sur `profiles` rétabli pour les fiches de joueurs liés ; les droits directs de mutation de `coach_players` et UPDATE de `coach_session_favorites` sont retirés pour correspondre aux RPC et politiques réellement utilisées.
+- Le contrôle de type de frappe vidéo accepte les dix valeurs proposées par l'interface, y compris `serve`, `slice` et `smash`, sans retirer la valeur historique `service`.
+- Le bucket privé `player-card-photos` et ses politiques sont maintenant alignés entre bases ; les politiques Storage des vidéos sont identiques.
+- Tests transactionnels RLS vidéo et photo passés dans les deux environnements, sans conserver de données de test.
+- Les migrations PRODUCTION supplémentaires sont versionnées sous les versions appliquées : 20261202160709, 20261202161449, 20261202161522, 20261202161808, 20261202161853 et 20261202161950.
