@@ -236,8 +236,6 @@ begin
     ) then
       raise exception 'Conflit de terrain : un autre coach occupe déjà ce créneau.';
     end if;
-  end if;
-
     v_max := private.max_club_court_occupancy(v_start,v_end,'booking',v_booking.id,1::smallint,null::uuid,v_booking.coach_id);
     if v_max > 4 then
       raise exception 'Impossible de confirmer : les quatre terrains sont déjà occupés sur ce créneau.';
