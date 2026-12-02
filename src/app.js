@@ -2001,6 +2001,7 @@ toast('Joueur ajouté à ton effectif.');
     form.dataset.submitting='false';
     submitButtons.forEach(button=>{button.disabled=false;button.textContent=button.dataset.originalText||'Enregistrer';});
     if(form.id==='booking-form'){
+      updateBookingDialogAvailability(form);
       const feedback=form.querySelector('[data-booking-feedback]');
       if(feedback){feedback.textContent=error.message||'Impossible d’envoyer la demande. Vérifie les informations et réessaie.';feedback.hidden=false;}
       console.error('Coach In · demande de réservation',error);
