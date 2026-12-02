@@ -172,3 +172,17 @@ test('les 19 sous-thèmes du catalogue Coach In génèrent une séance complète
     assert.match(session.evidence_label,new RegExp(subtheme.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
   }
 });
+
+
+test("applique l’objectif et la validation propres à une étape du cycle", () => {
+  const session = generateOriginalSession({
+    theme: 'Revers',
+    priority: { criterion: 'Prise de balle tôt en revers', subtheme: 'Revers', main_theme: 'Technique', occurrences: 2 },
+    customObjective: 'Prendre la balle devant soi sur une trajectoire montante.',
+    customSuccessCriteria: 'Réussir 7 prises de balle sur 10 en équilibre.',
+    duration: 60
+  });
+  assert.equal(session.objective, 'Prendre la balle devant soi sur une trajectoire montante.');
+  assert.match(session.success_criteria, /Réussir 7 prises de balle sur 10/);
+  assert.match(session.coaching_notes, /Validation attendue pour cette étape/);
+});

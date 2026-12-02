@@ -312,7 +312,7 @@ function distributeMinutes(total) {
 }
 
 export function generateOriginalSession({
-  theme = 'construction', selectedObjective = null, selectedCriterion = null, customObjective = '',
+  theme = 'construction', selectedObjective = null, selectedCriterion = null, customObjective = '', customSuccessCriteria = '',
   playerName = 'le joueur', level = 'Intermédiaire', difficulty = 'progressive',
   priorAdjustment = null, age = null, playerType = 'Loisir', duration = 90,
   priority = null, challenge = null, recentSessions = [], customExercises = []
@@ -323,6 +323,8 @@ export function generateOriginalSession({
   const focus = classifyFocus(selectedCriterion ? explicitFocus : (priority?.criterion ? evidenceFocus : explicitFocus || evidenceFocus));
   const basePlan = DRILLS[focus] || DRILLS.construction;
   let plan = criterionSpecificPlan(selectedCriterion, basePlan, focus);
+  const objectiveOverride = String(customObjective || '').trim();
+  const successOverride = String(customSuccessCriteria || '').trim();
   // Un objectif n'est utilisable que s'il est explicitement relié au critère choisi.
   // Pas de rapprochement approximatif : en cas d'absence de correspondance, on reste sur le plan critère-spécifique.
   const normalizeCriterion = value => normalize(value);
@@ -379,6 +381,7 @@ export function generateOriginalSession({
       content: ['Critère ciblé : ' + selectedCriterion.criterion + '.', drill[1] || '', drill[2] ? 'Réussite observée : ' + drill[2] : ''].filter(Boolean).join(' ')
     }));
   }
+  if (objectiveOverride) plan = { ...plan, objective: objectiveOverride };
   const sourceWeek = sourceWeekFor(focus, recentSessions);
   const allocations = distributeMinutes(minutes);
   const difficultySettings = {
@@ -508,6 +511,7 @@ export function generateOriginalSession({
     'Principes de conception : objectif explicite, organisation claire, répétitions suffisantes, observation factuelle, adaptation par une seule variable à la fois et transfert progressif en opposition (FFT – Cahier de l’enseignant).',
     'Références techniques complémentaires : FFT et Coaching Corner Mouratoglou Academy. Les exercices sont des créations Coach In reformulées et adaptées, non des reproductions de leurs contenus.',
     recentHistoryLabel,
+    successOverride ? 'Validation attendue pour cette étape : ' + successOverride : '',
     challenge?.objective ? 'Défi actif à réinvestir : ' + challenge.objective : '',
     Number(age) > 0 && Number(age) <= 12 && /débutant|initiation/i.test(level) ? 'Séries de 4 à 6 balles, cible large, pauses fréquentes et consigne unique.' : '',
     'Les situations sont des propositions originales ; le coach ajuste distance, vitesse et difficulté au niveau réel du joueur.'
@@ -530,7 +534,7 @@ export function generateOriginalSession({
     exercise_1_phase2:phases.slice(1,-1).map((phase,index)=>formatPhase(phase,index+1,'EXERCICE')).join('\\n\\n'),
     exercise_2:formatPhase(phases[phases.length-1],phases.length-1,'SITUATION DE JEU'),
     player_visible_summary:plan.objective+' Un correctif gestuel, des exercices progressifs et une situation de jeu permettent de transférer le critère.',
-    success_criteria:phases.map(phase=>phase.success_criteria).join(' '),
+    success_criteria:[successOverride,...phases.map(phase=>phase.success_criteria)].filter(Boolean).join(' '),
     selected_criterion:selectedCriterion ? {id:selectedCriterion.id,main_theme:selectedCriterion.main_theme,subtheme:selectedCriterion.subtheme,criterion:selectedCriterion.criterion} : null,
     adaptation:adaptationLabel,
     difficulty:selectedDifficulty.label,

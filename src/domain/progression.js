@@ -1,4 +1,49 @@
 /** Moteur de progression tennis — fonctions pures, sans dépendance navigateur/Supabase. */
+/** Date d'observation commune aux bilans d'une même journée. */
+export function observationDateKey(row = {}) {
+  const value = row.observation_date || row.evaluated_at || row.created_at || row.session_date || '';
+  const match = String(value).match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : null;
+}
+
+/** Regroupe les bilans par journée et renvoie les journées les plus récentes. */
+export function selectRecentObservationDays(evaluations = [], limit = 3) {
+  const byDay = new Map();
+  for (const evaluation of evaluations) {
+    const date = observationDateKey(evaluation);
+    if (!date) continue;
+    if (!byDay.has(date)) byDay.set(date, []);
+    byDay.get(date).push(evaluation);
+  }
+  return [...byDay.entries()]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .slice(0, Math.max(0, Number(limit) || 0))
+    .map(([date, rows]) => ({ date, rows }));
+}
+
+/** Moyenne les notes d'un secteur par journée pour éviter de surpondérer les bilans multiples. */
+export function aggregateDailyScores(evaluations = [], scoreKey = 'score') {
+  const byDay = new Map();
+  for (const evaluation of evaluations) {
+    const date = observationDateKey(evaluation);
+    const value = Number(evaluation?.[scoreKey]);
+    if (!date || evaluation?.[scoreKey] === null || evaluation?.[scoreKey] === undefined || evaluation?.[scoreKey] === '' || !Number.isFinite(value) || value < 0 || value > 20) continue;
+    if (!byDay.has(date)) byDay.set(date, []);
+    byDay.get(date).push(value);
+  }
+  return [...byDay.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, values]) => ({
+      date,
+      value: values.reduce((sum, item) => sum + item, 0) / values.length,
+      reportCount: values.length
+    }));
+}
+
+function observationIdentity(row) {
+  return observationDateKey(row) || row.evaluation_id || null;
+}
+
 export function groupCriteria(catalog = []) {
   const themes = new Map();
   for (const item of catalog) {
@@ -41,7 +86,7 @@ export function newlyUnlockedAchievements(rows = [], alreadyUnlockedIds = []) {
   for (const row of rows) {
     if (row.criterion_type !== 'positive' || !row.criterion_id || !row.evaluation_id || unlocked.has(row.criterion_id)) continue;
     if (!sessionsByCriterion.has(row.criterion_id)) sessionsByCriterion.set(row.criterion_id, new Set());
-    sessionsByCriterion.get(row.criterion_id).add(row.evaluation_id);
+    sessionsByCriterion.get(row.criterion_id).add(observationIdentity(row));
   }
   return [...sessionsByCriterion.entries()]
     .filter(([, evaluations]) => evaluations.size >= 3)
@@ -54,7 +99,7 @@ export function recommendChallenge(rows = [], alreadyUnlockedIds = []) {
   for (const row of rows) {
     if (row.criterion_type !== 'improvement' || !row.criterion_id || !row.evaluation_id || unlocked.has(row.criterion_id)) continue;
     if (!counts.has(row.criterion_id)) counts.set(row.criterion_id, { criterion_id: row.criterion_id, criterion: row.criterion, evaluations: new Set() });
-    counts.get(row.criterion_id).evaluations.add(row.evaluation_id);
+    counts.get(row.criterion_id).evaluations.add(observationIdentity(row));
   }
   return [...counts.values()].map(x => ({ criterion_id: x.criterion_id, criterion: x.criterion, occurrences: x.evaluations.size }))
     .sort((a,b) => b.occurrences-a.occurrences || a.criterion.localeCompare(b.criterion, 'fr'))[0] || null;
@@ -68,6 +113,23 @@ export function challengeEvaluationResult({ measuredValue, targetValue, operator
   if (operator === 'eq') return measured === target;
   return measured >= target;
 }
+
+/** Retourne null lorsqu'un défi manuel ne dispose pas d'une mesure exploitable. */
+export function evaluateManualChallenge(selectedRows = [], challenge = {}) {
+  const match = selectedRows.find(row =>
+    row.criterion_id === challenge.criterion_id && row.criterion_type === 'improvement'
+  );
+  if (!match || match.measured_value === null || match.measured_value === undefined || match.measured_value === '') return null;
+  return {
+    currentValue: match.measured_value,
+    success: challengeEvaluationResult({
+      measuredValue: match.measured_value,
+      targetValue: challenge.target_value,
+      operator: challenge.comparison_operator || 'gte'
+    })
+  };
+}
+
 
 export function radarPoints(scores, size = 220) {
   const axes = [

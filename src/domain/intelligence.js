@@ -1,5 +1,5 @@
 /** Analyses de progression fondées sur des journées d'observation distinctes. */
-import { recommendSessionExercises } from './session-recommendations.js';
+import { recommendSessionExercises, recommendProgramExercises } from './session-recommendations.js';
 const SCORE_FIELDS = [['Technique','technical_score'],['Tactique','tactical_score'],['Physique','physical_score'],['Mental','mental_score']];
 function dateKey(row) {
   const value = row?.evaluated_at || row?.created_at || row?.session_date || '';
@@ -96,9 +96,17 @@ export function analyzePlayerProgress({player,evaluations=[],evaluationCriteria=
     fastestProgress,stagnation,decliningAreas,fourWeekPlan
   };
 }
-export function buildCoachIntelligence({players=[],evaluations=[],evaluationCriteria=[],sessions=[],videoAnalyses=[],challenges=[],now=Date.now()}={}) {
+export function buildCoachIntelligence({players=[],evaluations=[],evaluationCriteria=[],sessions=[],videoAnalyses=[],challenges=[],coachId=null,now=Date.now()}={}) {
+  // Un joueur peut être partagé entre plusieurs coachs : chaque espace doit
+  // analyser uniquement les observations et objets appartenant au coach connecté.
+  const scopedEvaluations=coachId?evaluations.filter(row=>row.created_by===coachId):evaluations;
+  const evaluationIds=new Set(scopedEvaluations.map(row=>row.id));
+  const scopedCriteria=evaluationCriteria.filter(row=>evaluationIds.has(row.evaluation_id));
+  const scopedSessions=coachId?sessions.filter(row=>row.created_by===coachId):sessions;
+  const scopedVideos=coachId?videoAnalyses.filter(row=>row.coach_id===coachId):videoAnalyses;
+  const scopedChallenges=coachId?challenges.filter(row=>row.coach_id===coachId):challenges;
   const activePlayers=players.filter(player=>!player.archived_at);
-  const insights=activePlayers.map(player=>analyzePlayerProgress({player,evaluations,evaluationCriteria,sessions,videoAnalyses,challenges,now}));
+  const insights=activePlayers.map(player=>analyzePlayerProgress({player,evaluations:scopedEvaluations,evaluationCriteria:scopedCriteria,sessions:scopedSessions,videoAnalyses:scopedVideos,challenges:scopedChallenges,now}));
   const common=new Map();
   insights.forEach(insight=>insight.difficulties.forEach(item=>{
     const key=item.criterion_id||item.criterion;
@@ -112,14 +120,19 @@ export function buildCoachIntelligence({players=[],evaluations=[],evaluationCrit
     playersWithPriority:insights.filter(row=>row.priority).length,recurringThemes
   };
 }
-export function buildAdaptiveTrainingProgram({player,evaluations=[],evaluationCriteria=[],sessions=[],videoAnalyses=[],challenges=[],library=[],now=Date.now()}={}) {
+export function buildAdaptiveTrainingProgram({player,evaluations=[],evaluationCriteria=[],sessions=[],videoAnalyses=[],challenges=[],library=[],coachId=null,now=Date.now()}={}){
+  const scopedEvaluations=coachId?evaluations.filter(row=>row.created_by===coachId):evaluations;
+  const scopedIds=new Set(scopedEvaluations.map(row=>row.id));
+  const scopedCriteria=evaluationCriteria.filter(row=>scopedIds.has(row.evaluation_id));
+  const scopedSessions=coachId?sessions.filter(row=>row.created_by===coachId):sessions;
+  const scopedVideos=coachId?videoAnalyses.filter(row=>row.coach_id===coachId):videoAnalyses;
+  const scopedChallenges=coachId?challenges.filter(row=>row.coach_id===coachId):challenges;
   if(!player?.id)return {ready:false,reason:'Joueur introuvable.',sessions:[]};
-  const analysis=analyzePlayerProgress({player,evaluations,evaluationCriteria,sessions,videoAnalyses,challenges,now});
+  const analysis=analyzePlayerProgress({player,evaluations:scopedEvaluations,evaluationCriteria:scopedCriteria,sessions:scopedSessions,videoAnalyses:scopedVideos,challenges:scopedChallenges,now});
   if(analysis.observationDayCount<3||(!analysis.priority&&!analysis.trends.some(row=>row.currentCount>=3))){
     return {ready:false,reason:'Il faut trois journées d’observation distinctes et une priorité répétée ou trois notes comparables pour construire un cycle personnalisé.',analysis,sessions:[]};
   }
-  const recommendation=recommendSessionExercises({playerId:player.id,evaluations,evaluationCriteria,library,sessions,challenges,videoAnalyses});
-  const exercises=[recommendation?.exerciseOne,recommendation?.exerciseTwo].filter(Boolean);
+  const recommendation=recommendSessionExercises({playerId:player.id,evaluations:scopedEvaluations,evaluationCriteria:scopedCriteria,library,sessions:scopedSessions,challenges:scopedChallenges,videoAnalyses:scopedVideos});
   const focus=analysis.priority?.criterion||analysis.suggestedFocus;
   const stages=[
     {title:'État des lieux et repères',objective:'Observer le comportement ciblé et établir une référence stable.',action:'Faire réaliser des séries courtes sans multiplier les consignes.',success:'Relever les réussites et les conditions dans lesquelles elles apparaissent.',stage:'Diagnostic'},
@@ -133,11 +146,12 @@ export function buildAdaptiveTrainingProgram({player,evaluations=[],evaluationCr
     {title:'Transfert en points à thème',objective:'Réinvestir '+focus+' dans des points avec une contrainte tactique.',action:'Laisser jouer, observer et corriger après la séquence.',success:'Retrouver le comportement dans les points à thème.',stage:'Transfert match'},
     {title:'Validation et nouveau cap',objective:'Mesurer les acquis, identifier ce qui est transféré et définir la prochaine priorité.',action:'Comparer les observations au point de départ puis réaliser un bilan actualisé.',success:'Valider les acquis observables et choisir le prochain axe.',stage:'Bilan de cycle'}
   ];
+  const programExercises=recommendProgramExercises({playerId:player.id,priority:analysis.priority||recommendation?.priority,library,sessions:scopedSessions,stages});
   return {
-    ready:true,playerId:player.id,playerName:analysis.playerName,focus,status:analysis.status,
+    ready:true,playerId:player.id,playerName:analysis.playerName,focus,status:analysis.status,analysis,
     reason:recommendation?.reason||'Cycle construit à partir des observations disponibles.',
     activeChallenge:analysis.activeChallenge,
-    completedSessionCount:sessions.filter(row=>row.player_id===player.id&&row.status!=='cancelled').length,
-    sessions:stages.map((phase,index)=>({...phase,number:index+1,focus,exercise:exercises.length?exercises[index%exercises.length]:null,challenge:analysis.activeChallenge?.objective||analysis.activeChallenge?.criterion||null}))
+    completedSessionCount:scopedSessions.filter(row=>row.player_id===player.id&&row.status!=='cancelled').length,
+    sessions:stages.map((phase,index)=>({...phase,number:index+1,focus,coachAction:phase.action,exercise:programExercises[index]||null,exerciseRecommendation:programExercises[index]?.recommendationReason||'Aucun exercice de bibliothèque ne correspond assez précisément à cette étape. La préparation générera une situation originale à partir de son objectif et de sa validation.',challenge:analysis.activeChallenge?.objective||analysis.activeChallenge?.criterion||null}))
   };
 }

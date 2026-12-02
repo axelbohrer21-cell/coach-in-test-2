@@ -2,7 +2,7 @@ import { state } from '../core/state.js';
 import { escapeHtml, formatDate, formatTime } from '../core/dom.js';
 import { emptyState, playerName, sessionCard, statCard } from './shared.js';
 import { toLocalISO, countDistinctValidations } from '../domain/tennis.js';
-import { recommendChallenge, radarPoints } from '../domain/progression.js';
+import { recommendChallenge, radarPoints, selectRecentObservationDays, aggregateDailyScores } from '../domain/progression.js';
 import { buildCoachIntelligence } from '../domain/intelligence.js';
 import { OBJECTIVES } from '../domain/session-curriculum.js';
 import { recommendSessionExercises } from '../domain/session-recommendations.js';
@@ -103,12 +103,13 @@ function dashboardCharts(evaluations, evaluationCriteria, includeObservedCriteri
 }
 
 function dashboard(isCoach) {
-  const today = new Date().toISOString().slice(0, 10);
   const now = new Date();
-  const dateDaysAgo = days => { const d = new Date(now); d.setDate(d.getDate() - days); return d.toISOString().slice(0,10); };
+  const today = toLocalISO(now);
+  const dateDaysAgo = days => { const d = new Date(now); d.setDate(d.getDate() - days); return toLocalISO(d); };
   const playerById = new Map((state.players || []).map(player => [player.id, player]));
+  const isCancelledPrivateSession = row => ['cancelled','annulée','annulee'].includes(String(row.status || '').trim().toLocaleLowerCase('fr'));
   const nextPrivate = (state.sessions || [])
-    .filter(row => row.session_date >= today)
+    .filter(row => row.session_date >= today && !isCancelledPrivateSession(row))
     .map(row => ({ ...row, kind: 'private', sortTime: row.session_time || '08:00' }));
   const nextGroup = (state.groupSessions || [])
     .filter(row => row.session_date >= today && row.status === 'scheduled')
@@ -118,7 +119,7 @@ function dashboard(isCoach) {
     .slice(0,5);
   if (!isCoach) {
     const sessions = [...(state.sessions || [])].sort((a,b) => `${b.session_date || ''} ${b.session_time || ''}`.localeCompare(`${a.session_date || ''} ${a.session_time || ''}`));
-    const upcoming = sessions.filter(row => row.session_date >= today).sort((a,b) => `${a.session_date} ${a.session_time || '08:00'}`.localeCompare(`${b.session_date} ${b.session_time || '08:00'}`))[0] || null;
+    const upcoming = sessions.filter(row => row.session_date >= today && !isCancelledPrivateSession(row)).sort((a,b) => `${a.session_date} ${a.session_time || '08:00'}`.localeCompare(`${b.session_date} ${b.session_time || '08:00'}`))[0] || null;
     const acceptedRequest = [...(state.bookingRequests || [])].filter(row => row.status === 'accepted' && row.session_date >= today).sort((a,b) => `${a.session_date} ${a.start_time || '08:00'}`.localeCompare(`${b.session_date} ${b.start_time || '08:00'}`))[0] || null;
     const next = upcoming || acceptedRequest;
     const activeChallenge = (state.challenges || []).find(row => row.status === 'active') || null;
@@ -175,7 +176,7 @@ function dashboard(isCoach) {
     const player = !isGroup ? playerById.get(row.player_id) : null;
     const title = isGroup ? row.title : (player ? `${player.first_name} ${player.last_name}` : 'Cours particulier');
     const time = row.sortTime || '08:00';
-    const recommendation = !isGroup ? recommendSessionExercises({ playerId: row.player_id, evaluations: state.evaluations, evaluationCriteria: state.evaluationCriteria, library: state.library, sessions: state.sessions, challenges: state.challenges, videoAnalyses: state.videoAnalyses }) : null;
+    const recommendation = !isGroup ? recommendSessionExercises({ playerId: row.player_id, evaluations: state.evaluations, evaluationCriteria: state.evaluationCriteria, library: state.library, sessions: state.sessions, challenges: state.challenges, videoAnalyses: state.videoAnalyses, coachId: state.user?.id || null }) : null;
     const focus = recommendation?.priority?.criterion || recommendation?.activeChallenge?.criterion || '';
     const prepare = !isGroup && player ? `<button class="btn subtle" data-personalized-session="${escapeHtml(row.player_id)}" data-session-date="${escapeHtml(row.session_date)}" data-session-time="${escapeHtml(time)}" data-session-duration="${Number(row.duration_minutes || 90)}">✦ Préparer</button>` : '';
     return `<article class="coach-agenda-row"><div class="coach-agenda-date"><strong>${new Date(row.session_date+'T12:00:00').toLocaleDateString('fr-FR',{day:'2-digit'})}</strong><span>${new Date(row.session_date+'T12:00:00').toLocaleDateString('fr-FR',{month:'short'})}</span></div><div class="coach-agenda-main"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(row.theme || (isGroup ? 'Cours collectif' : 'Cours particulier'))} · ${isGroup ? 'Collectif' : 'Individuel'}</span>${focus ? `<small class="muted">Piste de travail : ${escapeHtml(focus)}</small>` : ''}</div><time>${escapeHtml(formatTime(time))}</time>${prepare}</article>`;
@@ -198,7 +199,7 @@ function dashboard(isCoach) {
 
 
 function intelligencePage() {
-  const report = buildCoachIntelligence({ players: state.players || [], evaluations: state.evaluations || [], evaluationCriteria: state.evaluationCriteria || [], sessions: state.sessions || [], videoAnalyses: state.videoAnalyses || [], challenges: state.challenges || [] });
+  const report = buildCoachIntelligence({ players: state.players || [], evaluations: state.evaluations || [], evaluationCriteria: state.evaluationCriteria || [], sessions: state.sessions || [], videoAnalyses: state.videoAnalyses || [], challenges: state.challenges || [], coachId: state.user?.id || null });
   const cards = report.insights.map(item => {
     const strengths = item.strengths.map(row => '<span class="tag tag-green">' + escapeHtml(row.criterion) + ' · ' + row.occurrences + '/3 jours</span>').join('');
     const difficulties = item.difficulties.map(row => '<span class="tag tag-orange">' + escapeHtml(row.criterion) + ' · ' + row.occurrences + '/3 jours</span>').join('');
@@ -559,15 +560,20 @@ function reportsPage(isCoach) {
   if (!isCoach) return playerProgressPage();
   const cards = state.players.map(player => {
     const reports = state.evaluations.filter(row => row.player_id === player.id);
+    const recentDays = selectRecentObservationDays(reports, 3);
     const reportIds = new Set(reports.map(row => row.id));
+    const recentReportIds = new Set(recentDays.flatMap(day => day.rows.map(row => row.id)));
+    const dateByEvaluation = new Map(recentDays.flatMap(day => day.rows.map(row => [row.id, day.date])));
     const criteria = state.evaluationCriteria.filter(row => reportIds.has(row.evaluation_id));
+    const recentCriteria = criteria.filter(row => recentReportIds.has(row.evaluation_id))
+      .map(row => ({ ...row, observation_date: dateByEvaluation.get(row.evaluation_id) }));
     const unlocked = state.achievements.filter(row => row.player_id === player.id).map(row => row.criterion);
     const active = state.challenges.find(row => row.player_id === player.id && row.status === 'active');
-    const recommendation = active || reports.length < 3 ? null : recommendChallenge(criteria, state.achievements.filter(row=>row.player_id===player.id).map(row=>row.criterion_id));
+    const recommendation = active || recentDays.length < 3 ? null : recommendChallenge(recentCriteria, state.achievements.filter(row=>row.player_id===player.id).map(row=>row.criterion_id));
     const earned = countDistinctValidations(criteria).filter(row => unlocked.includes(row.criterion));
     return `<article class="progress-player-card">
       <div class="progress-player-head"><div class="player-avatar">${escapeHtml((player.first_name||'?').slice(0,1))}${escapeHtml((player.last_name||'').slice(0,1))}</div><div class="list-main"><strong>${escapeHtml(player.first_name)} ${escapeHtml(player.last_name)}</strong><span>${reports.length} bilan(s) · ${state.sessions.filter(s=>s.player_id===player.id).length} séance(s)</span></div><span class="tag tag-purple">${unlocked.length} réussite(s)</span><span class="tag">${(state.videoCorrectionFollowups||[]).filter(f=>f.player_id===player.id&&f.status==='verified').length} correction(s) vérifiée(s)</span><button class="btn subtle" data-player-sheet="${player.id}">Ouvrir la fiche</button></div>
-      ${active ? `<div class="challenge-strip"><b>Défi en cours</b><span>${escapeHtml(active.criterion)}</span><small>${escapeHtml(active.objective)}${active.target_value!==null?` · Objectif : ${escapeHtml(String(active.target_value))}`:''}</small></div>` : recommendation ? `<div class="challenge-strip suggested"><b>Priorité repérée</b><span>${escapeHtml(recommendation.criterion)}</span><small>Retrouvé ${recommendation.occurrences} fois dans les critères à améliorer.</small><button class="btn subtle" data-create-challenge="${player.id}" data-criterion="${escapeHtml(recommendation.criterion)}" data-criterion-id="${escapeHtml(recommendation.criterion_id||'')}">Créer un défi mesurable</button></div>` : `<p class="tiny muted">Aucun défi à proposer pour le moment. La suggestion apparaît après trois bilans détaillés.</p>`}
+      ${active ? `<div class="challenge-strip"><b>Défi en cours</b><span>${escapeHtml(active.criterion)}</span><small>${escapeHtml(active.objective)}${active.target_value!==null?` · Objectif : ${escapeHtml(String(active.target_value))}`:''}</small></div>` : recommendation ? `<div class="challenge-strip suggested"><b>Priorité repérée</b><span>${escapeHtml(recommendation.criterion)}</span><small>Retrouvé ${recommendation.occurrences} fois dans les critères à améliorer.</small><button class="btn subtle" data-create-challenge="${player.id}" data-criterion="${escapeHtml(recommendation.criterion)}" data-criterion-id="${escapeHtml(recommendation.criterion_id||'')}">Créer un défi mesurable</button></div>` : `<p class="tiny muted">Aucun défi à proposer pour le moment. La suggestion apparaît après trois journées d’observation distinctes avec des bilans détaillés.</p>`}
       <div class="progress-mini-stats"><span><strong>${reports.length}</strong> bilans</span><span><strong>${unlocked.length}</strong> réussites débloquées</span><span><strong>${criteria.filter(c=>c.criterion_type==='improvement').length}</strong> points à travailler recensés</span></div>
       <div class="report-radar-grid">${[...reports].sort((a,b)=>String(b.evaluated_at||b.created_at).localeCompare(String(a.evaluated_at||a.created_at))).slice(0,2).map(report=>`<div class="report-radar-item"><small>${formatDate(report.evaluated_at||report.created_at,{day:'2-digit',month:'short',year:'numeric'})}</small>${radarChart(report)}</div>`).join('')||'<p class="tiny muted">Les radars apparaîtront après les premiers bilans notés.</p>'}</div>
     </article>`;
@@ -603,10 +609,7 @@ function playerProgressPage() {
   });
   const sectorCards = [...reportsByCoach.entries()].map(([coachId, coachReports]) => {
     const cards = sectorDefinitions.map(sector => {
-      const values = coachReports.map(report => ({
-        report,
-        value: report[sector.key] === null || report[sector.key] === undefined || report[sector.key] === '' ? null : Number(report[sector.key])
-      })).filter(point => Number.isFinite(point.value) && point.value >= 0 && point.value <= 20);
+      const values = aggregateDailyScores(coachReports, sector.key);
       const first = values[0]?.value;
       const latest = values.at(-1)?.value;
       const delta = values.length > 1 ? latest - first : null;
@@ -616,16 +619,16 @@ function playerProgressPage() {
         return { x, y, point };
       });
       const line = points.length > 1 ? `<polyline points="${points.map(p=>`${p.x},${p.y}`).join(' ')}" fill="none" stroke="${sector.color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` : '';
-      const dots = points.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="4" fill="${sector.color}" stroke="#eaf8ff" stroke-width="1.5"><title>${p.point.value.toFixed(1).replace('.',',')}/20 · ${formatDate(p.point.report.evaluated_at||p.point.report.created_at)}</title></circle>`).join('');
+      const dots = points.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="4" fill="${sector.color}" stroke="#eaf8ff" stroke-width="1.5"><title>${p.point.value.toFixed(1).replace('.',',')}/20 · ${formatDate(p.point.date)} · ${p.point.reportCount} bilan(s)</title></circle>`).join('');
       const deltaMarkup = delta === null ? '<span class="sector-delta neutral">Un seul bilan</span>' : `<span class="sector-delta ${delta>0?'up':delta<0?'down':'neutral'}">${delta>0?'↗':delta<0?'↘':'→'} ${delta>0?'+':''}${delta.toFixed(1).replace('.',',')} pts</span>`;
       return `<article class="sector-evolution-card">
         <div class="sector-evolution-top"><div><span class="sector-color-dot" style="--sector-color:${sector.color}"></span><strong>${sector.label}</strong></div>${deltaMarkup}</div>
-        ${values.length ? `<svg viewBox="0 0 240 76" role="img" aria-label="Évolution ${sector.label.toLowerCase()} : ${values.length} bilan(s)"><line x1="8" y1="9" x2="232" y2="9" class="sector-evolution-grid"/><line x1="8" y1="37" x2="232" y2="37" class="sector-evolution-grid"/><line x1="8" y1="65" x2="232" y2="65" class="sector-evolution-grid"/>${line}${dots}</svg><div class="sector-evolution-values"><span>Départ <b>${first.toFixed(1).replace('.',',')}/20</b></span><span>Dernier <b>${latest.toFixed(1).replace('.',',')}/20</b></span></div><small>${values.length} bilan(s) noté(s)</small>` : '<p class="sector-evolution-empty">Pas encore de note</p>'}
+        ${values.length ? `<svg viewBox="0 0 240 76" role="img" aria-label="Évolution ${sector.label.toLowerCase()} : ${values.length} bilan(s)"><line x1="8" y1="9" x2="232" y2="9" class="sector-evolution-grid"/><line x1="8" y1="37" x2="232" y2="37" class="sector-evolution-grid"/><line x1="8" y1="65" x2="232" y2="65" class="sector-evolution-grid"/>${line}${dots}</svg><div class="sector-evolution-values"><span>Départ <b>${first.toFixed(1).replace('.',',')}/20</b></span><span>Dernier <b>${latest.toFixed(1).replace('.',',')}/20</b></span></div><small>${values.length} journée(s) notée(s)</small>` : '<p class="sector-evolution-empty">Pas encore de note</p>'}
       </article>`;
     }).join('');
     return `<section class="coach-evolution-block"><div class="coach-evolution-heading"><div><p class="eyebrow">SUIVI INDIVIDUEL</p><h3>${escapeHtml(coachName(coachId))}</h3></div><span class="tag">${coachReports.length} bilan(s)</span></div><div class="sector-evolution-grid">${cards}</div></section>`;
   }).join('');
-  const scoreChart = sectorCards ? `<div class="player-sector-evolution"><p class="evolution-intro">Chaque courbe suit un secteur, bilan après bilan. Les résultats restent séparés par coach pour conserver une lecture fidèle de chaque accompagnement.</p>${sectorCards}</div>` : '<p class="chart-empty">Les courbes apparaîtront dès que tes bilans contiendront des notes sur 20.</p>';
+  const scoreChart = sectorCards ? `<div class="player-sector-evolution"><p class="evolution-intro">Chaque point représente la moyenne des bilans de la journée pour un secteur. Les courbes restent séparées par coach et les journées avec plusieurs bilans ne pèsent pas davantage.</p>${sectorCards}</div>` : '<p class="chart-empty">Les courbes apparaîtront dès que tes bilans contiendront des notes sur 20.</p>';
   const historyEvents = [
     ...reports.map(report=>({type:'evaluation',date:report.evaluated_at||report.created_at,report})),
     ...state.sessions.map(session=>({type:'session',date:session.session_date,session})),
@@ -641,7 +644,7 @@ function playerProgressPage() {
   }).join('');
   return `<div class="stats-grid">${statCard('Séances',state.sessions.length,'blue','Tous tes coachs')}${statCard('Temps sur le court',`${Math.floor(totalMinutes/60)} h`,'purple',`${totalMinutes%60} min supplémentaires`)}${statCard('Critères positifs',positiveCount,'green','Repérés dans tes bilans')}${statCard('Réussites',achievements.length,'orange','Compétences débloquées')}</div>
   <section class="panel"><div class="section-heading"><div><p class="eyebrow">MES OBJECTIFS DU MOMENT</p><h2>Mes défis tennis</h2></div></div>${state.challenges.length?state.challenges.map(challenge=>`<div class="challenge-strip"><b>${escapeHtml(challenge.criterion)}</b><span>${escapeHtml(challenge.objective)}</span><small>${challenge.status==='completed'?'Défi validé':'En cours'} · Coach : ${escapeHtml(coachName(challenge.coach_id))} · ${challenge.current_value??'—'} / ${challenge.target_value??'—'} · ${challenge.consecutive_successes||0}/2 validations</small></div>`).join('') : emptyState('Pas de défi actif','Tes coachs pourront te proposer des objectifs individualisés.')}</section>
-  <section class="panel"><div class="section-heading"><div><p class="eyebrow">COMPÉTENCES DÉBLOQUÉES</p><h2>Mes réussites</h2></div></div><div class="achievement-grid">${achievements.map(item=>`<div class="achievement-card"><span class="achievement-symbol">✦</span><strong>${escapeHtml(item.criterion)}</strong><small>Coach : ${escapeHtml(coachName(item.coach_id))}</small><small class="achievement-meta">Débloquée le ${formatDate(item.unlocked_at,{day:'2-digit',month:'long',year:'numeric'})} · ${Number(item.validation_count||3)} validations</small></div>`).join('')||emptyState('Les premières réussites arrivent bientôt','Un critère positif validé sur trois bilans distincts peut devenir une réussite pour le coach qui te suit.')}</div></section>
+  <section class="panel"><div class="section-heading"><div><p class="eyebrow">COMPÉTENCES DÉBLOQUÉES</p><h2>Mes réussites</h2></div></div><div class="achievement-grid">${achievements.map(item=>`<div class="achievement-card"><span class="achievement-symbol">✦</span><strong>${escapeHtml(item.criterion)}</strong><small>Coach : ${escapeHtml(coachName(item.coach_id))}</small><small class="achievement-meta">Débloquée le ${formatDate(item.unlocked_at,{day:'2-digit',month:'long',year:'numeric'})} · ${Number(item.validation_count||3)} validations</small></div>`).join('')||emptyState('Les premières réussites arrivent bientôt','Un critère positif validé sur trois journées d’observation distinctes peut devenir une réussite pour le coach qui te suit.')}</div></section>
   <section class="panel"><div class="section-heading"><div><p class="eyebrow">MES THÈMES DE TRAVAIL</p><h2>Les thèmes abordés</h2></div></div>${themeRows.map(([name,count])=>`<div class="theme-progress-row"><span>${escapeHtml(name)}</span><div class="theme-progress-track"><i style="width:${Math.max(4,Math.round(count/Math.max(1,...themeRows.map(x=>x[1]))*100))}%"></i></div><b>${count}</b></div>`).join('')||'<p class="muted">Les thèmes apparaîtront après les premiers bilans détaillés.</p>'}<p class="tiny muted">${improvementCount} points à travailler recensés dans tes bilans.</p></section>
   <section class="panel"><div class="section-heading"><div><p class="eyebrow">ÉVOLUTION DANS LE TEMPS</p><h2>Ma progression par secteur</h2></div></div>${scoreChart}<div class="journey-timeline">${historyMarkup||emptyState('Ton parcours commence ici','Tes bilans, séances et réussites apparaîtront dans cette chronologie.')}</div></section>`;
 }
