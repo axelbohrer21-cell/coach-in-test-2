@@ -40,7 +40,7 @@ test('détecte une progression seulement avec un historique complet et construit
  const result=analyzePlayerProgress({player,evaluations:six});
  assert.ok(result.stagnation.includes('Technique'));assert.equal(result.fastestProgress.label,'Tactique');assert.equal(result.fourWeekPlan.length,4);
  const program=buildAdaptiveTrainingProgram({player,evaluations:six});
- assert.equal(program.ready,true);assert.equal(program.sessions.length,10);
+ assert.equal(program.ready,true);assert.equal(program.sessions.length,10);assert.ok(program.sessions.every(step=>step.objective&&step.coachAction&&step.success));
 });
 test('refuse un cycle si les bilans sont concentrés sur moins de trois journées',()=>{
  const same=evaluations.slice(0,3).map(row=>({...row,evaluated_at:'2026-11-20T15:00:00Z'}));
