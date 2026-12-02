@@ -1,4 +1,4 @@
-import { GROUP_SEASON, generateTeachingDates, isWithinTeachingWindow, SPECIAL_VACATION_SATURDAYS } from './group-calendar.js';
+import { GROUP_SEASON, generateTeachingDates, isWithinTeachingWindow, SPECIAL_VACATION_SATURDAYS, buildDaySeriesOverview } from './group-calendar.js';
 
 export function buildSeriesCounters(series, sessions, today = new Date().toISOString().slice(0,10), manualCancellations = []) {
   return series.map(item => {
@@ -34,4 +34,131 @@ export function buildSeriesOccurrences(series, { start = GROUP_SEASON.start, end
     end_time: series.end_time, court_number: null, court_count: Number(series.court_count),
     audience: series.audience, status: 'scheduled'
   }));
+}
+
+
+const timeKey = value => String(value || '').slice(0,5);
+
+export function normalizeGroupCourseTitle(value = '') {
+  return String(value || 'Cours collectif')
+    .replace(/\s*[·–-]\s*Terrain\s*\d+\s*$/i, '')
+    .trim() || 'Cours collectif';
+}
+
+/** Compte les terrains sans transformer les lignes d'affectation en cours supplémentaires. */
+export function aggregateCourtCount(rows = []) {
+  if (!rows.length) return null;
+  const numberedCourts = new Set(rows.map(row => Number(row.court_number)).filter(value => Number.isInteger(value) && value >= 1 && value <= 4));
+  if (numberedCourts.size) return numberedCourts.size;
+  const counts = rows.map(row => row.court_count === null || row.court_count === undefined || row.court_count === '' ? null : Number(row.court_count));
+  if (counts.some(value => value !== null && Number.isFinite(value) && value > 1)) {
+    return Math.max(...counts.filter(value => value !== null && Number.isFinite(value) && value > 0));
+  }
+  if (counts.every(value => value !== null && Number.isFinite(value) && value > 0)) return counts.reduce((sum,value)=>sum+value,0);
+  return null;
+}
+
+/** Regroupe les lignes d'un même cours collectif (notamment les anciennes lignes par terrain). */
+export function aggregateGroupSessions(rows = []) {
+  const groups = new Map();
+  for (const row of rows) {
+    const title = normalizeGroupCourseTitle(row.title);
+    const key = [
+      row.coach_id || '',
+      row.session_date || '',
+      timeKey(row.start_time),
+      timeKey(row.end_time),
+      row.audience || '',
+      title
+    ].join('|');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  }
+  return [...groups.values()].map(items => {
+    const statuses = items.map(row => String(row.status || 'scheduled').toLowerCase());
+    const allCancelled = statuses.every(value => ['cancelled','canceled','annulé','annulee','annulée'].includes(value));
+    const allCompleted = statuses.every(value => ['completed','done','effectué','effectue'].includes(value));
+    const first = items[0];
+    return {
+      ...first,
+      title: normalizeGroupCourseTitle(first.title),
+      status: allCancelled ? 'cancelled' : allCompleted ? 'completed' : 'scheduled',
+      court_count: aggregateCourtCount(items),
+      grouped_row_count: items.length,
+      series_ids: [...new Set(items.map(row => row.series_id).filter(Boolean))]
+    };
+  }).sort((a,b) => String(a.session_date||'').localeCompare(String(b.session_date||'')) || timeKey(a.start_time).localeCompare(timeKey(b.start_time)));
+}
+
+/** Résumé hebdomadaire par jour, avec un compteur par bloc horaire et public. */
+export function buildDailyGroupCourseSummary({
+  groupSessions = [],
+  groupSeries = [],
+  manualCancellations = [],
+  now = new Date().toISOString().slice(0,10),
+  coachId = null
+} = {}) {
+  const sessions = coachId ? groupSessions.filter(row => row.coach_id === coachId) : groupSessions;
+  const series = coachId ? groupSeries.filter(row => row.coach_id === coachId) : groupSeries;
+  // Les séries annuelles servent aussi à découvrir les compteurs même si leurs dates
+  // n'ont pas encore toutes été générées dans group_sessions.
+  const seriesOccurrences = series.flatMap(item => {
+    try { return buildSeriesOccurrences(item); } catch { return []; }
+  });
+  const overview = buildDaySeriesOverview({
+    groupSessions:[...sessions,...seriesOccurrences],
+    manualCancellations,
+    now,
+    coachId:null
+  });
+  const courses = overview.map(row => {
+    const matchesSeries = item =>
+      item.audience === row.audience &&
+      Number(item.weekday) === Number(row.weekday) &&
+      timeKey(item.start_time) === timeKey(row.start_time) &&
+      timeKey(item.end_time) === timeKey(row.end_time);
+    const matchesSession = item =>
+      item.audience === row.audience &&
+      (item.weekday == null ? new Date(String(item.session_date)+'T00:00:00Z').getUTCDay() : Number(item.weekday)) === Number(row.weekday) &&
+      timeKey(item.start_time) === timeKey(row.start_time) &&
+      timeKey(item.end_time) === timeKey(row.end_time);
+    const matchingSeries = series.filter(matchesSeries);
+    const matchingSessions = sessions.filter(matchesSession);
+    const sessionDates = new Map();
+    for (const item of matchingSessions) {
+      if (!item.session_date) continue;
+      if (!sessionDates.has(item.session_date)) sessionDates.set(item.session_date, []);
+      sessionDates.get(item.session_date).push(item);
+    }
+    const sessionCourtCounts = [...sessionDates.values()].map(aggregateCourtCount).filter(value => value !== null);
+    const courtCount = aggregateCourtCount(matchingSeries) ?? (sessionCourtCounts.length ? Math.max(...sessionCourtCounts) : null);
+    const targetValues = matchingSeries.map(item => Number(item.target_sessions)).filter(value => Number.isFinite(value) && value > 0);
+    const target = targetValues.length ? Math.max(...targetValues) : Number(row.target);
+    const completed = Math.min(target, Number(row.completed || 0));
+    const planned = Number(row.planned || 0);
+    return {
+      ...row,
+      title: normalizeGroupCourseTitle(matchingSeries[0]?.title || row.label),
+      target,
+      completed,
+      remaining: Math.max(0,target-completed),
+      planned,
+      toSchedule: Math.max(0,target-completed-planned),
+      court_count: courtCount,
+      series_ids: matchingSeries.map(item=>item.id).filter(Boolean)
+    };
+  });
+  return [1,2,3,4,5,6].map(weekday => {
+    const dayCourses = courses.filter(row => Number(row.weekday) === weekday);
+    return {
+      weekday,
+      courses: dayCourses,
+      courseCount: dayCourses.length,
+      target: dayCourses.reduce((sum,row)=>sum+row.target,0),
+      completed: dayCourses.reduce((sum,row)=>sum+row.completed,0),
+      remaining: dayCourses.reduce((sum,row)=>sum+row.remaining,0),
+      planned: dayCourses.reduce((sum,row)=>sum+row.planned,0),
+      cancelled: dayCourses.reduce((sum,row)=>sum+Number(row.cancelled||0),0)
+    };
+  }).filter(day => day.courses.length);
 }
