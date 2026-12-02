@@ -138,6 +138,7 @@ export function getAvailableBookingOptions({
           if (eventStart === null || eventEnd === null) return true;
           if (!overlaps(start, end, eventStart, eventEnd)) return false;
           if (row.court_number != null) return Number(row.court_number) === court;
+          if (capacityIsActive && row.coach_id === '__other_coach__') return false;
           if (capacityIsActive && row.source_kind === 'group_session' && row.coach_id !== coachId && row.court_count != null) return false;
           return true;
         });
