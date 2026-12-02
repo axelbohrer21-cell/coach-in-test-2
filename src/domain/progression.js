@@ -21,6 +21,25 @@ export function selectRecentObservationDays(evaluations = [], limit = 3) {
     .map(([date, rows]) => ({ date, rows }));
 }
 
+/** Moyenne les notes d'un secteur par journée pour éviter de surpondérer les bilans multiples. */
+export function aggregateDailyScores(evaluations = [], scoreKey = 'score') {
+  const byDay = new Map();
+  for (const evaluation of evaluations) {
+    const date = observationDateKey(evaluation);
+    const value = Number(evaluation?.[scoreKey]);
+    if (!date || evaluation?.[scoreKey] === null || evaluation?.[scoreKey] === undefined || evaluation?.[scoreKey] === '' || !Number.isFinite(value) || value < 0 || value > 20) continue;
+    if (!byDay.has(date)) byDay.set(date, []);
+    byDay.get(date).push(value);
+  }
+  return [...byDay.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, values]) => ({
+      date,
+      value: values.reduce((sum, item) => sum + item, 0) / values.length,
+      reportCount: values.length
+    }));
+}
+
 function observationIdentity(row) {
   return observationDateKey(row) || row.evaluation_id || null;
 }
