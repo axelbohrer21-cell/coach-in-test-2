@@ -176,3 +176,14 @@ Les chiffres ci-dessous remplacent les comptages du contrôle du 29 novembre ; l
 - Test RLS transactionnel en TEST et en PRODUCTION : avec une invitation fictive temporaire, le coach destinataire peut lire les deux profils nécessaires ; la transaction est annulée ensuite, aucune invitation de recette n'est conservée.
 - Aucun droit d'écriture ou accès aux évaluations, notes privées ou séances n'a été ajouté.
 - Le reste des différences de fonctions et de triggers n'a pas été synchronisé automatiquement : certaines protections production (association après acceptation, garde de rôle) n'ont pas d'équivalent strictement identique en TEST. Leur remplacement nécessite une comparaison fonctionnelle dédiée.
+
+
+### Vérification croisée des plannings et de la confidentialité — 2 décembre 2026
+
+- Les disponibilités hebdomadaires d'Axel et Margaux sont identiques en TEST et en PRODUCTION : 7 lignes actives par coach, mêmes jours, horaires et affectations de terrain.
+- Le planning Margaux en base correspond bien aux horaires enregistrés : lundi 18 h–21 h ; mardi 12 h 15–13 h 45 et 17 h 30–20 h 30 ; mercredi 9 h 30–19 h 30 ; jeudi 18 h–19 h 30 ; vendredi 8 h–22 h ; samedi 9 h 30–13 h 30.
+- Les horaires Axel en base sont également identiques entre environnements. Aucune disponibilité manquante n'a été inventée ni ajoutée.
+- La table `coach_session_notes` porte la même politique RLS dans les deux environnements : un coach ne lit et ne modifie que ses notes liées à ses propres séances et à ses joueurs associés.
+- Test transactionnel en TEST et en PRODUCTION, avec une séance et une note privées temporaires puis rollback : Axel lit sa note ; Margaux ne la lit pas ; le joueur ne la lit pas.
+- La colonne `evaluations.coach_private_notes` n'est pas accordée en SELECT au rôle `authenticated` dans les deux environnements ; le commentaire visible joueur reste distinct. Aucune exposition de note privée n'a été constatée par les privilèges SQL contrôlés.
+- Une troisième fiche coach vide en PRODUCTION ne possède aucune disponibilité hebdomadaire. Elle n'a pas été associée arbitrairement à Axel ou Margaux.
