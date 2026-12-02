@@ -166,3 +166,13 @@ Les chiffres ci-dessous remplacent les comptages du contrôle du 29 novembre ; l
 - Vercel Preview du même commit : READY, déploiement `dpl_9qBhQVVJAAYdg324bDNjpWfTYEFa`. URL : `https://coach-in-test-2-bh0oliwny-coaching-axel1.vercel.app`.
 - La PR #65 reste ouverte, non fusionnée et ciblée sur `main`. Les tests E2E utilisent Supabase simulé ; ils ne prouvent pas encore le parcours complet avec les comptes réels.
 - Décision de sécurité : aucune promotion Production. Les 9 colonnes multi-terrains absentes en production, les 5 différences de nullabilité/défaut et les divergences de fonctions/triggers doivent être réconciliées explicitement avant la mise en ligne. L'absence de migration automatique n'est pas assimilée à une simple tâche administrative.
+
+
+### Correctif RLS d'invitation appliqué aux deux environnements — 2 décembre 2026
+
+- Une différence fonctionnelle a été confirmée : la politique `profiles_select_invitation_participant` existait en TEST mais manquait en PRODUCTION.
+- La politique ajoutée est limitée à un compte coach authentifié qui est le destinataire d'une invitation encore `pending`. Elle autorise uniquement la lecture du profil du joueur invité et du coach initiateur de cette invitation.
+- La même définition est maintenant présente en TEST et en PRODUCTION. Migration additive appliquée : `allow_invited_coach_to_read_invitation_profiles`.
+- Test RLS transactionnel en TEST et en PRODUCTION : avec une invitation fictive temporaire, le coach destinataire peut lire les deux profils nécessaires ; la transaction est annulée ensuite, aucune invitation de recette n'est conservée.
+- Aucun droit d'écriture ou accès aux évaluations, notes privées ou séances n'a été ajouté.
+- Le reste des différences de fonctions et de triggers n'a pas été synchronisé automatiquement : certaines protections production (association après acceptation, garde de rôle) n'ont pas d'équivalent strictement identique en TEST. Leur remplacement nécessite une comparaison fonctionnelle dédiée.
