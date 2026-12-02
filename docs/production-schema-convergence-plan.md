@@ -299,3 +299,8 @@ Les sections précédentes décrivent l'état avant convergence. Les contrôles 
 - Le bucket privé `player-card-photos` et ses politiques sont maintenant alignés entre bases ; les politiques Storage des vidéos sont identiques.
 - Tests transactionnels RLS vidéo et photo passés dans les deux environnements, sans conserver de données de test.
 - Les migrations PRODUCTION supplémentaires sont versionnées sous les versions appliquées : 20261202160709, 20261202161449, 20261202161522, 20261202161808, 20261202161853 et 20261202161950.
+
+
+### Dernière garde de réservation — 2 décembre 2026
+
+La migration `20261202162604_reconcile_private_booking_conflict_guards.sql` est appliquée en PRODUCTION. Elle normalise les statuts d'occupation, ignore les séances d'entraînement annulées et conserve le blocage des séances actives d'un autre coach pour le même joueur. Test transactionnel PRODUCTION passé : annulation n'empêche pas une réservation ; séance active bloque ; rollback complet. La garde de date utilise le helper Zone B commun.
