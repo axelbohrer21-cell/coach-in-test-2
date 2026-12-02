@@ -565,7 +565,7 @@ function groupCalendarPage() {
     <summary><span class="group-accordion-icon">◷</span><span class="group-accordion-copy"><b>Vue d’ensemble et suivi de la saison</b><small>Prochains cours, objectifs annuels et séances réalisées</small></span><span class="group-accordion-count">${totalCompleted}/${totalTarget}</span><span class="group-accordion-chevron">⌄</span></summary>
     <div class="group-accordion-content">
       <section class="group-upcoming-panel"><div class="section-heading"><div><p class="eyebrow">VUE RAPIDE · 7 JOURS</p><h2>Les prochains cours collectifs</h2></div><span class="tag">${upcomingGroups.length} cours</span></div>${upcomingMarkup}</section>
-      <div class="stats-grid">${statCard('Objectif annuel',totalTarget,'blue','28 adultes · 30 enfants par série')}${statCard('Séances réalisées',totalCompleted,'green','Cours collectifs terminés')}${statCard('Séances planifiées',totalPlanned,'purple',`${totalCancelled} annulées · À venir et enregistrées`)}${statCard('Créneaux suivis',overview.length,'orange','Adultes : lun., mar., mer., jeu., ven. · Enfants : mer., sam.')}</div>
+      <div class="stats-grid">${statCard('Objectif annuel',totalTarget,'blue','28 adultes · 30 enfants par série')}${statCard('Séances réalisées',totalCompleted,'green','Cours collectifs terminés')}${statCard('Séances restantes',totalRemaining,'purple',`${totalCancelled} annulées · déduites du compteur`)}${statCard('Créneaux suivis',dailySummary.reduce((sum,day)=>sum+day.courseCount,0),'orange','Compteurs séparés par jour et par public')}</div>
     </div>
   </details>
   <details class="group-info-accordion">
