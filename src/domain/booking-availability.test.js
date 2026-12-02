@@ -119,6 +119,20 @@ test('capacité partagée : ferme un créneau si une demi-heure de la durée est
   assert.deepEqual(result.durationsByCourt[1], []);
 });
 
+
+test('capacité partagée : une valeur capacity_known nulle bloque par sécurité', () => {
+  const capacity = ['10:00','10:30'].map(slot_start => ({
+    session_date: '2026-12-07', slot_start, available_courts: 1, capacity_known: null
+  }));
+  const result = getAvailableBookingOptions({
+    coachId, date: '2026-12-07', time: '10:00',
+    weeklyAvailability: availability,
+    clubCourtCapacity: capacity,
+    capacitySupported: true
+  });
+  assert.deepEqual(result.courts, []);
+});
+
 test('délai : exige 30 minutes exactement, en heure Europe/Paris', () => {
   const now = new Date('2026-12-07T08:12:00+01:00');
   const base = { coachId, date: '2026-12-07', weeklyAvailability: availability, now };
