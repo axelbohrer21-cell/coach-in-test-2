@@ -155,3 +155,12 @@ export function getAvailableBookingOptions({
     maxDurationByCourt
   };
 }
+
+/** Cancellation is allowed at exactly 24 hours before the Europe/Paris local start. */
+export function canCancelBookingInParis(date, time, now = new Date(), minimumHours = 24) {
+  const start = timeToMinutes(time);
+  if (!validISODate(date) || start === null) return false;
+  const nowParis = parisTimestampScalar(now);
+  if (nowParis === null) return false;
+  return wallClockScalar(date, start) - nowParis >= Number(minimumHours) * 60 * 60_000;
+}
