@@ -277,7 +277,11 @@ function playerCoachPlanningPage() {
     return '<button type="button" class="player-coach-switch '+(active?'active':'')+'" data-select-coach="'+escapeHtml(coach.id)+'" aria-pressed="'+active+'"><span class="player-coach-switch-avatar">'+escapeHtml((coach.first_name||'C').slice(0,1)+(coach.last_name||'').slice(0,1))+'</span><span><strong>'+escapeHtml((coach.first_name+' '+coach.last_name).trim()||('Coach '+String.fromCharCode(65+coaches.indexOf(coach))))+'</strong><small>Consulter le planning complet</small></span><span class="player-coach-switch-check">'+(active?'✓':'›')+'</span></button>';
   }).join('');
   const availability=(state.weeklyAvailability||[]).filter(row=>row.coach_id===selected.id&&row.active);
-  const occupancy=(state.sharedCourtOccupancy||[]).filter(row=>row.coach_id===selected.id);
+  const allOccupancy=state.sharedCourtOccupancy||[];
+  const occupancy=allOccupancy.filter(row=>row.coach_id===selected.id);
+  const clubCourtCapacity=state.clubCourtCapacity||[];
+  const supportsCourtCapacity=state.supportsCourtCapacity===true;
+  const capacityBySlot=new Map(clubCourtCapacity.map(row=>[String(row.session_date)+'|'+String(row.slot_start||'').slice(0,5),row]));
   const dayNames=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
   const days=Array.from({length:7},(_,index)=>{
     const date=new Date(weekStart);date.setDate(weekStart.getDate()+index);
@@ -342,10 +346,18 @@ function playerCoachPlanningPage() {
       const rule=rules.find(row=>slotStart>=toMinutes(row.start_time)&&slotStart+60<=toMinutes(row.end_time));
       const leadTimeOk=slotDateStart.getTime()>=Date.now()+30*60*1000;
       const privateOccupied=events.some(event=>event.source_kind!=='group_session'&&toMinutes(event.start_time)<slotEnd&&toMinutes(event.start_time)+event.duration>slotStart&&!['cancelled','canceled','annulé','annulee'].includes(String(event.status||'').toLowerCase()));
-      const available=Boolean(rule&&!disabled&&!blockedByGroup&&!privateOccupied&&!blocked&&leadTimeOk&&isPrivateLessonDateAllowed(iso));
-      const allowedCourts=rule.court_number?[Number(rule.court_number)]:[1,2,3,4];
-      const addButton=available?'<button type="button" class="calendar-hour-slot" data-book-slot data-coach="'+escapeHtml(selected.id)+'" data-date="'+iso+'" data-time="'+time+'" data-court="'+escapeHtml(String(allowedCourts[0]))+'" data-courts="'+escapeHtml(allowedCourts.join(','))+'" data-max-duration="'+Math.max(0,toMinutes(rule.end_time)-slotStart)+'" aria-label="Demander un cours à '+clock(time)+'" title="Demander un cours particulier"></button>':'';
-      const groupFrame=blockedByGroup?'<div class="calendar-group-frame '+occupiedClass+'">'+groupLabel+'</div>':cards+(blocked?'<span class="player-calendar-unavailable player-calendar-blocked">Indisponible</span>':'')+addButton;
+      const capacity=capacityBySlot.get(iso+'|'+time);
+      const capacityKnown=capacity?.capacity_known!==false&&String(capacity?.capacity_known).toLowerCase()!=='false';
+      const capacityAvailable=!supportsCourtCapacity||(Boolean(capacity)&&capacityKnown&&Number(capacity.available_courts)>0);
+      const capacityMessage=supportsCourtCapacity&&!capacityAvailable
+        ?(!capacity||!capacityKnown?'Occupation des terrains à préciser':'Aucun terrain disponible')
+        :'';
+      const available=Boolean(rule&&!disabled&&!blockedByGroup&&!privateOccupied&&!blocked&&leadTimeOk&&isPrivateLessonDateAllowed(iso)&&capacityAvailable);
+      const allowedCourts=rule?.court_number?[Number(rule.court_number)]:[1,2,3,4];
+      const freeCourtLabel=supportsCourtCapacity&&capacity&&capacityKnown?Number(capacity.available_courts)+' terrain(s) libre(s)':'';
+      const addButton=available?'<button type="button" class="calendar-hour-slot" data-book-slot data-coach="'+escapeHtml(selected.id)+'" data-date="'+iso+'" data-time="'+time+'" data-court="'+escapeHtml(String(allowedCourts[0]))+'" data-courts="'+escapeHtml(allowedCourts.join(','))+'" data-max-duration="'+Math.max(0,toMinutes(rule.end_time)-slotStart)+'" aria-label="Demander un cours à '+clock(time)+'" title="Demander un cours particulier'+(freeCourtLabel?' · '+freeCourtLabel:'')+'"></button>':'';
+      const capacityMarkup=capacityMessage&&(!blockedByGroup||occupiedStart)?'<span class="player-calendar-unavailable player-calendar-blocked">'+escapeHtml(capacityMessage)+'</span>':'';
+      const groupFrame=blockedByGroup?'<div class="calendar-group-frame '+occupiedClass+'">'+groupLabel+capacityMarkup+'</div>':cards+(blocked?'<span class="player-calendar-unavailable player-calendar-blocked">Indisponible</span>':'')+capacityMarkup+addButton;
       return '<div class="calendar-hour-row '+(blockedByGroup?'calendar-hour-row-group-occupied':'')+'"><span class="calendar-hour-label">'+clock(time)+'</span><div class="calendar-hour-content">'+groupFrame+'</div></div>';
     }).join('');
     const dayCount=events.filter(event=>!['cancelled','canceled','annulé','annulee'].includes(String(event.status||'').toLowerCase())).length;
