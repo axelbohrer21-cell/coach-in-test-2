@@ -87,3 +87,32 @@ test('le cycle personnalisé ne mélange pas les observations de deux coachs',()
  assert.equal(result.completedSessionCount,1);
  assert.equal(result.activeChallenge.id,'ca');
 });
+
+
+test('le cycle attribue des exercices distincts aux étapes lorsqu’une bibliothèque suffisante existe',()=>{
+ const six=[
+  {id:'n3',player_id:'p1',evaluated_at:'2026-11-17',technical_score:12},
+  {id:'n2',player_id:'p1',evaluated_at:'2026-11-10',technical_score:12},
+  {id:'n1',player_id:'p1',evaluated_at:'2026-11-03',technical_score:12},
+  {id:'o3',player_id:'p1',evaluated_at:'2026-10-27',technical_score:12},
+  {id:'o2',player_id:'p1',evaluated_at:'2026-10-20',technical_score:12},
+  {id:'o1',player_id:'p1',evaluated_at:'2026-10-13',technical_score:12}
+ ];
+ const criteria=['n3','n2'].map(evaluation_id=>({evaluation_id,criterion_id:'rev',criterion:'Régularité revers',main_theme:'Technique',subtheme:'Revers',criterion_type:'improvement'}));
+ const library=[
+  ['a','Observation et mesure de la régularité revers','Établir une référence'],
+  ['b','Séries de régularité revers','Répétition et contrôle'],
+  ['c','Variation de trajectoire du revers','Varier les effets et la hauteur'],
+  ['d','Choix tactique revers en points','Lire et décider face à l’adversaire'],
+  ['e','Enchaînement revers et frappe suivante','Replacement et combinaison'],
+  ['f','Points à thème revers','Transfert match et opposition'],
+  ['g','Bilan de régularité revers','Mesurer les acquis']
+ ].map(([id,title,objective])=>({id,category:'particulier',title,theme:'Technique',subtheme:'Revers',objective}));
+ const program=buildAdaptiveTrainingProgram({player,evaluations:six,evaluationCriteria:criteria,library});
+ assert.equal(program.ready,true);
+ assert.equal(program.sessions.length,10);
+ const ids=program.sessions.map(row=>row.exercise?.id).filter(Boolean);
+ assert.equal(ids.length,7);
+ assert.equal(new Set(ids).size,ids.length);
+ assert.ok(program.sessions.filter(row=>!row.exercise).every(row=>row.exerciseRecommendation.includes('situation originale')));
+});
