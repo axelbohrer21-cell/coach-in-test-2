@@ -1436,7 +1436,7 @@ function bookingDialog(prefill={}){
     if(!prefill.coachId||!prefill.date||!prefill.time)return {minutes,available:true};
     const toMinutes=value=>{const [h,m]=String(value||'00:00').slice(0,5).split(':').map(Number);return h*60+(m||0);};
     const start=toMinutes(prefill.time),end=start+minutes,weekday=(new Date(prefill.date+'T12:00:00').getDay()+6)%7;
-    const rule=(state.weeklyAvailability||[]).find(row=>row.coach_id===prefill.coachId&&row.active&&Number(row.weekday)===weekday&&toMinutes(row.start_time)<=start&&toMinutes(row.end_time)>=end&&(row.court_number==null||Number(row.court_number)===Number(prefill.court||1)));
+    const rule=(state.weeklyAvailability||[]).find(row=>row.coach_id===prefill.coachId&&row.active&&Number(row.weekday)===weekday+1&&toMinutes(row.start_time)<=start&&toMinutes(row.end_time)>=end&&(row.court_number==null||Number(row.court_number)===Number(prefill.court||1)));
     if(!rule)return {minutes,available:false};
     const activeStatuses=['pending','accepted','confirmed'];
     const overlap=(state.sharedCourtOccupancy||[]).some(row=>row.coach_id===prefill.coachId&&row.session_date===prefill.date&&activeStatuses.includes(String(row.status||'').toLowerCase())&&toMinutes(row.start_time)<end&&toMinutes(row.end_time)>start&&(row.court_number==null||Number(row.court_number)===Number(prefill.court||1)));
