@@ -727,7 +727,7 @@ function bookingsPage(isCoach) {
     const dayNames=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
     const days=Array.from({length:7},(_,index)=>{
       const date=new Date(weekStart);date.setDate(weekStart.getDate()+index);
-      const iso=toLocalISO(date),weekday=(date.getDay()+6)%7;
+      const iso=toLocalISO(date),weekday=((date.getDay()+6)%7)+1;
       const rules=availability.filter(row=>Number(row.weekday)===weekday);
       const slots=Array.from({length:28},(_,slotIndex)=>{
         const minute=480+slotIndex*30,endMinute=minute+30;
