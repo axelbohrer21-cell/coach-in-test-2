@@ -28,3 +28,5 @@ Cette branche de recette est basée sur la branche de travail de finalisation. E
 - Aucun déploiement Production, aucune migration Production et aucun changement de variables Vercel.
 - La divergence de schéma TEST/Production doit être résolue avant toute promotion.
 - La protection Auth contre les mots de passe compromis reste à activer dans le Dashboard Supabase.
+
+QA push trigger: run automated tests and syntax checks on this branch.
