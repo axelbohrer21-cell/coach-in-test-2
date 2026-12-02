@@ -106,3 +106,23 @@ test('normalise uniquement les suffixes de numérotation des terrains',()=>{
  assert.equal(normalizeGroupCourseTitle('Cours adultes · Terrain 2'),'Cours adultes');
  assert.equal(normalizeGroupCourseTitle('Cours adultes mardi 19 h'),'Cours adultes mardi 19 h');
 });
+
+
+test('les séries annuelles alimentent les compteurs même sans occurrences générées',()=>{
+ const definitions=[
+  {...series,id:'s1',coach_id:'c1',title:'Adultes lundi · Terrain 1',court_count:1},
+  {...series,id:'s2',coach_id:'c1',title:'Adultes lundi · Terrain 2',court_count:1}
+ ];
+ const days=buildDailyGroupCourseSummary({groupSessions:[],groupSeries:definitions,now:'2026-12-02',coachId:'c1'});
+ const monday=days.find(day=>day.weekday===1);
+ assert.ok(monday);
+ assert.equal(monday.courseCount,1);
+ assert.equal(monday.courses[0].court_count,2);
+ assert.equal(monday.courses[0].title,'Adultes lundi');
+ assert.equal(monday.courses[0].target,28);
+});
+
+test('la normalisation retire le suffixe Terrain N sans modifier les noms de créneau',()=>{
+ assert.equal(normalizeGroupCourseTitle('Cours collectifs adultes · Lundi · Terrain 3'),'Cours collectifs adultes · Lundi');
+ assert.equal(normalizeGroupCourseTitle('Cours collectifs adultes · Mardi 19 h'),'Cours collectifs adultes · Mardi 19 h');
+});
