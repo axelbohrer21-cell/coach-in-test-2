@@ -70,3 +70,14 @@ QA relancée après correction des quatre échecs de tests du premier passage : 
 - Confidentialité indisponibilités : le joueur voit les deux coachs liés, pas le troisième coach non lié. Test transactionnel annulé.
 - Migrations PRODUCTION : 20261202155809, 20261202155919, 20261202160030, 20261202160102, 20261202160429.
 - Le dernier réglage de sécurité non automatisable est la protection Auth contre les mots de passe compromis. La recette iPhone Safari réelle reste à certifier ; les tests Playwright sont automatisés et ne remplacent pas cette validation physique.
+
+
+## Validation vidéo et stockage complémentaire
+
+- Les dix valeurs de frappe de l'interface sont acceptées en TEST et PRODUCTION ; les valeurs historiques sont conservées.
+- Le droit UPDATE manquant sur `coach_video_analyses` est corrigé en PRODUCTION. Test RLS transactionnel : coach propriétaire peut créer/partager, autre coach ne peut pas lire, joueur voit uniquement le partage via la vue et Storage, pas la table brute.
+- Le bucket privé `player-card-photos` et les politiques Storage sont identiques dans les deux bases. Le coach lié peut déposer, le joueur lit sa photo, un coach non lié est bloqué.
+- Les 44 tables/vues publiques ont les mêmes privilèges `authenticated` en TEST et PRODUCTION.
+- Le droit UPDATE sur `profiles` est rétabli en PRODUCTION ; les mutations directes des liens coach-joueur sont retirées et restent gérées par les fonctions contrôlées.
+- `analyze-tennis-video` : code du dépôt = TEST v14 = PRODUCTION v7. Pas d'appel à une API d'IA externe dans l'Edge Function ; le traitement de pose est local au navigateur.
+- WebKit iPhone emulé : 9 tests passés. La caméra réelle et l'import d'une vidéo réelle sur iPhone Safari restent à certifier physiquement.
