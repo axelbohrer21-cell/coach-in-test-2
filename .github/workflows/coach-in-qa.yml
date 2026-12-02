@@ -32,7 +32,7 @@ jobs:
           find src -type f -name '*.js' -print0 | xargs -0 -n1 node --check
 
   browser-e2e:
-    name: Browser smoke, auth invitation and role separation (Chromium)
+    name: Browser smoke, auth invitation and role separation (Chromium + WebKit iPhone)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
