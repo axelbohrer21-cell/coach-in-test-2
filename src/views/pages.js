@@ -340,7 +340,7 @@ function playerCoachPlanningPage() {
       const privateOccupied=events.some(event=>event.source_kind!=='group_session'&&toMinutes(event.start_time)<slotEnd&&toMinutes(event.start_time)+event.duration>slotStart&&!['cancelled','canceled','annulé','annulee'].includes(String(event.status||'').toLowerCase()));
       const candidateCourts=rule?.court_number?[Number(rule.court_number)]:[1,2,3,4];
       const bookableCourts=rule&&leadTimeOk&&!disabled&&!blockedByGroup&&!privateOccupied&&!blocked&&isPrivateLessonDateAllowed(iso)
-        ?candidateCourts.filter(court=>availableBookingDurations({coachId:selected.id,date:iso,time,court,weeklyAvailability:state.weeklyAvailability||[],occupancy:state.sharedCourtOccupancy||[],unavailability:state.playerUnavailability||[]}).length>0):[];
+        ?candidateCourts.filter(court=>availableBookingDurations({coachId:selected.id,date:iso,time,court,weeklyAvailability:state.weeklyAvailability||[],occupancy:state.sharedCourtOccupancy||[],unavailability:state.playerUnavailability||[],clubCourtCapacity:state.clubCourtCapacity||[]}).length>0):[];
       const available=Boolean(bookableCourts.length);
       const addButton=available?'<button type="button" class="calendar-hour-slot" data-book-slot data-coach="'+escapeHtml(selected.id)+'" data-date="'+iso+'" data-time="'+time+'" data-court="'+escapeHtml(String(bookableCourts[0]))+'" aria-label="Demander un cours à '+clock(time)+'" title="Demander un cours particulier"></button>':'';
       const groupFrame=blockedByGroup?'<div class="calendar-group-frame '+occupiedClass+'">'+groupLabel+'</div>':cards+(blocked?'<span class="player-calendar-unavailable player-calendar-blocked">Indisponible</span>':'')+addButton;
