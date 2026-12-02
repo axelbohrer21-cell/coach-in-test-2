@@ -16,6 +16,39 @@ function recentPriority(evaluations,evaluationCriteria,playerId){
   return [...counts.values()].map(row=>({...row,occurrences:row.days.size,measuredOccurrences:row.measuredDays.size,confidence:row.days.size>=2?'récurrent':'à confirmer'}))
     .filter(row=>row.occurrences>=2).sort((a,b)=>b.occurrences-a.occurrences||b.measuredOccurrences-a.measuredOccurrences||a.criterion.localeCompare(b.criterion,'fr'))[0]||null;
 }
+const PROGRAM_STAGE_HINTS = {
+  'Diagnostic':['observation','reference','mesure','diagnostic','repere','evaluation','test'],
+  'Stabilisation':['regularite','repetition','serie','stabilite','continuite','controle'],
+  'Variabilite':['variation','direction','effet','trajectoire','hauteur','deplacement','rythme'],
+  'Prise de décision':['lecture','decision','choix','adversaire','anticipation','tactique'],
+  'Enchaînement':['enchaînement','combinaison','sequence','replacement','suivant','service + 1','retour +'],
+  'Transfert match':['point','match','opposition','jeu','score','contrat'],
+  'Bilan':['bilan','evaluation','mesure','validation','test','match']
+};
+function stageMatchScore(item,stage){
+  const text=normalize([item.title,item.theme,item.subtheme,item.objective,item.instructions,item.setup,(item.keywords||[]).join(' ')].join(' '));
+  return (PROGRAM_STAGE_HINTS[stage]||[]).reduce((score,term)=>score+(text.includes(normalize(term))?1:0),0);
+}
+export function recommendProgramExercises({playerId,priority,library=[],sessions=[],stages=[]}={}){
+  if(!playerId||!priority?.criterion)return stages.map(()=>null);
+  const recent=sessions.filter(row=>row.player_id===playerId).sort((a,b)=>String(b.session_date||'').localeCompare(String(a.session_date||''))).slice(0,3);
+  const used=new Set();
+  return stages.map(stage=>{
+    const candidates=library.filter(item=>item.category==='particulier').filter(item=>!used.has(String(item.id||item.title))).map(item=>{
+      const base=itemScore(item,priority);
+      const stageBonus=stageMatchScore(item,stage.stage)*1.5;
+      const repeated=recent.some(row=>sessionText(row).includes(normalize(item.title)));
+      return {item,base,score:base+stageBonus-(repeated?10:0),stageBonus,repeated};
+    }).filter(row=>row.base>0).sort((a,b)=>b.score-a.score||b.stageBonus-a.stageBonus||String(a.item.title).localeCompare(String(b.item.title),'fr'));
+    const selected=candidates[0];
+    if(!selected)return null;
+    used.add(String(selected.item.id||selected.item.title));
+    return {...selected.item,recommendationReason:selected.stageBonus
+      ? 'Correspond au critère prioritaire et à l’étape « '+stage.stage+' ».'
+      : 'Correspond au critère prioritaire ; le coach peut adapter la contrainte à l’étape « '+stage.stage+' ».'
+    };
+  });
+}
 function itemScore(item,priority){
   const text=normalize([item.title,item.theme,item.subtheme,item.objective,item.instructions,item.setup,(item.keywords||[]).join(' ')].join(' '));
   const count=terms=>terms.filter(term=>term.length>2&&text.includes(term)).length;
@@ -26,16 +59,22 @@ function isRecentRepeat(item,sessions,playerId){
   const recent=sessions.filter(row=>row.player_id===playerId).sort((a,b)=>String(b.session_date||'').localeCompare(String(a.session_date||''))).slice(0,2);
   const title=normalize(item.title);return Boolean(title&&recent.some(row=>sessionText(row).includes(title)));
 }
-export function recommendSessionExercises({playerId,evaluations=[],evaluationCriteria=[],library=[],sessions=[],challenges=[],videoAnalyses=[]}={}){
+export function recommendSessionExercises({playerId,evaluations=[],evaluationCriteria=[],library=[],sessions=[],challenges=[],videoAnalyses=[],coachId=null}={}){
+  const scopedEvaluations=coachId?evaluations.filter(row=>row.created_by===coachId):evaluations;
+  const scopedIds=new Set(scopedEvaluations.map(row=>row.id));
+  const scopedCriteria=evaluationCriteria.filter(row=>scopedIds.has(row.evaluation_id));
+  const scopedSessions=coachId?sessions.filter(row=>row.created_by===coachId):sessions;
+  const scopedChallenges=coachId?challenges.filter(row=>row.coach_id===coachId):challenges;
+  const scopedVideos=coachId?videoAnalyses.filter(row=>row.coach_id===coachId):videoAnalyses;
   if(!playerId)return null;
-  const playerReports=evaluations.filter(row=>row.player_id===playerId),priority=recentPriority(evaluations,evaluationCriteria,playerId);
-  const activeChallenge=challenges.find(row=>row.player_id===playerId&&row.status==='active')||null;
+  const playerReports=scopedEvaluations.filter(row=>row.player_id===playerId),priority=recentPriority(scopedEvaluations,scopedCriteria,playerId);
+  const activeChallenge=scopedChallenges.find(row=>row.player_id===playerId&&row.status==='active')||null;
   if(!priority)return {priority:null,activeChallenge,exerciseOne:null,exerciseTwo:null,reportCount:playerReports.length,observationDayCount:new Set(playerReports.map(dayKey).filter(Boolean)).size,reason:'Priorité non déterminée : trois journées d’observation distinctes sont nécessaires. Plusieurs bilans saisis le même jour ne comptent que comme une seule journée.'};
-  const recentVideos=videoAnalyses.filter(row=>row.player_id===playerId).sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))).slice(0,2);
+  const recentVideos=scopedVideos.filter(row=>row.player_id===playerId).sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))).slice(0,2);
   const videoText=normalize(recentVideos.map(row=>[row.coach_summary,row.observations,row.recommendation].join(' ')).join(' '));
   const candidates=library.filter(item=>item.category==='particulier').map(item=>{
     const score=itemScore(item,priority)+(videoText&&normalize([item.title,item.theme,item.subtheme,item.objective,item.instructions].join(' ')).split(/[^a-z0-9]+/).some(token=>token.length>3&&videoText.includes(token))?1:0);
-    const repeat=isRecentRepeat(item,sessions,playerId);
+    const repeat=isRecentRepeat(item,scopedSessions,playerId);
     return {item,score:score-(repeat?12:0),repeat};
   }).filter(row=>row.score>0).sort((a,b)=>b.score-a.score||String(a.item.title).localeCompare(String(b.item.title),'fr'));
   const first=candidates[0]||null,second=candidates.find(row=>row.item.id!==first?.item.id&&row.score>=Math.max(3,first.score-8))||null;
