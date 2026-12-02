@@ -9,7 +9,7 @@ import { OBJECTIVES } from '../domain/session-curriculum.js';
 import { recommendSessionExercises } from '../domain/session-recommendations.js';
 import { generateOriginalSession } from '../domain/session-generator.js';
 import { buildDaySeriesOverview, buildHolidayStageOccurrences, getWeekProgram, GROUP_SEASON, isPublicHoliday, isPrivateLessonDateAllowed, ZONE_B_HOLIDAYS_2026_2027 } from '../domain/group-calendar.js';
-import { buildSeriesCounters } from '../domain/group-series.js';
+import { buildDailyGroupCourseSummary, aggregateGroupSessions } from '../domain/group-series.js';
 import groupProgram from '../data/group-course-program.js';
 import { playerTennisPage, playerUltimateCard, playerGameCardMarkup, playerMatchesPage, clubLifePage } from './player-experience.js';
 import { PLAYER_COLORS } from '../domain/player-colors.js';
@@ -117,7 +117,7 @@ function dashboard(isCoach) {
   const nextPrivate = (state.sessions || [])
     .filter(row => row.session_date >= today && !isCancelledPrivateSession(row))
     .map(row => ({ ...row, kind: 'private', sortTime: row.session_time || '08:00' }));
-  const nextGroup = (state.groupSessions || [])
+  const nextGroup = aggregateGroupSessions(state.groupSessions || [])
     .filter(row => row.session_date >= today && row.status === 'scheduled')
     .map(row => ({ ...row, kind: 'group', sortTime: row.start_time || '08:00' }));
   const nextEvents = [...nextPrivate, ...nextGroup]
@@ -176,11 +176,23 @@ function dashboard(isCoach) {
   const followUpCount = playerActivity.filter(row => row.reasons.some(reason => reason !== 'Défi en cours')).length;
   const upcomingCount = nextPrivate.length + nextGroup.length;
   const attentionHtml = attention.length ? attention.map(row => `<article class="coach-attention-row"><div class="coach-player-avatar">${escapeHtml((row.player.first_name || '?').slice(0,1))}${escapeHtml((row.player.last_name || '').slice(0,1))}</div><div class="coach-attention-main"><strong>${escapeHtml(row.player.first_name)} ${escapeHtml(row.player.last_name)}</strong><span>${row.reasons.map(escapeHtml).join(' · ')}</span><small>${row.lastReport ? 'Dernier bilan : '+formatDate(row.reportDate) : 'Aucun bilan enregistré'}${row.lastSession ? ' · Dernière séance : '+formatDate(row.sessionDate) : ''}</small></div><button class="btn subtle" data-player-sheet="${row.player.id}">Ouvrir</button></article>`).join('') : '<div class="coach-empty-state"><strong>Tout est à jour.</strong><span>Aucun joueur ne nécessite de suivi prioritaire selon les données disponibles.</span></div>';
-  const seriesRows = buildSeriesCounters(state.groupSeries || [], state.groupSessions || []);
-  const seriesHtml = seriesRows.length ? seriesRows.map(row => {
-    const pct = row.target ? Math.min(100, Math.round(row.completed / row.target * 100)) : 0;
-    return `<article class="coach-goal-row"><div class="coach-goal-head"><div><strong>${escapeHtml(row.title)}</strong><span>${row.audience === 'adultes' ? 'Adultes' : 'Enfants'} · ${['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'][row.weekday]}</span></div><b>${row.completed}<small> / ${row.target}</small></b></div><div class="coach-goal-track"><i style="width:${pct}%"></i></div><small>${row.toSchedule} à programmer · ${row.planned} à venir · ${row.paceGap} en retard · ${row.pastUnrecorded} à régulariser · ${row.cancelled} annulée(s)</small></article>`;
-  }).join('') : '<div class="coach-empty-state"><strong>Aucune série annuelle configurée.</strong><span>Ajoute tes créneaux récurrents pour suivre les objectifs de 28 séances adultes et 30 séances enfants.</span><button class="btn subtle" data-go="group-calendar">Configurer la saison</button></div>';
+  const dailyGroupSummary = buildDailyGroupCourseSummary({
+    groupSessions:state.groupSessions||[],
+    groupSeries:state.groupSeries||[],
+    manualCancellations:state.groupCourseCancellations||[],
+    now:today,
+    coachId:state.user?.id||null
+  });
+  const dayLabels = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+  const seriesHtml = dailyGroupSummary.length ? dailyGroupSummary.map(day => {
+    const pct = day.target ? Math.min(100,Math.round(day.completed/day.target*100)) : 0;
+    const courses = day.courses.map(row => {
+      const coursePct = row.target ? Math.min(100,Math.round(row.completed/row.target*100)) : 0;
+      const courts = row.court_count ? row.court_count+' terrain'+(row.court_count>1?'s':'')+' utilisé'+(row.court_count>1?'s':'') : 'Terrains non renseignés';
+      return `<article class="coach-daily-course"><div><strong>${row.audience==='adultes'?'Collectif adultes':'Collectif enfants'}</strong><span>${escapeHtml(row.start_time)}–${escapeHtml(row.end_time)} · ${courts}</span></div><b>${row.completed}<small> / ${row.target}</small></b><div class="coach-goal-track"><i style="width:${coursePct}%"></i></div><small>${row.remaining} restante(s) · ${row.planned} à venir · ${row.cancelled} annulée(s)</small></article>`;
+    }).join('');
+    return `<details class="coach-daily-counter"><summary><span><strong>${dayLabels[day.weekday]}</strong><small>${day.courseCount} créneau(x) collectif(s)</small></span><b>${day.completed}<small> / ${day.target} effectués</small></b><em>${day.remaining} restant(s)⌄</em></summary><div class="coach-daily-counter-content">${courses}</div></details>`;
+  }).join('') : '<div class="coach-empty-state"><strong>Aucun cours collectif suivi.</strong><span>Ajoute les créneaux de la saison pour afficher les compteurs par jour.</span><button class="btn subtle" data-go="group-calendar">Configurer la saison</button></div>';
   const upcomingHtml = nextEvents.length ? nextEvents.map(row => {
     const isGroup = row.kind === 'group';
     const player = !isGroup ? playerById.get(row.player_id) : null;
@@ -189,7 +201,7 @@ function dashboard(isCoach) {
     const recommendation = !isGroup ? recommendSessionExercises({ playerId: row.player_id, evaluations: state.evaluations, evaluationCriteria: state.evaluationCriteria, library: state.library, sessions: state.sessions, challenges: state.challenges, videoAnalyses: state.videoAnalyses, coachId: state.user?.id || null }) : null;
     const focus = recommendation?.priority?.criterion || recommendation?.activeChallenge?.criterion || '';
     const prepare = !isGroup && player ? `<button class="btn subtle" data-personalized-session="${escapeHtml(row.player_id)}" data-session-date="${escapeHtml(row.session_date)}" data-session-time="${escapeHtml(time)}" data-session-duration="${Number(row.duration_minutes || 90)}">✦ Préparer</button>` : '';
-    return `<article class="coach-agenda-row"><div class="coach-agenda-date"><strong>${new Date(row.session_date+'T12:00:00').toLocaleDateString('fr-FR',{day:'2-digit'})}</strong><span>${new Date(row.session_date+'T12:00:00').toLocaleDateString('fr-FR',{month:'short'})}</span></div><div class="coach-agenda-main"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(row.theme || (isGroup ? 'Cours collectif' : 'Cours particulier'))} · ${isGroup ? 'Collectif' : 'Individuel'}</span>${focus ? `<small class="muted">Piste de travail : ${escapeHtml(focus)}</small>` : ''}</div><time>${escapeHtml(formatTime(time))}</time>${prepare}</article>`;
+    return `<article class="coach-agenda-row"><div class="coach-agenda-date"><strong>${new Date(row.session_date+'T12:00:00').toLocaleDateString('fr-FR',{day:'2-digit'})}</strong><span>${new Date(row.session_date+'T12:00:00').toLocaleDateString('fr-FR',{month:'short'})}</span></div><div class="coach-agenda-main"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(row.theme || (isGroup ? (row.audience==='enfants'?'Collectif enfants':'Collectif adultes') : 'Cours particulier'))} · ${isGroup ? (row.court_count ? row.court_count+' terrain'+(row.court_count>1?'s':'')+' utilisé'+(row.court_count>1?'s':'') : 'Terrains non renseignés') : 'Individuel'}</span>${focus ? `<small class="muted">Piste de travail : ${escapeHtml(focus)}</small>` : ''}</div><time>${escapeHtml(formatTime(time))}</time>${prepare}</article>`;
   }).join('') : '<div class="coach-empty-state"><strong>Aucun cours à venir.</strong><span>Ajoute un cours particulier ou programme une séance collective.</span></div>';
   const recentReports = [...(state.evaluations || [])].sort((a,b) => String(b.evaluated_at || b.created_at || '').localeCompare(String(a.evaluated_at || a.created_at || ''))).slice(0,4);
   const reportsHtml = recentReports.length ? recentReports.map(row => {
@@ -202,7 +214,7 @@ function dashboard(isCoach) {
   return `<div class="welcome-panel coach-dashboard-hero"><div><p class="eyebrow">ESPACE ENTRAÎNEUR · ${escapeHtml(state.profile.first_name || '')}</p><h2>Bonjour ${escapeHtml(state.profile.first_name || 'coach')}, prêt pour ta prochaine séance ?</h2><p>Retrouve tes priorités, ton effectif et ton activité au même endroit.</p><div class="coach-quick-actions"><button class="btn primary" data-action="generate-session">✦ Préparer une séance</button><button class="btn subtle" data-action="new-evaluation">＋ Nouveau bilan</button><button class="btn subtle" data-go="intelligence">✦ Coach In Intelligence</button><button class="btn ghost" data-action="add-player">＋ Ajouter un joueur</button></div></div><div class="welcome-mark">CI<span>+</span></div></div>
   ${invitationPanel}
   <div class="stats-grid coach-dashboard-stats">${statCard('Joueurs actifs', activePlayers.length, 'blue', 'Dans ton effectif')}${statCard('Suivis prioritaires', followUpCount, 'purple', 'Bilan ou activité à relancer')}${statCard('Cours à venir', upcomingCount, 'green', 'Individuels et collectifs')}${statCard('Demandes à traiter', pendingBookings.length, 'orange', 'Réservations en attente')}</div>
-  <section class="coach-dashboard-grid"><div class="panel coach-dashboard-panel"><div class="section-heading"><div><p class="eyebrow">PRIORITÉS DE SUIVI</p><h2>Joueurs à accompagner</h2><p class="dashboard-section-note">${followUpCount} suivi(s) nécessitent une action</p></div><button class="btn subtle" data-go="players">Tout l’effectif</button></div><div class="coach-attention-list">${attentionHtml}</div></div><div class="panel coach-dashboard-panel"><div class="section-heading"><div><p class="eyebrow">OBJECTIFS DE SAISON</p><h2>Avancement des cours collectifs</h2></div><button class="btn subtle" data-go="group-calendar">Voir la saison</button></div><div class="coach-goals-list">${seriesHtml}</div></div></section>
+  <section class="coach-dashboard-grid"><div class="panel coach-dashboard-panel"><div class="section-heading"><div><p class="eyebrow">PRIORITÉS DE SUIVI</p><h2>Joueurs à accompagner</h2><p class="dashboard-section-note">${followUpCount} suivi(s) nécessitent une action</p></div><button class="btn subtle" data-go="players">Tout l’effectif</button></div><div class="coach-attention-list">${attentionHtml}</div></div><div class="panel coach-dashboard-panel"><div class="section-heading"><div><p class="eyebrow">OBJECTIFS DE SAISON</p><h2>Compteurs des cours collectifs</h2><p class="dashboard-section-note">Clique sur un jour pour voir les cours enfants et adultes, les séances effectuées et celles restantes.</p></div><button class="btn subtle" data-go="group-calendar">Voir la saison</button></div><div class="coach-goals-list">${seriesHtml}</div></div></section>
   <section class="coach-dashboard-grid coach-dashboard-grid-bottom"><div class="panel coach-dashboard-panel"><div class="section-heading"><div><p class="eyebrow">AGENDA</p><h2>Les prochains rendez-vous</h2><p class="dashboard-section-note">${nextPrivate.length} individuel(s) · ${nextGroup.length} collectif(s) à venir</p></div><button class="btn subtle" data-go="planning">Planning complet</button></div><div class="coach-agenda-list">${upcomingHtml}</div></div><div class="panel coach-dashboard-panel"><div class="section-heading"><div><p class="eyebrow">PROGRESSION</p><h2>Derniers bilans enregistrés</h2></div><button class="btn subtle" data-go="reports">Tous les bilans</button></div><div class="coach-reports-list">${reportsHtml}</div></div></section>
   <p class="tiny muted coach-dashboard-footnote">Les données de suivi, les bilans, les défis et les notes affichés ici correspondent uniquement à ton espace coach. Les objectifs collectifs sont calculés à partir des séries et séances réellement enregistrées.</p>`;
 }
