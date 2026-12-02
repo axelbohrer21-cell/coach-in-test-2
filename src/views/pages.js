@@ -405,6 +405,8 @@ function playerCoachPlanningPage() {
   }).join('');
   const label=formatDate(weekStart,{day:'2-digit',month:'short'})+' – '+formatDate(weekEnd,{day:'2-digit',month:'short',year:'numeric'});
   const weekOccupancy=occupancy.filter(row=>row.session_date>=isoDate(weekStart)&&row.session_date<=isoDate(weekEnd)&&!['cancelled','canceled','annulé','annulee','rejected'].includes(String(row.status||'').toLowerCase()));
+  const weekGroupOccupancy=aggregateGroupSessions(weekOccupancy.filter(row=>row.source_kind==='group_session'));
+  const weekOccupancyCount=weekGroupOccupancy.length+weekOccupancy.filter(row=>row.source_kind!=='group_session').length;
   const weekAvailability=availability.length;
   const selectedDay=Number.isInteger(state.planningDayIndex)?state.planningDayIndex:Math.max(0,Math.min(6,(new Date().getDay()+6)%7));
   const dayTabs=dayNames.map((name,index)=>'<button type="button" class="planning-day-tab '+(selectedDay===index?'active':'')+'" data-planning-day="'+index+'">'+name+'</button>').join('');
