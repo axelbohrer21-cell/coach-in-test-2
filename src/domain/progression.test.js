@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hasEvaluationContent, validateEvaluationCriteria, newlyUnlockedAchievements, recommendChallenge, challengeEvaluationResult, radarPoints, selectRecentObservationDays } from './progression.js';
+import { hasEvaluationContent, validateEvaluationCriteria, newlyUnlockedAchievements, recommendChallenge, challengeEvaluationResult, radarPoints, selectRecentObservationDays, evaluateManualChallenge } from './progression.js';
 
 test('un bilan doit contenir au moins une note ou un critère', () => {
   assert.equal(hasEvaluationContent({}, []), false);
@@ -69,4 +69,19 @@ test('challenge frequency counts distinct observation days, not multiple reports
     { criterion_id: 'serve', criterion: 'Coude haut', criterion_type: 'improvement', evaluation_id: 'c', observation_date: '2026-12-01' }
   ];
   assert.equal(recommendChallenge(rows).occurrences, 2);
+});
+
+
+test('a manual challenge ignores missing measurements instead of counting them as failures', () => {
+  const challenge = { criterion_id: 'return', target_value: 8, comparison_operator: 'gte' };
+  assert.equal(evaluateManualChallenge([], challenge), null);
+  assert.equal(evaluateManualChallenge([
+    { criterion_id: 'return', criterion_type: 'improvement', measured_value: null }
+  ], challenge), null);
+  assert.deepEqual(evaluateManualChallenge([
+    { criterion_id: 'return', criterion_type: 'improvement', measured_value: 9 }
+  ], challenge), { currentValue: 9, success: true });
+  assert.deepEqual(evaluateManualChallenge([
+    { criterion_id: 'return', criterion_type: 'improvement', measured_value: 6 }
+  ], challenge), { currentValue: 6, success: false });
 });
