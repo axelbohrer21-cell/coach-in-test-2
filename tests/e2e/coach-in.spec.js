@@ -153,7 +153,7 @@ test('une demande de cours passe par la RPC atomique avec le coach, le créneau,
     const { bookingService } = await import('/src/services/booking.js');
     const id = await bookingService.request({
       coachId: 'coach-b',
-      date: '2026-12-02',
+      date: '2099-12-02',
       time: '10:00',
       duration: 60,
       court: 2
@@ -166,7 +166,7 @@ test('une demande de cours passe par la RPC atomique avec le coach, le créneau,
   expect(result.calls[0].name).toBe('request_private_booking');
   expect(result.calls[0].args).toMatchObject({
     p_coach_id: 'coach-b',
-    p_session_date: '2026-12-02',
+    p_session_date: '2099-12-02',
     p_start_time: '10:00',
     p_duration_minutes: 60,
     p_court_number: 2
@@ -182,7 +182,7 @@ test('une durée non autorisée est bloquée avant tout appel réseau', async ({
     try {
       await bookingService.request({
         coachId: 'coach-b',
-        date: '2026-12-02',
+        date: '2099-12-02',
         time: '10:00',
         duration: 45,
         court: 2
