@@ -100,7 +100,17 @@ export function buildDailyGroupCourseSummary({
 } = {}) {
   const sessions = coachId ? groupSessions.filter(row => row.coach_id === coachId) : groupSessions;
   const series = coachId ? groupSeries.filter(row => row.coach_id === coachId) : groupSeries;
-  const overview = buildDaySeriesOverview({ groupSessions:sessions, manualCancellations, now, coachId:null });
+  // Les séries annuelles servent aussi à découvrir les compteurs même si leurs dates
+  // n'ont pas encore toutes été générées dans group_sessions.
+  const seriesOccurrences = series.flatMap(item => {
+    try { return buildSeriesOccurrences(item); } catch { return []; }
+  });
+  const overview = buildDaySeriesOverview({
+    groupSessions:[...sessions,...seriesOccurrences],
+    manualCancellations,
+    now,
+    coachId:null
+  });
   const courses = overview.map(row => {
     const matches = item =>
       item.audience === row.audience &&
