@@ -168,3 +168,10 @@ Les chiffres ci-dessous remplacent les comptages du contrôle du 29 novembre ; l
 - La validation serveur TEST a été corrigée pour bloquer aussi les occupations sans numéro de terrain à la demande et à l'acceptation. La PRODUCTION possédait déjà ce contrôle.
 - PR #61 a été fermée comme doublon après intégration de ses corrections utiles dans la branche de finalisation. Les PR de validation temporaires #62 et #63 ont également été fermées.
 - La convergence du schéma PRODUCTION/TEST reste distincte du déploiement frontend : 9 colonnes de capacité manquent toujours en PRODUCTION et 5 colonnes ont des nullabilités/défauts différents. Les historiques de migrations (133 TEST / 108 PRODUCTION) sont divergents et ne doivent pas être rejoués aveuglément.
+
+### Correction complémentaire — fonctions calendrier historiques en PRODUCTION
+
+- Le contrôle historique `public.guard_coach_in_schedule_dates` continuait à appeler `public.is_private_lesson_date_allowed` et `public.is_zone_b_school_holiday`. Il conservait donc l'ancien lundi de Pâques (5 avril) et incluait à tort les jours de reprise scolaire comme jours de vacances.
+- Migration `20261202200000_sync_zone_b_school_holiday_rules.sql` appliquée en TEST et PRODUCTION : fonctions de calendrier synchronisées avec les dates de fin réelles des vacances Zone B et le lundi de Pâques du 29 mars 2027.
+- Vérification PRODUCTION : les derniers jours de vacances restent bloqués ; les jours de reprise (2 novembre, 4 janvier, 8 mars et 3 mai) sont autorisés ; le 5 avril est autorisé ; le 29 mars est bloqué ; le 8 mai reste autorisé pour les cours particuliers.
+- Vérification du contrôle des cours collectifs : un cours adulte le 5 avril passe, un cours adulte le 29 mars est refusé. Toutes les insertions de recette ont été rollbackées.
