@@ -63,7 +63,7 @@ begin
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
       'Authorization', 'Bearer ' || v_anon_key,
-      'x-coach-in-internal-secret', v_internal_secret
+      'x-coach-internal-secret', v_internal_secret
     ),
     body := jsonb_build_object('table', tg_table_name, 'notificationId', new.id)
   );
