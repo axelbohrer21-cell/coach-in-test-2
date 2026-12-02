@@ -1789,7 +1789,7 @@ function updateBookingDialogAvailability(form, preferredDuration=null, preferred
   const courtSelect=form.elements.court;
   const courts=options.courts||[];
   const minuteOf=value=>{const [hour,minute]=String(value||'').slice(0,5).split(':').map(Number);return hour*60+(minute||0);};
-  const unknownCourtOccupancy=(state.sharedCourtOccupancy||[]).some(row=>row.session_date===date&&row.court_number==null&&!['cancelled','canceled','rejected','annulé','annulee'].includes(String(row.status||'').toLowerCase())&&minuteOf(row.start_time)<minuteOf(time)+120&&minuteOf(row.end_time)>minuteOf(time));
+  const unknownCourtOccupancy=(state.sharedCourtOccupancy||[]).some(row=>row.session_date===date&&row.court_number==null&&!['cancelled','canceled','rejected','annulé','annulee'].includes(String(row.status||'').toLowerCase())&&!(state.supportsCourtCapacity===true&&row.source_kind==='group_session'&&row.court_count!=null)&&minuteOf(row.start_time)<minuteOf(time)+120&&minuteOf(row.end_time)>minuteOf(time));
   courtSelect.innerHTML=courts.length
     ?courts.map(court=>'<option value="'+court+'">Terrain '+court+'</option>').join('')
     :'<option value="">Aucun terrain disponible</option>';
