@@ -202,7 +202,7 @@ export const dataService = {
     ]);
     const playerCoaches = coachDirectory.filter(row => linkedCoachIds.includes(row.id));
     const activeCoachIds = playerCoaches.map(row => row.id);
-    const [sharedCourtOccupancy,clubCourtCapacityResult] = await Promise.all([loadSharedCourtOccupancy(activeCoachIds),loadClubCourtCapacity()]);
+    const [sharedCourtOccupancy,clubCourtCapacityResult] = await Promise.all([loadSharedCourtOccupancy(activeCoachIds),activeCoachIds.length?loadClubCourtCapacity():Promise.resolve({rows:[],supported:false})]);
     const weeklyAvailability = activeCoachIds.length ? await unwrap(supabase.from('coach_weekly_availability').select('*').in('coach_id',activeCoachIds).eq('active',true).order('weekday').order('start_time')) : [];
     const { data: playerUnavailability = [], error: unavailabilityError } = activeCoachIds.length
       ? await supabase.rpc('get_player_coach_unavailability', { p_coach_ids: activeCoachIds })
