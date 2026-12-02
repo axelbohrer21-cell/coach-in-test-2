@@ -94,8 +94,9 @@ begin
     raise exception 'Le coach est indisponible : un cours collectif est prévu sur ce créneau.';
   end if;
 
-  -- A null court number means the other coach's collective occupies an
-  -- unspecified court; conservatively block every court for the overlap.
+  -- Exact court assignments block that court. Unassigned group courses are
+  -- counted by max_club_court_occupancy through court_count/shared_activity_id;
+  -- an unknown court_count consumes the full capacity and fails closed.
   if exists (
     select 1 from public.shared_court_occupancy o
     where o.coach_id is distinct from p_coach_id
