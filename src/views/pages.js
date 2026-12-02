@@ -349,7 +349,7 @@ function playerCoachPlanningPage() {
       const privateOccupied=events.some(event=>event.source_kind!=='group_session'&&toMinutes(event.start_time)<slotEnd&&toMinutes(event.start_time)+event.duration>slotStart&&!['cancelled','canceled','annulé','annulee'].includes(String(event.status||'').toLowerCase()));
       const otherCoachUnknownBlock=!supportsCourtCapacity&&allOccupancy.some(row=>row.coach_id!==selected.id&&row.session_date===iso&&row.court_number==null&&!['cancelled','canceled','rejected','annulé','annulee'].includes(String(row.status||'').toLowerCase())&&toMinutes(row.start_time)<slotEnd&&toMinutes(row.end_time)>slotStart);
       const capacity=capacityBySlot.get(iso+'|'+time);
-      const capacityKnown=capacity?.capacity_known!==false&&String(capacity?.capacity_known).toLowerCase()!=='false';
+      const capacityKnown=Boolean(capacity)&&(capacity.capacity_known===true||String(capacity.capacity_known).toLowerCase()==='true');
       const capacityAvailable=!supportsCourtCapacity||(Boolean(capacity)&&capacityKnown&&Number(capacity.available_courts)>0);
       const capacityMessage=supportsCourtCapacity&&!capacityAvailable
         ?(!capacity||!capacityKnown?'Occupation des terrains à préciser':'Aucun terrain disponible')
