@@ -181,3 +181,11 @@ Le nombre de versions (137 TEST / 110 PRODUCTION) ne représente pas un simple �
 - Les transactions de test ont été annulées ; aucune réservation ou occupation de recette n'est conservée.
 - En TEST, le trigger s'appuie sur le calcul de capacité quatre terrains existant. En PRODUCTION, il utilise le contrôle conservateur des terrains affectés et bloque les occupations non affectées. Il ne remplace pas la migration complète de capacité partagée.
 - Commit final contrôlé : `c5d1326eb2db1c3b2afcd2c12f70dd7693f71227`. GitHub Actions : trois workflows SUCCESS ; 187 tests Node réussis sur Node 20 et 22 ; 8 tests Playwright réussis. Vercel Preview : READY.
+
+
+### Vérification transactionnelle des dates et indisponibilités PRODUCTION
+
+- Le 29 mars 2027 (lundi de Pâques) est refusé par les gardes SQL de réservation.
+- Le 5 avril 2027 est accepté ; le 8 mai 2027 est accepté conformément à l'exception demandée.
+- Une indisponibilité coach temporaire du 18 décembre 2026, 07:00–08:00, bloque bien une demande qui chevauche cet intervalle.
+- Ces essais ont été exécutés dans des transactions annulées ; aucune indisponibilité ou réservation de recette n'a été conservée.
