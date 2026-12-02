@@ -120,6 +120,33 @@ test('capacité partagée : ferme un créneau si une demi-heure de la durée est
 });
 
 
+
+test('occupation anonymisée d’un autre coach : bloque uniquement le terrain affecté', () => {
+  const result = getAvailableBookingOptions({
+    coachId, date: '2026-12-07', time: '10:00',
+    weeklyAvailability: availability,
+    occupancy: [{
+      coach_id: null, session_date: '2026-12-07',
+      start_time: '10:00:00', end_time: '11:00:00',
+      court_number: 2, source_kind: 'group_session', status: 'scheduled'
+    }]
+  });
+  assert.deepEqual(result.courts, [1, 3, 4]);
+});
+
+test('occupation anonymisée sans terrain affecté : bloque tous les terrains', () => {
+  const result = getAvailableBookingOptions({
+    coachId, date: '2026-12-07', time: '10:00',
+    weeklyAvailability: availability,
+    occupancy: [{
+      coach_id: null, session_date: '2026-12-07',
+      start_time: '10:00:00', end_time: '11:00:00',
+      court_number: null, source_kind: 'group_session', status: 'scheduled'
+    }]
+  });
+  assert.deepEqual(result.courts, []);
+});
+
 test('capacité partagée : une valeur capacity_known nulle bloque par sécurité', () => {
   const capacity = ['10:00','10:30'].map(slot_start => ({
     session_date: '2026-12-07', slot_start, available_courts: 1, capacity_known: null
