@@ -86,3 +86,13 @@ QA relancée après correction des quatre échecs de tests du premier passage : 
 ### Garde des conflits après convergence
 
 La migration `20261202162604_reconcile_private_booking_conflict_guards.sql` est appliquée en PRODUCTION. Séance d'entraînement annulée : réservation privée autorisée ; séance active d'un autre coach pour le même joueur : réservation refusée. Les deux tests ont été exécutés dans une transaction annulée.
+
+
+### Dernière campagne sur HEAD 77e2077
+
+- Node 20 : 191 tests réussis.
+- Node 22 : 191 tests réussis.
+- Playwright : 18 tests réussis, répartis en 9 Chromium et 9 WebKit iPhone emulé.
+- Vercel Preview READY : https://coach-in-test-2-3v1yk1ho3-coaching-axel1.vercel.app
+- Aucun runtime error Vercel sur les dernières 24 heures.
+- Le check Cloudflare Pages a créé un aperçu externe de branche ; le check Workers échoue sur l'authentification. Aucun merge ni déploiement frontend PRODUCTION n'est effectué tant que cette intégration externe n'est pas désactivée.
