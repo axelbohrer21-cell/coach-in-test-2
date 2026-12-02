@@ -39,3 +39,12 @@ QA push trigger: run automated tests and syntax checks on this branch.
 
 
 QA relancée après correction des quatre échecs de tests du premier passage : restauration de canPlayerCancel, attentes cohérentes pour les créneaux bloqués et test du délai de 30 minutes sur un départ à la demi-heure.
+
+
+## Vérification des plannings TEST et des liens multi-coachs
+
+- Coach A (Axel) : 18 séries actives, 680 cours collectifs planifiés et 680 lignes d'occupation partagée.
+- Coach B (Margaux) : 8 séries actives, 247 cours collectifs planifiés, 2 annulés et 247 lignes d'occupation partagée.
+- Les 123 lignes Coach A sans `series_id` sont exclusivement des stages enfants de vacances (Toussaint, Noël, hiver et printemps) ; elles sont ponctuelles et doivent rester hors des séries hebdomadaires. Elles ne sont pas des cours collectifs orphelins.
+- Le compte joueur de recette est bien relié aux deux coachs, Axel et Margaux. Les liens coach-joueur n'ont pas été modifiés par les migrations de capacité.
+- Ces contrôles sont des lectures de la base TEST ; ils ne remplacent pas la recette visuelle réelle sur les comptes personnels.
