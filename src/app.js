@@ -1436,7 +1436,7 @@ function bookingAvailability(form, preferredCourt=null, preferredDuration=null) 
   const date=form.elements.date?.value;
   const time=form.elements.time?.value;
   const weeklyAvailability=state.weeklyAvailability||[];
-  const occupancy=state.sharedCourtOccupancy||[];
+  const occupancy=[...(state.sharedCourtOccupancy||[]),...(state.otherCoachCourtOccupancy||[])];
   const unavailability=state.playerUnavailability||[];
   const clubCourtCapacity=state.clubCourtCapacity||[];
   const durationsFor=court=>isPrivateLessonDateAllowed(date)?availableBookingDurations({coachId,date,time,court,weeklyAvailability,occupancy,unavailability,clubCourtCapacity}):[];
