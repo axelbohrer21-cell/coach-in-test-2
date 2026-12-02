@@ -1,6 +1,6 @@
 import { supabase } from '../core/supabase.js';
 import { calculateAverage } from '../domain/tennis.js';
-import { newlyUnlockedAchievements, recommendChallenge, challengeEvaluationResult, validateEvaluationCriteria } from '../domain/progression.js';
+import { newlyUnlockedAchievements, recommendChallenge, challengeEvaluationResult, validateEvaluationCriteria, selectRecentObservationDays } from '../domain/progression.js';
 
 async function rows(query) { const { data, error } = await query; if (error) throw error; return data || []; }
 
@@ -57,20 +57,23 @@ return evaluation;
     // Ne lire que les bilans de ce joueur créés par ce coach : les réussites
     // restent ainsi strictement cloisonnées entre les différents coachs.
     const [playerEvaluations, existing] = await Promise.all([
-      rows(supabase.from('evaluations').select('id').eq('player_id', playerId).eq('created_by', coachId)),
+      rows(supabase.from('evaluations').select('id,evaluated_at,created_at').eq('player_id', playerId).eq('created_by', coachId)),
       rows(supabase.from('player_achievements').select('criterion_id').eq('player_id', playerId).eq('coach_id', coachId))
     ]);
 
     const evaluationIds = playerEvaluations.map(row => row.id);
     if (!evaluationIds.length) return;
 
-    const history = await rows(
+    const observationDateByEvaluation = new Map(playerEvaluations.map(row => [
+      row.id, String(row.evaluated_at || row.created_at || '').slice(0, 10)
+    ]));
+    const history = (await rows(
       supabase.from('evaluation_criteria')
         .select('evaluation_id,criterion_id,criterion_type')
         .in('evaluation_id', evaluationIds)
         .eq('criterion_type', 'positive')
         .not('criterion_id', 'is', null)
-    );
+    )).map(row => ({ ...row, observation_date: observationDateByEvaluation.get(row.evaluation_id) }));
 
     // newlyUnlockedAchievements compte les bilans distincts, pas les clics :
     // un même critère doit être positif dans au moins trois bilans différents.
@@ -132,18 +135,22 @@ return evaluation;
     if (challenge.tracking_mode === 'frequency_3') {
       // Défi automatique : compter le critère dans les trois derniers bilans du coach.
       const evaluations = await rows(
-        supabase.from('evaluations').select('id')
+        supabase.from('evaluations').select('id,evaluated_at,created_at')
           .eq('player_id', playerId).eq('created_by', coachId)
-          .order('evaluated_at', { ascending: false }).limit(3)
+          .order('evaluated_at', { ascending: false })
       );
-      if (evaluations.length < 3) return true;
-      const ids = evaluations.map(row => row.id);
+      const observationDays = selectRecentObservationDays(evaluations, 3);
+      if (observationDays.length < 3) return true;
+      const latestObservationDate = observationDays[0].date;
+      if (challenge.last_observation_date && latestObservationDate <= challenge.last_observation_date) return true;
+      const dateByEvaluation = new Map(observationDays.flatMap(day => day.rows.map(row => [row.id, day.date])));
+      const ids = [...dateByEvaluation.keys()];
       const history = await rows(
         supabase.from('evaluation_criteria').select('evaluation_id')
           .in('evaluation_id', ids).eq('criterion_id', challenge.criterion_id)
           .eq('criterion_type', 'improvement')
       );
-      currentValue = new Set(history.map(row => row.evaluation_id)).size;
+      currentValue = new Set(history.map(row => dateByEvaluation.get(row.evaluation_id)).filter(Boolean)).size;
       success = challengeEvaluationResult({
         measuredValue: currentValue, targetValue: challenge.target_value, operator: 'lte'
       });
@@ -159,6 +166,13 @@ return evaluation;
 
     const nextCount = success ? Number(challenge.consecutive_successes || 0) + 1 : 0;
     const changes = { current_value: currentValue, consecutive_successes: nextCount };
+    if (challenge.tracking_mode === 'frequency_3') {
+      const latest = await rows(supabase.from('evaluations').select('evaluated_at,created_at')
+        .eq('player_id', playerId).eq('created_by', coachId)
+        .order('evaluated_at', { ascending: false }).limit(1));
+      const latestDate = latest[0] ? String(latest[0].evaluated_at || latest[0].created_at || '').slice(0, 10) : null;
+      if (latestDate) changes.last_observation_date = latestDate;
+    }
     if (nextCount >= 2) Object.assign(changes, { status: 'completed', completed_at: new Date().toISOString() });
     const { error: updateError } = await supabase.from('player_challenges').update(changes).eq('id', challenge.id);
     if (updateError) throw updateError;
@@ -168,7 +182,7 @@ return evaluation;
   async createNextChallenge(playerId, coachId) {
     const [{ data: active, error: activeError }, { data: evaluations, error: evaluationError }, { data: unlocked, error: unlockedError }, { data: completed, error: completedError }] = await Promise.all([
       supabase.from('player_challenges').select('id').eq('player_id', playerId).eq('coach_id', coachId).eq('status', 'active').maybeSingle(),
-      supabase.from('evaluations').select('id,evaluated_at').eq('player_id', playerId).eq('created_by', coachId).order('evaluated_at', { ascending: false }).limit(3),
+      supabase.from('evaluations').select('id,evaluated_at,created_at').eq('player_id', playerId).eq('created_by', coachId).order('evaluated_at', { ascending: false }),
       supabase.from('player_achievements').select('criterion_id').eq('player_id', playerId).eq('coach_id', coachId),
       supabase.from('player_challenges').select('criterion_id').eq('player_id', playerId).eq('coach_id', coachId).eq('status', 'completed')
     ]);
@@ -176,15 +190,17 @@ return evaluation;
     if (evaluationError) throw evaluationError;
     if (unlockedError) throw unlockedError;
     if (completedError) throw completedError;
-    if (active || (evaluations || []).length < 3) return null;
+    const observationDays = selectRecentObservationDays(evaluations || [], 3);
+    if (active || observationDays.length < 3) return null;
 
-    const ids = evaluations.map(row => row.id);
-    const history = await rows(
+    const dateByEvaluation = new Map(observationDays.flatMap(day => day.rows.map(row => [row.id, day.date])));
+    const ids = [...dateByEvaluation.keys()];
+    const history = (await rows(
       supabase.from('evaluation_criteria')
         .select('evaluation_id,criterion_id,criterion,criterion_type')
         .in('evaluation_id', ids).eq('criterion_type', 'improvement')
         .not('criterion_id', 'is', null)
-    );
+    )).map(row => ({ ...row, observation_date: dateByEvaluation.get(row.evaluation_id) }));
     const excluded = [
       ...(unlocked || []).map(row => row.criterion_id),
       ...(completed || []).map(row => row.criterion_id)
@@ -207,7 +223,8 @@ return evaluation;
       .insert({
         coach_id: coachId, player_id: playerId, criterion_id: suggestion.criterion_id,
         criterion: suggestion.criterion, objective, target_value: target,
-        current_value: baseline, comparison_operator: 'lte', tracking_mode: 'frequency_3', status: 'active'
+        current_value: baseline, comparison_operator: 'lte', tracking_mode: 'frequency_3',
+        last_observation_date: observationDays[0].date, status: 'active'
       })
       .select().single();
     if (insertError) throw insertError;
