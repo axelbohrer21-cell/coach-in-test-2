@@ -4,7 +4,7 @@
 
 Ne pas fusionner la branche de finalisation dans `main` et ne pas déployer le frontend complet tant que le schéma PRODUCTION n'est pas compatible. Ne pas lancer un `db push` global : les historiques de migrations des deux projets ont divergé et plusieurs migrations portent des noms équivalents avec des versions différentes. Les fichiers de migration ne doivent pas être rejoués uniquement sur la base de leur nom.
 
-Deux migrations de sécurité additives et ciblées ont été appliquées à TEST et PRODUCTION : l'accès au profil des participants d'une invitation en attente et le durcissement du webhook push. Aucune migration de capacité multi-terrains, de réservation, aucun backfill de planning et aucun déploiement du frontend de finalisation n'ont été appliqués à PRODUCTION.
+Trois migrations additives et ciblées ont été appliquées à TEST et PRODUCTION : accès au profil des participants d'une invitation en attente, durcissement du webhook push et garde serveur contre les cours particuliers simultanés d'un même coach sur plusieurs terrains. Aucune migration de capacité multi-terrains complète, aucun backfill de planning et aucun déploiement du frontend de finalisation n'ont été appliqués à PRODUCTION.
 
 ## État comparé en lecture seule
 
@@ -22,7 +22,7 @@ Deux migrations de sécurité additives et ciblées ont été appliquées à TES
   - `group_course_series.court_number` : nullable en TEST, NOT NULL en PRODUCTION
   - `profiles.email` : NOT NULL avec défaut vide en TEST, nullable sans défaut en PRODUCTION
   - `training_sessions.created_by` : NOT NULL en TEST, nullable en PRODUCTION
-- Historique après les migrations ciblées : 137 versions enregistrées en TEST contre 110 en PRODUCTION. Ce nombre ne représente pas un delta fonctionnel direct ; les deux historiques ont des migrations de compatibilité et des versions distinctes.
+- Historique après les migrations ciblées : 138 versions enregistrées en TEST contre 111 en PRODUCTION. Ce nombre ne représente pas un delta fonctionnel direct ; les deux historiques ont des migrations de compatibilité et des versions distinctes.
 - Objets comparés : 44 fonctions publiques et 32 privées en TEST, contre 41 publiques et 23 privées en PRODUCTION ; 75 politiques RLS contre 71 ; 51 triggers contre 42.
 
 ## Données de planning PRODUCTION observées
@@ -147,6 +147,7 @@ Aucune modification de `coach_weekly_availability` n'est requise. La différence
 - Les triggers `coach_notifications_push_insert` et `player_notifications_push_insert` appellent `enqueue_coach_in_push`. Les fonctions `enqueue_coach_in_push` et `verify_push_webhook_secret` existent dans les deux bases ; l'ACL de vérification est limitée à `service_role`.
 - Les trois secrets Vault attendus (`coach_in_supabase_url`, `coach_in_anon_key`, `coach_in_push_secret`) sont présents dans les deux environnements.
 - La migration canonique `20261202160100_secure_push_delivery_webhook.sql` est appliquée dans les deux environnements. Elle réaffirme les fonctions de vérification du secret Vault et d'envoi du webhook avec les ACL `service_role`.
+- La migration `20261202170000_guard_coach_cross_court_booking_overlap.sql` est également appliquée dans les deux environnements. Le trigger `booking_requests_coach_overlap_guard` sérialise les demandes par date, bloque les cours particuliers qui se chevauchent pour un même coach même si le terrain diffère, et recontrôle les occupations collectives.
 - Les projets disposent déjà de clés Supabase modernes `sb_publishable`. Vercel Preview/Production et les Edge Functions utilisent encore les clés JWT historiques `anon`/`service_role`. La documentation Supabase indique la fin de prise en charge des clés historiques à la fin de 2026. Prévoir une migration dédiée avant le 31 décembre : Vercel, secrets Vault, Edge Functions et en-têtes `pg_net` devront être migrés ensemble. Aucune rotation de clé n'a été faite dans cette campagne pour éviter une régression d'authentification sans recette navigateur réelle.
 
 
@@ -171,3 +172,12 @@ Aucune modification de `coach_weekly_availability` n'est requise. La différence
 ## Précision sur l'historique des migrations
 
 Le nombre de versions (137 TEST / 110 PRODUCTION) ne représente pas un simple écart de 27 migrations à rejouer. Les deux projets ont été initialisés et corrigés avec des versions et des noms différents : plusieurs changements équivalents existent sous des horodatages distincts, et certaines migrations TEST sont explicitement préproduction tandis que PRODUCTION possède ses propres variantes `prod_compat`. Les historiques ont donc une correspondance partielle, pas une relation strictement ordonnée. Ne jamais lancer un `db push` global ni rejouer toutes les migrations TEST sur PRODUCTION. La convergence doit être faite à partir des définitions SQL et des données réelles, objet par objet, avec migrations idempotentes ciblées.
+
+
+### Garde anti-chevauchement multi-terrains — 2 décembre 2026
+
+- Tests transactionnels en TEST et PRODUCTION : une demande à 10 h sur le terrain 1 est acceptée ; une seconde demande simultanée du même coach à 10 h sur le terrain 2 est refusée ; une demande à 11 h sur le terrain 2 reste acceptée.
+- Test PRODUCTION supplémentaire : une occupation collective d'un autre coach sans terrain affecté bloque une réservation privée par sécurité, car la capacité n'est pas encore connue dans le schéma PRODUCTION.
+- Les transactions de test ont été annulées ; aucune réservation ou occupation de recette n'est conservée.
+- En TEST, le trigger s'appuie sur le calcul de capacité quatre terrains existant. En PRODUCTION, il utilise le contrôle conservateur des terrains affectés et bloque les occupations non affectées. Il ne remplace pas la migration complète de capacité partagée.
+- Commit final contrôlé : `c5d1326eb2db1c3b2afcd2c12f70dd7693f71227`. GitHub Actions : trois workflows SUCCESS ; 187 tests Node réussis sur Node 20 et 22 ; 8 tests Playwright réussis. Vercel Preview : READY.
