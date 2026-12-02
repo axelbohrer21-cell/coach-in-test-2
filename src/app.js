@@ -1799,7 +1799,10 @@ function updateBookingDialogAvailability(form, preferredDuration=null, preferred
   const selectedDuration=durations.includes(previousDuration)?previousDuration:(durations[0]||null);
   durationContainer.innerHTML=durations.map(minutes=>'<label class="booking-duration-option '+(selectedDuration===minutes?'active':'')+'"><input type="radio" name="duration" value="'+minutes+'" '+(selectedDuration===minutes?'checked':'')+' required><span><strong>'+(minutes===60?'1 heure':minutes===90?'1 h 30':'2 heures')+'</strong></span></label>').join('');
   const feedback=form.querySelector('[data-booking-feedback]');
-  if(!dateAllowed){
+  if(!date||!time){
+    feedback.textContent='Choisis une date et une heure pour afficher les terrains disponibles.';
+    feedback.hidden=false;
+  }else if(!dateAllowed){
     feedback.textContent='Les cours particuliers ne sont pas disponibles le dimanche, pendant les vacances scolaires ou les jours fériés (sauf le 8 mai).';
     feedback.hidden=false;
   }else if(!courts.length){
