@@ -108,10 +108,10 @@ Les chiffres ci-dessous remplacent les comptages du contrôle du 29 novembre ; l
 
 ### Dérive TEST / PRODUCTION — blocage avant déploiement
 
-- Comptage actualisé : 133 versions de migration en TEST contre 108 en production.
+- Les journaux de migrations divergent : 133 versions en TEST contre 108 en production ; seulement 54 noms de migration sont identiques. Les deux environnements ont aussi des migrations de compatibilité propres à leur historique. Le simple écart de comptage ne signifie donc pas que 25 fonctionnalités manquent en production ; il faut comparer les objets SQL et leurs définitions avant de préparer une convergence.
 - Les deux projets ont les mêmes 39 tables publiques, mais TEST possède 9 colonnes supplémentaires liées à la capacité multi-terrains : booking_requests.court_count, group_course_series.court_count et shared_activity_id, group_sessions.court_count et shared_activity_id, shared_court_occupancy.court_count, audience et shared_activity_id, training_sessions.court_count.
 - Cinq colonnes ont aussi des nullabilités ou valeurs par défaut différentes : evaluations.created_by, evaluations.coach_private_notes, group_course_series.court_number, profiles.email et training_sessions.created_by.
-- Cette divergence interdit de promouvoir le code capacité directement en production. La séquence de migrations de convergence doit être exécutée et vérifiée avant le déploiement frontend ; aucune migration de capacité ni aucun changement de données n'a été appliqué à la production.
+- Les neuf colonnes supplémentaires et les cinq différences de nullabilité/défaut sont des écarts de schéma avérés. La comparaison des fonctions, vues, politiques RLS, triggers et privilèges doit également être achevée avant de préparer une migration de convergence. Aucun script de rattrapage n'est appliqué en production ; aucune migration de capacité ni aucun changement de données n'a été appliqué à la production.
 - Les plannings hebdomadaires Axel/Margaux n'ont pas été réécrits. Les anciennes lignes dont le nombre de terrains est inconnu n'ont pas été complétées par supposition.
 
 ### État de livraison
