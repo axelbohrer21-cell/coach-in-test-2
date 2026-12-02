@@ -126,3 +126,14 @@ test('la normalisation retire le suffixe Terrain N sans modifier les noms de cr�
  assert.equal(normalizeGroupCourseTitle('Cours collectifs adultes · Lundi · Terrain 3'),'Cours collectifs adultes · Lundi');
  assert.equal(normalizeGroupCourseTitle('Cours collectifs adultes · Mardi 19 h'),'Cours collectifs adultes · Mardi 19 h');
 });
+
+
+test('une annulation enregistrée ne peut pas être remplacée par une occurrence de série générée',()=>{
+ const definition={...series,id:'cancelled-series',coach_id:'c1',weekday:1,audience:'adultes',court_count:2,target_sessions:28};
+ const rows=[{id:'cancelled-row',series_id:'cancelled-series',coach_id:'c1',session_date:'2026-09-14',start_time:'18:00',end_time:'19:30',audience:'adultes',title:'Adultes lundi',status:'cancelled',court_count:2}];
+ const monday=buildDailyGroupCourseSummary({groupSessions:rows,groupSeries:[definition],now:'2026-09-15',coachId:'c1'}).find(day=>day.weekday===1);
+ assert.ok(monday);
+ assert.equal(monday.completed,0);
+ assert.equal(monday.cancelled,1);
+ assert.equal(monday.remaining,28);
+});
