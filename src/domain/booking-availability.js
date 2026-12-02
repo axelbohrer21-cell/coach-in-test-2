@@ -60,6 +60,8 @@ export function getAvailableBookingOptions({
   weeklyAvailability = [],
   occupancy = [],
   unavailability = [],
+  clubCourtCapacity = [],
+  capacitySupported = false,
   courtNumbers = DEFAULT_COURTS,
   durationOptions = DEFAULT_DURATIONS,
   now = new Date(),
@@ -87,6 +89,7 @@ export function getAvailableBookingOptions({
       end: parisTimestampScalar(row.ends_at)
     }));
 
+  const capacityIsActive = capacitySupported || (clubCourtCapacity || []).length > 0;
   const activeOccupancy = (occupancy || []).filter(row =>
     row.session_date === date &&
     ACTIVE_OCCUPANCY_STATUSES.has(String(row.status || '').toLowerCase())
@@ -118,12 +121,24 @@ export function getAvailableBookingOptions({
         );
         if (blockedByCoachAbsence) return false;
 
+        if (capacityIsActive) {
+          for (let minute = start; minute < end; minute += 30) {
+            const slotTime = String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0');
+            const capacity = (clubCourtCapacity || []).find(row =>
+              row.session_date === date && String(row.slot_start || '').slice(0, 5) === slotTime
+            );
+            if (!capacity || capacity.capacity_known === false || String(capacity.capacity_known).toLowerCase() === 'false' || Number(capacity.available_courts) <= 0) return false;
+          }
+        }
+
         const blockedByOccupancy = activeOccupancy.some(row => {
           const eventStart = timeToMinutes(row.start_time);
           const eventEnd = timeToMinutes(row.end_time);
           if (eventStart === null || eventEnd === null) return true;
           if (!overlaps(start, end, eventStart, eventEnd)) return false;
-          return row.court_number == null || Number(row.court_number) === court;
+          if (row.court_number != null) return Number(row.court_number) === court;
+          if (capacityIsActive && row.source_kind === 'group_session' && row.coach_id !== coachId && row.court_count != null) return false;
+          return true;
         });
         return !blockedByOccupancy;
       });
