@@ -33,7 +33,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const table = payload?.table;
-  const notificationId = payload?.record?.id;
+  const notificationId = typeof payload?.notificationId === "string" ? payload.notificationId : payload?.record?.id;
   if (!allowedTables.has(table) || typeof notificationId !== "string" || !uuidPattern.test(notificationId)) {
     return Response.json({ error: "Invalid notification event" }, { status: 400 });
   }
