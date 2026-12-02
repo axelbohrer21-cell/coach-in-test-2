@@ -1786,6 +1786,8 @@ function updateBookingDialogAvailability(form, preferredDuration=null, preferred
     time,
     weeklyAvailability:state.weeklyAvailability||[],
     occupancy:[...(state.sharedCourtOccupancy||[]),...(state.playerOtherCoachOccupancy||[])],
+    playerBookings:state.bookingRequests||[],
+    playerSessions:state.sessions||[],
     unavailability:state.playerUnavailability||[],
     clubCourtCapacity:state.clubCourtCapacity||[],
     capacitySupported:state.supportsCourtCapacity===true
