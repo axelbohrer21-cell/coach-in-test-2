@@ -155,3 +155,14 @@ Les chiffres ci-dessous remplacent les comptages du contrôle du 29 novembre ; l
 - Le compte joueur de recette conserve ses deux relations coach (Axel et Margaux). Les 123 lignes Coach A sans série sont des stages ponctuels de vacances et restent volontairement hors des séries hebdomadaires.
 - Les tests E2E restent simulés côté Supabase ; la validation RLS/notifications sur les comptes réels n'est pas revendiquée.
 - La PR #65 reste ouverte et non fusionnée. La convergence des neuf colonnes, des cinq différences de nullabilité/défaut, des fonctions et des triggers PRODUCTION reste à préparer/valider avant toute promotion.
+
+
+### Mise à jour finale — commit `8ee36209`, 2 décembre 2026 à 16 h
+
+- GitHub Actions `Coach In QA campaign` : SUCCESS sur le commit `8ee36209aa18ff568ed1a878ad430ee161c4dc25`.
+- Tests métier : 187/187 réussis sous Node 20 et 187/187 sous Node 22.
+- Playwright Chromium : 8/8 réussis. Parcours couverts : inscription joueur, invitation coach, identifiants invalides, échec fermé si configuration absente, navigation coach/joueur, absence des outils privés côté joueur, appel RPC de réservation et blocage d'une durée invalide.
+- Workflows `Coach In automated tests` et `Coach In tests` : SUCCESS.
+- Vercel Preview du même commit : READY, déploiement `dpl_9qBhQVVJAAYdg324bDNjpWfTYEFa`. URL : `https://coach-in-test-2-bh0oliwny-coaching-axel1.vercel.app`.
+- La PR #65 reste ouverte, non fusionnée et ciblée sur `main`. Les tests E2E utilisent Supabase simulé ; ils ne prouvent pas encore le parcours complet avec les comptes réels.
+- Décision de sécurité : aucune promotion Production. Les 9 colonnes multi-terrains absentes en production, les 5 différences de nullabilité/défaut et les divergences de fonctions/triggers doivent être réconciliées explicitement avant la mise en ligne. L'absence de migration automatique n'est pas assimilée à une simple tâche administrative.
