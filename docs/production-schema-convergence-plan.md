@@ -102,13 +102,10 @@ Comparaison en lecture seule effectuée le 2 décembre 2026 après les dernière
 ### Politiques RLS
 
 - 75 politiques publiques en TEST contre 71 en PRODUCTION.
-- Les quatre politiques présentes en TEST mais absentes en PRODUCTION sont :
-  - `evaluations_player_select` ;
-  - `training_sessions_player_select` ;
-  - `profiles_select_self` ;
-  - `profiles_select_invitation_participant`.
-- Comparaison des conditions : les trois premières sont fonctionnellement couvertes en PRODUCTION par les politiques combinées `evaluations_coach_or_player_select`, `training_sessions_coach_or_player_select` et `profiles_select_self_or_linked_player`. Les tests RLS authentifiés confirment que le joueur voit ses propres évaluations et séances et que les coachs restent isolés.
-- La seule différence fonctionnelle identifiée est `profiles_select_invitation_participant` : en TEST, un coach invité peut lire les profils du joueur et du coach invitant pendant une invitation en attente ; cette exception n'existe pas dans la politique combinée PRODUCTION. Préparer son ajout ciblé, puis tester le parcours d'invitation avec deux vrais comptes avant toute migration PRODUCTION.
+- Après la migration ciblée `allow_invited_coach_to_read_invitation_profiles`, les politiques sont : 75 en TEST et 72 en PRODUCTION.
+- La politique `profiles_select_invitation_participant` existe maintenant dans les deux environnements, avec la même condition : un coach invité peut lire les profils du joueur et du coach invitant uniquement pendant une invitation en attente.
+- Les trois politiques supplémentaires en TEST (`evaluations_player_select`, `training_sessions_player_select`, `profiles_select_self`) sont redondantes avec les politiques combinées présentes des deux côtés (`evaluations_coach_or_player_select`, `training_sessions_coach_or_player_select`, `profiles_select_self_or_linked_player`). Les tests RLS authentifiés confirment l'accès aux propres données du joueur et l'isolation des coachs.
+- Aucun écart fonctionnel de politique RLS n'a été identifié dans les lectures contrôlées ; les trois politiques supplémentaires TEST peuvent être nettoyées dans une migration distincte, après vérification de leur absence de dépendances.
 
 ### Conclusion technique
 
@@ -151,3 +148,10 @@ Aucune modification de `coach_weekly_availability` n'est requise. La différence
 - Les trois secrets Vault attendus (`coach_in_supabase_url`, `coach_in_anon_key`, `coach_in_push_secret`) sont présents dans les deux environnements.
 - La migration `20261202160000_secure_push_delivery_webhook.sql` a été ajoutée à la branche QA pour rendre ce durcissement reproductible. Son exécution dans une transaction TEST suivie de ROLLBACK a réussi ; aucun changement persistant n'a été appliqué par ce test.
 - Les projets disposent déjà de clés Supabase modernes `sb_publishable`. Vercel Preview/Production et les Edge Functions utilisent encore les clés JWT historiques `anon`/`service_role`. La documentation Supabase indique la fin de prise en charge des clés historiques à la fin de 2026. Prévoir une migration dédiée avant le 31 décembre : Vercel, secrets Vault, Edge Functions et en-têtes `pg_net` devront être migrés ensemble. Aucune rotation de clé n'a été faite dans cette campagne pour éviter une régression d'authentification sans recette navigateur réelle.
+
+
+### Mise à jour des migrations de sécurité — 2 décembre, 16 h
+
+- La politique d'accès aux profils d'invitation est présente dans TEST (version `20261202153305`) et PRODUCTION (version `20261202153329`).
+- Le durcissement du webhook push est présent dans TEST (version `20261202153726`) et PRODUCTION (version `20261202153728`). Les fonctions, triggers, ACL et secrets Vault ont été contrôlés dans les deux projets.
+- Les fichiers de migration canoniques sont conservés dans la branche avec des versions distinctes : `20261202160000_allow_invited_coach_to_read_invitation_profiles.sql` et `20261202160100_secure_push_delivery_webhook.sql`. Les migrations sont idempotentes ; elles permettent de rejouer proprement les définitions dans un environnement reconstruit.
