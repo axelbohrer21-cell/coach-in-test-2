@@ -61,9 +61,15 @@ export function calculateAgeCategory(birthDate, seasonYear = new Date().getFullY
  * La capacité globale des 4 terrains provient du RPC sécurisé get_club_court_capacity,
  * qui agrège aussi les occupations des coachs non liés au joueur.
  */
+/**
+ * Calcule les durées réellement réservables pour un coach, un horaire et un terrain.
+ * Le calcul reprend les règles du RPC de réservation : un coach ne peut pas se
+ * chevaucher ; un autre coach bloque le terrain affecté ou tous les terrains
+ * lorsque son occupation n'a pas de numéro de terrain.
+ */
 export function availableBookingDurations({
   coachId, date, time, court, weeklyAvailability = [], occupancy = [],
-  unavailability = [], clubCourtCapacity = [], now = new Date(), minLeadMinutes = 30
+  unavailability = [], now = new Date(), minLeadMinutes = 30
 }) {
   const match = String(time || '').match(/^([01]\d|2[0-3]):([0-5]\d)$/);
   if (!coachId || !/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !match) return [];
@@ -85,15 +91,10 @@ export function availableBookingDurations({
     && (row.court_number == null || Number(row.court_number) === courtNumber)
   );
   if (!coachRules.length) return [];
-  const activeStatuses = new Set(['pending', 'accepted', 'confirmed', 'scheduled', 'completed']);
+  const isActive = status => !['cancelled','canceled','rejected','annulé','annulee'].includes(String(status || '').toLowerCase());
   const dayOccupancy = occupancy.filter(row =>
-    row.session_date === date && activeStatuses.has(String(row.status || '').toLowerCase())
-    && row.start_time && row.end_time && row.coach_id
+    row.session_date === date && isActive(row.status) && row.start_time && row.end_time && row.coach_id
   );
-  const capacityBySlot = new Map(clubCourtCapacity
-    .filter(row => row.session_date === date)
-    .map(row => [toMinutes(row.slot_start), row]));
-
   return [60, 90, 120].filter(duration => {
     const endMinute = startMinute + duration;
     if (!coachRules.some(row => endMinute <= toMinutes(row.end_time))) return false;
@@ -103,21 +104,13 @@ export function availableBookingDurations({
       && new Date(row.starts_at).getTime() < candidateEnd
       && new Date(row.ends_at).getTime() > localStart.getTime()
     )) return false;
-
     const overlapping = dayOccupancy.filter(row =>
       toMinutes(row.start_time) < endMinute && toMinutes(row.end_time) > startMinute
     );
     if (overlapping.some(row => row.coach_id === coachId)) return false;
     if (overlapping.some(row =>
-      row.coach_id !== coachId && row.court_number != null
-      && Number(row.court_number) === courtNumber
+      row.coach_id !== coachId && (row.court_number == null || Number(row.court_number) === courtNumber)
     )) return false;
-
-    // Check every half-hour slice against the club-wide, anonymized capacity RPC.
-    for (let point = startMinute; point < endMinute; point += 30) {
-      const capacity = capacityBySlot.get(point);
-      if (!capacity || capacity.capacity_known === false || Number(capacity.available_courts) < 1) return false;
-    }
     return true;
   });
 }
