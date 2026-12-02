@@ -142,3 +142,12 @@ Comparaison directe des lignes actives de `coach_weekly_availability` en TEST et
 - Margaux : lundi 18:00–21:00 ; mardi 12:15–13:45 et 17:30–20:30 ; mercredi 09:30–19:30 ; jeudi 18:00–19:30 ; vendredi 08:00–22:00 ; samedi 09:30–13:30.
 
 Aucune modification de `coach_weekly_availability` n'est requise. La différence de données Margaux porte sur la structuration des 32 occurrences du mardi soir et sur les huit séries annuelles, pas sur les heures de disponibilité hebdomadaires.
+
+
+## Notifications push et échéance des clés API
+
+- Le webhook `send-web-push` est actif en TEST (version 5) et PRODUCTION (version 3), avec le même hash de code et `verify_jwt=true`.
+- Les triggers `coach_notifications_push_insert` et `player_notifications_push_insert` appellent `enqueue_coach_in_push`. Les fonctions `enqueue_coach_in_push` et `verify_push_webhook_secret` existent dans les deux bases ; l'ACL de vérification est limitée à `service_role`.
+- Les trois secrets Vault attendus (`coach_in_supabase_url`, `coach_in_anon_key`, `coach_in_push_secret`) sont présents dans les deux environnements.
+- La migration `20261202160000_secure_push_delivery_webhook.sql` a été ajoutée à la branche QA pour rendre ce durcissement reproductible. Son exécution dans une transaction TEST suivie de ROLLBACK a réussi ; aucun changement persistant n'a été appliqué par ce test.
+- Les projets disposent déjà de clés Supabase modernes `sb_publishable`. Vercel Preview/Production et les Edge Functions utilisent encore les clés JWT historiques `anon`/`service_role`. La documentation Supabase indique la fin de prise en charge des clés historiques à la fin de 2026. Prévoir une migration dédiée avant le 31 décembre : Vercel, secrets Vault, Edge Functions et en-têtes `pg_net` devront être migrés ensemble. Aucune rotation de clé n'a été faite dans cette campagne pour éviter une régression d'authentification sans recette navigateur réelle.
