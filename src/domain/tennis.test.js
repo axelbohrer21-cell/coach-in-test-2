@@ -119,7 +119,7 @@ test('réservation : capacité des 4 terrains, co-animation et absences', () => 
   assert.deepEqual(availableBookingDurations({...base,occupancy:[
     {id:'g4a',coach_id:'coach-b',session_date:bookingDate,start_time:'11:00',end_time:'12:00',status:'scheduled',source_kind:'group_session',shared_activity_id:'shared-1',court_count:1},
     {id:'g4b',coach_id:'coach-c',session_date:bookingDate,start_time:'11:00',end_time:'12:00',status:'scheduled',source_kind:'group_session',shared_activity_id:'shared-1',court_count:3}
-  ]}),[60]);
+  ]}),[60,90,120]);
   assert.deepEqual(availableBookingDurations({...base,unavailability:[{coach_id:'coach-a',starts_at:new Date(2026,11,1,11,0).toISOString(),ends_at:new Date(2026,11,1,11,30).toISOString()}]}),[60]);
   assert.deepEqual(availableBookingDurations({...base,time:'10:15'}),[]);
   assert.deepEqual(availableBookingDurations({...base,time:'10:30'}),[60,90]);
