@@ -108,6 +108,7 @@ Vercel :
 
 ## Limites et actions restantes avant livraison
 
+- Plusieurs cours collectifs ont un `court_count` connu mais `court_number = NULL`. La capacité totale de quatre terrains est contrôlée, mais le système ne peut pas prouver automatiquement quel terrain précis est libre. Le champ joueur est donc bien un « terrain souhaité » et le coach doit vérifier le terrain réel avant acceptation. Le parcours actuel permet d'accepter ou refuser, mais pas de réaffecter le terrain ; ne pas inventer une affectation 1/2/3 sans confirmation du club.
 - Les tests Playwright utilisent un client Supabase simulé ; ils ne constituent pas une recette de connexion réelle avec les comptes personnels.
 - La caméra, l'enregistrement et l'analyse vidéo doivent encore être testés physiquement sur iPhone Safari.
 - La protection Supabase Auth contre les mots de passe compromis est désactivée et doit être activée dans Dashboard > Authentication > Security.
