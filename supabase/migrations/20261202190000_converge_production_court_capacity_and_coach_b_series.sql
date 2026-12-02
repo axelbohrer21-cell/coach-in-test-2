@@ -453,12 +453,12 @@ drop trigger if exists guard_group_shared_court_capacity on public.group_session
 drop trigger if exists guard_training_shared_court_capacity on public.training_sessions;
 
 do $coach_guard$
-declare v_a uuid; v_b uuid; n integer;
+declare n integer;
 begin
-  select count(*),min(id) into n,v_a from public.profiles
+  select count(*) into n from public.profiles
   where lower(email)='coacha@gmail.com' and role='coach' and archived_at is null;
   if n<>1 then raise exception 'Expected exactly one active Coach A profile; found %.',n; end if;
-  select count(*),min(id) into n,v_b from public.profiles
+  select count(*) into n from public.profiles
   where lower(email)='coachb@gmail.com' and role='coach' and archived_at is null;
   if n<>1 then raise exception 'Expected exactly one active Coach B profile; found %.',n; end if;
 end;
