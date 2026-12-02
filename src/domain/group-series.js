@@ -112,13 +112,18 @@ export function buildDailyGroupCourseSummary({
     coachId:null
   });
   const courses = overview.map(row => {
-    const matches = item =>
+    const matchesSeries = item =>
       item.audience === row.audience &&
       Number(item.weekday) === Number(row.weekday) &&
       timeKey(item.start_time) === timeKey(row.start_time) &&
       timeKey(item.end_time) === timeKey(row.end_time);
-    const matchingSeries = series.filter(matches);
-    const matchingSessions = sessions.filter(matches);
+    const matchesSession = item =>
+      item.audience === row.audience &&
+      (item.weekday == null ? new Date(String(item.session_date)+'T00:00:00Z').getUTCDay() : Number(item.weekday)) === Number(row.weekday) &&
+      timeKey(item.start_time) === timeKey(row.start_time) &&
+      timeKey(item.end_time) === timeKey(row.end_time);
+    const matchingSeries = series.filter(matchesSeries);
+    const matchingSessions = sessions.filter(matchesSession);
     const sessionDates = new Map();
     for (const item of matchingSessions) {
       if (!item.session_date) continue;
