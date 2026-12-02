@@ -4,7 +4,7 @@
 
 Ne pas fusionner la branche de finalisation dans `main` et ne pas déployer le frontend complet tant que le schéma PRODUCTION n'est pas compatible. Ne pas lancer un `db push` global : les historiques de migrations des deux projets ont divergé et plusieurs migrations portent des noms équivalents avec des versions différentes. Les fichiers de migration ne doivent pas être rejoués uniquement sur la base de leur nom.
 
-Quatre migrations additives et ciblées ont été appliquées à TEST et PRODUCTION : accès au profil des participants d'une invitation en attente, durcissement du webhook push, garde serveur contre les cours particuliers simultanés d'un même coach sur plusieurs terrains et retrait d'un ancien trigger de date redondant qui bloquait certaines annulations. Aucune migration de capacité multi-terrains complète, aucun backfill de planning et aucun déploiement du frontend de finalisation n'ont été appliqués à PRODUCTION.
+Cinq migrations additives et ciblées ont été appliquées à TEST et PRODUCTION : accès au profil des participants d'une invitation en attente, durcissement du webhook push, garde serveur contre les cours particuliers simultanés d'un même coach sur plusieurs terrains, retrait d'un ancien trigger de date redondant qui bloquait certaines annulations et blocage des rendez-vous simultanés pour un même joueur entre coachs. Aucune migration de capacité multi-terrains complète, aucun backfill de planning et aucun déploiement du frontend de finalisation n'ont été appliqués à PRODUCTION.
 
 ## État comparé en lecture seule
 
@@ -22,7 +22,7 @@ Quatre migrations additives et ciblées ont été appliquées à TEST et PRODUCT
   - `group_course_series.court_number` : nullable en TEST, NOT NULL en PRODUCTION
   - `profiles.email` : NOT NULL avec défaut vide en TEST, nullable sans défaut en PRODUCTION
   - `training_sessions.created_by` : NOT NULL en TEST, nullable en PRODUCTION
-- Historique après les migrations ciblées : 139 versions enregistrées en TEST contre 112 en PRODUCTION. Ce nombre ne représente pas un delta fonctionnel direct ; les deux historiques ont des migrations de compatibilité et des versions distinctes.
+- Historique après les migrations ciblées : 140 versions enregistrées en TEST contre 113 en PRODUCTION. Ce nombre ne représente pas un delta fonctionnel direct ; les deux historiques ont des migrations de compatibilité et des versions distinctes.
 - Objets comparés : 44 fonctions publiques et 32 privées en TEST, contre 41 publiques et 23 privées en PRODUCTION ; 75 politiques RLS contre 71 ; 51 triggers contre 42.
 
 ## Données de planning PRODUCTION observées
@@ -207,3 +207,20 @@ Le nombre de versions (137 TEST / 110 PRODUCTION) ne représente pas un simple �
 - Limite volontaire : en l'absence du compteur global, une occupation multi-terrains sans affectation précise peut masquer des terrains pourtant libres. C'est un faux négatif prudent, pas un risque de double réservation. La migration complète de capacité quatre terrains reste nécessaire pour retrouver l'affichage précis des terrains restants.
 - Tests ajoutés : un autre coach occupant le terrain 2 laisse les terrains 1, 3 et 4 disponibles ; une occupation sans terrain affecté bloque les quatre.
 - Dernière campagne sur le commit `96daf31641c96daa7c5b3886af1df5f71dccc5bc` : 189/189 tests Node 20, 189/189 Node 22, syntaxe JavaScript valide, 8/8 tests Playwright Chromium ; Vercel Preview READY à `https://coach-in-test-2-dh1mews07-coaching-axel1.vercel.app`.
+
+
+### Anti-double-réservation d'un même joueur — 2 décembre 2026
+
+- Le serveur bloque désormais un joueur qui tente de réserver deux cours particuliers qui se chevauchent avec deux coachs différents, même si les terrains sont différents.
+- Le serveur bloque également une demande si le joueur possède déjà une séance planifiée avec l'autre coach sur le même intervalle.
+- La protection est dans le trigger `booking_requests_coach_overlap_guard` et dans le calcul frontend des durées et terrains. Les demandes non chevauchantes restent possibles.
+- Tests transactionnels TEST et PRODUCTION : Axel à 10 h puis Margaux à 10 h pour le même joueur sont refusés ; une demande Margaux à 11 h est acceptée. Une séance existante d'Axel bloque une demande simultanée avec Margaux dans les deux environnements.
+- Les transactions de test sont annulées ; aucune réservation ou séance de recette n'est conservée.
+- Migration `20261202190000_guard_player_cross_coach_booking_overlap.sql` appliquée dans les deux bases.
+
+### Validation du commit de réservation `0220508f`
+
+- Tests Node : 191/191 réussis sur Node 20 et 191/191 sur Node 22.
+- Playwright Chromium : 8/8 réussis.
+- Trois workflows GitHub Actions : SUCCESS.
+- Vercel Preview du commit `0220508fd89fc5029a1a06828686a102ed918820` : READY, URL `https://coach-in-test-2-dnzh3j8ov-coaching-axel1.vercel.app`.
