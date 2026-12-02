@@ -2,7 +2,7 @@ import { state } from '../core/state.js';
 import { escapeHtml, formatDate, formatTime } from '../core/dom.js';
 import { emptyState, playerName, sessionCard, statCard } from './shared.js';
 import { toLocalISO, countDistinctValidations } from '../domain/tennis.js';
-import { recommendChallenge, radarPoints, selectRecentObservationDays } from '../domain/progression.js';
+import { recommendChallenge, radarPoints, selectRecentObservationDays, aggregateDailyScores } from '../domain/progression.js';
 import { buildCoachIntelligence } from '../domain/intelligence.js';
 import { OBJECTIVES } from '../domain/session-curriculum.js';
 import { recommendSessionExercises } from '../domain/session-recommendations.js';
@@ -608,10 +608,7 @@ function playerProgressPage() {
   });
   const sectorCards = [...reportsByCoach.entries()].map(([coachId, coachReports]) => {
     const cards = sectorDefinitions.map(sector => {
-      const values = coachReports.map(report => ({
-        report,
-        value: report[sector.key] === null || report[sector.key] === undefined || report[sector.key] === '' ? null : Number(report[sector.key])
-      })).filter(point => Number.isFinite(point.value) && point.value >= 0 && point.value <= 20);
+      const values = aggregateDailyScores(coachReports, sector.key);
       const first = values[0]?.value;
       const latest = values.at(-1)?.value;
       const delta = values.length > 1 ? latest - first : null;
@@ -621,16 +618,16 @@ function playerProgressPage() {
         return { x, y, point };
       });
       const line = points.length > 1 ? `<polyline points="${points.map(p=>`${p.x},${p.y}`).join(' ')}" fill="none" stroke="${sector.color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` : '';
-      const dots = points.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="4" fill="${sector.color}" stroke="#eaf8ff" stroke-width="1.5"><title>${p.point.value.toFixed(1).replace('.',',')}/20 · ${formatDate(p.point.report.evaluated_at||p.point.report.created_at)}</title></circle>`).join('');
+      const dots = points.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="4" fill="${sector.color}" stroke="#eaf8ff" stroke-width="1.5"><title>${p.point.value.toFixed(1).replace('.',',')}/20 · ${formatDate(p.point.date)} · ${p.point.reportCount} bilan(s)</title></circle>`).join('');
       const deltaMarkup = delta === null ? '<span class="sector-delta neutral">Un seul bilan</span>' : `<span class="sector-delta ${delta>0?'up':delta<0?'down':'neutral'}">${delta>0?'↗':delta<0?'↘':'→'} ${delta>0?'+':''}${delta.toFixed(1).replace('.',',')} pts</span>`;
       return `<article class="sector-evolution-card">
         <div class="sector-evolution-top"><div><span class="sector-color-dot" style="--sector-color:${sector.color}"></span><strong>${sector.label}</strong></div>${deltaMarkup}</div>
-        ${values.length ? `<svg viewBox="0 0 240 76" role="img" aria-label="Évolution ${sector.label.toLowerCase()} : ${values.length} bilan(s)"><line x1="8" y1="9" x2="232" y2="9" class="sector-evolution-grid"/><line x1="8" y1="37" x2="232" y2="37" class="sector-evolution-grid"/><line x1="8" y1="65" x2="232" y2="65" class="sector-evolution-grid"/>${line}${dots}</svg><div class="sector-evolution-values"><span>Départ <b>${first.toFixed(1).replace('.',',')}/20</b></span><span>Dernier <b>${latest.toFixed(1).replace('.',',')}/20</b></span></div><small>${values.length} bilan(s) noté(s)</small>` : '<p class="sector-evolution-empty">Pas encore de note</p>'}
+        ${values.length ? `<svg viewBox="0 0 240 76" role="img" aria-label="Évolution ${sector.label.toLowerCase()} : ${values.length} bilan(s)"><line x1="8" y1="9" x2="232" y2="9" class="sector-evolution-grid"/><line x1="8" y1="37" x2="232" y2="37" class="sector-evolution-grid"/><line x1="8" y1="65" x2="232" y2="65" class="sector-evolution-grid"/>${line}${dots}</svg><div class="sector-evolution-values"><span>Départ <b>${first.toFixed(1).replace('.',',')}/20</b></span><span>Dernier <b>${latest.toFixed(1).replace('.',',')}/20</b></span></div><small>${values.length} journée(s) notée(s)</small>` : '<p class="sector-evolution-empty">Pas encore de note</p>'}
       </article>`;
     }).join('');
     return `<section class="coach-evolution-block"><div class="coach-evolution-heading"><div><p class="eyebrow">SUIVI INDIVIDUEL</p><h3>${escapeHtml(coachName(coachId))}</h3></div><span class="tag">${coachReports.length} bilan(s)</span></div><div class="sector-evolution-grid">${cards}</div></section>`;
   }).join('');
-  const scoreChart = sectorCards ? `<div class="player-sector-evolution"><p class="evolution-intro">Chaque courbe suit un secteur, bilan après bilan. Les résultats restent séparés par coach pour conserver une lecture fidèle de chaque accompagnement.</p>${sectorCards}</div>` : '<p class="chart-empty">Les courbes apparaîtront dès que tes bilans contiendront des notes sur 20.</p>';
+  const scoreChart = sectorCards ? `<div class="player-sector-evolution"><p class="evolution-intro">Chaque point représente la moyenne des bilans de la journée pour un secteur. Les courbes restent séparées par coach et les journées avec plusieurs bilans ne pèsent pas davantage.</p>${sectorCards}</div>` : '<p class="chart-empty">Les courbes apparaîtront dès que tes bilans contiendront des notes sur 20.</p>';
   const historyEvents = [
     ...reports.map(report=>({type:'evaluation',date:report.evaluated_at||report.created_at,report})),
     ...state.sessions.map(session=>({type:'session',date:session.session_date,session})),
