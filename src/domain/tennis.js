@@ -64,10 +64,10 @@ export function validateBooking({ date, time, duration, court, now = new Date() 
  * Durées réellement réservables pour un coach, une date, une heure et un terrain.
  * Le calcul client reflète les règles de réservation ; la RPC PostgreSQL reste l'autorité finale.
  */
-export function availableBookingDurations({ coachId, date, time, court, weeklyAvailability = [], occupancy = [], unavailability = [], now = new Date(), minLeadMinutes = 30 }) {
+export function availableBookingDurations({ coachId, date, time, court, weeklyAvailability = [], occupancy = [], unavailability = [], clubCourtCapacity = [], capacitySupported = false, now = new Date(), minLeadMinutes = 30 }) {
   const options = getAvailableBookingOptions({
     coachId, date, time, weeklyAvailability, occupancy, unavailability,
-    courtNumbers: [Number(court)], now, minLeadMinutes
+    courtNumbers: [Number(court)], clubCourtCapacity, capacitySupported, now, minLeadMinutes
   });
   return options.durationsByCourt[Number(court)] || [];
 }
