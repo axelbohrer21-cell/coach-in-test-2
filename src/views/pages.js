@@ -107,8 +107,9 @@ function dashboard(isCoach) {
   const today = toLocalISO(now);
   const dateDaysAgo = days => { const d = new Date(now); d.setDate(d.getDate() - days); return toLocalISO(d); };
   const playerById = new Map((state.players || []).map(player => [player.id, player]));
+  const isCancelledPrivateSession = row => ['cancelled','annulée','annulee'].includes(String(row.status || '').trim().toLocaleLowerCase('fr'));
   const nextPrivate = (state.sessions || [])
-    .filter(row => row.session_date >= today)
+    .filter(row => row.session_date >= today && !isCancelledPrivateSession(row))
     .map(row => ({ ...row, kind: 'private', sortTime: row.session_time || '08:00' }));
   const nextGroup = (state.groupSessions || [])
     .filter(row => row.session_date >= today && row.status === 'scheduled')
@@ -118,7 +119,7 @@ function dashboard(isCoach) {
     .slice(0,5);
   if (!isCoach) {
     const sessions = [...(state.sessions || [])].sort((a,b) => `${b.session_date || ''} ${b.session_time || ''}`.localeCompare(`${a.session_date || ''} ${a.session_time || ''}`));
-    const upcoming = sessions.filter(row => row.session_date >= today).sort((a,b) => `${a.session_date} ${a.session_time || '08:00'}`.localeCompare(`${b.session_date} ${b.session_time || '08:00'}`))[0] || null;
+    const upcoming = sessions.filter(row => row.session_date >= today && !isCancelledPrivateSession(row)).sort((a,b) => `${a.session_date} ${a.session_time || '08:00'}`.localeCompare(`${b.session_date} ${b.session_time || '08:00'}`))[0] || null;
     const acceptedRequest = [...(state.bookingRequests || [])].filter(row => row.status === 'accepted' && row.session_date >= today).sort((a,b) => `${a.session_date} ${a.start_time || '08:00'}`.localeCompare(`${b.session_date} ${b.start_time || '08:00'}`))[0] || null;
     const next = upcoming || acceptedRequest;
     const activeChallenge = (state.challenges || []).find(row => row.status === 'active') || null;
