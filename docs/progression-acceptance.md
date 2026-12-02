@@ -38,3 +38,12 @@
 4. Générer la séance et vérifier que l'objectif spécifique est repris dans le contenu et la validation.
 5. Changer de joueur dans le générateur : les champs propres au cycle précédent doivent être masqués et désactivés.
 6. Modifier le thème ou l'objectif : la génération doit respecter les choix manuels du coach.
+
+
+## Recommandation et variété des exercices
+1. Vérifier que les exercices proposés sont exclusivement issus de la bibliothèque de cours particuliers.
+2. Sur un cycle disposant d'au moins sept exercices adaptés, vérifier qu'un même exercice n'est pas proposé deux fois dans les dix étapes.
+3. Vérifier que les recommandations privilégient les exercices en lien avec l'étape : observation, stabilisation, variation, décision, enchaînement, transfert et bilan.
+4. Si aucun exercice de bibliothèque ne correspond, vérifier que l'interface l'indique clairement et que « Préparer cette séance » génère une situation originale centrée sur l'objectif et le critère de l'étape.
+5. Depuis une étape avec exercice recommandé, cliquer sur « Préparer cette séance » et vérifier que cet exercice est injecté dans la séance générée, sans effacer l'objectif ou la validation.
+6. Refaire le test sur le même joueur depuis Axel puis Margaux : ni l'historique utilisé pour le classement, ni les défis, vidéos ou exercices recommandés ne doivent provenir de l'autre espace coach.
