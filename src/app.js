@@ -1788,6 +1788,8 @@ function updateBookingDialogAvailability(form, preferredDuration=null, preferred
   }):{courts:[],durationsByCourt:{}};
   const courtSelect=form.elements.court;
   const courts=options.courts||[];
+  const minuteOf=value=>{const [hour,minute]=String(value||'').slice(0,5).split(':').map(Number);return hour*60+(minute||0);};
+  const unknownCourtOccupancy=(state.sharedCourtOccupancy||[]).some(row=>row.session_date===date&&row.court_number==null&&!['cancelled','canceled','rejected','annulé','annulee'].includes(String(row.status||'').toLowerCase())&&minuteOf(row.start_time)<minuteOf(time)+120&&minuteOf(row.end_time)>minuteOf(time));
   courtSelect.innerHTML=courts.length
     ?courts.map(court=>'<option value="'+court+'">Terrain '+court+'</option>').join('')
     :'<option value="">Aucun terrain disponible</option>';
@@ -1806,7 +1808,7 @@ function updateBookingDialogAvailability(form, preferredDuration=null, preferred
     feedback.textContent='Les cours particuliers ne sont pas disponibles le dimanche, pendant les vacances scolaires ou les jours fériés (sauf le 8 mai).';
     feedback.hidden=false;
   }else if(!courts.length){
-    feedback.textContent='Aucun terrain n’est disponible pour ce coach à cette date et à cette heure. Choisis un autre créneau.';
+    feedback.textContent=unknownCourtOccupancy?'Une occupation n’a pas de terrain précis enregistré. Le créneau est bloqué pour éviter un chevauchement.':'Aucun terrain n’est disponible pour ce coach à cette date et à cette heure. Choisis un autre créneau.';
     feedback.hidden=false;
   }else if(!durations.length){
     feedback.textContent='Aucune durée de cours ne reste disponible sur ce terrain. Choisis un autre terrain ou un autre horaire.';
