@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSeriesCounters, buildSeriesOccurrences } from './group-series.js';
+import { buildSeriesCounters, buildSeriesOccurrences, buildDailyGroupCourseSummary, aggregateGroupSessions, aggregateCourtCount, normalizeGroupCourseTitle } from './group-series.js';
 
 const series = { id:'s1', coach_id:'c1', title:'Adultes lundi', audience:'adultes', weekday:1, start_time:'18:00', end_time:'19:30', court_count:2, target_sessions:28 };
 test('un compteur est indépendant par créneau et exclut les annulations', () => {
@@ -65,4 +65,44 @@ test('compteur enfants samedi : les samedis ajoutés aux vacances sont comptés 
  assert.equal(row.eligibleDates.includes('2026-10-17'),true);
  assert.equal(row.completed,4);
  assert.equal(row.cancelled,1);
+});
+
+
+test('agrège les lignes par terrain en un seul cours et conserve le nombre de terrains',()=>{
+ const rows=[1,2,3].map(n=>({id:'g'+n,coach_id:'c1',session_date:'2026-09-14',start_time:'17:00',end_time:'21:00',audience:'adultes',title:'Cours collectifs adultes · Lundi · Terrain '+n,status:'scheduled',court_count:1}));
+ const grouped=aggregateGroupSessions(rows);
+ assert.equal(grouped.length,1);
+ assert.equal(grouped[0].title,'Cours collectifs adultes · Lundi');
+ assert.equal(grouped[0].court_count,3);
+ assert.equal(aggregateCourtCount([{court_count:3},{court_count:3}]),3);
+});
+
+test('compteur journalier : les trois terrains ne créent pas trois cours',()=>{
+ const rows=[1,2,3].map(n=>({id:'g'+n,series_id:'s'+n,coach_id:'c1',session_date:'2026-09-14',start_time:'17:00',end_time:'21:00',audience:'adultes',title:'Cours collectifs adultes · Lundi · Terrain '+n,status:'scheduled',court_count:1}));
+ const definitions=[1,2,3].map(n=>({id:'s'+n,coach_id:'c1',title:'Cours collectifs adultes · Lundi · Terrain '+n,audience:'adultes',weekday:1,start_time:'17:00',end_time:'21:00',court_count:1,target_sessions:28}));
+ const monday=buildDailyGroupCourseSummary({groupSessions:rows,groupSeries:definitions,now:'2026-10-01',coachId:'c1'})[0];
+ assert.equal(monday.weekday,1);
+ assert.equal(monday.courseCount,1);
+ assert.equal(monday.target,28);
+ assert.equal(monday.completed,3);
+ assert.equal(monday.remaining,25);
+ assert.equal(monday.courses[0].court_count,3);
+ assert.equal(monday.courses[0].series_ids.length,3);
+});
+
+test('compteur journalier : conserve les créneaux distincts d’un même jour',()=>{
+ const rows=[
+  {coach_id:'c2',session_date:'2026-09-15',start_time:'12:15',end_time:'13:45',audience:'adultes',title:'Adultes midi',status:'scheduled',court_count:null},
+  {coach_id:'c2',session_date:'2026-09-15',start_time:'17:30',end_time:'19:00',audience:'adultes',title:'Adultes soir',status:'scheduled',court_count:2}
+ ];
+ const tuesday=buildDailyGroupCourseSummary({groupSessions:rows,now:'2026-09-16',coachId:'c2'})[0];
+ assert.equal(tuesday.courseCount,2);
+ assert.deepEqual(tuesday.courses.map(row=>row.start_time),['12:15','17:30']);
+ assert.equal(tuesday.courses[0].court_count,null);
+ assert.equal(tuesday.courses[1].court_count,2);
+});
+
+test('normalise uniquement les suffixes de numérotation des terrains',()=>{
+ assert.equal(normalizeGroupCourseTitle('Cours adultes · Terrain 2'),'Cours adultes');
+ assert.equal(normalizeGroupCourseTitle('Cours adultes mardi 19 h'),'Cours adultes mardi 19 h');
 });
