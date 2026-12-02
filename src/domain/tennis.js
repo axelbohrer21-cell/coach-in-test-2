@@ -51,6 +51,11 @@ export function calculateAgeCategory(birthDate, seasonYear = new Date().getFullY
  * Calcule les durées réellement réservables pour un coach, un horaire et un terrain.
  * La RPC PostgreSQL reste la validation finale et atomique.
  */
+/**
+ * Calcule les durées réellement réservables pour un coach, un horaire et un terrain.
+ * Reproduit les règles de capacité du RPC PostgreSQL : 4 terrains, co-animation
+ * dédupliquée, capacité inconnue bloquante, et conflits directs de terrain.
+ */
 export function availableBookingDurations({
   coachId, date, time, court, weeklyAvailability = [], occupancy = [],
   unavailability = [], now = new Date(), minLeadMinutes = 30
@@ -64,7 +69,7 @@ export function availableBookingDurations({
   if (localStart.getFullYear() !== year || localStart.getMonth() !== month - 1 || localStart.getDate() !== day) return [];
   if (localStart.getTime() < now.getTime() + minLeadMinutes * 60000) return [];
   const startMinute = hour * 60 + minute;
-  const weekday = ((new Date(year, month - 1, day).getDay() + 6) % 7) + 1; // Supabase stores ISO weekdays: Monday=1 … Sunday=7.
+  const weekday = ((new Date(year, month - 1, day).getDay() + 6) % 7) + 1;
   const toMinutes = value => {
     const [h, m] = String(value || '00:00').slice(0, 5).split(':').map(Number);
     return h * 60 + (m || 0);
@@ -76,9 +81,9 @@ export function availableBookingDurations({
   );
   if (!coachRules.length) return [];
   const activeStatuses = new Set(['pending', 'accepted', 'confirmed', 'scheduled', 'completed']);
-  const relevantOccupancy = occupancy.filter(row =>
+  const dayOccupancy = occupancy.filter(row =>
     row.session_date === date && activeStatuses.has(String(row.status || '').toLowerCase())
-    && row.coach_id && (row.coach_id === coachId || row.court_number == null || Number(row.court_number) === courtNumber)
+    && row.start_time && row.end_time && row.coach_id
   );
   return [60, 90, 120].filter(duration => {
     const endMinute = startMinute + duration;
@@ -89,11 +94,52 @@ export function availableBookingDurations({
       && new Date(row.starts_at).getTime() < candidateEnd
       && new Date(row.ends_at).getTime() > localStart.getTime()
     )) return false;
-    return !relevantOccupancy.some(row => {
+
+    const overlapping = dayOccupancy.filter(row =>
+      toMinutes(row.start_time) < endMinute && toMinutes(row.end_time) > startMinute
+    );
+    if (overlapping.some(row => row.coach_id === coachId)) return false;
+    if (overlapping.some(row =>
+      row.coach_id !== coachId && row.court_number != null
+      && Number(row.court_number) === courtNumber
+    )) return false;
+
+    const checkpoints = new Set([startMinute]);
+    for (const row of overlapping) {
       const rowStart = toMinutes(row.start_time), rowEnd = toMinutes(row.end_time);
-      if (!(rowStart < endMinute && rowEnd > startMinute)) return false;
-      return row.coach_id === coachId || row.court_number == null || Number(row.court_number) === courtNumber;
-    });
+      if (rowStart > startMinute && rowStart < endMinute) checkpoints.add(rowStart);
+      if (rowEnd > startMinute && rowEnd < endMinute) checkpoints.add(rowEnd);
+    }
+    for (const point of checkpoints) {
+      const active = dayOccupancy.filter(row =>
+        toMinutes(row.start_time) <= point && toMinutes(row.end_time) > point
+      );
+      const activities = new Map();
+      for (const row of active) {
+        const sharedId = row.source_kind === 'group_session' ? row.shared_activity_id : null;
+        const activityKey = row.source_kind === 'group_session'
+          ? (sharedId ? 'shared:' + sharedId : 'group:' + row.id)
+          : 'private:' + row.id;
+        if (!activities.has(activityKey)) activities.set(activityKey, { shared: Boolean(sharedId), coaches: new Map() });
+        const activity = activities.get(activityKey);
+        const coachKey = row.source_kind === 'group_session' ? row.coach_id : 'private:' + row.id;
+        if (!activity.coaches.has(coachKey)) activity.coaches.set(coachKey, { unknown: false, courts: 0 });
+        const coach = activity.coaches.get(coachKey);
+        if (row.court_count == null) coach.unknown = true;
+        else coach.courts += Number(row.court_count);
+      }
+      let occupiedCourts = 0;
+      for (const activity of activities.values()) {
+        const coaches = [...activity.coaches.values()];
+        if (coaches.some(coach => coach.unknown)) occupiedCourts += 4;
+        else {
+          const perCoach = coaches.map(coach => coach.courts);
+          occupiedCourts += activity.shared ? Math.max(0, ...perCoach) : perCoach.reduce((sum, value) => sum + value, 0);
+        }
+      }
+      if (occupiedCourts + 1 > 4) return false;
+    }
+    return true;
   });
 }
 
