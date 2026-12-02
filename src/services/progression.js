@@ -75,8 +75,8 @@ return evaluation;
         .not('criterion_id', 'is', null)
     )).map(row => ({ ...row, observation_date: dateByEvaluation.get(row.evaluation_id) }));
 
-    // newlyUnlockedAchievements compte les bilans distincts, pas les clics :
-    // un même critère doit être positif dans au moins trois bilans différents.
+    // newlyUnlockedAchievements compte les journées distinctes, pas les clics ni les bilans du même jour :
+    // un même critère doit être positif sur au moins trois journées d'observation.
     const earned = newlyUnlockedAchievements(history, existing.map(row => row.criterion_id));
     if (!earned.length) return;
 
@@ -132,8 +132,9 @@ return evaluation;
 
     let currentValue = challenge.current_value;
     let success = false;
+    let latestObservationDate = null;
     if (challenge.tracking_mode === 'frequency_3') {
-      // Défi automatique : compter le critère dans les trois derniers bilans du coach.
+      // Défi automatique : compter le critère sur les trois dernières journées d'observation du coach.
       const evaluations = await rows(
         supabase.from('evaluations').select('id,evaluated_at,created_at')
           .eq('player_id', playerId).eq('created_by', coachId)
@@ -141,7 +142,7 @@ return evaluation;
       );
       const observationDays = selectRecentObservationDays(evaluations, 3);
       if (observationDays.length < 3) return true;
-      const latestObservationDate = observationDays[0].date;
+      latestObservationDate = observationDays[0].date;
       if (challenge.last_observation_date && latestObservationDate <= challenge.last_observation_date) return true;
       const dateByEvaluation = new Map(observationDays.flatMap(day => day.rows.map(row => [row.id, day.date])));
       const ids = [...dateByEvaluation.keys()];
@@ -166,7 +167,7 @@ return evaluation;
 
     const nextCount = success ? Number(challenge.consecutive_successes || 0) + 1 : 0;
     const changes = { current_value: currentValue, consecutive_successes: nextCount };
-    if (challenge.tracking_mode === 'frequency_3') changes.last_observation_date = latestObservationDate;
+    if (challenge.tracking_mode === 'frequency_3' && latestObservationDate) changes.last_observation_date = latestObservationDate;
     if (nextCount >= 2) Object.assign(changes, { status: 'completed', completed_at: new Date().toISOString() });
     const { error: updateError } = await supabase.from('player_challenges').update(changes).eq('id', challenge.id);
     if (updateError) throw updateError;
@@ -178,7 +179,7 @@ return evaluation;
       supabase.from('player_challenges').select('id').eq('player_id', playerId).eq('coach_id', coachId).eq('status', 'active').maybeSingle(),
       supabase.from('evaluations').select('id,evaluated_at,created_at').eq('player_id', playerId).eq('created_by', coachId).order('evaluated_at', { ascending: false }),
       supabase.from('player_achievements').select('criterion_id').eq('player_id', playerId).eq('coach_id', coachId),
-      supabase.from('player_challenges').select('criterion_id').eq('player_id', playerId).eq('coach_id', coachId).eq('status', 'completed')
+      supabase.from('player_challenges').select('criterion_id,completed_at').eq('player_id', playerId).eq('coach_id', coachId).eq('status', 'completed')
     ]);
     if (activeError) throw activeError;
     if (evaluationError) throw evaluationError;
@@ -186,6 +187,8 @@ return evaluation;
     if (completedError) throw completedError;
     const observationDays = selectRecentObservationDays(evaluations || [], 3);
     if (active || observationDays.length < 3) return null;
+    const latestCompletedDate = (completed || []).map(row => String(row.completed_at || '').slice(0, 10)).filter(Boolean).sort().at(-1);
+    if (latestCompletedDate && latestCompletedDate >= observationDays[0].date) return null;
 
     const dateByEvaluation = new Map(observationDays.flatMap(day => day.rows.map(row => [row.id, day.date])));
     const ids = [...dateByEvaluation.keys()];
@@ -208,10 +211,10 @@ return evaluation;
     if (criterionError) throw criterionError;
 
     // Cible calculée sur l'historique réel : au moins une occurrence de moins
-    // dans une fenêtre de trois bilans, puis deux fenêtres consécutives réussies.
+    // dans une fenêtre de trois journées, puis deux fenêtres consécutives réussies.
     const baseline = Number(suggestion.occurrences);
     const target = Math.max(0, baseline - 1);
-    const objective = `Faire apparaître « ${suggestion.criterion} » dans au plus ${target} bilan(s) sur les 3 prochains (contre ${baseline} sur les 3 derniers).`;
+    const objective = `Faire apparaître « ${suggestion.criterion} » dans au plus ${target} journée(s) sur les 3 prochaines (contre ${baseline} sur les 3 dernières).`;
     const { data: created, error: insertError } = await supabase
       .from('player_challenges')
       .insert({
