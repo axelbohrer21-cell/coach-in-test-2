@@ -279,7 +279,7 @@ function playerCoachPlanningPage() {
     return '<button type="button" class="player-coach-switch '+(active?'active':'')+'" data-select-coach="'+escapeHtml(coach.id)+'" aria-pressed="'+active+'"><span class="player-coach-switch-avatar">'+escapeHtml((coach.first_name||'C').slice(0,1)+(coach.last_name||'').slice(0,1))+'</span><span><strong>'+escapeHtml((coach.first_name+' '+coach.last_name).trim()||('Coach '+String.fromCharCode(65+coaches.indexOf(coach))))+'</strong><small>Consulter le planning complet</small></span><span class="player-coach-switch-check">'+(active?'✓':'›')+'</span></button>';
   }).join('');
   const availability=(state.weeklyAvailability||[]).filter(row=>row.coach_id===selected.id&&row.active);
-  const allOccupancy=state.sharedCourtOccupancy||[];
+  const allOccupancy=[...(state.sharedCourtOccupancy||[]),...(state.playerOtherCoachOccupancy||[])];
   const occupancy=allOccupancy.filter(row=>row.coach_id===selected.id);
   const clubCourtCapacity=state.clubCourtCapacity||[];
   const supportsCourtCapacity=state.supportsCourtCapacity===true;
@@ -348,12 +348,20 @@ function playerCoachPlanningPage() {
       const rule=rules.find(row=>slotStart>=toMinutes(row.start_time)&&slotStart+60<=toMinutes(row.end_time));
       const leadTimeOk=slotDateStart.getTime()>=Date.now()+30*60*1000;
       const privateOccupied=events.some(event=>event.source_kind!=='group_session'&&toMinutes(event.start_time)<slotEnd&&toMinutes(event.start_time)+event.duration>slotStart&&!['cancelled','canceled','annulé','annulee'].includes(String(event.status||'').toLowerCase()));
-      const otherCoachUnknownBlock=!supportsCourtCapacity&&allOccupancy.some(row=>row.coach_id!==selected.id&&row.session_date===iso&&row.court_number==null&&!['cancelled','canceled','rejected','annulé','annulee'].includes(String(row.status||'').toLowerCase())&&toMinutes(row.start_time)<slotEnd&&toMinutes(row.end_time)>slotStart);
+      const otherCoachRows=allOccupancy.filter(row=>row.coach_id!==selected.id&&row.session_date===iso&&!['cancelled','canceled','rejected','annulé','annulee'].includes(String(row.status||'').toLowerCase())&&toMinutes(row.start_time)<slotEnd&&toMinutes(row.end_time)>slotStart);
+      const otherCoachUnknownBlock=!supportsCourtCapacity&&otherCoachRows.some(row=>row.court_number==null);
+      const otherCoachCourts=new Set(otherCoachRows.map(row=>Number(row.court_number)).filter(court=>court>=1&&court<=4));
+      const otherCoachAllCourtsBlocked=otherCoachUnknownBlock||otherCoachCourts.size>=4;
+      const supportsOtherCoachOccupancy=state.supportsOtherCoachOccupancy===true;
       const capacity=capacityBySlot.get(iso+'|'+time);
       const capacityKnown=Boolean(capacity)&&(capacity.capacity_known===true||String(capacity.capacity_known).toLowerCase()==='true');
-      const capacityAvailable=!supportsCourtCapacity||(Boolean(capacity)&&capacityKnown&&Number(capacity.available_courts)>0);
+      const capacityAvailable=supportsCourtCapacity
+        ?Boolean(capacity)&&capacityKnown&&Number(capacity.available_courts)>0
+        :supportsOtherCoachOccupancy&&!otherCoachAllCourtsBlocked;
       const capacityMessage=supportsCourtCapacity&&!capacityAvailable
         ?(!capacity||!capacityKnown?'Occupation des terrains à préciser':'Aucun terrain disponible')
+        :!supportsCourtCapacity&&!supportsOtherCoachOccupancy?'Vérification des terrains indisponible'
+        :!supportsCourtCapacity&&otherCoachAllCourtsBlocked?'Aucun terrain disponible'
         :'';
       const available=Boolean(rule&&!disabled&&!blockedByGroup&&!privateOccupied&&!otherCoachUnknownBlock&&!blocked&&leadTimeOk&&isPrivateLessonDateAllowed(iso)&&capacityAvailable);
       const allowedCourts=rule?.court_number?[Number(rule.court_number)]:[1,2,3,4];
