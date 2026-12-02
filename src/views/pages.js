@@ -502,41 +502,57 @@ function groupCalendarPage() {
   const coachGroupSessions = (state.groupSessions || []).filter(row => !coachId || row.coach_id === coachId);
   const coachGroupSeries = (state.groupSeries || []).filter(row => !coachId || row.coach_id === coachId);
   const coachCancellations = (state.groupCourseCancellations || []).filter(row => !coachId || row.coach_id === coachId);
-  const overview = buildDaySeriesOverview({ groupSessions: coachGroupSessions, manualCancellations: coachCancellations, now: new Date().toISOString().slice(0,10), coachId });
-  const totalTarget = overview.reduce((sum,row)=>sum+row.target,0);
-  const totalCompleted = overview.reduce((sum,row)=>sum+row.completed,0);
-  const totalPlanned = overview.reduce((sum,row)=>sum+row.planned,0);
-  const totalCancelled = overview.reduce((sum,row)=>sum+Number(row.cancelled||0),0);
-  const storedSeriesRows = buildSeriesCounters(coachGroupSeries, coachGroupSessions, new Date().toISOString().slice(0,10), coachCancellations);
-  // Coach B n'a pas encore de group_course_series en base : afficher ses créneaux réellement observés,
-  // sans inventer de court ni créer de faux identifiants modifiables.
-  const seriesRows = storedSeriesRows.length ? storedSeriesRows : overview.map(row => ({
-    ...row,
-    id: row.key,
-    title: row.label,
-    court_count: null,
-    toSchedule: row.catchUp,
-    reached: row.completed >= row.target,
-    isDerived: true
-  }));
-  const seriesCards = seriesRows.map(row => `<article class="group-series-card"><div class="group-series-head"><div><p class="eyebrow">${row.audience==='adultes'?'ADULTES':'ENFANTS'} · ${['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'][row.weekday]}</p><h3>${escapeHtml(row.title)}</h3><small class="muted">${row.start_time.slice(0,5)}–${row.end_time.slice(0,5)} · ${row.court_count ? row.court_count+' terrain'+(row.court_count>1?'s':'')+' utilisé'+(row.court_count>1?'s':'') : 'Nombre de terrains à renseigner'}</small></div><span class="tag ${row.reached?'tag-green':row.paceGap?'tag-orange':'tag-blue'}">${row.reached?'Objectif atteint':row.paceGap?'En retard':'En cours'}</span></div><div class="group-series-count"><strong>${row.completed}</strong><span>réalisées</span><i>/</i><strong>${row.target}</strong><span>objectif</span></div><div class="group-series-progress"><i style="width:${Math.min(100,Math.round(row.completed/row.target*100))}%"></i></div><div class="group-series-meta"><span>${row.planned} planifiées</span><span>${row.completed}/${row.expectedByNow} attendues réalisées</span><span>${row.paceGap} de retard</span><span>${row.pastUnrecorded} à régulariser</span><span>${row.remaining} restantes</span><span>${row.toSchedule} à programmer</span><span>${row.cancelled} annulées</span></div>${row.isDerived?'':'<button class="btn subtle" data-edit-series="'+row.id+'">Modifier la série et les cours futurs</button><button class="btn subtle" data-generate-series="'+row.id+'">Générer les dates de la saison</button>'}</article>`).join('');
+  const todayKey = new Date().toISOString().slice(0,10);
+  const dailySummary = buildDailyGroupCourseSummary({
+    groupSessions:coachGroupSessions,
+    groupSeries:coachGroupSeries,
+    manualCancellations:coachCancellations,
+    now:todayKey,
+    coachId:null
+  });
+  const totalTarget = dailySummary.reduce((sum,day)=>sum+day.target,0);
+  const totalCompleted = dailySummary.reduce((sum,day)=>sum+day.completed,0);
+  const totalRemaining = dailySummary.reduce((sum,day)=>sum+day.remaining,0);
+  const totalPlanned = dailySummary.reduce((sum,day)=>sum+day.planned,0);
+  const totalCancelled = dailySummary.reduce((sum,day)=>sum+day.cancelled,0);
   const formatShort = value => new Date(`${value}T12:00:00`).toLocaleDateString('fr-FR',{day:'2-digit',month:'short'});
+  const dayLabels = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
   const rainyKeys = new Set(coachCancellations.map(item => `${item.audience}:${item.session_date}`));
-  const counters = overview.map(row => `<article class="group-series-card">
-    <div class="group-series-head"><div><p class="eyebrow">${row.audience==='adultes'?'COURS ADULTES':'COURS ENFANTS'}</p><h3>${row.label.split(' · ').slice(1).join(' · ')}</h3></div><span class="tag ${row.status==='availability_risk'||row.status==='behind_schedule'?'tag-orange':row.status==='target_reached'?'tag-green':row.status==='to_schedule'?'tag-blue':'tag-green'}">${row.status==='target_reached'?'Objectif atteint':row.status==='availability_risk'?'Capacité insuffisante':row.status==='behind_schedule'?'En retard':row.status==='to_schedule'?'À programmer':'Dans le rythme'}</span></div>
-    <div class="group-series-count"><strong>${row.completed}</strong><span>réalisées</span><i>/</i><strong>${row.target}</strong><span>objectif</span></div>
-    <div class="group-series-progress"><i style="width:${Math.min(100,Math.round(row.completed/row.target*100))}%"></i></div>
-    <div class="group-series-meta"><span>${row.planned} planifiée(s)</span><span>${row.completed}/${row.expectedByNow} attendues réalisées</span><span>${row.paceGap} de retard</span><span>${row.pastUnrecorded} à régulariser</span><span>${row.remaining} restante(s)</span><span>${row.catchUp} à programmer</span></div>
-    <p class="tiny muted">${row.availableDateCount} dates possibles · ${row.availabilityGap?`${row.availabilityGap} séance(s) de rattrapage à trouver`:'capacité calendaire suffisante'} · ${row.eligibleDates.length?`${formatShort(row.eligibleDates[0])} au ${formatShort(row.eligibleDates.at(-1))}`:'Aucune date'}</p>
-    <details class="group-rain-dates"><summary>Voir les dates de l’année (${row.eligibleDates.length}) · cocher les jours de pluie</summary><div class="group-rain-date-list">${row.eligibleDates.map(date => `<label class="group-rain-date ${rainyKeys.has(`${row.audience}:${date}`)?'is-rainy':''}">
-      <span class="rain-date-badge"><b>${new Date(`${date}T12:00:00`).getDate()}</b><small>${new Date(`${date}T12:00:00`).toLocaleDateString('fr-FR',{month:'short'}).replace('.','').toUpperCase()}</small></span>
-      <span class="rain-date-copy"><strong>${new Date(`${date}T12:00:00`).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</strong><small>${date < new Date().toISOString().slice(0,10)?'Passée · comptée par défaut':'À venir · comptée si maintenue'}</small></span>
-      <span class="rain-toggle"><input type="checkbox" data-group-rain-day data-session-date="${date}" data-audience="${row.audience}" data-weekday="${row.weekday}" ${rainyKeys.has(`${row.audience}:${date}`)?'checked':''}><i>Pluie</i></span>
-    </label>`).join('')}</div></details>
-  </article>`).join('');
-  const todayKey=new Date().toISOString().slice(0,10);
-  const horizon=new Date();horizon.setDate(horizon.getDate()+7);const horizonKey=horizon.toISOString().slice(0,10);
-  const upcomingGroups=coachGroupSessions.filter(row=>row.session_date>=todayKey&&row.session_date<=horizonKey&&row.status!=='cancelled').sort((a,b)=>(a.session_date+' '+a.start_time).localeCompare(b.session_date+' '+b.start_time));
+  const dailyCards = dailySummary.map(day => {
+    const courseCards = day.courses.map(row => {
+      const audienceLabel = row.audience === 'adultes' ? 'Cours collectif adultes' : 'Cours collectif enfants';
+      const courtsLabel = row.court_count
+        ? `${row.court_count} terrain${row.court_count>1?'s':''} utilisé${row.court_count>1?'s':''}`
+        : 'Nombre de terrains non renseigné';
+      const pct = row.target ? Math.min(100,Math.round(row.completed/row.target*100)) : 0;
+      const rainDates = (row.eligibleDates || []).map(date => `<label class="group-rain-date ${rainyKeys.has(`${row.audience}:${date}`)?'is-rainy':''}">
+        <span class="rain-date-badge"><b>${new Date(`${date}T12:00:00`).getDate()}</b><small>${new Date(`${date}T12:00:00`).toLocaleDateString('fr-FR',{month:'short'}).replace('.','').toUpperCase()}</small></span>
+        <span class="rain-date-copy"><strong>${new Date(`${date}T12:00:00`).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</strong><small>${date < todayKey?'Passée · comptée par défaut':'À venir · comptée si maintenue'}</small></span>
+        <span class="rain-toggle"><input type="checkbox" data-group-rain-day data-session-date="${date}" data-audience="${row.audience}" data-weekday="${row.weekday}" ${rainyKeys.has(`${row.audience}:${date}`)?'checked':''}><i>Pluie</i></span>
+      </label>`).join('');
+      const actions = row.series_ids?.length ? `<div class="group-day-course-actions"><button class="btn subtle" data-edit-series-group="${row.series_ids.join(',')}" data-court-count="${row.court_count||''}">Modifier le créneau</button><button class="btn subtle" data-generate-series-group="${row.series_ids.join(',')}">Générer les dates</button></div>` : '';
+      return `<article class="group-day-course-card">
+        <div class="group-day-course-heading"><div><span class="group-day-course-type">${audienceLabel}</span><strong>${escapeHtml(row.start_time)} – ${escapeHtml(row.end_time)}</strong></div><span class="group-day-courts">${courtsLabel}</span></div>
+        <div class="group-day-course-progress"><div><strong>${row.completed} / ${row.target}</strong><span>${row.remaining} séance(s) restante(s)</span></div><i><b style="width:${pct}%"></b></i></div>
+        <div class="group-day-course-meta"><span>${row.planned} à venir</span><span>${row.cancelled} annulée(s)</span><span>${row.toSchedule} à programmer</span></div>
+        ${actions}
+        <details class="group-rain-dates"><summary>Consulter les dates de la saison (${(row.eligibleDates||[]).length}) · gérer les jours de pluie</summary><div class="group-rain-date-list">${rainDates}</div></details>
+      </article>`;
+    }).join('');
+    const pct = day.target ? Math.min(100,Math.round(day.completed/day.target*100)) : 0;
+    return `<details class="group-day-accordion">
+      <summary><span class="group-day-summary-name"><strong>${dayLabels[day.weekday]}</strong><small>${day.courseCount} créneau(x) collectif(s)</small></span>
+        <span class="group-day-summary-count"><b>${day.completed} / ${day.target}</b><small>effectuées</small></span>
+        <span class="group-day-summary-remaining">${day.remaining} restante(s)</span><span class="group-day-chevron">⌄</span>
+      </summary>
+      <div class="group-day-accordion-content"><div class="group-day-total-track"><i style="width:${pct}%"></i></div>${courseCards}</div>
+    </details>`;
+  }).join('');
+  const horizon = new Date(); horizon.setDate(horizon.getDate()+7);
+  const horizonKey = horizon.toISOString().slice(0,10);
+  const upcomingGroups = aggregateGroupSessions(coachGroupSessions)
+    .filter(row=>row.session_date>=todayKey&&row.session_date<=horizonKey&&row.status!=='cancelled')
+    .sort((a,b)=>(a.session_date+' '+a.start_time).localeCompare(b.session_date+' '+b.start_time));
   const upcomingMarkup=upcomingGroups.length?'<div class="group-upcoming-list">'+upcomingGroups.map(row=>'<article class="group-upcoming-item"><div class="group-upcoming-date"><strong>'+new Date(row.session_date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit'})+'</strong><small>'+formatShort(row.session_date)+'</small></div><div class="group-upcoming-main"><strong>'+escapeHtml(row.title||'Cours collectif')+'</strong><span>'+String(row.start_time||'').slice(0,5)+' – '+String(row.end_time||'').slice(0,5)+' · '+(row.court_count?row.court_count+' terrain'+(row.court_count>1?'s':'')+' utilisé'+(row.court_count>1?'s':''):'nombre de terrains non renseigné')+'</span></div><span class="tag '+(row.status==='completed'?'tag-green':'tag-blue')+'">'+(row.status==='completed'?'Effectué':'Prévu')+'</span></article>').join('')+'</div>':'<p class="muted">Aucun cours collectif prévu dans les 7 prochains jours.</p>';
   const weeks = getWeekProgram(groupProgram).map(week => `<details class="curriculum-week"><summary><span><b>Semaine ${week.week}</b> · ${escapeHtml(week.theme.replace(/^SEMAINE\s+\d+\s*:\s*/i,''))}</span><small>${formatShort(week.startDate)} – ${formatShort(week.endDate)}</small></summary><div class="curriculum-courts">${week.courts.map((content,index)=>`<div class="curriculum-court"><b>Terrain ${index+1}</b><p>${content?escapeHtml(content):'<span class="muted">Aucun exercice indiqué dans le fichier source.</span>'}</p></div>`).join('')}</div></details>`).join('');
   return `<section class="welcome-panel group-season-banner"><div><p class="eyebrow">SAISON DU 14 SEPTEMBRE 2026 AU 20 JUIN 2027</p><h2>La saison collective, semaine après semaine.</h2><p>Zone B · Cours habituels suspendus pendant les vacances, sauf le premier samedi : cours collectif enfants de 9 h 30 à 14 h 30 ; stages du lundi au vendredi.</p></div><div class="welcome-mark">30<span>W</span></div></section>
