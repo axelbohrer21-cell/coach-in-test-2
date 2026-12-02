@@ -118,3 +118,31 @@ Vercel :
 ## Avertissement sur un ancien script SQL manuel
 
 `supabase/007_shared_court_booking_conflicts.sql` est un ancien script manuel qui remplace directement une RPC publique avec une logique antérieure. Il ne doit pas être exécuté : il ne reprend pas l'ensemble des protections actuelles de délai minimal, de capacité globale quatre terrains et de chevauchement inter-coachs. Les migrations versionnées dans `supabase/migrations/` sont la source de vérité.
+
+
+---
+
+## Mise à jour finale — 2 décembre 2026, 16 h 30
+
+Cette section remplace les états de livraison et d'application indiqués plus haut.
+
+### Migration corrective des conflits — TEST et PRODUCTION
+
+- Le fichier de migration est maintenant `supabase/migrations/20261202162604_reconcile_private_booking_conflict_guards.sql`.
+- TEST avait appliqué la même migration sous la version `20261202162154`.
+- Après dry-run transactionnel réussi, la migration a été appliquée de façon persistante en PRODUCTION sous la version `20261202162604`.
+- La garde de date PRODUCTION utilise maintenant le helper commun `public.is_private_lesson_date_allowed(date)`, avec les règles Zone B et l'exception du 8 mai.
+- Les contrôles de conflits normalisent les statuts et ignorent les séances d'entraînement annulées. Les séances actives d'un autre coach continuent de bloquer une réservation simultanée pour le même joueur.
+- Test transactionnel PRODUCTION : une séance Margaux « Annulée » le vendredi 4 décembre à 10 h 30 n'empêche pas la demande Axel au même horaire ; une séance Margaux « Prévue » à 12 h bloque la demande Axel au même horaire pour le même joueur. Rollback complet ; aucune donnée de test conservée.
+
+### État QA mis à jour
+
+- TEST et PRODUCTION ont maintenant 447 colonnes publiques identiques.
+- Les disponibilités hebdomadaires des deux coachs sont identiques entre bases.
+- Les 8 séries Margaux et 249 occurrences (247 planifiées, 2 annulées) sont identiques.
+- Les 44 tables/vues publiques ont les mêmes privilèges `authenticated`.
+- Les politiques Storage sont identiques ; le bucket privé `player-card-photos` est présent dans les deux bases.
+- Les contrôles RLS vidéo, photo, profil joueur, liens coach-joueur et indisponibilités sont passés en transactions annulées.
+- La contrainte SQL vidéo accepte les dix valeurs de frappe proposées par l'interface ; le droit UPDATE manquant sur `coach_video_analyses` et le droit UPDATE sur `profiles` sont corrigés.
+- Dernière campagne GitHub : 191 tests Node 20, 191 tests Node 22, 9 tests Chromium et 9 tests WebKit iPhone emulé réussis. Le check externe Cloudflare Workers échoue toujours sur son authentification ; Vercel Preview est READY.
+- La production frontend reste sur `main`. Aucune fusion ni promotion frontend n'a été effectuée, car l'intégration GitHub Cloudflare reste active alors que l'hébergement demandé est Vercel uniquement. La désinstallation de cette application n'est pas accessible avec les permissions disponibles.
