@@ -43,7 +43,7 @@ export const SPECIAL_VACATION_SATURDAYS = Object.freeze(['2026-10-17','2026-12-1
 // Jours fériés nationaux rencontrés pendant la saison.
 export const PUBLIC_HOLIDAYS_2026_2027 = Object.freeze([
   '2026-11-01', '2026-11-11', '2026-12-25', '2027-01-01',
-  '2027-04-05', '2027-05-01', '2027-05-06', '2027-05-08', '2027-05-17'
+  '2027-03-29', '2027-05-01', '2027-05-06', '2027-05-08', '2027-05-17'
 ]);
 
 // Les jours de pluie sont désormais gérés manuellement dans le calendrier annuel.
