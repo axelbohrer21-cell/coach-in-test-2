@@ -136,6 +136,54 @@ export function canPlayerCancel(sessionStart, now = new Date()) {
   return Number.isFinite(start.getTime()) && start.getTime() - now.getTime() >= 24 * 60 * 60 * 1000;
 }
 
+
+function bookingTimeToMinutes(value) {
+  const match=String(value||'').slice(0,5).match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+  return match?Number(match[1])*60+Number(match[2]):null;
+}
+function bookingWallClockScalar(dateISO,minutes) {
+  const [year,month,day]=String(dateISO||'').split('-').map(Number);
+  return Date.UTC(year,month-1,day,Math.floor(minutes/60),minutes%60);
+}
+function bookingParisTimestampScalar(value) {
+  const date=new Date(value);
+  if(!Number.isFinite(date.getTime()))return null;
+  const parts=new Intl.DateTimeFormat('en-GB',{
+    timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit',
+    hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+  }).formatToParts(date);
+  const part=key=>Number(parts.find(item=>item.type===key)?.value);
+  const year=part('year'),month=part('month'),day=part('day'),hour=part('hour'),minute=part('minute');
+  if(![year,month,day,hour,minute].every(Number.isFinite))return null;
+  return Date.UTC(year,month-1,day,hour,minute);
+}
+function bookingParisLocalDateTimeToEpoch(dateISO,minutes) {
+  const targetWall=bookingWallClockScalar(dateISO,minutes);
+  let guess=targetWall;
+  for(let attempt=0;attempt<4;attempt+=1){
+    const observedWall=bookingParisTimestampScalar(new Date(guess));
+    if(observedWall===null)return null;
+    const correction=targetWall-observedWall;
+    if(correction===0)return guess;
+    guess+=correction;
+  }
+  return null;
+}
+
+/** Annulation permise à exactement 24 heures réelles du début local Europe/Paris. */
+export function canCancelBookingInParis(dateISO,time,now=new Date(),minimumHours=24) {
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(dateISO||'')))return false;
+  const [year,month,day]=dateISO.split('-').map(Number);
+  const date=new Date(Date.UTC(year,month-1,day,12));
+  if(date.getUTCFullYear()!==year||date.getUTCMonth()!==month-1||date.getUTCDate()!==day)return false;
+  const start=bookingTimeToMinutes(time);
+  if(start===null)return false;
+  const sessionStart=bookingParisLocalDateTimeToEpoch(dateISO,start);
+  const nowEpoch=new Date(now).getTime();
+  if(sessionStart===null||!Number.isFinite(nowEpoch))return false;
+  return sessionStart-nowEpoch>=Number(minimumHours)*60*60_000;
+}
+
 export function countDistinctValidations(rows) {
   const byCriterion = new Map();
   for (const row of rows || []) {
