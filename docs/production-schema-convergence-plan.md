@@ -233,3 +233,46 @@ Le nombre de versions (137 TEST / 110 PRODUCTION) ne représente pas un simple �
 - Tests transactionnels dans les deux bases : Axel à 10 h puis Margaux à 10 h pour le même joueur sont refusés ; Margaux à 11 h est acceptée ; une séance d'Axel bloque une demande simultanée de Margaux.
 - Versions locales appliquées : TEST `20261202154747`, PRODUCTION `20261202154801`. Le fichier canonique est versionné dans la branche sous `20261202190000_guard_player_cross_coach_booking_overlap.sql`.
 - Aucun cours ou réservation de recette n'a été conservé ; toutes les transactions de test ont été annulées.
+
+
+
+## Convergence PRODUCTION réalisée — 2 décembre 2026, 16 h 05
+
+Les sections précédentes décrivent l'état avant convergence. Les contrôles ci-dessous sont les résultats après application des migrations de convergence en PRODUCTION.
+
+### Schéma et fonctions de capacité
+
+- TEST et PRODUCTION possèdent maintenant exactement 447 colonnes publiques. Comparaison de `table_name`, `column_name`, type, nullabilité et valeur par défaut : aucune différence restante.
+- Les 12 fonctions du sous-ensemble capacité partagée (calcul de capacité, RPC joueur anonymisée, synchronisation des occupations, gardes de cours collectifs et séances) ont des définitions identiques dans les deux bases.
+- Les triggers correspondants sont identiques, à l'exception d'un trigger supplémentaire en PRODUCTION : `booking_requests.link_player_to_coach_after_booking_acceptance_trigger`. Il est conservé volontairement car il ajoute le lien joueur-coach après acceptation d'une réservation.
+- Les migrations PRODUCTION appliquées : `20261202155809`, `20261202155919`, `20261202160030`, `20261202160102`, `20261202160429`.
+- Les fichiers de migration correspondants sont versionnés dans cette branche avec les mêmes versions.
+
+### Séries et occurrences Coach B
+
+- PRODUCTION contient maintenant les 8 séries annuelles Margaux et 249 occurrences : 247 planifiées et 2 annulées. Les agrégats par date, horaire, public et statut sont identiques à TEST.
+- Mardi soir est découpé sans interruption : 32 occurrences de 17 h 30 à 19 h, puis 32 occurrences de 19 h à 20 h 30. Les trois terrains de la séance partagée de 19 h sont identifiés par le même `shared_activity_id` qu'Axel.
+- Les autres `court_count` inconnus restent NULL. Aucune capacité n'a été inventée pour les cours de Margaux dont le nombre de terrains n'est pas établi.
+- Les disponibilités hebdomadaires des deux coachs sont identiques entre TEST et PRODUCTION : 14 lignes au total, sans modification des horaires.
+
+### Capacité et réservations
+
+- Le mardi 1er décembre 2026 à 19 h, la capacité renvoie 3 terrains occupés, 1 disponible, capacité connue et plateau partagé.
+- À 17 h 30, la capacité reste inconnue à cause d'un cours collectif non affecté à un nombre de terrains ; l'affichage ferme le créneau et la garde serveur refuse une réservation privée par sécurité.
+- Test transactionnel PRODUCTION avec le joueur lié aux deux coachs : une demande Axel le vendredi 4 décembre à 10 h 30 est acceptée dans la transaction ; la seconde demande Margaux au même horaire est refusée car le joueur aurait deux cours simultanés. La transaction est annulée, aucune réservation de test n'est conservée.
+
+### Confidentialité RLS
+
+- Sous le rôle `authenticated`, Axel voit 18 séries et 680 collectifs, et aucune série Margaux.
+- Margaux voit 8 séries et 249 collectifs, et aucune série Axel.
+- Le joueur lié aux deux coachs voit 935 occupations partagées, mais aucune ligne brute de `group_course_series` ou `group_sessions`; il voit ses 3 bilans et ses 2 séances d'entraînement.
+- Les 935 occupations PRODUCTION sont composées de 927 collectifs et 8 demandes/réservations privées (5 acceptées, 3 en attente). TEST en compte 930 (927 collectifs et 3 en attente) : l'écart de cinq correspond à cinq réservations acceptées réelles en PRODUCTION, pas à une divergence de planning.
+- Une fuite potentielle a été corrigée : `private.get_player_coach_unavailability` filtrait les coachs actifs mais ne vérifiait pas le lien joueur-coach. La fonction joint maintenant `coach_players` avec `auth.uid()`. Test transactionnel : le joueur voit les indisponibilités temporaires de ses deux coachs, mais aucune de celle du troisième coach non lié ; rollback effectué.
+
+### Écarts conservés et sécurité
+
+- Les définitions textuelles de 35 autres fonctions restent différentes entre les environnements. Elles ne sont pas remplacées en bloc : plusieurs différences sont des protections PRODUCTION ou des améliorations de notifications (dédoublonnage, source_id, personnalisation). Les fonctions de réservation, d'annulation, de décision, de rôles et d'invitation ont été comparées ; les variantes PRODUCTION utiles sont conservées.
+- Le trigger PRODUCTION d'association après acceptation et le trigger de protection du rôle restent spécifiques à PRODUCTION ; ils ne sont pas supprimés pour obtenir une égalité artificielle avec TEST.
+- Les tables `coach_referral_invites`, `coach_referral_links`, `coach_referrals` et `push_delivery_log` ont RLS activé sans politique directe, mais leurs ACL ne donnent accès qu'à `postgres` et `service_role`. Elles restent volontairement privées.
+- L'advisor de sécurité signale encore la protection Auth contre les mots de passe compromis désactivée. Le connecteur disponible ne permet pas de modifier ce réglage ; il reste à activer dans Supabase Dashboard / Authentication / Security.
+- Les avertissements d'index inutilisés et de politiques permissives multiples sont conservés sans suppression automatique : aucune charge réelle ne justifie de retirer des index ou de fusionner des politiques de rôles distincts.
