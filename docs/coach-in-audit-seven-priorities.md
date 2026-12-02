@@ -142,3 +142,16 @@ Les chiffres ci-dessous remplacent les comptages du contrôle du 29 novembre ; l
 - Tests transactionnels TEST réussis : 29 mars 2027 bloqué ; 5 avril 2027 autorisé ; 8 mai 2027 autorisé pour les cours particuliers ; un cours chevauchant une absence du coach est refusé.
 - Après suppression du doublon demi-heure, test transactionnel réussi : 10 h 15 refusé et 10 h 30 accepté par la garde restante.
 - Le journal Supabase TEST contient maintenant 135 migrations contre 108 en production. Ce décompte inclut les versions générées par l'application manuelle des migrations dans TEST ; les fichiers SQL et le journal doivent être réconciliés avant tout futur db push ou déploiement de schéma.
+
+
+### Résultat final de la campagne QA — commit 6580851, 2 décembre 2026
+
+- Workflow GitHub Actions `Coach In QA campaign` : SUCCESS.
+- Tests Node : 187 réussis sur Node 20 et 187 réussis sur Node 22 ; zéro échec.
+- Syntaxe JavaScript : réussie.
+- Playwright Chromium : 8 tests réussis, zéro échec.
+- Vercel Preview : déploiement READY ; vérification authentifiée HTTP 200 sur la page, `src/app.js` et `/api/config`. La configuration cible le projet Supabase TEST `whyylgiscrpqoahdzdkv`.
+- La protection Vercel Authentication reste active. L'essai curl anonyme a été retiré du workflow après avoir confirmé que le refus provenait de la protection, et non de l'application.
+- Le compte joueur de recette conserve ses deux relations coach (Axel et Margaux). Les 123 lignes Coach A sans série sont des stages ponctuels de vacances et restent volontairement hors des séries hebdomadaires.
+- Les tests E2E restent simulés côté Supabase ; la validation RLS/notifications sur les comptes réels n'est pas revendiquée.
+- La PR #65 reste ouverte et non fusionnée. La convergence des neuf colonnes, des cinq différences de nullabilité/défaut, des fonctions et des triggers PRODUCTION reste à préparer/valider avant toute promotion.
