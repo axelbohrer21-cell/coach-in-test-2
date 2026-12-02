@@ -449,6 +449,10 @@ $('#page-content').addEventListener('click', async event=>{
   if(action==='invite-coach') return inviteCoachDialog();
   if(action==='new-group-session') return groupSessionDialog();
   const editGroup=event.target.closest('[data-edit-group]'); if(editGroup) return groupSessionDialog(editGroup.dataset.editGroup);
+  const editSeriesGroup=event.target.closest('[data-edit-series-group]');
+  if(editSeriesGroup){const ids=editSeriesGroup.dataset.editSeriesGroup.split(',').filter(Boolean);return groupSeriesDialog(ids[0],ids,Number(editSeriesGroup.dataset.courtCount)||null);}
+  const generateSeriesGroup=event.target.closest('[data-generate-series-group]');
+  if(generateSeriesGroup){const ids=generateSeriesGroup.dataset.generateSeriesGroup.split(',').filter(Boolean);for(const id of ids)await generateGroupSeries(id);return;}
   const editSeries=event.target.closest('[data-edit-series]'); if(editSeries) return groupSeriesDialog(editSeries.dataset.editSeries);
   if(action==='add-group-series') return groupSeriesDialog();
   if(action==='request-booking') return bookingDialog();
@@ -1762,9 +1766,17 @@ function availabilityDialog(){
 }
 async function deleteAvailability(id){try{await dataService.deleteAvailability(id,state.user.id);toast('Disponibilité supprimée.');await refreshAndRender();}catch(e){toast(e.message||'Suppression impossible.','error');}}
 
-function groupSeriesDialog(seriesId=''){
-  const series=state.groupSeries.find(x=>x.id===seriesId)||{}; const editing=Boolean(seriesId); const selectedCourtCount=series.court_count==null?(editing?'':1):Number(series.court_count);
-  showDialog(`<div class="dialog-head"><div><p class="eyebrow">PARAMÉTRAGE ANNUEL</p><h2>${editing?'Modifier le créneau annuel':'Ajouter un créneau collectif'}</h2></div><button class="btn icon-btn" data-close>✕</button></div><p class="muted">Crée un compteur indépendant pour chaque bloc orange. Renseigne les horaires et le nombre de terrains utilisés.</p><form id="group-series-form" class="form-grid"><input type="hidden" name="id" value="${seriesId}"><label class="span-2">Nom du créneau<input name="title" required value="${escapeHtml(series.title||'')}" placeholder="Ex. Cours adultes débutants"></label><input type="hidden" name="audience" value="${series.audience||'adultes'}" ${editing?'':'disabled'}><label>Public<select name="${editing?'audience_display':'audience'}" ${editing?'disabled':''}><option value="adultes" ${series.audience==='adultes'?'selected':''}>Adultes · objectif 28</option><option value="enfants" ${series.audience==='enfants'?'selected':''}>Enfants · objectif 30</option></select></label><input type="hidden" name="weekday" value="${series.weekday||1}" ${editing?'':'disabled'}><label>Jour<select name="${editing?'weekday_display':'weekday'}" ${editing?'disabled':''}><option value="1" ${Number(series.weekday)===1?'selected':''}>Lundi</option><option value="2" ${Number(series.weekday)===2?'selected':''}>Mardi</option><option value="3" ${Number(series.weekday)===3?'selected':''}>Mercredi</option><option value="4" ${Number(series.weekday)===4?'selected':''}>Jeudi</option><option value="5" ${Number(series.weekday)===5?'selected':''}>Vendredi</option><option value="6" ${Number(series.weekday)===6?'selected':''}>Samedi</option></select></label><label>Début<input name="start_time" type="time" required value="${series.start_time||''}"></label><label>Fin<input name="end_time" type="time" required value="${series.end_time||''}"></label><label>Nombre de terrains utilisés<select name="court_count" required><option value="" ${selectedCourtCount===''?'selected':'disabled'}>Choisir</option>${[1,2,3,4].map(n=>`<option value="${n}" ${selectedCourtCount===n?'selected':''}>${n} terrain${n>1?'s':''}</option>`).join('')}</select></label><label>Objectif annuel<input name="target_sessions" type="number" min="1" value="${series.target_sessions||28}" required></label><label class="span-2">Thème / précision<input name="theme" value="${escapeHtml(series.theme||'')}" placeholder="Facultatif"></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button class="btn primary">${editing?'Enregistrer le créneau':'Créer le compteur'}</button></div></form>`);
+function groupSeriesDialog(seriesId='',seriesIds=[],totalCourtCount=null){
+  const ids=[...new Set((seriesIds.length?seriesIds:[seriesId]).filter(Boolean))];
+  const series=state.groupSeries.find(x=>x.id===ids[0])||{};
+  const editing=ids.length>0;
+  const grouped=ids.length>1;
+  const selectedCourtCount=grouped?Number(totalCourtCount)||null:(series.court_count==null?(editing?'':1):Number(series.court_count));
+  const displayTitle=String(series.title||'').replace(/\\s*[·–-]\\s*Terrain\\s*\\d+\\s*$/i,'').trim();
+  const courtField=grouped
+    ? `<label>Terrains utilisés<input value="${selectedCourtCount?selectedCourtCount+' terrains':'Non renseignés'} · ${ids.length} lignes regroupées" disabled></label><input type="hidden" name="court_count" value="${series.court_count??''}">`
+    : `<label>Nombre de terrains utilisés<select name="court_count" required><option value="" ${selectedCourtCount===''?'selected':'disabled'}>Choisir</option>${[1,2,3,4].map(n=>`<option value="${n}" ${selectedCourtCount===n?'selected':''}>${n} terrain${n>1?'s':''}</option>`).join('')}</select></label>`;
+  showDialog(`<div class="dialog-head"><div><p class="eyebrow">PARAMÉTRAGE ANNUEL</p><h2>${editing?'Modifier le créneau annuel':'Ajouter un créneau collectif'}</h2></div><button class="btn icon-btn" data-close>✕</button></div><p class="muted">Les compteurs regroupent les terrains d’un même cours. Les modifications d’un créneau regroupé sont appliquées à ses lignes associées sans multiplier le nombre de séances.</p><form id="group-series-form" class="form-grid"><input type="hidden" name="id" value="${ids[0]||''}"><input type="hidden" name="series_ids" value="${ids.join(',')}"><label class="span-2">Nom du créneau<input name="title" required value="${escapeHtml(displayTitle)}" placeholder="Ex. Cours adultes débutants"></label><input type="hidden" name="audience" value="${series.audience||'adultes'}" ${editing?'':'disabled'}><label>Public<select name="${editing?'audience_display':'audience'}" ${editing?'disabled':''}><option value="adultes" ${series.audience==='adultes'?'selected':''}>Adultes · objectif 28</option><option value="enfants" ${series.audience==='enfants'?'selected':''}>Enfants · objectif 30</option></select></label><input type="hidden" name="weekday" value="${series.weekday||1}" ${editing?'':'disabled'}><label>Jour<select name="${editing?'weekday_display':'weekday'}" ${editing?'disabled':''}><option value="1" ${Number(series.weekday)===1?'selected':''}>Lundi</option><option value="2" ${Number(series.weekday)===2?'selected':''}>Mardi</option><option value="3" ${Number(series.weekday)===3?'selected':''}>Mercredi</option><option value="4" ${Number(series.weekday)===4?'selected':''}>Jeudi</option><option value="5" ${Number(series.weekday)===5?'selected':''}>Vendredi</option><option value="6" ${Number(series.weekday)===6?'selected':''}>Samedi</option></select></label><label>Début<input name="start_time" type="time" required value="${series.start_time||''}"></label><label>Fin<input name="end_time" type="time" required value="${series.end_time||''}"></label>${courtField}<label>Objectif annuel<input name="target_sessions" type="number" min="1" value="${series.target_sessions||28}" required></label><label class="span-2">Thème / précision<input name="theme" value="${escapeHtml(series.theme||'')}" placeholder="Facultatif"></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button class="btn primary">${editing?'Enregistrer le créneau':'Créer le compteur'}</button></div></form>`);
 }
 
 function groupSessionDialog(sessionId=''){
@@ -1929,7 +1941,14 @@ $('#dialog-content').addEventListener('submit',async event=>{
       const allowed=audience==='adultes'?[1,2,4,5]:[3,6]; if(!allowed.includes(weekday)) throw new Error('Ce jour ne correspond pas au public choisi.');
       if(values.end_time<=values.start_time) throw new Error('L’heure de fin doit être après l’heure de début.');
       const seriesPayload={title:values.title.trim(),audience,weekday,start_time:values.start_time,end_time:values.end_time,court_number:null,court_count:Number(values.court_count),target_sessions:Number(values.target_sessions),theme:values.theme||''};
-      if(values.id){await dataService.updateGroupSeries(values.id,seriesPayload,state.user.id);toast('Créneau annuel et séances futures actualisés.');}
+      const groupedIds=String(values.series_ids||values.id||'').split(',').filter(Boolean);
+      if(groupedIds.length>1){
+        for(const id of groupedIds){
+          const existing=state.groupSeries.find(row=>row.id===id);
+          await dataService.updateGroupSeries(id,{...seriesPayload,court_count:existing?.court_count??null},state.user.id);
+        }
+        toast('Créneau collectif regroupé et séances futures actualisés.');
+      }else if(values.id){await dataService.updateGroupSeries(values.id,seriesPayload,state.user.id);toast('Créneau annuel et séances futures actualisés.');}
       else{await dataService.createGroupSeries({coach_id:state.user.id,...seriesPayload});toast('Créneau annuel créé. Tu peux maintenant générer ses dates.');}
     } else if(form.id==='group-session-form'){
       if(values.end_time<=values.start_time) throw new Error('L’heure de fin doit être après l’heure de début.');
