@@ -187,3 +187,16 @@ Les chiffres ci-dessous remplacent les comptages du contrôle du 29 novembre ; l
 - Test transactionnel en TEST et en PRODUCTION, avec une séance et une note privées temporaires puis rollback : Axel lit sa note ; Margaux ne la lit pas ; le joueur ne la lit pas.
 - La colonne `evaluations.coach_private_notes` n'est pas accordée en SELECT au rôle `authenticated` dans les deux environnements ; le commentaire visible joueur reste distinct. Aucune exposition de note privée n'a été constatée par les privilèges SQL contrôlés.
 - Une troisième fiche coach vide en PRODUCTION ne possède aucune disponibilité hebdomadaire. Elle n'a pas été associée arbitrairement à Axel ou Margaux.
+
+
+
+### Mise à jour finale — convergence du schéma et protection des indisponibilités
+
+- La divergence des colonnes TEST/PRODUCTION est résolue : 447 colonnes publiques de chaque côté, aucune différence de type, nullabilité ou valeur par défaut.
+- Les huit séries annuelles Margaux et les 249 occurrences (247 planifiées, 2 annulées) sont maintenant présentes en PRODUCTION et identiques à TEST. Le mardi soir est séparé en 17 h 30–19 h et 19 h–20 h 30, avec co-coaching partagé de trois terrains sur la seconde plage.
+- Les 12 fonctions de capacité partagée et les triggers de capacité sont alignés. Le trigger PRODUCTION d'association après acceptation d'une réservation est conservé.
+- Le joueur lié aux deux coachs voit 935 occupations partagées et aucune série ni séance collective brute. Axel et Margaux ne voient que leurs propres séries et collectifs.
+- Une fuite potentielle sur la RPC d'indisponibilités des coachs a été corrigée : elle ne retourne désormais que les indisponibilités des coachs liés au joueur. Test transactionnel avec deux coachs liés et un troisième non lié : 2 visibles, 0 non lié.
+- Le contrôle de capacité du mardi 19 h renvoie 3 terrains occupés et 1 disponible ; les créneaux avec nombre de terrains inconnu restent fermés par sécurité.
+- Les migrations de convergence ont été testées en transaction puis appliquées à PRODUCTION ; aucun changement des disponibilités hebdomadaires ni des liens joueur-coach n'a été effectué.
+- Il reste à activer la protection des mots de passe compromis dans Supabase Dashboard. Les contrôles mobiles Safari et la campagne CI/Preview sur le tout dernier commit restent à achever avant la promotion frontend.
