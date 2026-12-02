@@ -78,8 +78,9 @@ test('le cycle personnalisé ne mélange pas les observations de deux coachs',()
   {id:'b2',player_id:'p1',created_by:'coach-b',evaluated_at:'2026-11-16',technical_score:2},
   {id:'b1',player_id:'p1',created_by:'coach-b',evaluated_at:'2026-11-15',technical_score:2}
  ];
- const result=buildAdaptiveTrainingProgram({
-  player,evaluations:mixed,evaluationCriteria:[],coachId:'coach-a',
+ const coachCriteria=['e3','e2'].map(evaluation_id=>({evaluation_id,player_id:'p1',criterion_id:'rev',criterion:'Revers en défense',criterion_type:'improvement'}));
+  const result=buildAdaptiveTrainingProgram({
+  player,evaluations:mixed,evaluationCriteria:coachCriteria,coachId:'coach-a',
   sessions:[{id:'sa',player_id:'p1',created_by:'coach-a',session_date:'2026-11-12'},{id:'sb',player_id:'p1',created_by:'coach-b',session_date:'2026-11-13'}],
   challenges:[{id:'ca',player_id:'p1',coach_id:'coach-a',status:'active',objective:'Défi Axel'},{id:'cb',player_id:'p1',coach_id:'coach-b',status:'active',objective:'Défi Margaux'}]
  });
