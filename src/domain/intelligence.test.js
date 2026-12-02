@@ -69,3 +69,21 @@ test('isole strictement les bilans, séances, vidéos et défis du coach connect
  assert.equal(result.insights[0].videoCount,1);
  assert.equal(result.insights[0].activeChallenge.id,'c-a');
 });
+
+
+test('le cycle personnalisé ne mélange pas les observations de deux coachs',()=>{
+ const mixed=[
+  ...evaluations.slice(0,3).map(row=>({...row,created_by:'coach-a'})),
+  {id:'b3',player_id:'p1',created_by:'coach-b',evaluated_at:'2026-11-17',technical_score:2},
+  {id:'b2',player_id:'p1',created_by:'coach-b',evaluated_at:'2026-11-16',technical_score:2},
+  {id:'b1',player_id:'p1',created_by:'coach-b',evaluated_at:'2026-11-15',technical_score:2}
+ ];
+ const result=buildAdaptiveTrainingProgram({
+  player,evaluations:mixed,evaluationCriteria:[],coachId:'coach-a',
+  sessions:[{id:'sa',player_id:'p1',created_by:'coach-a',session_date:'2026-11-12'},{id:'sb',player_id:'p1',created_by:'coach-b',session_date:'2026-11-13'}],
+  challenges:[{id:'ca',player_id:'p1',coach_id:'coach-a',status:'active',objective:'Défi Axel'},{id:'cb',player_id:'p1',coach_id:'coach-b',status:'active',objective:'Défi Margaux'}]
+ });
+ assert.equal(result.analysis.reportCount,3);
+ assert.equal(result.completedSessionCount,1);
+ assert.equal(result.activeChallenge,null);
+});
