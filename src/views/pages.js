@@ -346,13 +346,14 @@ function playerCoachPlanningPage() {
       const rule=rules.find(row=>slotStart>=toMinutes(row.start_time)&&slotStart+60<=toMinutes(row.end_time));
       const leadTimeOk=slotDateStart.getTime()>=Date.now()+30*60*1000;
       const privateOccupied=events.some(event=>event.source_kind!=='group_session'&&toMinutes(event.start_time)<slotEnd&&toMinutes(event.start_time)+event.duration>slotStart&&!['cancelled','canceled','annulé','annulee'].includes(String(event.status||'').toLowerCase()));
+      const otherCoachUnknownBlock=!supportsCourtCapacity&&allOccupancy.some(row=>row.coach_id!==selected.id&&row.session_date===iso&&row.court_number==null&&!['cancelled','canceled','rejected','annulé','annulee'].includes(String(row.status||'').toLowerCase())&&toMinutes(row.start_time)<slotEnd&&toMinutes(row.end_time)>slotStart);
       const capacity=capacityBySlot.get(iso+'|'+time);
       const capacityKnown=capacity?.capacity_known!==false&&String(capacity?.capacity_known).toLowerCase()!=='false';
       const capacityAvailable=!supportsCourtCapacity||(Boolean(capacity)&&capacityKnown&&Number(capacity.available_courts)>0);
       const capacityMessage=supportsCourtCapacity&&!capacityAvailable
         ?(!capacity||!capacityKnown?'Occupation des terrains à préciser':'Aucun terrain disponible')
         :'';
-      const available=Boolean(rule&&!disabled&&!blockedByGroup&&!privateOccupied&&!blocked&&leadTimeOk&&isPrivateLessonDateAllowed(iso)&&capacityAvailable);
+      const available=Boolean(rule&&!disabled&&!blockedByGroup&&!privateOccupied&&!otherCoachUnknownBlock&&!blocked&&leadTimeOk&&isPrivateLessonDateAllowed(iso)&&capacityAvailable);
       const allowedCourts=rule?.court_number?[Number(rule.court_number)]:[1,2,3,4];
       const freeCourtLabel=supportsCourtCapacity&&capacity&&capacityKnown?Number(capacity.available_courts)+' terrain(s) libre(s)':'';
       const addButton=available?'<button type="button" class="calendar-hour-slot" data-book-slot data-coach="'+escapeHtml(selected.id)+'" data-date="'+iso+'" data-time="'+time+'" data-court="'+escapeHtml(String(allowedCourts[0]))+'" data-courts="'+escapeHtml(allowedCourts.join(','))+'" data-max-duration="'+Math.max(0,toMinutes(rule.end_time)-slotStart)+'" aria-label="Demander un cours à '+clock(time)+'" title="Demander un cours particulier'+(freeCourtLabel?' · '+freeCourtLabel:'')+'"></button>':'';
