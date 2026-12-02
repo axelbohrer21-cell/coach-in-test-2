@@ -34,3 +34,9 @@
 - Le contrôle serveur TEST a été corrigé pour bloquer aussi les occupations sans numéro de terrain lors de la demande et de l'acceptation. Les fonctions PRODUCTION avaient déjà ce garde-fou.
 - Les règles serveur ont été activées en PRODUCTION : départs à :00/:30, annulation avec calcul Europe/Paris à 24 heures, dimanches/vacances Zone B/jours fériés bloqués, exception du 8 mai conservée, absences ponctuelles du coach bloquantes.
 - Tests transactionnels PRODUCTION réussis : dimanche refusé, lundi de Pâques 29 mars 2027 refusé, 8 mai accepté, départ à 10:15 refusé, absence du coach bloquante, annulation à moins de 24 h refusée et annulation au-delà de 24 h acceptée. Toutes les lignes de test ont été rollbackées.
+
+## Advisor Supabase — éléments non bloquants
+
+- Aucun avertissement SECURITY DEFINER exposé à `anon` ou `authenticated` après les corrections push et parrainage.
+- Les quatre tables internes `coach_referral_invites`, `coach_referral_links`, `coach_referrals` et `push_delivery_log` ont RLS activé sans policy directe ; c'est volontaire, l'accès passe par les RPC/Edge Functions autorisées.
+- Les advisors PERFORMANCE signalent plusieurs policies SELECT permissives sur les mêmes tables (9 en TEST, 7 en PRODUCTION) et des index non encore utilisés. Les policies restent séparées par rôle et relation coach/joueur ; aucune consolidation ni suppression d'index n'a été faite sans preuve qu'elle préserve exactement les règles d'accès.
