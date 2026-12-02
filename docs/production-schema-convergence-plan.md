@@ -132,3 +132,13 @@ Des requêtes SQL ont été exécutées avec `SET LOCAL ROLE authenticated` et u
 - Joueur lié aux deux coachs : 903 occupations partagées (688 + 215), 3 évaluations et 2 séances d'entraînement propres ; aucune série ni ligne brute de cours collectifs exposée directement.
 
 Ces résultats confirment la séparation des lignes coach et l'agrégation des occupations des deux coachs pour le joueur dans les deux environnements. Ils ne remplacent pas la recette des invitations, notifications et écrans avec de vraies sessions navigateur. Ils confirment aussi que la production ne possède pas encore les huit séries Margaux et les 32 occurrences supplémentaires présentes en TEST.
+
+
+## Vérification des disponibilités hebdomadaires — aucune correction nécessaire
+
+Comparaison directe des lignes actives de `coach_weekly_availability` en TEST et PRODUCTION : elles sont identiques pour Axel et Margaux. Les créneaux confirmés restent inchangés :
+
+- Axel : lundi 08:00–16:00 ; mardi 08:00–17:30 ; mercredi 09:30–12:30 ; jeudi et vendredi 08:00–16:30 ; samedi 08:00–09:30 et 14:30–16:30.
+- Margaux : lundi 18:00–21:00 ; mardi 12:15–13:45 et 17:30–20:30 ; mercredi 09:30–19:30 ; jeudi 18:00–19:30 ; vendredi 08:00–22:00 ; samedi 09:30–13:30.
+
+Aucune modification de `coach_weekly_availability` n'est requise. La différence de données Margaux porte sur la structuration des 32 occurrences du mardi soir et sur les huit séries annuelles, pas sur les heures de disponibilité hebdomadaires.
