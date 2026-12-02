@@ -174,7 +174,7 @@ test('les 19 sous-thèmes du catalogue Coach In génèrent une séance complète
 });
 
 
-test('applique l'objectif et la validation propres à une étape du cycle', () => {
+test("applique l’objectif et la validation propres à une étape du cycle", () => {
   const session = generateOriginalSession({
     theme: 'Revers',
     priority: { criterion: 'Prise de balle tôt en revers', subtheme: 'Revers', main_theme: 'Technique', occurrences: 2 },
