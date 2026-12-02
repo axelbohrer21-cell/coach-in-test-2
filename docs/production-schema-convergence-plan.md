@@ -4,7 +4,7 @@
 
 Ne pas fusionner la branche de finalisation dans `main` et ne pas déployer le frontend complet tant que le schéma PRODUCTION n'est pas compatible. Ne pas lancer un `db push` global : les historiques de migrations des deux projets ont divergé et plusieurs migrations portent des noms équivalents avec des versions différentes. Les fichiers de migration ne doivent pas être rejoués uniquement sur la base de leur nom.
 
-Aucune modification de schéma, de données ou de fonctions n'est appliquée à PRODUCTION dans cette campagne. Les migrations de capacité et de sécurité de cette campagne restent TEST uniquement.
+Deux migrations de sécurité additives et ciblées ont été appliquées à TEST et PRODUCTION : l'accès au profil des participants d'une invitation en attente et le durcissement du webhook push. Aucune migration de capacité multi-terrains, de réservation, aucun backfill de planning et aucun déploiement du frontend de finalisation n'ont été appliqués à PRODUCTION.
 
 ## État comparé en lecture seule
 
@@ -22,7 +22,7 @@ Aucune modification de schéma, de données ou de fonctions n'est appliquée à 
   - `group_course_series.court_number` : nullable en TEST, NOT NULL en PRODUCTION
   - `profiles.email` : NOT NULL avec défaut vide en TEST, nullable sans défaut en PRODUCTION
   - `training_sessions.created_by` : NOT NULL en TEST, nullable en PRODUCTION
-- Historique : 135 versions enregistrées en TEST contre 108 en PRODUCTION. Ce nombre ne représente pas un delta fonctionnel direct ; les deux historiques ont des migrations de compatibilité et des versions distinctes.
+- Historique après les migrations ciblées : 137 versions enregistrées en TEST contre 110 en PRODUCTION. Ce nombre ne représente pas un delta fonctionnel direct ; les deux historiques ont des migrations de compatibilité et des versions distinctes.
 - Objets comparés : 44 fonctions publiques et 32 privées en TEST, contre 41 publiques et 23 privées en PRODUCTION ; 75 politiques RLS contre 71 ; 51 triggers contre 42.
 
 ## Données de planning PRODUCTION observées
@@ -146,12 +146,23 @@ Aucune modification de `coach_weekly_availability` n'est requise. La différence
 - Le webhook `send-web-push` est actif en TEST (version 5) et PRODUCTION (version 3), avec le même hash de code et `verify_jwt=true`.
 - Les triggers `coach_notifications_push_insert` et `player_notifications_push_insert` appellent `enqueue_coach_in_push`. Les fonctions `enqueue_coach_in_push` et `verify_push_webhook_secret` existent dans les deux bases ; l'ACL de vérification est limitée à `service_role`.
 - Les trois secrets Vault attendus (`coach_in_supabase_url`, `coach_in_anon_key`, `coach_in_push_secret`) sont présents dans les deux environnements.
-- La migration `20261202160000_secure_push_delivery_webhook.sql` a été ajoutée à la branche QA pour rendre ce durcissement reproductible. Son exécution dans une transaction TEST suivie de ROLLBACK a réussi ; aucun changement persistant n'a été appliqué par ce test.
+- La migration canonique `20261202160100_secure_push_delivery_webhook.sql` est appliquée dans les deux environnements. Elle réaffirme les fonctions de vérification du secret Vault et d'envoi du webhook avec les ACL `service_role`.
 - Les projets disposent déjà de clés Supabase modernes `sb_publishable`. Vercel Preview/Production et les Edge Functions utilisent encore les clés JWT historiques `anon`/`service_role`. La documentation Supabase indique la fin de prise en charge des clés historiques à la fin de 2026. Prévoir une migration dédiée avant le 31 décembre : Vercel, secrets Vault, Edge Functions et en-têtes `pg_net` devront être migrés ensemble. Aucune rotation de clé n'a été faite dans cette campagne pour éviter une régression d'authentification sans recette navigateur réelle.
 
 
 ### Mise à jour des migrations de sécurité — 2 décembre, 16 h
 
 - La politique d'accès aux profils d'invitation est présente dans TEST (version `20261202153305`) et PRODUCTION (version `20261202153329`).
-- Le durcissement du webhook push est présent dans TEST (version `20261202153726`) et PRODUCTION (version `20261202153728`). Les fonctions, triggers, ACL et secrets Vault ont été contrôlés dans les deux projets.
+- Le durcissement du webhook push est présent dans TEST (version `20261202153726`) et PRODUCTION (version `20261202153728`). Les fonctions, triggers, ACL et trois secrets Vault attendus ont été contrôlés dans les deux projets. Le code source GitHub de `send-web-push/index.ts` correspond exactement au code actif dans les deux Edge Functions (TEST v5, PRODUCTION v3 ; même hash ; `verify_jwt=true`).
 - Les fichiers de migration canoniques sont conservés dans la branche avec des versions distinctes : `20261202160000_allow_invited_coach_to_read_invitation_profiles.sql` et `20261202160100_secure_push_delivery_webhook.sql`. Les migrations sont idempotentes ; elles permettent de rejouer proprement les définitions dans un environnement reconstruit.
+
+
+### Campagne de validation finale — commit `8bc329d0`
+
+- GitHub Actions : `Coach In QA campaign`, `Coach In tests` et `Coach In automated tests` SUCCESS.
+- Tests Node : 187/187 sous Node 20 et 187/187 sous Node 22.
+- Playwright Chromium : 8/8 tests réussis.
+- Vercel Preview du commit `8bc329d0d6d52d4218c0d39e95187c8b86424159` : READY, URL `https://coach-in-test-2-iwi721bda-coaching-axel1.vercel.app`.
+- Historique push : 14 livraisons `sent` en PRODUCTION et 4 entrées `no_subscriptions` en TEST. Aucun envoi de test artificiel n'a été déclenché vers un utilisateur réel.
+- La migration des clés JWT historiques vers les clés modernes `sb_publishable` / `sb_secret` reste planifiée avant le 31 décembre 2026 ; aucune rotation partielle n'a été faite.
+- La PR #65 reste ouverte et non fusionnée. Le frontend de finalisation et les migrations multi-terrains restent bloqués hors production tant que les fonctions, triggers et colonnes divergents ne sont pas réconciliés.
