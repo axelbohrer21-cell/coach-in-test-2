@@ -5103,3 +5103,16 @@ body.camera-fullscreen-open{overflow:hidden}
 [hidden]{display:none!important}
 
 #auth-view [hidden],#app-view [hidden]{display:none!important}
+
+
+/* Dashboard synthesis — clearer hierarchy for coach and player spaces */
+.dashboard-section-note{margin:5px 0 0;color:var(--muted,#8da2b8);font-size:11px;line-height:1.45}
+.coach-dashboard-stats .stat-card{min-height:104px}
+.coach-dashboard-panel .section-heading{align-items:flex-start}
+.coach-dashboard-panel .section-heading>div{min-width:0}
+.player-dashboard-stats{margin:14px 0}
+.player-next-session{margin:14px 0}
+@media(max-width:680px){
+  .coach-dashboard-stats .stat-card{min-height:88px}
+  .dashboard-section-note{font-size:10px}
+}
