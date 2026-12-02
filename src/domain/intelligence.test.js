@@ -85,5 +85,5 @@ test('le cycle personnalisé ne mélange pas les observations de deux coachs',()
  });
  assert.equal(result.analysis.reportCount,3);
  assert.equal(result.completedSessionCount,1);
- assert.equal(result.activeChallenge,null);
+ assert.equal(result.activeChallenge.id,'ca');
 });
