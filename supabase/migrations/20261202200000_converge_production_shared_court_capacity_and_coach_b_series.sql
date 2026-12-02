@@ -494,16 +494,21 @@ declare
   v_old_tuesday_count integer;
   v_inserted integer;
 begin
-  select count(*),min(id) into v_series_count,v_margaux
+  select count(*) into v_series_count
   from public.profiles where role='coach' and lower(email)='coachb@gmail.com';
   if v_series_count<>1 then
     raise exception 'Expected exactly one active Coach B profile, found %.',v_series_count;
   end if;
-  select count(*),min(id) into v_series_count,v_axel
+  select id into v_margaux from public.profiles
+  where role='coach' and lower(email)='coachb@gmail.com';
+
+  select count(*) into v_series_count
   from public.profiles where role='coach' and lower(email)='coacha@gmail.com';
   if v_series_count<>1 then
     raise exception 'Expected exactly one active Coach A profile, found %.',v_series_count;
   end if;
+  select id into v_axel from public.profiles
+  where role='coach' and lower(email)='coacha@gmail.com';
 
   select count(*) into v_series_count
   from public.group_course_series where coach_id=v_margaux;
