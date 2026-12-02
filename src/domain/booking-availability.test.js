@@ -147,6 +147,30 @@ test('occupation anonymisée sans terrain affecté : bloque tous les terrains', 
   assert.deepEqual(result.courts, []);
 });
 
+test('un joueur ne peut pas réserver deux coachs sur des créneaux qui se chevauchent', () => {
+  const now = new Date('2026-12-07T08:00:00+01:00');
+  const playerBookings = [{
+    coach_id: 'coach-b', session_date: '2026-12-07',
+    start_time: '10:00:00', duration_minutes: 60, status: 'pending'
+  }];
+  const base = { coachId, date: '2026-12-07', weeklyAvailability: availability, playerBookings, now };
+  assert.deepEqual(getAvailableBookingOptions({ ...base, time: '10:00' }).courts, []);
+  assert.deepEqual(getAvailableBookingOptions({ ...base, time: '11:00' }).courts, [1, 2, 3, 4]);
+});
+
+test('un cours déjà planifié du joueur bloque aussi une nouvelle réservation', () => {
+  const now = new Date('2026-12-07T08:00:00+01:00');
+  const playerSessions = [{
+    created_by: 'coach-b', session_date: '2026-12-07',
+    session_time: '10:30:00', duration_minutes: 60, status: 'scheduled'
+  }];
+  const result = getAvailableBookingOptions({
+    coachId, date: '2026-12-07', time: '10:00',
+    weeklyAvailability: availability, playerSessions, now
+  });
+  assert.deepEqual(result.courts, []);
+});
+
 test('capacité partagée : une valeur capacity_known nulle bloque par sécurité', () => {
   const capacity = ['10:00','10:30'].map(slot_start => ({
     session_date: '2026-12-07', slot_start, available_courts: 1, capacity_known: null
