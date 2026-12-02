@@ -1,6 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isPrivateLessonDateAllowed, isPublicHoliday,  CANCELLED_GROUP_DATES, generateTeachingDates, isTeachingDate, buildDaySeriesOverview, buildHolidayStageOccurrences, GROUP_SEASON, getWeekProgram } from './group-calendar.js';
+import { isSchoolHoliday, isPrivateLessonDateAllowed, isPublicHoliday,  CANCELLED_GROUP_DATES, generateTeachingDates, isTeachingDate, buildDaySeriesOverview, buildHolidayStageOccurrences, GROUP_SEASON, getWeekProgram } from './group-calendar.js';
+
+test('reprise des cours : le jour officiel de rentrée ne reste pas bloqué en base calendrier', () => {
+  for (const date of ['2026-11-02','2027-01-04','2027-03-08','2027-05-03']) {
+    assert.equal(isSchoolHoliday(date), false, date+' doit être un jour de reprise');
+    assert.equal(isPrivateLessonDateAllowed(date), true, date+' doit autoriser les cours particuliers');
+  }
+  for (const date of ['2026-11-01','2027-01-03','2027-03-07','2027-05-02']) {
+    assert.equal(isSchoolHoliday(date), true, date+' doit rester dans les vacances');
+  }
+  assert.equal(isPublicHoliday('2027-03-29'), true);
+  assert.equal(isPublicHoliday('2027-04-05'), false);
+});
 
 test('jours fériés 2027 : lundi de Pâques corrigé au 29 mars, le 5 avril reste ouvré et le 8 mai reste autorisé', () => {
   assert.equal(isPublicHoliday('2027-03-29'), true);
