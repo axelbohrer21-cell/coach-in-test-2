@@ -200,3 +200,18 @@ Les chiffres ci-dessous remplacent les comptages du contrôle du 29 novembre ; l
 - Le contrôle de capacité du mardi 19 h renvoie 3 terrains occupés et 1 disponible ; les créneaux avec nombre de terrains inconnu restent fermés par sécurité.
 - Les migrations de convergence ont été testées en transaction puis appliquées à PRODUCTION ; aucun changement des disponibilités hebdomadaires ni des liens joueur-coach n'a été effectué.
 - Il reste à activer la protection des mots de passe compromis dans Supabase Dashboard. Les contrôles mobiles Safari et la campagne CI/Preview sur le tout dernier commit restent à achever avant la promotion frontend.
+
+
+## État final après convergence PRODUCTION — 2 décembre 2026
+
+Cette section remplace les anciennes mentions indiquant que les migrations de capacité n'étaient pas encore appliquées en PRODUCTION.
+
+- Schéma public : 447 colonnes en TEST et PRODUCTION, aucune différence de type, nullabilité ou valeur par défaut.
+- Planning Margaux : 8 séries annuelles, 249 occurrences (247 planifiées, 2 annulées), avec les deux blocs du mardi soir et le plateau partagé de 19 h correctement liés à Axel.
+- Capacité : à 19 h, 3 terrains occupés et 1 disponible ; à 17 h 30, capacité inconnue et réservation bloquée par sécurité.
+- RLS : 72 politiques publiques dans chaque environnement. La suppression des trois politiques joueur redondantes en TEST ne change pas l'accès du joueur à son profil et à ses bilans.
+- Edge Functions : analyze-tennis-video v7 en PRODUCTION avec le même code que TEST v14 ; send-web-push utilise le même code en TEST et PRODUCTION.
+- GitHub Actions sur le dernier commit vérifié : Node 20, Node 22 et Chromium 8/8 réussis. Vercel Preview READY et reliée à TEST.
+- Le check Cloudflare Workers Builds est externe et non utilisé ; le seul hébergement retenu reste Vercel.
+- La PR #65 est prête pour la promotion frontend, mais n'est pas encore fusionnée. Le déploiement PRODUCTION actuel continue donc de servir l'ancien frontend.
+- Restent hors certification automatique : activer la protection Auth contre les mots de passe compromis dans le Dashboard Supabase et effectuer une recette réelle caméra/vidéo sur iPhone Safari.
