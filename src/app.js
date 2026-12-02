@@ -1772,7 +1772,7 @@ function groupSeriesDialog(seriesId='',seriesIds=[],totalCourtCount=null){
   const editing=ids.length>0;
   const grouped=ids.length>1;
   const selectedCourtCount=grouped?Number(totalCourtCount)||null:(series.court_count==null?(editing?'':1):Number(series.court_count));
-  const displayTitle=String(series.title||'').replace(/\\s*[·–-]\\s*Terrain\\s*\\d+\\s*$/i,'').trim();
+  const displayTitle=String(series.title||'').replace(/\s*[·–-]\s*Terrain\s*\d+\s*$/i,'').trim();
   const courtField=grouped
     ? `<label>Terrains utilisés<input value="${selectedCourtCount?selectedCourtCount+' terrains':'Non renseignés'} · ${ids.length} lignes regroupées" disabled></label><input type="hidden" name="court_count" value="${series.court_count??''}">`
     : `<label>Nombre de terrains utilisés<select name="court_count" required><option value="" ${selectedCourtCount===''?'selected':'disabled'}>Choisir</option>${[1,2,3,4].map(n=>`<option value="${n}" ${selectedCourtCount===n?'selected':''}>${n} terrain${n>1?'s':''}</option>`).join('')}</select></label>`;
