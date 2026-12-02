@@ -50,8 +50,8 @@ function overlaps(startA, endA, startB, endB) {
 
 /**
  * Calcule les durées et terrains réellement compatibles avec le planning chargé.
- * Un chevauchement sans numéro de terrain est traité de façon conservatrice :
- * il bloque les quatre terrains. La validation PostgreSQL reste la protection finale.
+ * Une capacité partagée connue permet de tenir compte des collectifs non affectés à un terrain ;
+ * une capacité absente ou inconnue bloque par sécurité. La validation PostgreSQL reste finale.
  */
 export function getAvailableBookingOptions({
   coachId,
@@ -127,7 +127,8 @@ export function getAvailableBookingOptions({
             const capacity = (clubCourtCapacity || []).find(row =>
               row.session_date === date && String(row.slot_start || '').slice(0, 5) === slotTime
             );
-            if (!capacity || capacity.capacity_known === false || String(capacity.capacity_known).toLowerCase() === 'false' || Number(capacity.available_courts) <= 0) return false;
+            const capacityKnown=capacity&&(capacity.capacity_known===true||String(capacity.capacity_known).toLowerCase()==='true');
+            if (!capacityKnown || Number(capacity.available_courts) <= 0) return false;
           }
         }
 
