@@ -102,7 +102,7 @@ test('réservation : refuse une date calendaire impossible', () => {
 test('réservation : durées limitées aux plages, occupations et absences réelles', () => {
   const now = new Date(2026, 10, 30, 8, 0, 0);
   const bookingDate = '2026-12-01';
-  const weekday = ((new Date(2026, 11, 1).getDay() + 6) % 7) + 1;
+  const weekday = (new Date(2026, 11, 1).getDay() + 6) % 7;
   const base = {
     coachId:'coach-a', date:bookingDate, time:'10:00', court:1, now,
     weeklyAvailability:[{coach_id:'coach-a',weekday,start_time:'09:00',end_time:'12:00',active:true}],
