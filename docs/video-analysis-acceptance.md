@@ -197,3 +197,25 @@ Le suivi global des sept priorités est consigné dans `docs/coach-in-audit-seve
 - send-web-push est également identique en code entre TEST v5 et PRODUCTION v3.
 - Les tables vidéo, leurs colonnes et leurs politiques RLS sont identiques entre TEST et PRODUCTION.
 - Les tests de domaine et les tests Chromium couvrent la logique vidéo, mais ils ne certifient pas la capture caméra, le chargement d'une vraie vidéo et l'annotation tactile sur iPhone Safari. Cette recette physique reste à effectuer ; ne pas annoncer la fonction comme validée sur iPhone avant ce contrôle.
+
+
+---
+
+## Contrôle complémentaire du 2 décembre 2026
+
+### Cohérence interface / base
+- Le formulaire propose désormais uniquement des valeurs autorisées par la contrainte SQL : `general`, `service`, `serve`, `forehand`, `backhand`, `volley`, `return`, `footwork`, `slice`, `smash`.
+- La contrainte conserve `service` pour les enregistrements historiques.
+- Le droit UPDATE sur `coach_video_analyses` est présent en TEST et PRODUCTION, nécessaire pour le partage, le statut et les modifications du coach.
+
+### RLS et Storage
+- Le coach propriétaire peut créer une analyse et son objet vidéo ; un autre coach ne peut pas lire l'analyse.
+- Après partage, le joueur voit la ligne via `player_video_analyses` et l'objet vidéo dans Storage, mais ne voit pas la table brute `coach_video_analyses`.
+- Le bucket `player-card-photos` est privé et identique dans les deux environnements. Un coach lié peut déposer ; le joueur propriétaire peut lire ; un coach non lié est refusé.
+- Ces tests ont été exécutés dans une transaction puis annulés ; aucune ligne ou vidéo de test n'a été conservée.
+
+### Traitement local
+- Le code de `analyze-tennis-video` dans le dépôt est identique au code déployé en TEST (v14) et PRODUCTION (v7).
+- L'Edge Function ne transmet pas les images ou vidéos à une API d'IA externe. MediaPipe traite les images dans le navigateur ; seuls les résultats structurés et métadonnées sont transmis à Supabase.
+- Les ressources JavaScript/modèle MediaPipe sont chargées depuis les CDN configurés.
+- Les 9 tests WebKit au format iPhone passent. Une vraie capture caméra et un import vidéo sur un iPhone physique restent à effectuer avant de certifier la compatibilité Safari réelle.
