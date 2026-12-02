@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateAverage, calculateAge, calculateAgeCategory, canPlayerCancel, countDistinctValidations, nextChallenge, validateBooking, availableBookingDurations } from './tennis.js';
+import { calculateAverage, calculateAge, calculateAgeCategory, canPlayerCancel, canCancelBookingInParis, countDistinctValidations, nextChallenge, validateBooking, availableBookingDurations } from './tennis.js';
 
 test('moyenne : ignore les secteurs non évalués', () => {
   assert.equal(calculateAverage({ technical_score: 16, tactical_score: 12, physical_score: null, mental_score: '' }), 14);
