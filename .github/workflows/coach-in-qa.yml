@@ -48,3 +48,34 @@ jobs:
         run: npx playwright install chromium
       - name: Run browser E2E tests
         run: npm run test:e2e
+
+  preview-smoke:
+    name: Vercel Preview serves the TEST configuration
+    runs-on: ubuntu-latest
+    needs: [node-tests, browser-e2e]
+    timeout-minutes: 5
+    steps:
+      - name: Check deployed preview and TEST Supabase target
+        env:
+          PREVIEW_URL: https://coach-in-test-2-git-qa-coach-in-finalizat-5bb25e-coaching-axel1.vercel.app
+          EXPECTED_SUPABASE_HOST: whyylgiscrpqoahdzdkv.supabase.co
+        run: |
+          set -euo pipefail
+          ready=0
+          for attempt in $(seq 1 18); do
+            if curl --fail --silent --show-error "$PREVIEW_URL/api/config" -o /tmp/coach-in-config.json; then
+              ready=1
+              break
+            fi
+            sleep 10
+          done
+          test "$ready" -eq 1
+          node --input-type=module -e "
+            import fs from 'node:fs';
+            const config = JSON.parse(fs.readFileSync('/tmp/coach-in-config.json', 'utf8'));
+            const actual = new URL(config.supabaseUrl).hostname;
+            if (actual !== process.env.EXPECTED_SUPABASE_HOST) {
+              throw new Error('Preview Supabase target mismatch: ' + actual);
+            }
+            console.log('Vercel Preview responds and points to the TEST Supabase project.');
+          "
