@@ -154,3 +154,17 @@ Les chiffres ci-dessous remplacent les comptages du contrôle du 29 novembre ; l
 - GitHub Actions n'a renvoyé aucun workflow run pour les commits créés via l'intégration. Aucun résultat CI complet ni recette navigateur iPhone n'est revendiqué.
 - Alerte de sécurité restante dans les deux projets : protection Auth contre les mots de passe compromis désactivée. Le connecteur ne permet pas de modifier ce réglage ; il doit être activé dans le Dashboard Supabase, Authentication / Security.
 - Le frontend complet reste sur la branche de travail. La production conserve le frontend actuel tant que la convergence du schéma et la recette complète ne sont pas validées.
+
+
+---
+
+## Addendum 3 — garde-fous de réservation en production et terrains non affectés (2 décembre 2026)
+
+- Les règles serveur de réservation ont maintenant été appliquées en PRODUCTION : départs uniquement à :00/:30, calcul Europe/Paris pour le délai d'annulation de 24 h, blocage des dimanches, vacances Zone B, jours fériés et absences ponctuelles du coach. Le 8 mai 2027 reste autorisé.
+- Tests transactionnels PRODUCTION réussis et rollbackés : dimanche bloqué, lundi de Pâques 29 mars 2027 bloqué, 8 mai autorisé, 10:15 refusé, absence du coach bloquante, annulation à moins de 24 h refusée et au-delà de 24 h autorisée.
+- La RPC `get_player_other_coach_occupancy` est déployée en TEST et PRODUCTION. Elle ne renvoie que date, heures, numéro de terrain et statut des occupations des coachs non liés ; aucun identifiant de coach ou de joueur.
+- Le planning et le formulaire joueur recalculent les terrains et durées lorsque le coach, la date, l'heure ou le terrain change.
+- Garde-fou volontaire : si une occupation collective n'a pas de numéro de terrain précis, le créneau est bloqué pour tous les terrains, même si le compteur global indique une capacité restante. Un nombre de terrains occupés ne permet pas de déduire le numéro du terrain libre. Le formulaire de cours collectifs ne demande pas encore l'affectation précise de chaque terrain ; l'application ne devine donc pas.
+- La validation serveur TEST a été corrigée pour bloquer aussi les occupations sans numéro de terrain à la demande et à l'acceptation. La PRODUCTION possédait déjà ce contrôle.
+- PR #61 a été fermée comme doublon après intégration de ses corrections utiles dans la branche de finalisation. Les PR de validation temporaires #62 et #63 ont également été fermées.
+- La convergence du schéma PRODUCTION/TEST reste distincte du déploiement frontend : 9 colonnes de capacité manquent toujours en PRODUCTION et 5 colonnes ont des nullabilités/défauts différents. Les historiques de migrations (133 TEST / 108 PRODUCTION) sont divergents et ne doivent pas être rejoués aveuglément.
