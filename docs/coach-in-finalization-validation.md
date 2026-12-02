@@ -1,0 +1,30 @@
+# Recette de finalisation Coach In — 2 décembre 2026
+
+Cette branche de recette est basée sur la branche de travail de finalisation. Elle déclenche la campagne CI sur l'ensemble des changements intégrés.
+
+## Contrôles de domaine et de base TEST déjà effectués
+
+- Durées 60/90/120 minutes recalculées selon disponibilité, absences, occupation partagée et capacité connue.
+- Départ sur demi-heure et délai minimum de 30 minutes.
+- Jour férié de Pâques 2027 : 29 mars bloqué ; 5 avril ouvré ; 8 mai autorisé.
+- Capacité 4 terrains : trois terrains connus occupés plus une réservation supplémentaire donne quatre ; capacité inconnue bloque.
+- Même coach : deux demandes successives sont autorisées ; deux cours simultanés sur deux terrains sont refusés.
+- Annulation : seuil de 24 heures calculé en temps réel Europe/Paris, avec test de changement d'heure.
+- Les RPC de parrainage sont SECURITY INVOKER côté public et la logique privilégiée reste dans le schéma privé.
+
+## Contrôles CI et navigateur à certifier
+
+- Exécuter `npm test` et les tests Node du domaine.
+- Construire le projet sur Vercel Preview.
+- Vérifier le formulaire de réservation avec changement de coach/date/heure/terrain.
+- Vérifier demande, acceptation, refus et annulation.
+- Vérifier les comptes Axel, Margaux et joueur lié aux deux coachs, sans fuite de notes, évaluations ou compteurs.
+- Vérifier les créneaux collectifs et le compteur de terrains.
+- Vérifier le parcours mobile Safari.
+
+## Limites de promotion
+
+- TEST uniquement pour les migrations de capacité et de parrainage de cette campagne.
+- Aucun déploiement Production, aucune migration Production et aucun changement de variables Vercel.
+- La divergence de schéma TEST/Production doit être résolue avant toute promotion.
+- La protection Auth contre les mots de passe compromis reste à activer dans le Dashboard Supabase.
