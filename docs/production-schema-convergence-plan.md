@@ -61,3 +61,17 @@ Aucune modification de schéma, de données ou de fonctions n'est appliquée à 
 - 8 tests Playwright Chromium réussis : parcours non authentifié, invitation coach, identifiants invalides, échec de configuration sans fallback, navigation coach/joueur, appel RPC de réservation et refus d'une durée invalide.
 - Ces tests E2E utilisent un client Supabase simulé. Ils ne certifient pas les politiques RLS réelles ni les notifications sur les comptes de production.
 - Vercel Preview est READY sur le commit de QA ; le smoke test HTTP de la configuration TEST est en cours d'ajout à la campagne CI.
+
+
+## Vérification de livraison — 2 décembre 2026, 16 h
+
+- Branche QA : `dec2e5d99cf2ed440f6e06598d008f1c1bde2833`.
+- Vercel Preview : READY, déploiement `dpl_2gjihzgBBRAUn8eR1ieaf7ivMQY2`, URL `https://coach-in-test-2-n72r1jc39-coaching-axel1.vercel.app`.
+- Variables Vercel Preview : `VITE_SUPABASE_URL` et la clé publique sont bien configurées pour l'environnement Preview ; l'URL cible `whyylgiscrpqoahdzdkv.supabase.co` (TEST).
+- Variables Vercel Production : `VITE_SUPABASE_URL` et la clé publique sont configurées pour Production ; l'URL cible `hniguulywwoakfqfxgrh.supabase.co` (PRODUCTION). Aucun mélange Preview/Production détecté.
+- Production Vercel : READY sur `main`, commit `e4ccf76b390668c3524ddb302b3f5a8ba926e021`. Le garde SQL de production a aussi été vérifié en lecture seule : 29 mars 2027 bloqué, 5 avril ouvré, 8 mai autorisé.
+- CI sur la branche QA : 187 tests métier réussis sous Node 20 et 187 sous Node 22 ; vérification syntaxique et 8 scénarios Playwright Chromium réussis.
+- Les tests E2E utilisent un client Supabase simulé ; ils ne remplacent pas une recette RLS réelle avec les comptes Axel, Margaux et joueur.
+- L'intégration Cloudflare est encore attachée au dépôt et publie des statuts GitHub (Pages/Workers). Elle n'est pas la plateforme de livraison retenue ; Vercel reste la plateforme de référence. Le retrait de l'intégration Cloudflare nécessite l'accès au compte Cloudflare, non disponible dans cette session.
+- La protection Supabase contre les mots de passe compromis reste désactivée sur TEST et PRODUCTION. Aucun outil disponible dans cette session ne permet de changer ce paramètre Auth ; il reste à activer dans Supabase Dashboard > Authentication > Security.
+- Les différences de schéma et d'historique listées plus haut restent le verrou avant migration de convergence et fusion de la branche.
