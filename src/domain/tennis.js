@@ -47,12 +47,16 @@ export function calculateAgeCategory(birthDate, seasonYear = new Date().getFullY
  * Calcule les durées réellement réservables pour un coach, un horaire et un terrain.
  * La RPC PostgreSQL reste la validation finale et atomique.
  */
+/**
+ * Calcule les durées réellement réservables pour un coach, un horaire et un terrain.
+ * La RPC PostgreSQL reste la validation finale et atomique.
+ */
 export function availableBookingDurations({
   coachId, date, time, court, weeklyAvailability = [], occupancy = [],
   unavailability = [], now = new Date(), minLeadMinutes = 30
 }) {
-  const match = String(time || '').match(/^([01]\\d|2[0-3]):([0-5]\\d)$/);
-  if (!coachId || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date || '') || !match) return [];
+  const match = String(time || '').match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+  if (!coachId || !/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !match) return [];
   const hour = Number(match[1]), minute = Number(match[2]), courtNumber = Number(court);
   if (![0, 30].includes(minute) || ![1, 2, 3, 4].includes(courtNumber)) return [];
   const [year, month, day] = date.split('-').map(Number);
