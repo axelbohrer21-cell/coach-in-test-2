@@ -67,6 +67,14 @@ test('indisponibilité : tient compte de l’heure Europe/Paris sur toute la dur
   assert.deepEqual(result.courts, []);
 });
 
+
+test('délai : exige 30 minutes exactement, en heure Europe/Paris', () => {
+  const now = new Date('2026-12-07T08:12:00+01:00');
+  const base = { coachId, date: '2026-12-07', weeklyAvailability: availability, now };
+  assert.deepEqual(getAvailableBookingOptions({ ...base, time: '08:41' }).courts, []);
+  assert.deepEqual(getAvailableBookingOptions({ ...base, time: '08:42' }).courts, [1, 2, 3, 4]);
+});
+
 test('créneau : refuse une date invalide ou un départ hors demi-heure', () => {
   assert.deepEqual(getAvailableBookingOptions({
     coachId, date: '2026-02-31', time: '10:00', weeklyAvailability: availability
