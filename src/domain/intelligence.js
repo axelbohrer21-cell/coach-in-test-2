@@ -133,7 +133,6 @@ export function buildAdaptiveTrainingProgram({player,evaluations=[],evaluationCr
     return {ready:false,reason:'Il faut trois journées d’observation distinctes et une priorité répétée ou trois notes comparables pour construire un cycle personnalisé.',analysis,sessions:[]};
   }
   const recommendation=recommendSessionExercises({playerId:player.id,evaluations:scopedEvaluations,evaluationCriteria:scopedCriteria,library,sessions:scopedSessions,challenges:scopedChallenges,videoAnalyses:scopedVideos});
-  const exercises=[recommendation?.exerciseOne,recommendation?.exerciseTwo].filter(Boolean);
   const focus=analysis.priority?.criterion||analysis.suggestedFocus;
   const stages=[
     {title:'État des lieux et repères',objective:'Observer le comportement ciblé et établir une référence stable.',action:'Faire réaliser des séries courtes sans multiplier les consignes.',success:'Relever les réussites et les conditions dans lesquelles elles apparaissent.',stage:'Diagnostic'},
