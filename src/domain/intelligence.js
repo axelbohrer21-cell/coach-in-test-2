@@ -96,9 +96,17 @@ export function analyzePlayerProgress({player,evaluations=[],evaluationCriteria=
     fastestProgress,stagnation,decliningAreas,fourWeekPlan
   };
 }
-export function buildCoachIntelligence({players=[],evaluations=[],evaluationCriteria=[],sessions=[],videoAnalyses=[],challenges=[],now=Date.now()}={}) {
+export function buildCoachIntelligence({players=[],evaluations=[],evaluationCriteria=[],sessions=[],videoAnalyses=[],challenges=[],coachId=null,now=Date.now()}={}) {
+  // Un joueur peut être partagé entre plusieurs coachs : chaque espace doit
+  // analyser uniquement les observations et objets appartenant au coach connecté.
+  const scopedEvaluations=coachId?evaluations.filter(row=>row.created_by===coachId):evaluations;
+  const evaluationIds=new Set(scopedEvaluations.map(row=>row.id));
+  const scopedCriteria=evaluationCriteria.filter(row=>evaluationIds.has(row.evaluation_id));
+  const scopedSessions=coachId?sessions.filter(row=>row.created_by===coachId):sessions;
+  const scopedVideos=coachId?videoAnalyses.filter(row=>row.coach_id===coachId):videoAnalyses;
+  const scopedChallenges=coachId?challenges.filter(row=>row.coach_id===coachId):challenges;
   const activePlayers=players.filter(player=>!player.archived_at);
-  const insights=activePlayers.map(player=>analyzePlayerProgress({player,evaluations,evaluationCriteria,sessions,videoAnalyses,challenges,now}));
+  const insights=activePlayers.map(player=>analyzePlayerProgress({player,evaluations:scopedEvaluations,evaluationCriteria:scopedCriteria,sessions:scopedSessions,videoAnalyses:scopedVideos,challenges:scopedChallenges,now}));
   const common=new Map();
   insights.forEach(insight=>insight.difficulties.forEach(item=>{
     const key=item.criterion_id||item.criterion;
