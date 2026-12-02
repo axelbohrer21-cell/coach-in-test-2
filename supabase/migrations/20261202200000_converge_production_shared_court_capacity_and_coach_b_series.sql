@@ -55,8 +55,7 @@ begin
   new.court_number := null;
   return new;
 end;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION private.get_club_court_capacity(p_start_date date, p_end_date date)
  RETURNS TABLE(session_date date, slot_start time without time zone, occupied_courts integer, available_courts integer, capacity_known boolean, shared_plateau boolean)
@@ -124,8 +123,7 @@ begin
   ) cap on true
   order by d.day,slots.slot_start;
 end;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION private.get_player_other_coach_occupancy(p_start_date date, p_end_date date)
  RETURNS TABLE(session_date date, start_time time without time zone, end_time time without time zone, court_number smallint, court_count smallint, source_kind text, status text)
@@ -161,8 +159,7 @@ begin
     and lower(o.status) not in ('cancelled','canceled','rejected','annulé','annulee')
   order by o.session_date,o.start_time;
 end;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION private.guard_group_shared_court_capacity()
  RETURNS trigger
@@ -219,8 +216,7 @@ begin
   end if;
   return new;
 end;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION private.guard_training_shared_court_capacity()
  RETURNS trigger
@@ -268,8 +264,7 @@ begin
   end if;
   return new;
 end;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION private.max_club_court_occupancy(p_start timestamp without time zone, p_end timestamp without time zone, p_exclude_source_kind text, p_exclude_source_id uuid, p_add_group_count smallint)
  RETURNS integer
@@ -280,8 +275,7 @@ AS $function$
   select private.max_club_court_occupancy(
     p_start,p_end,p_exclude_source_kind,p_exclude_source_id,p_add_group_count,null,null
   );
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION private.max_club_court_occupancy(p_start timestamp without time zone, p_end timestamp without time zone, p_exclude_source_kind text, p_exclude_source_id uuid, p_add_group_count smallint, p_add_shared_activity_id uuid, p_add_coach_id uuid)
  RETURNS integer
@@ -355,8 +349,7 @@ begin
   select coalesce(max(occupied_courts),0)::integer into v_max from totals;
   return v_max;
 end;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.get_club_court_capacity(p_start_date date, p_end_date date)
  RETURNS TABLE(session_date date, slot_start time without time zone, occupied_courts integer, available_courts integer, capacity_known boolean, shared_plateau boolean)
@@ -365,8 +358,7 @@ CREATE OR REPLACE FUNCTION public.get_club_court_capacity(p_start_date date, p_e
  SET search_path TO ''
 AS $function$
   select * from private.get_club_court_capacity(p_start_date,p_end_date);
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.get_player_other_coach_occupancy(p_start_date date, p_end_date date)
  RETURNS TABLE(session_date date, start_time time without time zone, end_time time without time zone, court_number smallint, court_count smallint, source_kind text, status text)
@@ -375,8 +367,7 @@ CREATE OR REPLACE FUNCTION public.get_player_other_coach_occupancy(p_start_date 
  SET search_path TO ''
 AS $function$
   select * from private.get_player_other_coach_occupancy(p_start_date,p_end_date);
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.sync_booking_shared_court_occupancy()
  RETURNS trigger
@@ -405,8 +396,7 @@ begin
   end if;
   return new;
 end;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.sync_group_shared_court_occupancy()
  RETURNS trigger
@@ -440,8 +430,7 @@ begin
   end if;
   return new;
 end;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.sync_training_shared_court_occupancy()
  RETURNS trigger
@@ -471,8 +460,7 @@ begin
   end if;
   return new;
 end;
-$function$
-
+$function$;
 
 grant usage on schema private to authenticated;
 
