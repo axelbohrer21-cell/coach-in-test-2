@@ -1,8 +1,80 @@
-const TASKS_URL='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs';
-const WASM_URL='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm';
+const MEDIAPIPE_CDN_CANDIDATES=[
+  {name:'jsDelivr',bundle:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs',wasm:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm'},
+  {name:'unpkg',bundle:'https://unpkg.com/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs',wasm:'https://unpkg.com/@mediapipe/tasks-vision@0.10.22/wasm'}
+];
 const MODEL_URL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const MIN_SAMPLES=10,MAX_SAMPLES=120,SAMPLES_PER_SECOND=10,MAX_OVERLAYS=8,MAX_ANALYSIS_WINDOW_SECONDS=15;
+export function calculatePoseSampleCount(durationSeconds){
+  const duration=Number(durationSeconds);
+  if(!Number.isFinite(duration)||duration<1)return 0;
+  return Math.max(MIN_SAMPLES,Math.min(MAX_SAMPLES,Math.floor(duration*SAMPLES_PER_SECOND)));
+}
+const overlayIndices=count=>new Set(Array.from({length:Math.min(MAX_OVERLAYS,count)},(_,i)=>Math.round(i*(count-1)/(Math.min(MAX_OVERLAYS,count)-1||1))));
+const midpoint=(a,b)=>a&&b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,visibility:Math.min(a.visibility??0,b.visibility??0)}:null;
+const lineTilt=(a,b)=>a&&b&&Math.min(a.visibility??0,b.visibility??0)>=.45?Number((Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI).toFixed(1)):null;
+const verticalLean=(top,bottom)=>top&&bottom&&Math.min(top.visibility??0,bottom.visibility??0)>=.45?Number((Math.atan2(top.x-bottom.x,bottom.y-top.y)*180/Math.PI).toFixed(1)):null;
+const angleDifference=(a,b)=>a===null||b===null?null:Number((((a-b+90)%180+180)%180-90).toFixed(1));
+export function calculateFrameMetrics(landmarks){
+  if(!Array.isArray(landmarks)||landmarks.length<33)return null;
+  const shoulders=midpoint(landmarks[11],landmarks[12]),hips=midpoint(landmarks[23],landmarks[24]),ankles=midpoint(landmarks[27],landmarks[28]);
+  const shoulderTilt=lineTilt(landmarks[11],landmarks[12]),pelvisTilt=lineTilt(landmarks[23],landmarks[24]);
+  const bodyHeight=shoulders&&ankles&&Math.hypot(shoulders.x-ankles.x,shoulders.y-ankles.y);
+  const visible=(...ids)=>ids.every(i=>(landmarks[i]?.visibility??0)>=.45);
+  const kneeL=visible(23,25,27)?calculateAngle2D(landmarks[23],landmarks[25],landmarks[27]):null;
+  const kneeR=visible(24,26,28)?calculateAngle2D(landmarks[24],landmarks[26],landmarks[28]):null;
+  const elbowL=visible(11,13,15)?calculateAngle2D(landmarks[11],landmarks[13],landmarks[15]):null;
+  const elbowR=visible(12,14,16)?calculateAngle2D(landmarks[12],landmarks[14],landmarks[16]):null;
+  return {
+    shoulder_tilt_deg:shoulderTilt,
+    pelvis_tilt_deg:pelvisTilt,
+    shoulder_pelvis_tilt_difference_deg:angleDifference(shoulderTilt,pelvisTilt),
+    trunk_lean_from_vertical_deg:verticalLean(shoulders,hips),
+    left_knee_interior_angle_deg:kneeL,right_knee_interior_angle_deg:kneeR,
+    left_knee_flexion_proxy_deg:kneeL===null?null:180-kneeL,
+    right_knee_flexion_proxy_deg:kneeR===null?null:180-kneeR,
+    left_elbow_interior_angle_deg:elbowL,right_elbow_interior_angle_deg:elbowR,
+    stance_width_to_body_height_ratio:bodyHeight&&bodyHeight>.001&&visible(27,28)?Number((Math.abs(landmarks[27].x-landmarks[28].x)/bodyHeight).toFixed(3)):null,
+    body_center_x:hips&&hips.visibility>=.45?Number(hips.x.toFixed(4)):null,
+    body_center_y:hips&&hips.visibility>=.45?Number(hips.y.toFixed(4)):null,
+    camera_plane_note:'Indicateurs géométriques 2D dépendants du cadrage ; ils ne mesurent ni la rotation 3D ni la qualité technique à eux seuls.'
+  };
+}
+export function summarizeFrameMetrics(frames){
+  const keys=['shoulder_tilt_deg','pelvis_tilt_deg','shoulder_pelvis_tilt_difference_deg','trunk_lean_from_vertical_deg','left_knee_flexion_proxy_deg','right_knee_flexion_proxy_deg','left_elbow_interior_angle_deg','right_elbow_interior_angle_deg','stance_width_to_body_height_ratio'];
+  const metrics={};
+  for(const key of keys){
+    const values=frames.map(f=>f.frame_metrics?.[key]).filter(v=>typeof v==='number'&&Number.isFinite(v)).sort((a,b)=>a-b);
+    if(values.length)metrics[key]={mean:Number((values.reduce((s,v)=>s+v,0)/values.length).toFixed(2)),min:values[0],max:values[values.length-1],median:Number(values[Math.floor(values.length/2)].toFixed(2)),valid_samples:values.length};
+  }
+  const centers=frames.map(f=>f.frame_metrics).filter(m=>typeof m?.body_center_x==='number'&&typeof m?.body_center_y==='number');
+  if(centers.length>1){
+    const path=centers.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.body_center_x-centers[i].body_center_x,p.body_center_y-centers[i].body_center_y),0);
+    metrics.body_center_path_image_ratio={total:Number(path.toFixed(4)),valid_samples:centers.length,note:'Déplacement apparent du centre du bassin dans l’image, non vitesse réelle.'};
+  }
+  return metrics;
+}
+async function loadMediaPipeRuntime(){
+  const failures=[];
+  for(const candidate of MEDIAPIPE_CDN_CANDIDATES){
+    try{
+      const mp=await import(/* @vite-ignore */ candidate.bundle);
+      if(!mp?.FilesetResolver||!mp?.PoseLandmarker)throw new Error('API MediaPipe incomplète.');
+      const vision=await mp.FilesetResolver.forVisionTasks(candidate.wasm);
+      return {mp,vision,source:candidate.name};
+    }catch(error){
+      failures.push(candidate.name+': '+(error?.message||'chargement impossible'));
+    }
+  }
+  throw new Error('Le moteur MediaPipe ne peut pas être chargé. Vérifie la connexion puis réessaie. '+failures.join(' · '));
+}
 const CONNECTIONS=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[27,31],[28,30],[28,32],[15,17],[15,19],[16,18],[16,20]];
 export const calculateAngle2D=(a,b,c)=>{if(!a||!b||!c||[a,b,c].some(p=>(p.visibility??1)<.35))return null;const u=[a.x-b.x,a.y-b.y],v=[c.x-b.x,c.y-b.y],d=Math.hypot(...u)*Math.hypot(...v);if(!d)return null;return Math.round(Math.acos(Math.max(-1,Math.min(1,(u[0]*v[0]+u[1]*v[1])/d)))*180/Math.PI);};
+export function scaledVideoDimensions(width,height,maxDimension=720){
+  const w=Number(width),h=Number(height),limit=Math.max(1,Number(maxDimension)||720);
+  if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0)return {width:0,height:0};
+  const scale=Math.min(1,limit/Math.max(w,h));
+  return {width:Math.max(1,Math.round(w*scale)),height:Math.max(1,Math.round(h*scale))};
+}
 const roundPoint=p=>({x:Number(p.x.toFixed(4)),y:Number(p.y.toFixed(4)),z:Number((p.z||0).toFixed(4)),visibility:Number((p.visibility??p.presence??0).toFixed(3))});
 function drawArrow(ctx,x1,y1,x2,y2,color,width=4){
   const dx=x2-x1,dy=y2-y1,length=Math.hypot(dx,dy);if(length<4)return;
@@ -12,8 +84,8 @@ function drawArrow(ctx,x1,y1,x2,y2,color,width=4){
   ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-head*Math.cos(angle-Math.PI/6),y2-head*Math.sin(angle-Math.PI/6));ctx.lineTo(x2-head*Math.cos(angle+Math.PI/6),y2-head*Math.sin(angle+Math.PI/6));ctx.closePath();ctx.fill();
 }
 function drawOverlay(canvas,video,landmarks,previous=null,timestamp=0,angles={}){
-  const max=480,scale=Math.min(1,max/Math.max(video.videoWidth,video.videoHeight));
-  canvas.width=Math.round(video.videoWidth*scale);canvas.height=Math.round(video.videoHeight*scale);
+  const max=480,sourceWidth=video.videoWidth||video.width,sourceHeight=video.videoHeight||video.height,scale=Math.min(1,max/Math.max(sourceWidth,sourceHeight));
+  canvas.width=Math.round(sourceWidth*scale);canvas.height=Math.round(sourceHeight*scale);
   const ctx=canvas.getContext('2d');ctx.drawImage(video,0,0,canvas.width,canvas.height);
   const px=p=>({x:p.x*canvas.width,y:p.y*canvas.height});
   ctx.lineWidth=Math.max(2,canvas.width/260);ctx.strokeStyle='#42e8bd';ctx.fillStyle='#ffcf58';
@@ -29,22 +101,30 @@ function drawOverlay(canvas,video,landmarks,previous=null,timestamp=0,angles={})
   ctx.font='11px system-ui';labels.forEach((item,index)=>{ctx.fillStyle=index<2?'#a9f1ff':'#fff';ctx.fillText(item[0]+ ' : '+(item[1]===null||item[1]===undefined?'—':item[1]+'°'),16,43+index*15);});
   return canvas.toDataURL('image/jpeg',.42);
 }
-export async function analyzeVideoPose(file){
-  let landmarker,video,objectUrl;
+export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null}={}){
+  let landmarker,video,objectUrl,analysisCanvas;
   try{
-    const mp=await import(TASKS_URL);
-    const vision=await mp.FilesetResolver.forVisionTasks(WASM_URL);
+    const {mp,vision,source:runtimeSource}=await loadMediaPipeRuntime();
     const options={runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.45,minPosePresenceConfidence:.45,minTrackingConfidence:.45};
     try{landmarker=await mp.PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:'GPU'}});}
     catch(_){landmarker=await mp.PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:'CPU'}});}
-    video=document.createElement('video');video.muted=true;video.playsInline=true;video.preload='auto';objectUrl=URL.createObjectURL(file);
+    video=document.createElement('video');video.muted=true;video.playsInline=true;video.preload='metadata';objectUrl=URL.createObjectURL(file);
     await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('Vidéo illisible pour la détection de pose.'));video.src=objectUrl;});
     const duration=Math.min(Number(video.duration)||0,600);if(!duration)throw new Error('Durée vidéo indisponible.');
-    const frames=[],canvas=document.createElement('canvas');let overlay=null,bestVisibility=0,lastTimestamp=0;
-    for(let i=0;i<8;i++){
-      const seconds=duration*(i+.5)/8;
+    const analysisStart=Math.max(0,Math.min(duration,Number(startSeconds)||0));
+    const requestedEnd=endSeconds===null||endSeconds===undefined||endSeconds===''?Math.min(duration,analysisStart+12):Number(endSeconds);
+    const analysisEnd=Math.max(analysisStart,Math.min(duration,Number.isFinite(requestedEnd)?requestedEnd:Math.min(duration,analysisStart+12)));
+    const analysisDuration=analysisEnd-analysisStart;
+    if(analysisDuration<1)throw new Error('Choisis une séquence d’au moins 1 seconde.');
+    if(analysisDuration>MAX_ANALYSIS_WINDOW_SECONDS)throw new Error('Pour une analyse précise, sélectionne une séquence de 15 secondes maximum.');
+    const sampleCount=calculatePoseSampleCount(analysisDuration);
+    const OVERLAY_SAMPLE_INDICES=overlayIndices(sampleCount);
+    const frames=[],canvas=document.createElement('canvas');analysisCanvas=document.createElement('canvas');const analysisContext=analysisCanvas.getContext('2d',{alpha:false,willReadFrequently:false});if(!analysisContext)throw new Error('Canvas indisponible pour l’analyse vidéo.');const dimensions=scaledVideoDimensions(video.videoWidth,video.videoHeight,720);analysisCanvas.width=dimensions.width;analysisCanvas.height=dimensions.height;let overlay=null,bestVisibility=0,lastTimestamp=0;
+    for(let i=0;i<sampleCount;i++){
+      const seconds=analysisStart+analysisDuration*(i+.5)/sampleCount;
       await new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=()=>reject(new Error('Impossible de parcourir la vidéo pour la détection de pose.'));video.currentTime=seconds;});
-      const result=landmarker.detectForVideo(video,Math.max(lastTimestamp+1,Math.round(seconds*1000)));lastTimestamp=Math.max(lastTimestamp+1,Math.round(seconds*1000));
+      analysisContext.clearRect(0,0,analysisCanvas.width,analysisCanvas.height);analysisContext.drawImage(video,0,0,analysisCanvas.width,analysisCanvas.height);
+      const result=landmarker.detectForVideo(analysisCanvas,Math.max(lastTimestamp+1,Math.round(seconds*1000)));lastTimestamp=Math.max(lastTimestamp+1,Math.round(seconds*1000));
       const points=result.landmarks?.[0];if(!points)continue;
       const landmarks=points.map(roundPoint),visible=landmarks.filter(p=>p.visibility>.5).length/landmarks.length;
       const leftKnee=calculateAngle2D(landmarks[23],landmarks[25],landmarks[27]),rightKnee=calculateAngle2D(landmarks[24],landmarks[26],landmarks[28]);
@@ -56,13 +136,67 @@ export async function analyzeVideoPose(file){
       const legSpread=calculateAngle2D(landmarks[27],{...hipCenter,visibility:Math.min(landmarks[23].visibility,landmarks[24].visibility)},landmarks[28]);
       const footSpacing=Number(Math.abs(landmarks[27].x-landmarks[28].x).toFixed(3));
       const jointAngles={left_knee:leftKnee,right_knee:rightKnee,left_elbow:leftElbow,right_elbow:rightElbow,left_hip:leftHip,right_hip:rightHip,left_arm_torso:leftArmTorso,right_arm_torso:rightArmTorso,leg_spread:legSpread};
+      const frameMetrics=calculateFrameMetrics(landmarks);
       const previous=frames.length?frames[frames.length-1].landmarks:null;
-      const frameOverlay=visible>.35?drawOverlay(canvas,video,landmarks,previous,seconds,jointAngles):null;
-      frames.push({timestamp:Number(seconds.toFixed(2)),visibility:Number(visible.toFixed(2)),landmarks,joint_angles:jointAngles,foot_spacing_image_ratio:footSpacing,overlay_data_url:frameOverlay});
-      if(visible>bestVisibility&&visible>.48){bestVisibility=visible;overlay=frameOverlay;}
+      const frameOverlay=OVERLAY_SAMPLE_INDICES.has(i)&&visible>.35?drawOverlay(canvas,analysisCanvas,landmarks,previous,seconds,jointAngles):null;
+      frames.push({timestamp:Number(seconds.toFixed(2)),visibility:Number(visible.toFixed(2)),landmarks,joint_angles:jointAngles,frame_metrics:frameMetrics,foot_spacing_image_ratio:footSpacing,overlay_data_url:frameOverlay});
+      if(frameOverlay&&visible>bestVisibility&&visible>.48){bestVisibility=visible;overlay=frameOverlay;}
     }
     if(!frames.length)return {available:false,reason:'Aucune silhouette complète détectée de façon exploitable.'};
-    return {available:true,model:'MediaPipe Pose Landmarker Lite',frames,overlay_data_url:overlay,summary:{frames_detected:frames.length,mean_visibility:Number((frames.reduce((s,f)=>s+f.visibility,0)/frames.length).toFixed(2)),best_frame_timestamp:frames.reduce((best,f)=>f.visibility>best.visibility?f:best,frames[0]).timestamp,measurements_note:'Angles bras-tronc, coude et ouverture des jambes estimés en 2D image. Flèches cyan : orientation des pieds ; flèches orange : déplacement apparent des chevilles entre images, indicateur de mouvement et non mesure de force.'}};
+    return {available:true,model:'MediaPipe Pose Landmarker Lite · '+runtimeSource,frames,overlay_data_url:overlay,summary:{frames_detected:frames.length,samples_requested:sampleCount,analysis_start_seconds:Number(analysisStart.toFixed(2)),analysis_end_seconds:Number(analysisEnd.toFixed(2)),analysis_duration_seconds:Number(analysisDuration.toFixed(2)),sample_rate_hz:Number((sampleCount/analysisDuration).toFixed(2)),annotated_images:frames.filter(f=>Boolean(f.overlay_data_url)).length,metrics:summarizeFrameMetrics(frames),mean_visibility:Number((frames.reduce((s,f)=>s+f.visibility,0)/frames.length).toFixed(2)),best_frame_timestamp:frames.reduce((best,f)=>f.visibility>best.visibility?f:best,frames[0]).timestamp,measurements_note:sampleCount+' instants sont échantillonnés sur une fenêtre de '+analysisDuration.toFixed(1)+' s (jusqu’à 10 par seconde, plafonnés à 120) ; jusqu’à 8 images sont annotées. Angles bras-tronc, coude et ouverture des jambes estimés en 2D image. Flèches cyan : orientation des pieds ; flèches orange : déplacement apparent des chevilles entre images, indicateur de mouvement et non mesure de force.'}};
   }catch(error){return {available:false,reason:error?.message||'Détection de pose indisponible.'};}
-  finally{try{landmarker?.close();}catch{}if(objectUrl)URL.revokeObjectURL(objectUrl);if(video){video.removeAttribute('src');video.load();}}
+  finally{try{landmarker?.close();}catch{}if(objectUrl)URL.revokeObjectURL(objectUrl);if(video){video.removeAttribute('src');video.load();}if(analysisCanvas){analysisCanvas.width=0;analysisCanvas.height=0;}}
+}
+
+/**
+ * Retourne uniquement les images-clés réellement annotées, dans l'ordre temporel.
+ * Les échantillons sans image restent disponibles pour les mesures mais ne polluent pas la galerie.
+ */
+export function selectAnnotatedPoseKeyframes(frames,max=8){
+  if(!Array.isArray(frames))return [];
+  const limit=Math.max(0,Math.min(8,Math.floor(Number(max)||0)));
+  return frames
+    .filter(frame=>Number.isFinite(frame?.timestamp)&&frame.timestamp>=0&&typeof frame?.overlay_data_url==='string'&&/^data:image\/jpeg;base64,/.test(frame.overlay_data_url))
+    .sort((a,b)=>a.timestamp-b.timestamp)
+    .slice(0,limit);
+}
+
+const COMPARABLE_POSE_METRICS={
+  shoulder_tilt_deg:{label:'Inclinaison des épaules',unit:'°'},
+  pelvis_tilt_deg:{label:'Inclinaison du bassin',unit:'°'},
+  trunk_lean_from_vertical_deg:{label:'Inclinaison du tronc',unit:'°'},
+  left_knee_flexion_proxy_deg:{label:'Flexion estimée genou gauche',unit:'°'},
+  right_knee_flexion_proxy_deg:{label:'Flexion estimée genou droit',unit:'°'},
+  left_elbow_interior_angle_deg:{label:'Angle du coude gauche',unit:'°'},
+  right_elbow_interior_angle_deg:{label:'Angle du coude droit',unit:'°'},
+  stance_width_to_body_height_ratio:{label:'Écartement relatif des appuis',unit:''}
+};
+/**
+ * Compare les moyennes descriptives de deux analyses compatibles.
+ * Ne classe jamais une variation comme amélioration : le coach l'interprète.
+ */
+export function comparePoseMetricSummaries(current,previous,{minSamples=3}={}){
+  if(!current||!previous||typeof current!=='object'||typeof previous!=='object')return [];
+  const minimum=Math.max(1,Math.floor(Number(minSamples)||3));
+  return Object.entries(COMPARABLE_POSE_METRICS).flatMap(([key,definition])=>{
+    const now=current[key],before=previous[key];
+    if(!Number.isFinite(now?.mean)||!Number.isFinite(before?.mean)||Number(now.valid_samples)<minimum||Number(before.valid_samples)<minimum)return [];
+    const currentValue=Number(now.mean),previousValue=Number(before.mean);
+    return [{
+      key,label:definition.label,unit:definition.unit,
+      current:currentValue,previous:previousValue,
+      delta:Number((currentValue-previousValue).toFixed(2)),
+      valid_samples:Math.min(Number(now.valid_samples),Number(before.valid_samples))
+    }];
+  });
+}
+
+/** Choisit la meilleure image déjà annotée, sans confondre visibilité et présence d'une image exportée. */
+export function selectBestAnnotatedPoseFrame(frames){
+  if(!Array.isArray(frames))return null;
+  return frames.reduce((best,frame)=>{
+    const validImage=typeof frame?.overlay_data_url==='string'&&/^data:image\/jpeg;base64,/.test(frame.overlay_data_url);
+    if(!validImage||!Number.isFinite(frame?.visibility))return best;
+    return !best||frame.visibility>best.visibility?frame:best;
+  },null);
 }

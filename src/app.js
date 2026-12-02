@@ -8,7 +8,13 @@ import { bookingService } from './services/booking.js';
 import { notificationService } from './services/notifications.js';
 import { pushService } from './services/push.js';
 import { calculateAgeCategory, toLocalISO } from './domain/tennis.js';
+import { getAvailableBookingOptions } from './domain/booking-availability.js';
 import { PLAYER_COLORS } from './domain/player-colors.js';
+import { normalizeVideoTimestampNotes, createVideoTimestampNote, formatVideoTimestamp } from './domain/video-notes.js';
+import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg } from './domain/video-annotations.js';
+import { videoSyncCorrection, videoSyncPlaybackAction, estimateFrameDuration } from './domain/video-compare.js';
+import { buildVideoLearningPlan } from './domain/video-pedagogy.js';
+
 import { isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, GROUP_SEASON } from './domain/group-calendar.js';
 import { groupCriteria, recommendChallenge, hasEvaluationContent, selectRecentObservationDays } from './domain/progression.js';
 import { buildSeriesOccurrences } from './domain/group-series.js';
@@ -20,9 +26,10 @@ import { buildPhysicalProgram, buildTemplateSession } from './domain/physical-tr
 const coachObjectives=()=>state.sessionObjectives?.length?state.sessionObjectives:OBJECTIVES;
 import { buildSessionProgression } from './domain/session-progression.js';
 import { buildAdaptiveTrainingProgram } from './domain/intelligence.js';
-import { analyzeVideoPose } from './domain/video-pose.js';
+import { analyzeVideoPose, comparePoseMetricSummaries } from './domain/video-pose.js';
 import { solveCourtHomography, calibratedFootDistances } from './domain/court-calibration.js';
 const courtCalibrationSelections=new Map();
+const videoAnnotationDrafts=new Map();
 
 const stableInviteMatch = window.location.pathname.match(/^\/invitation\/([0-9a-f-]{36})\/?$/i);
 let coachInviteToken = new URLSearchParams(window.location.search).get('coach_invite');
@@ -234,6 +241,102 @@ $('#page-content').addEventListener('click',async event=>{
  const remove=event.target.closest('[data-physical-delete]');
  if(remove){if(!confirm('Supprimer définitivement cette séance de ta bibliothèque ?'))return;try{await dataService.deletePhysicalProgram(remove.dataset.physicalDelete);state.physicalPrograms=(state.physicalPrograms||[]).filter(x=>x.id!==remove.dataset.physicalDelete);toast('Séance supprimée.');render('physical');}catch(error){toast(error.message||'Suppression impossible.','error');}}
 });
+function videoAnnotationPoint(event,layer){
+  const rect=layer.getBoundingClientRect();
+  if(!rect.width||!rect.height)return null;
+  return {x:Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),y:Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height))};
+}
+$('#page-content').addEventListener('pointerdown',event=>{
+  const layer=event.target.closest('[data-video-annotation-layer]');
+  if(!layer||layer.dataset.drawing!=='true')return;
+  const id=layer.dataset.videoId,point=videoAnnotationPoint(event,layer);
+  if(!point)return;
+  const tools=layer.closest('.video-review-player')?.querySelector('.video-annotation-tools');
+  const tool=tools?.querySelector('[data-video-annotation-tool]')?.value||'arrow';
+  const color=tools?.querySelector('[data-video-annotation-color]')?.value||'#ff5a5f';
+  const rows=videoAnnotationDrafts.has(id)?videoAnnotationDrafts.get(id):normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));
+  const draft=createVideoAnnotation({id:crypto.randomUUID(),tool,color,points:[point,{...point,x:Math.min(1,point.x+0.001),y:Math.min(1,point.y+0.001)}]});
+  if(!draft)return;
+  videoAnnotationDrafts.set(id,rows);
+  layer._videoAnnotationDraft=draft;
+  layer.setPointerCapture?.(event.pointerId);
+  event.preventDefault();
+});
+$('#page-content').addEventListener('pointermove',event=>{
+  const layer=event.target.closest('[data-video-annotation-layer]');
+  const draft=layer?._videoAnnotationDraft;
+  if(!layer||!draft||layer.dataset.drawing!=='true')return;
+  const point=videoAnnotationPoint(event,layer);if(!point)return;
+  if(draft.tool==='freehand'){if(draft.points.length<240)draft.points.push(point);}
+  else draft.points[1]=point;
+  const rows=videoAnnotationDrafts.get(layer.dataset.videoId)||[];
+  layer.innerHTML=renderVideoAnnotationSvg([...rows,draft],layer.dataset.videoId);
+  event.preventDefault();
+});
+const finishVideoAnnotation=event=>{
+  const layer=event.target.closest('[data-video-annotation-layer]');
+  const draft=layer?._videoAnnotationDraft;
+  if(!layer||!draft)return;
+  delete layer._videoAnnotationDraft;
+  const id=layer.dataset.videoId,rows=videoAnnotationDrafts.get(id)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));
+  const final=createVideoAnnotation(draft);
+  if(final){rows.push(final);videoAnnotationDrafts.set(id,rows);}
+  layer.innerHTML=renderVideoAnnotationSvg(rows,id);
+  event.preventDefault();
+};
+$('#page-content').addEventListener('pointerup',finishVideoAnnotation);
+$('#page-content').addEventListener('pointercancel',finishVideoAnnotation);
+
+const trackedVideoFramePlayers=new WeakSet();
+function trackPresentedVideoFrames(video){
+  if(!video||trackedVideoFramePlayers.has(video)||typeof video.requestVideoFrameCallback!=='function')return;
+  trackedVideoFramePlayers.add(video);
+  const intervals=[];
+  let previousMediaTime=null;
+  const onFrame=(_now,metadata)=>{
+    const mediaTime=Number(metadata?.mediaTime);
+    if(Number.isFinite(mediaTime)&&previousMediaTime!==null){
+      const interval=mediaTime-previousMediaTime;
+      if(interval>0&&interval<=.15){
+        intervals.push(interval);
+        if(intervals.length>24)intervals.shift();
+        if(intervals.length>=3){
+          const frameDuration=estimateFrameDuration(intervals);
+          video.dataset.frameDuration=String(frameDuration);
+          const status=video.closest('.video-review-player')?.querySelector('[data-video-frame-status]');
+          if(status)status.textContent='Cadence observée à environ '+(1/frameDuration).toFixed(2).replace('.',',')+' images/s pendant la lecture. Le pas utilise cette estimation ; les vidéos à cadence variable et les limites du navigateur peuvent créer un léger écart.';
+        }
+      }
+    }
+    if(Number.isFinite(mediaTime))previousMediaTime=mediaTime;
+    if(video.isConnected)video.requestVideoFrameCallback(onFrame);
+  };
+  video.requestVideoFrameCallback(onFrame);
+}
+$('#page-content').addEventListener('play',event=>{
+  const video=event.target.closest?.('[data-video-player]');
+  if(video)trackPresentedVideoFrames(video);
+},true);
+
+function syncVideoComparison(event){
+  const source=event.target.closest?.('[data-video-compare-main],[data-video-compare-player]');
+  if(!source)return;
+  const panel=source.closest('.video-review-player')?.querySelector('.video-compare-panel');
+  if(!panel||panel.dataset.sync!=='true')return;
+  const primary=panel.querySelector('[data-video-compare-main]'),secondary=panel.querySelector('[data-video-compare-player]');
+  if(!primary||!secondary)return;
+  const target=source===primary?secondary:primary;
+  const action=videoSyncPlaybackAction(event.type,target.paused);
+  if(action==='play'){target.play().catch(()=>{});return;}
+  if(action==='pause'){target.pause();return;}
+  if(event.type==='ratechange'){target.playbackRate=source.playbackRate;return;}
+  if(['timeupdate','seeked','loadedmetadata'].includes(event.type)){
+    const correction=videoSyncCorrection(source.currentTime,target.currentTime);
+    if(correction!==null&&Number.isFinite(target.duration))target.currentTime=Math.min(correction,target.duration);
+  }
+}
+for(const eventName of ['play','pause','timeupdate','seeked','ratechange','loadedmetadata'])$('#page-content').addEventListener(eventName,syncVideoComparison,true);
+
 $('#page-content').addEventListener('keydown', event=>{
   const card=event.target.closest('[data-calendar-event]');
   if(card&&(event.key==='Enter'||event.key===' ')){event.preventDefault();card.click();}
@@ -241,9 +344,54 @@ $('#page-content').addEventListener('keydown', event=>{
 
 $('#page-content').addEventListener('click', async event=>{
   const bookSlot=event.target.closest('[data-book-slot]');
-  if(bookSlot){bookingDialog({coachId:bookSlot.dataset.coach,date:bookSlot.dataset.date,time:bookSlot.dataset.time,court:bookSlot.dataset.court});return;}
+  if(bookSlot){bookingDialog({coachId:bookSlot.dataset.coach,date:bookSlot.dataset.date,time:bookSlot.dataset.time,court:bookSlot.dataset.court,courts:String(bookSlot.dataset.courts||bookSlot.dataset.court||'1').split(',').map(Number),maxDuration:Number(bookSlot.dataset.maxDuration||120)});return;}
   const rosterCard=event.target.closest('[data-player-card-edit]');
   if(rosterCard&&!event.target.closest('button,a,label,input,select,textarea,[data-player-sheet],[data-edit-player],[data-share-player]')){editPlayerDialog(rosterCard.dataset.playerCardEdit);return;}
+  const videoStep=event.target.closest('[data-video-step]');
+  if(videoStep){
+    const video=$('[data-video-player="'+videoStep.dataset.videoId+'"]');
+    if(video){video.pause();const fallback=1/30,measured=Number(video.dataset.frameDuration),frameDuration=Number.isFinite(measured)&&measured>0?measured:fallback;video.currentTime=Math.max(0,Math.min(Number.isFinite(video.duration)?video.duration:Infinity,video.currentTime+Number(videoStep.dataset.videoStep)*frameDuration));}
+    return;
+  }
+  const videoRate=event.target.closest('[data-video-rate]');
+  if(videoRate){
+    const video=$('[data-video-player="'+videoRate.dataset.videoId+'"]');
+    if(video){video.playbackRate=Number(videoRate.dataset.videoRate);video.parentElement.querySelectorAll('[data-video-rate]').forEach(button=>button.setAttribute('aria-pressed',String(button===videoRate)));}
+    return;
+  }
+  const videoLoop=event.target.closest('[data-video-loop]');
+  if(videoLoop){
+    const video=$('[data-video-player="'+videoLoop.dataset.videoId+'"]');
+    if(video){video.loop=!video.loop;videoLoop.setAttribute('aria-pressed',String(video.loop));videoLoop.textContent=video.loop?'Boucle activée':'Boucle';}
+    return;
+  }
+  const videoCompareSync=event.target.closest('[data-video-compare-sync]');
+  if(videoCompareSync){
+    const panel=videoCompareSync.closest('.video-compare-panel');
+    if(panel){const active=panel.dataset.sync!=='true';panel.dataset.sync=String(active);videoCompareSync.setAttribute('aria-pressed',String(active));videoCompareSync.textContent=active?'Synchronisation activée':'Synchroniser les lectures';if(active){const primary=panel.querySelector('[data-video-compare-main]'),secondary=panel.querySelector('[data-video-compare-player]');if(primary&&secondary){secondary.currentTime=primary.currentTime;secondary.playbackRate=primary.playbackRate;if(!primary.paused)secondary.play().catch(()=>{});}}}
+    return;
+  }
+  const videoAnnotationToggle=event.target.closest('[data-video-annotation-toggle]');
+  if(videoAnnotationToggle){
+    const id=videoAnnotationToggle.dataset.videoId,layer=$('[data-video-annotation-layer="'+id+'"]');
+    if(layer){const active=layer.dataset.drawing!=='true';layer.dataset.drawing=String(active);layer.classList.toggle('is-drawing',active);videoAnnotationToggle.setAttribute('aria-pressed',String(active));videoAnnotationToggle.textContent=active?'Terminer le dessin':'＋ Annoter la vidéo';}
+    return;
+  }
+  const videoAnnotationUndo=event.target.closest('[data-video-annotation-undo]');
+  if(videoAnnotationUndo){
+    const id=videoAnnotationUndo.dataset.videoId,layer=$('[data-video-annotation-layer="'+id+'"]');
+    if(layer){const rows=videoAnnotationDrafts.get(id)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));rows.pop();videoAnnotationDrafts.set(id,rows);layer.innerHTML=renderVideoAnnotationSvg(rows,id);}
+    return;
+  }
+  const videoAnnotationSave=event.target.closest('[data-video-annotation-save]');
+  if(videoAnnotationSave){await saveVideoAnnotations(videoAnnotationSave.dataset.videoId);return;}
+  const videoNoteSeek=event.target.closest('[data-video-note-seek]');
+  if(videoNoteSeek){
+    const video=$('[data-video-player="'+videoNoteSeek.dataset.videoId+'"]');
+    const timestamp=Number(videoNoteSeek.dataset.timestamp);
+    if(video&&Number.isFinite(timestamp)){video.pause();video.currentTime=Math.max(0,Math.min(Number.isFinite(video.duration)?video.duration:timestamp,timestamp));}
+    return;
+  }
   const calibrationCanvas=event.target.closest('[data-court-calibration]');
   if(calibrationCanvas){addCourtCalibrationPoint(calibrationCanvas,event);return;}
   const calibrateButton=event.target.closest('[data-court-calibrate]');
@@ -293,6 +441,7 @@ $('#page-content').addEventListener('click', async event=>{
   const action=event.target.closest('[data-action]')?.dataset.action;
   if(action==='generate-session') return sessionBuilderDialog();
   const reviewSession=event.target.closest('[data-review-session]'); if(reviewSession) return sessionReviewDialog(reviewSession.dataset.reviewSession);
+  const retryVideo=event.target.closest('[data-retry-video-analysis]'); if(retryVideo)return retryVideoAnalysis(retryVideo.dataset.retryVideoAnalysis);
   const deleteVideo=event.target.closest('[data-delete-video]'); if(deleteVideo)return showDialog('<div class="dialog-head"><div><p class="eyebrow">CONFIDENTIALITÉ</p><h2>Supprimer cette vidéo ?</h2><p class="tiny muted">La vidéo originale et son analyse seront définitivement supprimées.</p></div><button class="btn icon-btn" data-close>✕</button></div><div class="dialog-actions"><button class="btn subtle" data-close>Annuler</button><button class="btn danger" data-confirm-delete-video="'+deleteVideo.dataset.deleteVideo+'">Supprimer définitivement</button></div>');
   const shareVideo=event.target.closest('[data-share-video]'); if(shareVideo) return toggleVideoShare(shareVideo.dataset.shareVideo,shareVideo.dataset.shared==='true');
   if(action==='new-session') return sessionDialog();
@@ -485,6 +634,7 @@ $('#dialog-content').addEventListener('click',async event=>{
 });
 
 $('#dialog-content').addEventListener('change',event=>{
+  if(event.target.form?.id==='booking-form'&&['coach_id','date','time','court'].includes(event.target.name)){updateBookingDialogAvailability(event.target.form);}
   if(event.target.name==='player_id'&&event.target.form?.id==='evaluation-form'){updateEvaluationSessionOptions(event.target.value);}
   if(event.target.matches('input[name=criterion]')){
     const row=event.target.closest('.criterion-measure-row');
@@ -498,6 +648,74 @@ $('#dialog-content').addEventListener('change',event=>{
   
 });
 $('#page-content').addEventListener('change',async event=>{
+  if(event.target.matches('[data-video-curriculum-objective], [data-video-curriculum-status]')){
+    const choice=event.target.closest('[data-video-curriculum-choice]');
+    if(choice){
+      const objectiveId=choice.querySelector('[data-video-curriculum-objective]')?.value||'';
+      const coachStatus=choice.querySelector('[data-video-curriculum-status]')?.value||'to_review';
+      const target=choice.querySelector('[data-video-curriculum-result]');
+      if(target){
+        const plan=buildVideoLearningPlan({
+          theme:choice.dataset.theme,
+          criterion:choice.dataset.criterion,
+          selectedObjectiveId:objectiveId,
+          coachStatus
+        });
+        if(plan.status==='ready_for_coach_validation'){
+          target.innerHTML='<p><b>Intention :</b> '+escapeHtml(plan.objective.intent)+'</p><p><b>Réussite attendue :</b> '+escapeHtml(plan.success_measure)+'</p><div class="video-curriculum-activities">'+plan.activities.map(activity=>'<section><small>'+escapeHtml(String(activity.minutes))+' min · '+(activity.kind==='corrective'?'Correction':activity.kind==='game'?'Transfert en jeu':'Exercice')+'</small><strong>'+escapeHtml(activity.name)+'</strong><p>'+escapeHtml(activity.procedure||activity.setup||'')+'</p>'+(activity.scoring?'<p><b>Mesure de réussite :</b> '+escapeHtml(activity.scoring)+'</p>':'')+'</section>').join('')+'</div><small>Proposition pédagogique : validation finale du coach requise.</small>';
+        }else{
+          target.innerHTML='<small>'+escapeHtml(plan.message||'Choisis une intention et vérifie le critère.')+'</small>';
+        }
+      }
+    }
+    return;
+  }
+  if(event.target.matches('[data-video-compare-select]')){
+    const panel=event.target.closest('.video-compare-panel'),video=panel?.querySelector('[data-video-compare-player]'),option=event.target.selectedOptions?.[0],url=option?.dataset.videoUrl||'';
+    const metricTarget=panel?.querySelector('[data-video-metric-comparison]');
+    if(metricTarget){
+      if(!option?.value){
+        metricTarget.innerHTML='<small>Choisis une vidéo de référence pour comparer les repères mesurés.</small>';
+      }else if(option.dataset.videoMetricCompatible!=='true'){
+        metricTarget.innerHTML='<small>'+escapeHtml(option.dataset.videoMetricReason||'Les conditions ne permettent pas une comparaison métrique fiable.')+'</small>';
+      }else{
+        let current={},previous={};try{current=JSON.parse(panel.dataset.currentMetrics||'{}');previous=JSON.parse(option.dataset.videoMetrics||'{}');}catch{}
+        const differences=comparePoseMetricSummaries(current,previous);
+        metricTarget.innerHTML=differences.length?'<b>Écarts des repères mesurés</b><small>Variation entre deux analyses comparables · ce n’est pas une note de progrès.</small><div class="video-technical-readout">'+differences.map(item=>'<article><strong>'+item.label+'</strong><span>Δ '+(item.delta>0?'+':'')+item.delta.toFixed(2)+item.unit+'</span><small>Avant '+item.previous.toFixed(2)+item.unit+' · Maintenant '+item.current.toFixed(2)+item.unit+' · '+item.valid_samples+' images valides minimum</small></article>').join('')+'</div>':'<small>Pas assez de mesures fiables communes pour comparer ces deux vidéos. Vérifie le cadrage et la visibilité des articulations.</small>';
+      }
+    }
+    if(panel){panel.dataset.sync='false';const syncButton=panel.querySelector('[data-video-compare-sync]');if(syncButton){syncButton.setAttribute('aria-pressed','false');syncButton.textContent='Synchroniser les lectures';}}
+    if(video){
+      if(url){video.src=url;video.hidden=false;panel.querySelector('.video-compare-videos').hidden=false;video.load();}
+      else{video.pause();video.removeAttribute('src');video.load();video.hidden=true;panel.querySelector('.video-compare-videos').hidden=true;}
+    }
+    return;
+  }
+  if(event.target.matches('#video-analysis-form [name="video"]')){
+    const input=event.target,form=input.form,file=input.files?.[0];
+    const hint=input.closest('.video-file-label')?.querySelector('small');
+    if(!file)return;
+    const mime=file.type.split(';')[0].trim();
+    if(!['video/mp4','video/quicktime','video/webm'].includes(mime)){
+      toast('Format accepté : MP4, MOV ou WEBM.','error');input.value='';if(hint)hint.textContent='250 Mo maximum · 10 minutes maximum';return;
+    }
+    if(file.size>262144000){
+      toast('La vidéo dépasse la limite de 250 Mo.','error');input.value='';if(hint)hint.textContent='250 Mo maximum · 10 minutes maximum';return;
+    }
+    if(hint)hint.textContent=file.name+' · '+(file.size/1048576).toFixed(1)+' Mo · fichier sélectionné';
+    if(form){
+      const submit=form.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
+      const startInput=form.elements.analysis_start_seconds,endInput=form.elements.analysis_end_seconds;
+      getVideoDuration(file).then(duration=>{
+        if(endInput){endInput.max=String(duration);endInput.value=String(Math.min(12,duration));}
+        if(startInput)startInput.max=String(Math.max(0,duration-1));
+        const segmentHint=form.querySelector('.video-segment-window .tiny');
+        if(segmentHint)segmentHint.textContent='Vidéo : '+duration.toFixed(1)+' s. Sélectionne une fenêtre de 1 à 15 secondes ; privilégie 5 à 12 secondes autour du geste.';
+        if(submit)submit.disabled=false;
+      }).catch(error=>toast(error.message||'Durée vidéo illisible.','error'));
+    }
+    return;
+  }
   if(event.target.matches('#video-analysis-form [name="video_theme"]')){
     const form=event.target.form, theme=event.target.value;
     const normalize=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -518,7 +736,7 @@ $('#page-content').addEventListener('change',async event=>{
       const hint=form.querySelector('[data-video-criterion-hint]');
       if(hint)hint.textContent=rows.length+' geste(s) disponible(s), réunis dans une seule liste.';
     }
-    const strokeByTheme={'coup droit':'forehand','revers':'backhand','service':'service','retour':'return','retour de service':'return','volée':'volley','déplacements':'footwork'};
+    const strokeByTheme={'coup droit':'forehand','revers':'backhand','service':'serve','retour':'return','retour de service':'return','volée':'volley','déplacements':'footwork'};
     if(form?.elements.stroke_type)form.elements.stroke_type.value=strokeByTheme[normalize(theme)]||'general';
     return;
   }
@@ -580,6 +798,10 @@ $('#page-content').addEventListener('submit',async event=>{
   if(videoForm){event.preventDefault();await submitVideoAnalysis(videoForm);return;}
   const reviewForm=event.target.closest('#video-review-form');
   if(reviewForm){event.preventDefault();await saveVideoReview(reviewForm);return;}
+  const timestampNoteForm=event.target.closest('.video-timestamp-note-form');
+  if(timestampNoteForm){event.preventDefault();await saveVideoTimestampNote(timestampNoteForm);return;}
+  const checklistForm=event.target.closest('.video-checklist-form');
+  if(checklistForm){event.preventDefault();await saveVideoChecklist(checklistForm);return;}
   const videoValidationForm=event.target.closest('.video-validation-form');
   if(videoValidationForm){event.preventDefault();await validateVideoAnalysis(videoValidationForm);return;}
   const followupForm=event.target.closest('.video-followup-form');
@@ -753,9 +975,10 @@ async function saveCourtCalibration(analysisId){
     if(!valid.length)throw new Error('Les pieds ne sont pas assez visibles sur les images analysées pour estimer leur écart.');
     const mean=Number((valid.reduce((sum,value)=>sum+value,0)/valid.length).toFixed(2));
     const calibration={court_width_m:10.97,court_length_m:23.77,points,matrix,foot_distances:footDistances,mean_foot_spacing_m:mean,calibrated_at:new Date().toISOString(),method:'Homographie manuelle à partir des quatre intersections fond / couloir de double',caveat:'Estimation au sol à partir des repères de pieds 2D ; dépend de la caméra fixe, du bon placement des points et de la visibilité des chaussures.'};
-    const updated={...row.analysis_result,pose_analysis:{...pose,calibration}};
-    const {error}=await supabase.from('coach_video_analyses').update({analysis_result:updated,updated_at:new Date().toISOString()}).eq('id',analysisId).eq('coach_id',state.user.id);
-    if(error)throw error;
+    await patchVideoAnalysisResult(analysisId,current=>({
+      ...current,
+      pose_analysis:{...(current.pose_analysis||pose),calibration},
+    }));
     await dataService.loadCoachWorkspace(state.user.id);render('videos');
     toast('Court calibré. Écart moyen estimé entre les pieds : '+mean+' m.');
   }catch(error){toast(error.message||'Impossible de calibrer le court.','error');}
@@ -777,39 +1000,86 @@ async function getVideoDuration(file){
     return duration;
   }finally{URL.revokeObjectURL(objectUrl);video.removeAttribute('src');video.load();}
 }
+async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType='general',handedness='right',cameraView='unknown',criterionId='',criterionLabel='',subtheme=''}){
+  const {data,error}=await supabase.functions.invoke('analyze-tennis-video',{body:{analysis_id:analysisId,theme,objective,pose_analysis:poseAnalysis,stroke_type:strokeType,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:criterionLabel,subtheme}});
+  if(error||data?.error){
+    const {data:latest}=await supabase.from('coach_video_analyses').select('status').eq('id',analysisId).maybeSingle();
+    if(latest?.status!=='completed')throw new Error(data?.error||error?.message||'Le service d’analyse locale n’a pas répondu.');
+  }
+}
 async function submitVideoAnalysis(form,{fromCamera=false}={}){
   const button=form.querySelector('button[type=submit]'),file=form.elements.video.files?.[0];
-  const playerId=form.elements.player_id.value,title=String(form.elements.title.value||'').trim(),stroke=form.elements.stroke_type.value,theme=String(form.elements.video_theme?.value||'').trim(),criterionId=String(form.elements.video_criterion?.value||'').trim(),selectedCriterion=(state.criteria||[]).find(row=>String(row.id)===criterionId),objective=[ 'Thématique analysée : '+theme, selectedCriterion?'Geste observé : '+selectedCriterion.criterion+'. Sous-thème : '+(selectedCriterion.subtheme||theme) : '' ].filter(Boolean).join(' ');
+  const playerId=form.elements.player_id.value,title=String(form.elements.title.value||'').trim(),stroke=form.elements.stroke_type.value,handedness=form.elements.handedness?.value||'right',cameraView=form.elements.camera_view?.value||'unknown',theme=String(form.elements.video_theme?.value||'').trim(),criterionId=String(form.elements.video_criterion?.value||'').trim(),selectedCriterion=(state.criteria||[]).find(row=>String(row.id)===criterionId),objective=[ 'Thématique analysée : '+theme, selectedCriterion?'Geste observé : '+selectedCriterion.criterion+'. Sous-thème : '+(selectedCriterion.subtheme||theme) : '' ].filter(Boolean).join(' ');
   if(!file||!title||!playerId||!theme||!criterionId||!selectedCriterion){toast('Renseigne le joueur, le titre, la thématique, le critère observé et la vidéo.','error');return;}
   const videoMime=file.type.split(';')[0].trim();
   if(!['video/mp4','video/quicktime','video/webm'].includes(videoMime)){toast('Format accepté : MP4, MOV ou WEBM.','error');return;}
   if(file.size>262144000){toast('La vidéo dépasse la limite de 250 Mo.','error');return;}
   if(!form.elements.consent.checked){toast('Confirme que tu disposes de l’autorisation du joueur avant l’analyse.','error');return;}
   button.disabled=true;button.textContent='Préparation de la vidéo…';
-  let analysisId=null,videoPath=null;
+  let analysisId=null,videoPath=null,uploaded=false,recordCreated=false;
   try{
     const duration=await getVideoDuration(file);
-    button.textContent='Détection des articulations sur le téléphone…';
-    const poseAnalysis=await analyzeVideoPose(file);
+    const analysisStart=Number(form.elements.analysis_start_seconds?.value??0);
+    const analysisEnd=Number(form.elements.analysis_end_seconds?.value??Math.min(12,duration));
+    if(!Number.isFinite(analysisStart)||!Number.isFinite(analysisEnd)||analysisStart<0||analysisEnd>duration||analysisEnd-analysisStart<1||analysisEnd-analysisStart>15){
+      throw new Error('Sélectionne une fenêtre valide de 1 à 15 secondes, comprise dans la vidéo.');
+    }
     analysisId=crypto.randomUUID();
     const extension=file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4';
     videoPath=state.user.id+'/'+playerId+'/'+analysisId+'/original.'+extension;
-    const {error:uploadError}=await supabase.storage.from('coach-in-videos').upload(videoPath,file,{contentType:file.type,upsert:false});
+    const {error:uploadError}=await supabase.storage.from('coach-in-videos').upload(videoPath,file,{contentType:videoMime,upsert:false});
     if(uploadError)throw uploadError;
-    const {error:insertError}=await supabase.from('coach_video_analyses').insert({id:analysisId,coach_id:state.user.id,player_id:playerId,title,stroke_type:stroke,video_path:videoPath,video_mime:file.type,video_size_bytes:file.size,duration_seconds:Number(duration.toFixed(2)),status:'uploaded'});
-    if(insertError){await supabase.storage.from('coach-in-videos').remove([videoPath]);throw insertError;}
-    button.textContent='Analyse locale en cours…';
-    const {data,error}=await supabase.functions.invoke('analyze-tennis-video',{body:{analysis_id:analysisId,theme,objective,pose_analysis:poseAnalysis}});
-    if(error||data?.error){
-      const {data:latest}=await supabase.from('coach_video_analyses').select('status').eq('id',analysisId).maybeSingle();
-      if(latest?.status!=='completed')throw new Error(data?.error||error?.message||'Le service IA n’a pas répondu. Vérifie le statut avant de relancer.');
-    }
+    uploaded=true;
+    const {error:insertError}=await supabase.from('coach_video_analyses').insert({
+      id:analysisId,coach_id:state.user.id,player_id:playerId,title,stroke_type:stroke,
+      video_path:videoPath,video_mime:videoMime,video_size_bytes:file.size,
+      duration_seconds:Number(duration.toFixed(2)),status:'uploaded',
+      analysis_result:{local_request:{theme,objective,stroke_type:stroke,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:selectedCriterion.criterion,subtheme:selectedCriterion.subtheme||theme,analysis_start_seconds:analysisStart,analysis_end_seconds:analysisEnd}}
+    });
+    if(insertError)throw insertError;
+    recordCreated=true;
+    button.textContent='Détection locale sur le téléphone…';
+    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:analysisStart,endSeconds:analysisEnd});
+    button.textContent='Enregistrement du bilan…';
+    await runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType:stroke,handedness,cameraView,criterionId,criterionLabel:selectedCriterion.criterion,subtheme:selectedCriterion.subtheme||theme});
     toast('Analyse terminée. Vérifie les observations avant de les transmettre au joueur.');
     await dataService.loadCoachWorkspace(state.user.id);render('videos');
   }catch(error){
-    toast(error.message||'Impossible de traiter cette vidéo.','error');
-    try{await dataService.loadCoachWorkspace(state.user.id);render('videos');}catch(_){}
+    const message=error.message||'Impossible de traiter cette vidéo.';
+    if(analysisId&&uploaded&&recordCreated){
+      await supabase.from('coach_video_analyses').update({status:'failed',analysis_error:message.slice(0,500),updated_at:new Date().toISOString()}).eq('id',analysisId).eq('coach_id',state.user.id);
+      toast('Vidéo conservée dans Coach In. Tu peux relancer l’analyse : '+message,'error');
+      try{await dataService.loadCoachWorkspace(state.user.id);render('videos');}catch(_){}
+    }else{
+      if(videoPath&&uploaded)await supabase.storage.from('coach-in-videos').remove([videoPath]);
+      toast(message,'error');
+    }
   }finally{if(button.isConnected){button.disabled=false;button.textContent='Lancer l’analyse locale';}}
+}
+async function retryVideoAnalysis(analysisId){
+  const row=(state.videoAnalyses||[]).find(item=>item.id===analysisId);
+  const retryableStatus=['uploaded','failed','processing'].includes(row?.status);
+  const emptyCompleted=row?.status==='completed'&&row?.analysis_result?.pose_analysis?.available!==true;
+  if(!row||!row.video_path||(!retryableStatus&&!emptyCompleted)){toast('Cette vidéo ne peut pas être relancée.','error');return;}
+  const request=row.analysis_result?.local_request||{};
+  const theme=String(request.theme||'').trim(),objective=String(request.objective||'').trim();
+  if(!theme||!objective){toast('Les paramètres pédagogiques de cette ancienne analyse sont absents.','error');return;}
+  try{
+    const {data:blob,error:downloadError}=await supabase.storage.from('coach-in-videos').download(row.video_path);
+    if(downloadError||!blob)throw downloadError||new Error('Vidéo stockée introuvable.');
+    const file=new File([blob],row.video_path.split('/').pop()||'sequence.mp4',{type:row.video_mime||blob.type||'video/mp4'});
+    await supabase.from('coach_video_analyses').update({status:'processing',analysis_error:null,updated_at:new Date().toISOString()}).eq('id',analysisId).eq('coach_id',state.user.id);
+    render('videos');
+    toast('Reprise de l’analyse locale sur cet appareil…');
+    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:request.analysis_start_seconds??0,endSeconds:request.analysis_end_seconds??null});
+    await runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType:request.stroke_type||row.stroke_type||'general',handedness:request.handedness||'right',cameraView:request.camera_view||'unknown',criterionId:request.criterion_id||'',criterionLabel:request.criterion_label||'',subtheme:request.subtheme||''});
+    await dataService.loadCoachWorkspace(state.user.id);render('videos');
+    toast('Analyse terminée. Vérifie les observations avant de les transmettre au joueur.');
+  }catch(error){
+    await supabase.from('coach_video_analyses').update({status:'failed',analysis_error:(error.message||'Erreur de reprise').slice(0,500),updated_at:new Date().toISOString()}).eq('id',analysisId).eq('coach_id',state.user.id);
+    await dataService.loadCoachWorkspace(state.user.id);render('videos');
+    toast(error.message||'Impossible de reprendre cette analyse.','error');
+  }
 }
 async function toggleVideoShare(id,current){
   try{const {error}=await supabase.from('coach_video_analyses').update({shared_with_player:!current,updated_at:new Date().toISOString()}).eq('id',id).eq('coach_id',state.user.id);if(error)throw error;await dataService.loadCoachWorkspace(state.user.id);render('videos');toast(!current?'Analyse partagée avec le joueur.':'Partage retiré.');}
@@ -831,10 +1101,80 @@ async function deleteVideoAnalysis(id){
   }catch(error){toast(error.message||'Impossible de supprimer cette vidéo.','error');}
 }
 
+async function patchVideoAnalysisResult(analysisId,patch,columns={}){
+  for(let attempt=0;attempt<4;attempt++){
+    const {data:latest,error:readError}=await supabase.from('coach_video_analyses').select('analysis_result,updated_at').eq('id',analysisId).eq('coach_id',state.user.id).single();
+    if(readError)throw readError;
+    const current=latest?.analysis_result||{};
+    const next=typeof patch==='function'?patch(current):{...current,...patch};
+    const previous=Date.parse(latest?.updated_at||'');
+    const updatedAt=new Date(Math.max(Date.now(),Number.isFinite(previous)?previous+1:0)).toISOString();
+    let query=supabase.from('coach_video_analyses').update({...columns,analysis_result:next,updated_at:updatedAt}).eq('id',analysisId).eq('coach_id',state.user.id);
+    query=latest?.updated_at?query.eq('updated_at',latest.updated_at):query.is('updated_at',null);
+    const {data,error:updateError}=await query.select('id').maybeSingle();
+    if(updateError)throw updateError;
+    if(data)return next;
+  }
+  throw new Error('Cette analyse vient d’être modifiée simultanément. Réessaie l’enregistrement pour conserver toutes les modifications.');
+}
+
+async function saveVideoChecklist(form){
+  const id=form.elements.analysis_id.value;
+  const row=(state.videoAnalyses||[]).find(item=>item.id===id);
+  if(!row||!Array.isArray(row.analysis_result?.coach_checklist)){toast('Grille technique introuvable.','error');return;}
+  try{
+    await patchVideoAnalysisResult(id,current=>({
+      ...current,
+      coach_checklist:(Array.isArray(current.coach_checklist)?current.coach_checklist:[]).map((item,index)=>({
+        ...item,
+        status:['to_review','validated','to_work','not_observable'].includes(form.elements['status_'+index]?.value)?form.elements['status_'+index].value:'to_review',
+        coach_note:String(form.elements['note_'+index]?.value||'').trim().slice(0,500),
+        reviewed_at:new Date().toISOString(),
+      })),
+      coach_checklist_reviewed_at:new Date().toISOString(),
+    }));
+    await dataService.loadCoachWorkspace(state.user.id);render('videos');toast('Grille technique enregistrée.');
+  }catch(error){toast(error.message||'Impossible d’enregistrer la grille technique.','error');}
+}
+
 async function saveVideoReview(form){
   const id=form.elements.analysis_id.value,review=String(form.elements.coach_review.value||'').trim();
   try{const {error}=await supabase.from('coach_video_analyses').update({coach_review:review,updated_at:new Date().toISOString()}).eq('id',id).eq('coach_id',state.user.id);if(error)throw error;await dataService.loadCoachWorkspace(state.user.id);render('videos');toast('Commentaire coach enregistré.');}
   catch(error){toast(error.message||'Impossible d’enregistrer le commentaire.','error');}
+}
+
+async function saveVideoAnnotations(analysisId){
+  const analysis=(state.videoAnalyses||[]).find(row=>row.id===analysisId);
+  const layer=$('[data-video-annotation-layer="'+analysisId+'"]');
+  if(!analysis||analysis.coach_id!==state.user.id||!layer){toast('Cette analyse ne t’appartient pas.','error');return;}
+  let initialAnnotations=[];
+  try{initialAnnotations=normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));}catch(_){}
+  const annotations=normalizeVideoAnnotations(videoAnnotationDrafts.get(analysisId)||initialAnnotations);
+  try{
+    await patchVideoAnalysisResult(analysisId,current=>({...current,video_annotations:annotations}));
+    await dataService.loadCoachWorkspace(state.user.id);videoAnnotationDrafts.delete(analysisId);render('videos');toast('Annotations enregistrées sur la vidéo.');
+  }catch(error){toast(error.message||'Impossible d’enregistrer les annotations.','error');}
+}
+
+async function saveVideoTimestampNote(form){
+  const analysisId=form.elements.analysis_id.value;
+  const text=String(form.elements.note_text.value||'').trim();
+  const phase=String(form.elements.phase?.value||'');
+  const analysis=(state.videoAnalyses||[]).find(row=>row.id===analysisId);
+  const video=$('[data-video-player="'+analysisId+'"]');
+  if(!analysis||analysis.coach_id!==state.user.id){toast('Cette analyse ne t’appartient pas.','error');return;}
+  if(!video||!Number.isFinite(video.currentTime)){toast('La position de lecture est indisponible.','error');return;}
+  if(!text){toast('Écris un commentaire avant de l’ajouter.','error');return;}
+  try{
+    let note=null;
+    await patchVideoAnalysisResult(analysisId,current=>{
+      const notes=normalizeVideoTimestampNotes(current.timestamped_notes);
+      note=createVideoTimestampNote(notes,video.currentTime,text,crypto.randomUUID(),new Date().toISOString(),phase);
+      if(!note)throw new Error('Le commentaire ou son horodatage est invalide.');
+      return {...current,timestamped_notes:[...notes,note].sort((a,b)=>a.timestamp-b.timestamp)};
+    });
+    await dataService.loadCoachWorkspace(state.user.id);render('videos');toast('Commentaire ajouté à '+formatVideoTimestamp(note.timestamp)+'.');
+  }catch(error){toast(error.message||'Impossible d’enregistrer ce commentaire.','error');}
 }
 
 async function validateVideoAnalysis(form){
@@ -854,9 +1194,10 @@ async function validateVideoAnalysis(form){
   if(button){button.disabled=true;button.textContent='Enregistrement du bilan…';}
   try{
     const evaluation=await progressionService.saveEvaluation({playerId:analysis.player_id,coachId:state.user.id,scores,selectedCriteria:[],playerVisibleComment:comment,notifyPlayer:false});
-    const result={...(analysis.analysis_result||{}),coach_validation:{evaluation_id:evaluation.id,validated_at:new Date().toISOString(),scores,player_visible_comment:comment}};
-    const {error:updateError}=await supabase.from('coach_video_analyses').update({coach_review:comment,shared_with_player:true,analysis_result:result,updated_at:new Date().toISOString()}).eq('id',analysisId).eq('coach_id',state.user.id);
-    if(updateError)throw updateError;
+    await patchVideoAnalysisResult(analysisId,current=>({
+      ...current,
+      coach_validation:{evaluation_id:evaluation.id,validated_at:new Date().toISOString(),scores,player_visible_comment:comment},
+    }),{coach_review:comment,shared_with_player:true});
     const {error:notificationError}=await supabase.rpc('notify_player_existing_evaluation',{p_evaluation_id:evaluation.id});
     await dataService.loadCoachWorkspace(state.user.id);
     render('videos');
@@ -1422,19 +1763,79 @@ function availabilityDialog(){
 async function deleteAvailability(id){try{await dataService.deleteAvailability(id,state.user.id);toast('Disponibilité supprimée.');await refreshAndRender();}catch(e){toast(e.message||'Suppression impossible.','error');}}
 
 function groupSeriesDialog(seriesId=''){
-  const series=state.groupSeries.find(x=>x.id===seriesId)||{}; const editing=Boolean(seriesId);
-  showDialog(`<div class="dialog-head"><div><p class="eyebrow">PARAMÉTRAGE ANNUEL</p><h2>${editing?'Modifier le créneau annuel':'Ajouter un créneau collectif'}</h2></div><button class="btn icon-btn" data-close>✕</button></div><p class="muted">Crée un compteur indépendant pour chaque bloc orange. Renseigne les horaires et le court du créneau collectif.</p><form id="group-series-form" class="form-grid"><input type="hidden" name="id" value="${seriesId}"><label class="span-2">Nom du créneau<input name="title" required value="${escapeHtml(series.title||'')}" placeholder="Ex. Cours adultes débutants"></label><input type="hidden" name="audience" value="${series.audience||'adultes'}" ${editing?'':'disabled'}><label>Public<select name="${editing?'audience_display':'audience'}" ${editing?'disabled':''}><option value="adultes" ${series.audience==='adultes'?'selected':''}>Adultes · objectif 28</option><option value="enfants" ${series.audience==='enfants'?'selected':''}>Enfants · objectif 30</option></select></label><input type="hidden" name="weekday" value="${series.weekday||1}" ${editing?'':'disabled'}><label>Jour<select name="${editing?'weekday_display':'weekday'}" ${editing?'disabled':''}><option value="1" ${Number(series.weekday)===1?'selected':''}>Lundi</option><option value="2" ${Number(series.weekday)===2?'selected':''}>Mardi</option><option value="3" ${Number(series.weekday)===3?'selected':''}>Mercredi</option><option value="4" ${Number(series.weekday)===4?'selected':''}>Jeudi</option><option value="5" ${Number(series.weekday)===5?'selected':''}>Vendredi</option><option value="6" ${Number(series.weekday)===6?'selected':''}>Samedi</option></select></label><label>Début<input name="start_time" type="time" required value="${series.start_time||''}"></label><label>Fin<input name="end_time" type="time" required value="${series.end_time||''}"></label><label>Court<select name="court_number"><option value="1" ${Number(series.court_number)===1?'selected':''}>Court 1</option><option value="2" ${Number(series.court_number)===2?'selected':''}>Court 2</option><option value="3" ${Number(series.court_number)===3?'selected':''}>Court 3</option><option value="4" ${Number(series.court_number)===4?'selected':''}>Court 4</option></select></label><label>Objectif annuel<input name="target_sessions" type="number" min="1" value="${series.target_sessions||28}" required></label><label class="span-2">Thème / précision<input name="theme" value="${escapeHtml(series.theme||'')}" placeholder="Facultatif"></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button class="btn primary">${editing?'Enregistrer le créneau':'Créer le compteur'}</button></div></form>`);
+  const series=state.groupSeries.find(x=>x.id===seriesId)||{}; const editing=Boolean(seriesId); const selectedCourtCount=series.court_count==null?(editing?'':1):Number(series.court_count);
+  showDialog(`<div class="dialog-head"><div><p class="eyebrow">PARAMÉTRAGE ANNUEL</p><h2>${editing?'Modifier le créneau annuel':'Ajouter un créneau collectif'}</h2></div><button class="btn icon-btn" data-close>✕</button></div><p class="muted">Crée un compteur indépendant pour chaque bloc orange. Renseigne les horaires et le nombre de terrains utilisés.</p><form id="group-series-form" class="form-grid"><input type="hidden" name="id" value="${seriesId}"><label class="span-2">Nom du créneau<input name="title" required value="${escapeHtml(series.title||'')}" placeholder="Ex. Cours adultes débutants"></label><input type="hidden" name="audience" value="${series.audience||'adultes'}" ${editing?'':'disabled'}><label>Public<select name="${editing?'audience_display':'audience'}" ${editing?'disabled':''}><option value="adultes" ${series.audience==='adultes'?'selected':''}>Adultes · objectif 28</option><option value="enfants" ${series.audience==='enfants'?'selected':''}>Enfants · objectif 30</option></select></label><input type="hidden" name="weekday" value="${series.weekday||1}" ${editing?'':'disabled'}><label>Jour<select name="${editing?'weekday_display':'weekday'}" ${editing?'disabled':''}><option value="1" ${Number(series.weekday)===1?'selected':''}>Lundi</option><option value="2" ${Number(series.weekday)===2?'selected':''}>Mardi</option><option value="3" ${Number(series.weekday)===3?'selected':''}>Mercredi</option><option value="4" ${Number(series.weekday)===4?'selected':''}>Jeudi</option><option value="5" ${Number(series.weekday)===5?'selected':''}>Vendredi</option><option value="6" ${Number(series.weekday)===6?'selected':''}>Samedi</option></select></label><label>Début<input name="start_time" type="time" required value="${series.start_time||''}"></label><label>Fin<input name="end_time" type="time" required value="${series.end_time||''}"></label><label>Nombre de terrains utilisés<select name="court_count" required><option value="" ${selectedCourtCount===''?'selected':'disabled'}>Choisir</option>${[1,2,3,4].map(n=>`<option value="${n}" ${selectedCourtCount===n?'selected':''}>${n} terrain${n>1?'s':''}</option>`).join('')}</select></label><label>Objectif annuel<input name="target_sessions" type="number" min="1" value="${series.target_sessions||28}" required></label><label class="span-2">Thème / précision<input name="theme" value="${escapeHtml(series.theme||'')}" placeholder="Facultatif"></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button class="btn primary">${editing?'Enregistrer le créneau':'Créer le compteur'}</button></div></form>`);
 }
 
 function groupSessionDialog(sessionId=''){
-  const session=state.groupSessions.find(x=>x.id===sessionId)||{}; const editing=Boolean(sessionId);
-  showDialog(`<div class="dialog-head"><div><p class="eyebrow">COURS COLLECTIF</p><h2>${editing?'Modifier ce cours':'Ajouter un cours collectif'}</h2></div><button class="btn icon-btn" data-close>✕</button></div><form id="group-session-form" class="form-grid"><input type="hidden" name="id" value="${sessionId}"><label class="span-2">Intitulé<input name="title" required value="${escapeHtml(session.title||'')}" placeholder="Ex. Entraînement adultes"></label><label>Date<input name="session_date" type="date" required value="${session.session_date||toLocalISO(new Date())}"></label><label>Public<select name="audience"><option value="adultes" ${session.audience==='adultes'?'selected':''}>Adultes</option><option value="enfants" ${session.audience==='enfants'?'selected':''}>Enfants</option></select></label><label>Début<input name="start_time" type="time" required value="${session.start_time||'18:00'}"></label><label>Fin<input name="end_time" type="time" required value="${session.end_time||'19:30'}"></label><label>Court<select name="court_number"><option value="1" ${Number(session.court_number)===1?'selected':''}>Court 1</option><option value="2" ${Number(session.court_number)===2?'selected':''}>Court 2</option><option value="3" ${Number(session.court_number)===3?'selected':''}>Court 3</option><option value="4" ${Number(session.court_number)===4?'selected':''}>Court 4</option></select></label><label>Thème<input name="theme" value="${escapeHtml(session.theme||'')}"></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button class="btn primary">${editing?'Enregistrer les modifications':'Enregistrer'}</button></div></form>`);
+  const session=state.groupSessions.find(x=>x.id===sessionId)||{}; const editing=Boolean(sessionId); const selectedCourtCount=session.court_count==null?(editing?'':1):Number(session.court_count);
+  showDialog(`<div class="dialog-head"><div><p class="eyebrow">COURS COLLECTIF</p><h2>${editing?'Modifier ce cours':'Ajouter un cours collectif'}</h2></div><button class="btn icon-btn" data-close>✕</button></div><form id="group-session-form" class="form-grid"><input type="hidden" name="id" value="${sessionId}"><label class="span-2">Intitulé<input name="title" required value="${escapeHtml(session.title||'')}" placeholder="Ex. Entraînement adultes"></label><label>Date<input name="session_date" type="date" required value="${session.session_date||toLocalISO(new Date())}"></label><label>Public<select name="audience"><option value="adultes" ${session.audience==='adultes'?'selected':''}>Adultes</option><option value="enfants" ${session.audience==='enfants'?'selected':''}>Enfants</option></select></label><label>Début<input name="start_time" type="time" required value="${session.start_time||'18:00'}"></label><label>Fin<input name="end_time" type="time" required value="${session.end_time||'19:30'}"></label><label>Nombre de terrains utilisés<select name="court_count" required><option value="" ${selectedCourtCount===''?'selected':'disabled'}>Choisir</option>${[1,2,3,4].map(n=>`<option value="${n}" ${selectedCourtCount===n?'selected':''}>${n} terrain${n>1?'s':''}</option>`).join('')}</select></label><label>Thème<input name="theme" value="${escapeHtml(session.theme||'')}"></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button class="btn primary">${editing?'Enregistrer les modifications':'Enregistrer'}</button></div></form>`);
+}
+function updateBookingDialogAvailability(form, preferredDuration=null, preferredCourt=null){
+  if(!form||form.id!=='booking-form')return;
+  const coachId=form.elements.coach_id?.value||'';
+  const date=form.elements.date?.value||'';
+  const time=form.elements.time?.value||'';
+  const previousCourt=Number(preferredCourt??form.elements.court?.value);
+  const previousDuration=Number(preferredDuration??form.querySelector('input[name="duration"]:checked')?.value);
+  const dateAllowed=!date||isPrivateLessonDateAllowed(date);
+  const options=dateAllowed?getAvailableBookingOptions({
+    coachId,
+    date,
+    time,
+    weeklyAvailability:state.weeklyAvailability||[],
+    occupancy:state.sharedCourtOccupancy||[],
+    unavailability:state.playerUnavailability||[],
+    clubCourtCapacity:state.clubCourtCapacity||[],
+    capacitySupported:state.supportsCourtCapacity===true
+  }):{courts:[],durationsByCourt:{}};
+  const courtSelect=form.elements.court;
+  const courts=options.courts||[];
+  courtSelect.innerHTML=courts.length
+    ?courts.map(court=>'<option value="'+court+'">Terrain '+court+'</option>').join('')
+    :'<option value="">Aucun terrain disponible</option>';
+  courtSelect.disabled=!courts.length;
+  const selectedCourt=courts.includes(previousCourt)?previousCourt:(courts[0]||null);
+  if(selectedCourt!==null)courtSelect.value=String(selectedCourt);
+  const durations=selectedCourt?(options.durationsByCourt[selectedCourt]||[]):[];
+  const durationContainer=form.querySelector('[data-booking-duration-options]');
+  const selectedDuration=durations.includes(previousDuration)?previousDuration:(durations[0]||null);
+  durationContainer.innerHTML=durations.map(minutes=>'<label class="booking-duration-option '+(selectedDuration===minutes?'active':'')+'"><input type="radio" name="duration" value="'+minutes+'" '+(selectedDuration===minutes?'checked':'')+' required><span><strong>'+(minutes===60?'1 heure':minutes===90?'1 h 30':'2 heures')+'</strong></span></label>').join('');
+  const feedback=form.querySelector('[data-booking-feedback]');
+  if(!date||!time){
+    feedback.textContent='Choisis une date et une heure pour afficher les terrains disponibles.';
+    feedback.hidden=false;
+  }else if(!dateAllowed){
+    feedback.textContent='Les cours particuliers ne sont pas disponibles le dimanche, pendant les vacances scolaires ou les jours fériés (sauf le 8 mai).';
+    feedback.hidden=false;
+  }else if(!courts.length){
+    feedback.textContent='Aucun terrain n’est disponible pour ce coach à cette date et à cette heure. Choisis un autre créneau.';
+    feedback.hidden=false;
+  }else if(!durations.length){
+    feedback.textContent='Aucune durée de cours ne reste disponible sur ce terrain. Choisis un autre terrain ou un autre horaire.';
+    feedback.hidden=false;
+  }else{
+    feedback.textContent='';
+    feedback.hidden=true;
+  }
+  const submit=form.querySelector('button[type="submit"]');
+  if(submit)submit.disabled=!durations.length;
+  const summary=form.querySelector('[data-booking-slot-summary]');
+  if(summary){
+    const dateLabel=date?new Date(date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}):'À choisir';
+    summary.textContent=dateLabel+' · '+(time?time.replace(':','h'):'horaire à choisir');
+  }
 }
 function bookingDialog(prefill={}){
-  const selectedDuration=Number(prefill.duration||60);
-  const durationChoices=[60,90,120].map(minutes=>`<label class="booking-duration-option ${selectedDuration===minutes?'active':''}"><input type="radio" name="duration" value="${minutes}" ${selectedDuration===minutes?'checked':''} required><span><strong>${minutes===60?'1 heure':minutes===90?'1 h 30':'2 heures'}</strong></span></label>`).join('');
+  const coaches=state.playerCoaches||[];
+  const selectedCoach=coaches.find(coach=>coach.id===prefill.coachId)||coaches[0];
+  const coachOptions=coaches.map((coach,index)=>{
+    const coachName=[coach.first_name,coach.last_name].filter(Boolean).join(' ').trim()||('Coach '+(index+1));
+    return '<option value="'+escapeHtml(coach.id)+'" '+(selectedCoach?.id===coach.id?'selected':'')+'>'+escapeHtml(coachName)+'</option>';
+  }).join('');
   const selectedDate=prefill.date?new Date(prefill.date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}):'À choisir';
-  showDialog(`<div class="dialog-head"><div><p class="eyebrow">COURS PARTICULIER</p><h2>Demander ce créneau</h2></div><button class="btn icon-btn" data-close>✕</button></div><div class="booking-selected-slot"><span>CRÉNEAU SÉLECTIONNÉ</span><strong>${selectedDate} · ${prefill.time?prefill.time.replace(':','h'):'horaire à choisir'}</strong><small>Ta demande sera envoyée au coach pour validation.</small></div><form id="booking-form" class="form-grid"><label class="span-2">Coach<select name="coach_id" required data-prefill-coach="${prefill.coachId||""}">${(state.playerCoaches||[]).map(c=>`<option value="${c.id}" ${prefill.coachId===c.id?"selected":""}>${escapeHtml(c.first_name)} ${escapeHtml(c.last_name)}</option>`).join('')}</select></label><label>Date<input name="date" type="date" required min="${toLocalISO(new Date())}" value="${prefill.date||""}"></label><label>Heure<input name="time" type="time" required value="${prefill.time||""}"></label><fieldset class="booking-duration-field span-2"><legend>Choisis la durée de ton cours</legend><div class="booking-duration-options">${durationChoices}</div></fieldset><input type="hidden" name="court" value="${escapeHtml(String(prefill.court||1))}"><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button class="btn primary">Envoyer la demande</button></div></form>`);
+  showDialog('<div class="dialog-head"><div><p class="eyebrow">COURS PARTICULIER</p><h2>Demander ce créneau</h2></div><button class="btn icon-btn" data-close>✕</button></div><div class="booking-selected-slot"><span>CRÉNEAU SÉLECTIONNÉ</span><strong data-booking-slot-summary>'+selectedDate+' · '+(prefill.time?prefill.time.replace(':','h'):'horaire à choisir')+'</strong><small>Choisis ton terrain souhaité et la durée. Le coach confirmera la demande.</small></div><form id="booking-form" class="form-grid"><label class="span-2">Coach<select name="coach_id" required '+(coaches.length?'':'disabled')+'>'+coachOptions+'</select></label><label>Date<input name="date" type="date" required min="'+toLocalISO(new Date())+'" value="'+(prefill.date||'')+'"></label><label>Heure<input name="time" type="time" step="1800" required value="'+(prefill.time||'')+'"></label><fieldset class="booking-duration-field span-2"><legend>Choisis la durée de ton cours</legend><div class="booking-duration-options" data-booking-duration-options></div><p class="form-hint" data-booking-feedback role="status" aria-live="polite" hidden></p></fieldset><label>Terrain souhaité<select name="court" required disabled><option value="">Calcul des terrains disponibles…</option></select></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button type="submit" class="btn primary" disabled>Envoyer la demande</button></div></form>');
+  updateBookingDialogAvailability($('#booking-form'),prefill.duration,prefill.court);
 }
 function sharePlayerDialog(playerId){
   const player=state.players.find(item=>item.id===playerId); if(!player)return;
@@ -1503,14 +1904,25 @@ $('#dialog-content').addEventListener('submit',async event=>{
       await dataService.createAvailability({coach_id:state.user.id,weekday:Number(values.weekday),start_time:values.start_time,end_time:values.end_time,court_number:values.court_number?Number(values.court_number):null,active:true});
       toast('Disponibilité ajoutée. Les joueurs associés pourront demander ces créneaux.');
     } else if(form.id==='booking-form'){
-      await bookingService.request({coachId:values.coach_id,date:values.date,time:values.time,duration:values.duration,court:values.court});toast('Demande envoyée. Elle est en attente de validation.');
+      const feedback=form.querySelector('[data-booking-feedback]');
+      const fail=message=>{if(feedback){feedback.textContent=message;feedback.hidden=false;}throw new Error(message);};
+      const coachId=String(values.coach_id||'').trim();
+      if(!coachId)fail('Choisis un coach avant d’envoyer ta demande.');
+      if(!(state.playerCoaches||[]).some(coach=>coach.id===coachId))fail('Ce coach n’est pas associé à ton compte. Actualise la page ou contacte ton entraîneur.');
+      if(!values.date||!values.time)fail('Choisis une date et une heure valides.');
+      if(!isPrivateLessonDateAllowed(values.date))fail('Les cours particuliers ne sont pas disponibles le dimanche, pendant les vacances scolaires ou les jours fériés (sauf le 8 mai).');
+      if(![60,90,120].includes(Number(values.duration)))fail('Choisis une durée : 1 h, 1 h 30 ou 2 h.');
+      if(![1,2,3,4].includes(Number(values.court)))fail('Choisis un terrain disponible.');
+      if(feedback){feedback.textContent='';feedback.hidden=true;}
+      await bookingService.request({coachId,date:values.date,time:values.time,duration:values.duration,court:values.court});
+      toast('Demande envoyée. Elle est en attente de validation.');
     } else if(form.id==='share-player-form'){
       await dataService.inviteCoachToPlayer(values.player_id,values.coach_email.trim().toLowerCase());toast('Invitation envoyée au coach. Le partage sera actif après son acceptation.');
     } else if(form.id==='group-series-form'){
       const weekday=Number(values.weekday), audience=values.audience;
       const allowed=audience==='adultes'?[1,2,4,5]:[3,6]; if(!allowed.includes(weekday)) throw new Error('Ce jour ne correspond pas au public choisi.');
       if(values.end_time<=values.start_time) throw new Error('L’heure de fin doit être après l’heure de début.');
-      const seriesPayload={title:values.title.trim(),audience,weekday,start_time:values.start_time,end_time:values.end_time,court_number:Number(values.court_number),target_sessions:Number(values.target_sessions),theme:values.theme||''};
+      const seriesPayload={title:values.title.trim(),audience,weekday,start_time:values.start_time,end_time:values.end_time,court_number:null,court_count:Number(values.court_count),target_sessions:Number(values.target_sessions),theme:values.theme||''};
       if(values.id){await dataService.updateGroupSeries(values.id,seriesPayload,state.user.id);toast('Créneau annuel et séances futures actualisés.');}
       else{await dataService.createGroupSeries({coach_id:state.user.id,...seriesPayload});toast('Créneau annuel créé. Tu peux maintenant générer ses dates.');}
     } else if(form.id==='group-session-form'){
@@ -1520,7 +1932,7 @@ $('#dialog-content').addEventListener('submit',async event=>{
       const groupDuration=timeToMinutes(values.end_time)-timeToMinutes(values.start_time);
       const conflict=findScheduleConflict({session_date:values.session_date,session_time:values.start_time,duration_minutes:groupDuration,excludeGroupId:values.id});
       if(conflict)throw new Error('Ce créneau chevauche déjà '+conflict+'. Choisis un autre horaire.');
-      const groupPayload={title:values.title.trim(),theme:values.theme||'',session_date:values.session_date,start_time:values.start_time,end_time:values.end_time,court_number:Number(values.court_number),audience:values.audience};
+      const groupPayload={title:values.title.trim(),theme:values.theme||'',session_date:values.session_date,start_time:values.start_time,end_time:values.end_time,court_number:null,court_count:Number(values.court_count),audience:values.audience};
       if(values.id){await dataService.updateGroupSession(values.id,groupPayload,state.user.id);toast('Cours collectif modifié.');}
       else{await dataService.createGroupSession({coach_id:state.user.id,...groupPayload,status:'scheduled'});toast('Cours collectif ajouté au planning.');}
     } else if(form.id==='session-form'){
@@ -1596,6 +2008,12 @@ toast('Joueur ajouté à ton effectif.');
   }catch(error){
     form.dataset.submitting='false';
     submitButtons.forEach(button=>{button.disabled=false;button.textContent=button.dataset.originalText||'Enregistrer';});
+    if(form.id==='booking-form'){
+      updateBookingDialogAvailability(form);
+      const feedback=form.querySelector('[data-booking-feedback]');
+      if(feedback){feedback.textContent=error.message||'Impossible d’envoyer la demande. Vérifie les informations et réessaie.';feedback.hidden=false;}
+      console.error('Coach In · demande de réservation',error);
+    }
     toast(error.message||'Une erreur est survenue.','error');
   }
 });
@@ -1742,6 +2160,13 @@ function scheduleWorkspaceRefresh(userId){
   workspaceRefreshTimer=window.setTimeout(async()=>{
     workspaceRefreshTimer=null;
     if(state.user?.id!==userId||!state.profile)return;
+    // iOS Safari can return from the Photos picker with a selected File while
+    // the visibility/focus refresh is pending. Re-rendering here replaces the
+    // form and silently discards that File before the coach can submit it.
+    const pendingVideoFile = state.currentPage === 'videos'
+      ? $('#video-analysis-form [name="video"]')?.files?.length > 0
+      : false;
+    if(pendingVideoFile)return;
     if(workspaceRefreshPromise){workspaceRefreshQueued=true;return;}
     lastWorkspaceRefreshAt=Date.now();
     workspaceRefreshPromise=(async()=>{
@@ -1750,7 +2175,11 @@ function scheduleWorkspaceRefresh(userId){
         const role=state.profile.role;
         if(role==='coach')await dataService.loadCoachWorkspace(userId);
         else if(role==='player')await dataService.loadPlayerWorkspace();
-        if(state.user?.id===userId&&state.profile?.role===role)render(page);
+        // Keep the video import DOM intact on iOS Safari: returning from
+        // Photos can fire focus/visibility refreshes while the selected File
+        // is still attached to the input. Refresh data, but never replace this
+        // page automatically; the coach can navigate away and back when ready.
+        if(page!=='videos'&&state.user?.id===userId&&state.profile?.role===role)render(page);
       }catch(error){
         console.error('Coach In · synchronisation des espaces',error);
         toast('Une mise à jour n’a pas pu être récupérée. Vérifie ta connexion puis actualise la page.','error');

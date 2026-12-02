@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateAngle2D } from './video-pose.js';
+import { calculateAngle2D, scaledVideoDimensions, calculateFrameMetrics, summarizeFrameMetrics } from './video-pose.js';
 
 test('calculateAngle2D returns a right angle for perpendicular segments',()=>{
   const point=(x,y)=>({x,y,visibility:1});
@@ -13,4 +13,103 @@ test('calculateAngle2D returns null when a required landmark is not visible',()=
 test('calculateAngle2D returns null for a zero-length segment',()=>{
   const point=(x,y)=>({x,y,visibility:1});
   assert.equal(calculateAngle2D(point(1,1),point(1,1),point(2,2)),null);
+});
+
+test('scaledVideoDimensions preserves aspect ratio and caps landscape width',()=>{
+  assert.deepEqual(scaledVideoDimensions(1920,1080),{width:720,height:405});
+});
+test('scaledVideoDimensions caps portrait height without changing orientation',()=>{
+  assert.deepEqual(scaledVideoDimensions(1080,1920),{width:405,height:720});
+});
+test('scaledVideoDimensions never enlarges small video',()=>{
+  assert.deepEqual(scaledVideoDimensions(640,360),{width:640,height:360});
+});
+test('scaledVideoDimensions rejects invalid dimensions',()=>{
+  assert.deepEqual(scaledVideoDimensions(0,1080),{width:0,height:0});
+});
+
+test('calculateFrameMetrics returns measurable 2D body geometry without inventing missing joints',()=>{
+  const points=Array.from({length:33},()=>({x:.5,y:.5,z:0,visibility:1}));
+  points[11]={x:.4,y:.3,visibility:1}; points[12]={x:.6,y:.3,visibility:1};
+  points[23]={x:.43,y:.55,visibility:1}; points[24]={x:.57,y:.55,visibility:1};
+  points[25]={x:.43,y:.72,visibility:1}; points[26]={x:.57,y:.72,visibility:1};
+  points[27]={x:.4,y:.92,visibility:1}; points[28]={x:.6,y:.92,visibility:1};
+  points[13]={x:.35,y:.4,visibility:1}; points[15]={x:.3,y:.5,visibility:1};
+  points[14]={x:.65,y:.4,visibility:1}; points[16]={x:.7,y:.5,visibility:1};
+  const metrics=calculateFrameMetrics(points);
+  assert.equal(metrics.shoulder_tilt_deg,0);
+  assert.equal(metrics.pelvis_tilt_deg,0);
+  assert.equal(metrics.shoulder_pelvis_tilt_difference_deg,0);
+  assert.ok(metrics.stance_width_to_body_height_ratio>0);
+  assert.equal(metrics.camera_plane_note.includes('2D'),true);
+});
+test('summarizeFrameMetrics reports only metrics that have valid samples',()=>{
+  const result=summarizeFrameMetrics([
+    {frame_metrics:{trunk_lean_from_vertical_deg:5,body_center_x:.4,body_center_y:.5}},
+    {frame_metrics:{trunk_lean_from_vertical_deg:9,body_center_x:.5,body_center_y:.5}},
+    {frame_metrics:{trunk_lean_from_vertical_deg:null,body_center_x:.6,body_center_y:.5}},
+  ]);
+  assert.equal(result.trunk_lean_from_vertical_deg.valid_samples,2);
+  assert.equal(result.trunk_lean_from_vertical_deg.mean,7);
+  assert.equal(result.body_center_path_image_ratio.valid_samples,3);
+  assert.equal(result.left_knee_flexion_proxy_deg,undefined);
+});
+
+import { selectAnnotatedPoseKeyframes } from './video-pose.js';
+
+test('keyframe gallery keeps only real annotated images and orders them by timestamp',()=>{
+  const frames=[
+    {timestamp:2,overlay_data_url:'data:image/jpeg;base64,bbb'},
+    {timestamp:1,overlay_data_url:'data:image/jpeg;base64,aaa'},
+    {timestamp:1.5,overlay_data_url:null},
+    {timestamp:3,overlay_data_url:'https://example.test/frame.jpg'},
+  ];
+  assert.deepEqual(selectAnnotatedPoseKeyframes(frames).map(frame=>frame.timestamp),[1,2]);
+});
+test('keyframe gallery never exceeds eight images',()=>{
+  const frames=Array.from({length:12},(_,index)=>({timestamp:index,overlay_data_url:'data:image/jpeg;base64,frame'}));
+  assert.equal(selectAnnotatedPoseKeyframes(frames,20).length,8);
+});
+
+import { comparePoseMetricSummaries } from './video-pose.js';
+
+test('compares only metrics with enough valid samples and never assigns an improvement direction',()=>{
+  const current={trunk_lean_from_vertical_deg:{mean:8,valid_samples:5},left_knee_flexion_proxy_deg:{mean:40,valid_samples:1}};
+  const previous={trunk_lean_from_vertical_deg:{mean:5,valid_samples:4},left_knee_flexion_proxy_deg:{mean:44,valid_samples:6}};
+  const result=comparePoseMetricSummaries(current,previous);
+  assert.equal(result.length,1);
+  assert.equal(result[0].delta,3);
+  assert.equal(result[0].valid_samples,4);
+  assert.equal('improved' in result[0],false);
+});
+test('does not compare missing or non-numeric metric summaries',()=>{
+  assert.deepEqual(comparePoseMetricSummaries({}, {trunk_lean_from_vertical_deg:{mean:4,valid_samples:8}}),[]);
+});
+
+import { selectBestAnnotatedPoseFrame } from './video-pose.js';
+
+test('best pose overlay is selected only from frames that actually contain an annotated image',()=>{
+  const best={timestamp:2,visibility:.92,overlay_data_url:'data:image/jpeg;base64,best'};
+  const frames=[
+    {timestamp:1,visibility:.75,overlay_data_url:'data:image/jpeg;base64,available'},
+    {timestamp:2,visibility:.99,overlay_data_url:null},
+    best,
+  ];
+  assert.equal(selectBestAnnotatedPoseFrame(frames),best);
+});
+test('best pose overlay is null when no frame image was exported',()=>{
+  assert.equal(selectBestAnnotatedPoseFrame([{visibility:.99,overlay_data_url:null}]),null);
+});
+
+import { calculatePoseSampleCount } from './video-pose.js';
+
+test('pose sampling never exceeds ten requested frames per second',()=>{
+  assert.equal(calculatePoseSampleCount(1),10);
+  assert.equal(calculatePoseSampleCount(5.29),52);
+  assert.equal(calculatePoseSampleCount(15),120);
+  assert.equal(calculatePoseSampleCount(30),120);
+});
+test('pose sampling rejects windows shorter than one second and invalid durations',()=>{
+  assert.equal(calculatePoseSampleCount(.99),0);
+  assert.equal(calculatePoseSampleCount(Number.NaN),0);
 });

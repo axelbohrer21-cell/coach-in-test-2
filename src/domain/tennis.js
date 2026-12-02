@@ -1,3 +1,4 @@
+import { getAvailableBookingOptions, canCancelBookingInParis } from './booking-availability.js';
 /** Règles métier pures : testables sans navigateur ni Supabase. */
 export const EVALUATION_SECTORS = Object.freeze([
   { key: 'technical_score', label: 'Technique' },
@@ -43,12 +44,28 @@ export function calculateAgeCategory(birthDate, seasonYear = new Date().getFullY
   return 'Senior';
 }
 
+/** Maintains the legacy cancellation API while using the Paris-local 24-hour rule. */
+export function canPlayerCancel(sessionDateTime, now = new Date()) {
+  const session = new Date(sessionDateTime);
+  if (!Number.isFinite(session.getTime())) return false;
+  const dateParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(session);
+  const timeParts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  }).formatToParts(session);
+  const part = (parts, type) => parts.find(item => item.type === type)?.value;
+  const date = [part(dateParts,'year'),part(dateParts,'month'),part(dateParts,'day')].join('-');
+  const time = [part(timeParts,'hour'),part(timeParts,'minute')].join(':');
+  return canCancelBookingInParis(date, time, now);
+}
+
 export function validateBooking({ date, time, duration, court, now = new Date() }) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) throw new Error('Choisis une date valide.');
   const [year, month, day] = date.split('-').map(Number);
   const parsedDate = new Date(year, month - 1, day);
   if (parsedDate.getFullYear() !== year || parsedDate.getMonth() !== month - 1 || parsedDate.getDate() !== day) throw new Error('Choisis une date valide.');
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time || '')) throw new Error('Choisis un horaire valide.');
+  if (!/^([01]\d|2[0-3]):(00|30)$/.test(time || '')) throw new Error('Choisis un créneau à l’heure pile ou à la demi-heure.');
   if (![60, 90, 120].includes(Number(duration))) throw new Error('Durée autorisée : 1 h, 1 h 30 ou 2 h.');
   if (![1, 2, 3, 4].includes(Number(court))) throw new Error('Choisis un court disponible.');
   const start = new Date(`${date}T${time}:00`);
@@ -58,9 +75,17 @@ export function validateBooking({ date, time, duration, court, now = new Date() 
   return true;
 }
 
-export function canPlayerCancel(sessionStart, now = new Date()) {
-  const start = new Date(sessionStart);
-  return Number.isFinite(start.getTime()) && start.getTime() - now.getTime() >= 24 * 60 * 60 * 1000;
+
+/**
+ * Durées réellement réservables pour un coach, une date, une heure et un terrain.
+ * Le calcul client reflète les règles de réservation ; la RPC PostgreSQL reste l'autorité finale.
+ */
+export function availableBookingDurations({ coachId, date, time, court, weeklyAvailability = [], occupancy = [], unavailability = [], clubCourtCapacity = [], capacitySupported = false, now = new Date(), minLeadMinutes = 30 }) {
+  const options = getAvailableBookingOptions({
+    coachId, date, time, weeklyAvailability, occupancy, unavailability,
+    courtNumbers: [Number(court)], clubCourtCapacity, capacitySupported, now, minLeadMinutes
+  });
+  return options.durationsByCourt[Number(court)] || [];
 }
 
 export function countDistinctValidations(rows) {
