@@ -61,7 +61,9 @@ export function getAvailableBookingOptions({
   occupancy = [],
   unavailability = [],
   courtNumbers = DEFAULT_COURTS,
-  durationOptions = DEFAULT_DURATIONS
+  durationOptions = DEFAULT_DURATIONS,
+  now = new Date(),
+  minLeadMinutes = 30
 } = {}) {
   const empty = { courts: [], durationsByCourt: {}, maxDurationByCourt: {} };
   const start = timeToMinutes(time);
@@ -76,6 +78,8 @@ export function getAvailableBookingOptions({
   if (!rules.length) return empty;
 
   const slotStartScalar = wallClockScalar(date, start);
+  const nowParisScalar = parisTimestampScalar(now);
+  if (nowParisScalar === null || slotStartScalar < nowParisScalar + Number(minLeadMinutes) * 60_000) return empty;
   const parisAbsences = (unavailability || [])
     .filter(row => row.coach_id === coachId)
     .map(row => ({
