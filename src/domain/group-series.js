@@ -41,7 +41,7 @@ const timeKey = value => String(value || '').slice(0,5);
 
 export function normalizeGroupCourseTitle(value = '') {
   return String(value || 'Cours collectif')
-    .replace(/\s*[·–-]\\s*Terrain\\s*\\d+\\s*$/i, '')
+    .replace(/\s*[·–-]\s*Terrain\s*\d+\s*$/i, '')
     .trim() || 'Cours collectif';
 }
 
