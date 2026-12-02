@@ -64,7 +64,7 @@ export function availableBookingDurations({
   if (localStart.getFullYear() !== year || localStart.getMonth() !== month - 1 || localStart.getDate() !== day) return [];
   if (localStart.getTime() < now.getTime() + minLeadMinutes * 60000) return [];
   const startMinute = hour * 60 + minute;
-  const weekday = (new Date(year, month - 1, day).getDay() + 6) % 7; // Coach weekly availability stores Monday as 0.
+  const weekday = ((new Date(year, month - 1, day).getDay() + 6) % 7) + 1; // Supabase stores ISO weekdays: Monday=1 … Sunday=7.
   const toMinutes = value => {
     const [h, m] = String(value || '00:00').slice(0, 5).split(':').map(Number);
     return h * 60 + (m || 0);
