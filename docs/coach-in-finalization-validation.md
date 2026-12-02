@@ -25,3 +25,12 @@
 - Trigger push mis à jour pour envoyer uniquement l'identifiant de notification et le secret interne.
 - RPC de vérification du secret accessible uniquement à service_role.
 - RPC de parrainage durcies en production.
+
+## Compléments de sécurité réservation — 2 décembre 2026
+
+- La RPC `get_player_other_coach_occupancy` est maintenant disponible en TEST et PRODUCTION. Elle expose uniquement date, heure, numéro de terrain et statut des occupations des coachs non liés ; aucun identifiant de coach ou de joueur n'est retourné.
+- Le planning joueur et le formulaire de réservation consomment cette RPC. Les durées et terrains sont recalculés à chaque changement de coach, date, heure ou terrain.
+- Une occupation dont le terrain n'est pas renseigné bloque volontairement tous les terrains concernés, même si le compteur global indique qu'il reste une place. Le nombre de terrains utilisés ne permet pas de déduire lequel est libre. Cette règle évite une double réservation physique ; le formulaire collectif ne demande pas encore l'affectation précise de chaque terrain.
+- Le contrôle serveur TEST a été corrigé pour bloquer aussi les occupations sans numéro de terrain lors de la demande et de l'acceptation. Les fonctions PRODUCTION avaient déjà ce garde-fou.
+- Les règles serveur ont été activées en PRODUCTION : départs à :00/:30, annulation avec calcul Europe/Paris à 24 heures, dimanches/vacances Zone B/jours fériés bloqués, exception du 8 mai conservée, absences ponctuelles du coach bloquantes.
+- Tests transactionnels PRODUCTION réussis : dimanche refusé, lundi de Pâques 29 mars 2027 refusé, 8 mai accepté, départ à 10:15 refusé, absence du coach bloquante, annulation à moins de 24 h refusée et annulation au-delà de 24 h acceptée. Toutes les lignes de test ont été rollbackées.
