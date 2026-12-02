@@ -134,3 +134,11 @@ test('créneau : refuse une date invalide ou un départ hors demi-heure', () => 
     coachId, date: '2026-12-07', time: '10:15', weeklyAvailability: availability
   }).courts, []);
 });
+
+test('annulation : applique le délai de 24 heures en heure Europe/Paris', async () => {
+  const { canCancelBookingInParis } = await import('./booking-availability.js');
+  const now = new Date('2026-12-01T10:00:00+01:00');
+  assert.equal(canCancelBookingInParis('2026-12-02','10:00',now), true);
+  assert.equal(canCancelBookingInParis('2026-12-02','09:59',now), false);
+  assert.equal(canCancelBookingInParis('2026-12-02','10:01',now), true);
+});
