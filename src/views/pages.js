@@ -103,9 +103,9 @@ function dashboardCharts(evaluations, evaluationCriteria, includeObservedCriteri
 }
 
 function dashboard(isCoach) {
-  const today = new Date().toISOString().slice(0, 10);
   const now = new Date();
-  const dateDaysAgo = days => { const d = new Date(now); d.setDate(d.getDate() - days); return d.toISOString().slice(0,10); };
+  const today = toLocalISO(now);
+  const dateDaysAgo = days => { const d = new Date(now); d.setDate(d.getDate() - days); return toLocalISO(d); };
   const playerById = new Map((state.players || []).map(player => [player.id, player]));
   const nextPrivate = (state.sessions || [])
     .filter(row => row.session_date >= today)
