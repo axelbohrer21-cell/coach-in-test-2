@@ -276,3 +276,15 @@ Les sections précédentes décrivent l'état avant convergence. Les contrôles 
 - Les tables `coach_referral_invites`, `coach_referral_links`, `coach_referrals` et `push_delivery_log` ont RLS activé sans politique directe, mais leurs ACL ne donnent accès qu'à `postgres` et `service_role`. Elles restent volontairement privées.
 - L'advisor de sécurité signale encore la protection Auth contre les mots de passe compromis désactivée. Le connecteur disponible ne permet pas de modifier ce réglage ; il reste à activer dans Supabase Dashboard / Authentication / Security.
 - Les avertissements d'index inutilisés et de politiques permissives multiples sont conservés sans suppression automatique : aucune charge réelle ne justifie de retirer des index ou de fusionner des politiques de rôles distincts.
+
+
+## Dernière validation de livraison — commit 1ca1abc
+
+- GitHub Actions sur le HEAD 1ca1abc63cd31d6df959333794ce4ee9ef9e5ece : tests Node 20 et Node 22 réussis, tests navigateur Chromium réussis (8/8). Le contrôle Vercel Preview est réussi.
+- Vercel Preview du HEAD : READY, URL https://coach-in-test-2-nsf3d6y97-coaching-axel1.vercel.app, configuration reliée à Supabase TEST. Le frontend PRODUCTION n'est pas encore mis à jour tant que la PR #65 n'est pas fusionnée.
+- Le check Workers Builds: coach-in-test-2 reste en échec, mais il provient de l'intégration Cloudflare externe. L'hébergement et le déploiement du projet restent Vercel ; aucun déploiement Cloudflare n'est utilisé.
+- Edge Function analyze-tennis-video : PRODUCTION v7 active, verify_jwt=true, code identique au v14 de TEST et au fichier source de la PR. Seules les variables Supabase URL et clé publique sont requises.
+- Edge Function send-web-push : versions TEST v5 et PRODUCTION v3, code identique.
+- Les trois politiques RLS player-only redondantes ont été supprimées en TEST ; elles étaient déjà absentes en PRODUCTION. Test authenticated après suppression : le joueur conserve son profil et ses deux bilans. Les deux bases ont maintenant 72 politiques publiques.
+- Le dernier contrôle sécurité conserve quatre tables internes sans politique RLS directe, mais leurs ACL ne donnent aucun accès SELECT à anon ou authenticated ; elles restent réservées à postgres/service_role.
+- Deux tâches ne peuvent pas être certifiées automatiquement : activer la protection Auth contre les mots de passe compromis dans Supabase Dashboard / Authentication / Security, et faire la recette caméra/vidéo réelle sur iPhone Safari. Les tests Chromium ne remplacent pas cette dernière.
