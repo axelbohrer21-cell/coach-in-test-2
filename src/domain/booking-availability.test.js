@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getAvailableBookingOptions } from './booking-availability.js';
+import { getAvailableBookingOptions, canCancelBookingInParis } from './booking-availability.js';
 
 const coachId = 'coach-a';
 const availability = [{
@@ -135,10 +135,16 @@ test('créneau : refuse une date invalide ou un départ hors demi-heure', () => 
   }).courts, []);
 });
 
-test('annulation : applique le délai de 24 heures en heure Europe/Paris', async () => {
-  const { canCancelBookingInParis } = await import('./booking-availability.js');
+test('annulation : applique le délai de 24 heures en heure Europe/Paris', () => {
   const now = new Date('2026-12-01T10:00:00+01:00');
   assert.equal(canCancelBookingInParis('2026-12-02','10:00',now), true);
   assert.equal(canCancelBookingInParis('2026-12-02','09:59',now), false);
   assert.equal(canCancelBookingInParis('2026-12-02','10:01',now), true);
+});
+
+test('annulation : calcule 24 heures réelles lors du passage à l’heure d’été', () => {
+  const beforeTransition = new Date('2026-03-28T10:00:00+01:00');
+  const exactly24Hours = new Date('2026-03-28T09:00:00+01:00');
+  assert.equal(canCancelBookingInParis('2026-03-29','10:00',beforeTransition), false);
+  assert.equal(canCancelBookingInParis('2026-03-29','10:00',exactly24Hours), true);
 });
