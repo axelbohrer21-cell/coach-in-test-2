@@ -149,7 +149,7 @@ export function buildAdaptiveTrainingProgram({player,evaluations=[],evaluationCr
   ];
   const programExercises=recommendProgramExercises({playerId:player.id,priority:analysis.priority||recommendation?.priority,library,sessions:scopedSessions,stages});
   return {
-    ready:true,playerId:player.id,playerName:analysis.playerName,focus,status:analysis.status,
+    ready:true,playerId:player.id,playerName:analysis.playerName,focus,status:analysis.status,analysis,
     reason:recommendation?.reason||'Cycle construit à partir des observations disponibles.',
     activeChallenge:analysis.activeChallenge,
     completedSessionCount:scopedSessions.filter(row=>row.player_id===player.id&&row.status!=='cancelled').length,
