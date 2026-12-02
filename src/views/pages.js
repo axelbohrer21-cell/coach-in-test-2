@@ -537,7 +537,7 @@ function groupCalendarPage() {
       </label>`).join('');
       const editAction = row.series_ids?.length ? `<button class="btn subtle" data-edit-series-group="${row.series_ids.join(',')}" data-court-count="${row.court_count||''}">Modifier le créneau</button>` : '';
       // Une série unique peut générer ses dates ; les séries parallèles par terrain sont déjà regroupées.
-      const generateAction = row.series_ids?.length === 1 ? `<button class="btn subtle" data-generate-series-group="${row.series_ids[0]}">Générer les dates</button>` : '';
+      const generateAction = row.series_ids?.length === 1 && row.court_count ? `<button class="btn subtle" data-generate-series-group="${row.series_ids[0]}">Générer les dates</button>` : '';
       const actions = editAction || generateAction ? `<div class="group-day-course-actions">${editAction}${generateAction}</div>` : '';
       return `<article class="group-day-course-card">
         <div class="group-day-course-heading"><div><span class="group-day-course-type">${audienceLabel}</span><strong>${escapeHtml(row.start_time)} – ${escapeHtml(row.end_time)}</strong></div><span class="group-day-courts">${courtsLabel}</span></div>
