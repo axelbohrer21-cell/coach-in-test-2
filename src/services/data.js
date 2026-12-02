@@ -50,6 +50,28 @@ async function loadSharedCourtOccupancy(coachIds) {
   }
 }
 
+async function loadPlayerOtherCoachOccupancy() {
+  const now=new Date();
+  const startDate=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+  const seasonEnd='2027-06-20';
+  const endDate=seasonEnd<startDate?startDate:seasonEnd;
+  const {data,error}=await supabase.rpc('get_player_other_coach_occupancy',{p_start_date:startDate,p_end_date:endDate});
+  if(error){
+    if(isMissingCapacityFeature(error)){
+      console.warn('Coach In: occupation anonymisée des autres coachs indisponible ; réservation fermée par sécurité.',error.message);
+      return {rows:[],supported:false};
+    }
+    throw error;
+  }
+  return {
+    rows:(data||[]).map(row=>({
+      ...row,coach_id:null,court_count:null,shared_activity_id:null,
+      audience:null,source_kind:'group_session',source_id:null
+    })),
+    supported:true
+  };
+}
+
 async function hydrateStorageUrls(rows, bucket, pathKey, urlKey) {
   const source = rows || [];
   const paths = [...new Set(source.map(row => row[pathKey]).filter(Boolean))];
@@ -203,6 +225,9 @@ export const dataService = {
     const playerCoaches = coachDirectory.filter(row => linkedCoachIds.includes(row.id));
     const activeCoachIds = playerCoaches.map(row => row.id);
     const [sharedCourtOccupancy,clubCourtCapacityResult] = await Promise.all([loadSharedCourtOccupancy(activeCoachIds),activeCoachIds.length?loadClubCourtCapacity():Promise.resolve({rows:[],supported:false})]);
+    const otherCoachOccupancyResult=activeCoachIds.length&&!clubCourtCapacityResult.supported
+      ?await loadPlayerOtherCoachOccupancy()
+      :{rows:[],supported:false};
     const weeklyAvailability = activeCoachIds.length ? await unwrap(supabase.from('coach_weekly_availability').select('*').in('coach_id',activeCoachIds).eq('active',true).order('weekday').order('start_time')) : [];
     const { data: playerUnavailability = [], error: unavailabilityError } = activeCoachIds.length
       ? await supabase.rpc('get_player_coach_unavailability', { p_coach_ids: activeCoachIds })
@@ -218,7 +243,7 @@ export const dataService = {
       unwrap(supabase.from('club_events').select('*').order('starts_at'))
     ]);
     state.profile=await hydratePlayerCardPhoto(state.profile);
-    Object.assign(state, { clubCourtCapacity:clubCourtCapacityResult.rows, supportsCourtCapacity:clubCourtCapacityResult.supported, players: [state.profile], sessions, evaluations, bookingRequests: requests, sharedCourtOccupancy, notifications, notificationPreferences, challenges, achievements, evaluationCriteria, playerCoaches, playerCoachHistory, weeklyAvailability, playerUnavailability, messages:hydratedMessages, videoAnalyses, playerProfileDetails, matchJournal, clubEvents });
+    Object.assign(state, { clubCourtCapacity:clubCourtCapacityResult.rows, supportsCourtCapacity:clubCourtCapacityResult.supported, playerOtherCoachOccupancy:otherCoachOccupancyResult.rows, supportsOtherCoachOccupancy:otherCoachOccupancyResult.supported, players: [state.profile], sessions, evaluations, bookingRequests: requests, sharedCourtOccupancy, notifications, notificationPreferences, challenges, achievements, evaluationCriteria, playerCoaches, playerCoachHistory, weeklyAvailability, playerUnavailability, messages:hydratedMessages, videoAnalyses, playerProfileDetails, matchJournal, clubEvents });
   },
 
   async revokeCoachPlayerInvitation(invitationId) {
