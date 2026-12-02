@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CANCELLED_GROUP_DATES, generateTeachingDates, isTeachingDate, buildDaySeriesOverview, buildHolidayStageOccurrences, GROUP_SEASON, getWeekProgram } from './group-calendar.js';
+import { CANCELLED_GROUP_DATES, generateTeachingDates, isTeachingDate, buildDaySeriesOverview, buildHolidayStageOccurrences, GROUP_SEASON, getWeekProgram, isPrivateLessonDateAllowed, isSchoolHoliday } from './group-calendar.js';
 
 test('cours enfants : mercredi et samedi, hors vacances Zone B', () => {
   const wednesdays = generateTeachingDates({ audience:'enfants', weekday:3 });
@@ -175,4 +175,19 @@ test('programme pédagogique : les semaines de vacances sont sautées après les
   assert.equal(weeks[24].startDate,'2027-04-12');
   assert.equal(weeks[25].startDate,'2027-05-03');
   assert.equal(weeks[29].startDate,'2027-05-31');
+});
+
+
+test('calendrier Zone B : lundi de Pâques 2027 et jours de reprise', () => {
+  assert.equal(isPrivateLessonDateAllowed('2027-03-29'), false);
+  assert.equal(isPrivateLessonDateAllowed('2027-04-05'), true);
+  assert.equal(isPrivateLessonDateAllowed('2027-05-08'), true);
+  assert.equal(isSchoolHoliday('2027-01-03'), true);
+  assert.equal(isSchoolHoliday('2027-01-04'), false);
+  assert.equal(isSchoolHoliday('2027-03-07'), true);
+  assert.equal(isSchoolHoliday('2027-03-08'), false);
+  assert.equal(isSchoolHoliday('2027-05-02'), true);
+  assert.equal(isSchoolHoliday('2027-05-03'), false);
+  assert.equal(isTeachingDate('2027-03-29','adultes'), false);
+  assert.equal(isTeachingDate('2027-04-05','adultes'), true);
 });
