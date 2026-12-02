@@ -101,7 +101,7 @@ begin
     where o.coach_id is distinct from p_coach_id
       and o.session_date = p_session_date
       and o.status not in ('cancelled', 'canceled', 'rejected', 'annulé', 'annulee')
-      and (o.court_number is null or o.court_number = p_court_number)
+      and o.court_number = p_court_number
       and (o.session_date + o.start_time) < v_end
       and (o.session_date + o.end_time) > v_start
   ) then
@@ -226,7 +226,7 @@ begin
       where o.coach_id is distinct from v_booking.coach_id
         and o.session_date = v_booking.session_date
         and o.status not in ('cancelled', 'canceled', 'rejected', 'annulé', 'annulee')
-        and (o.court_number is null or o.court_number = v_booking.court_number)
+        and o.court_number = v_booking.court_number
         and (o.session_date + o.start_time) < v_end
         and (o.session_date + o.end_time) > v_start
     ) then
