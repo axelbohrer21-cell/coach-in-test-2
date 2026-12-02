@@ -55,3 +55,17 @@ QA relancée après correction des quatre échecs de tests du premier passage : 
 - Le déploiement PRODUCTION actuel répond HTTP 200 sur la page d'accueil et sur `/api/config`.
 - La configuration PRODUCTION pointe vers `https://hniguulywwoakfqfxgrh.supabase.co`, et non vers le projet TEST.
 - Le déploiement Production actuellement actif est le commit de correction du calendrier Zone B/Pâques 2027 ; il ne contient pas les changements de capacité et de réservation de la PR #65.
+
+
+
+## Résultats finaux de convergence PRODUCTION
+
+- Schéma public : 447 colonnes en TEST et 447 en PRODUCTION, aucune différence de définition.
+- Coach A : 18 séries, 680 collectifs ; Coach B : 8 séries, 249 occurrences (247 planifiées, 2 annulées). Les agrégats de planning Margaux sont identiques entre bases.
+- Disponibilités hebdomadaires : 14 lignes identiques entre bases, dont le vendredi Margaux 08:00–22:00.
+- Capacité partagée : mardi 19 h = 3 terrains occupés, 1 disponible, capacité connue ; mardi 17 h 30 = capacité inconnue, blocage conservateur.
+- RLS : Axel 18 séries/680 collectifs et 0 série Margaux ; Margaux 8 séries/249 collectifs et 0 série Axel ; joueur lié aux deux = 935 occupations partagées, 0 série brute, 0 collectif brut, 3 bilans, 2 séances d'entraînement.
+- Réservation croisée : demande Axel vendredi 4 décembre 10 h 30 puis demande Margaux même joueur/même heure refusée. Transaction annulée.
+- Confidentialité indisponibilités : le joueur voit les deux coachs liés, pas le troisième coach non lié. Test transactionnel annulé.
+- Migrations PRODUCTION : 20261202155809, 20261202155919, 20261202160030, 20261202160102, 20261202160429.
+- Le dernier réglage de sécurité non automatisable est la protection Auth contre les mots de passe compromis. La recette iPhone Safari réelle reste à certifier ; les tests Playwright sont automatisés et ne remplacent pas cette validation physique.
