@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateAverage, calculateAge, calculateAgeCategory, canPlayerCancel, countDistinctValidations, nextChallenge, validateBooking } from './tennis.js';
+import { calculateAverage, calculateAge, calculateAgeCategory, canPlayerCancel, countDistinctValidations, nextChallenge, validateBooking, availableBookingDurations } from './tennis.js';
 
 test('moyenne : ignore les secteurs non évalués', () => {
   assert.equal(calculateAverage({ technical_score: 16, tactical_score: 12, physical_score: null, mental_score: '' }), 14);
@@ -36,6 +36,15 @@ test('réservation : le quatrième court est accepté', () => {
   assert.equal(validateBooking({ date: '2027-01-01', time: '10:00', duration: 60, court: 4 }), true);
 });
 
+test('réservation : seuls les départs à :00 et :30 sont acceptés', () => {
+  const base = { date: '2027-01-01', duration: 60, court: 1, now: new Date('2026-11-25T08:00:00') };
+  assert.equal(validateBooking({ ...base, time: '09:00' }), true);
+  assert.equal(validateBooking({ ...base, time: '09:30' }), true);
+  for (const time of ['09:05', '09:15', '09:42', '11:13']) {
+    assert.throws(() => validateBooking({ ...base, time }), /heure pile ou à la demi-heure/);
+  }
+});
+
 test('défi : un critère répété dans un même bilan ne compte qu’une fois', () => {
   const rows = [
     { evaluation_id: 'a', criterion: 'Déplacement', criterion_type: 'improvement' },
@@ -50,9 +59,9 @@ test('réservation : exige au moins 30 minutes de délai', () => {
   const now = new Date('2026-11-25T08:12:00');
   const base = { date: '2026-11-25', duration: 60, court: 1, now };
   assert.throws(() => validateBooking({ ...base, time: '08:30' }), /30 minutes/);
-  assert.throws(() => validateBooking({ ...base, time: '08:41' }), /30 minutes/);
-  assert.equal(validateBooking({ ...base, time: '08:42' }), true);
   assert.equal(validateBooking({ ...base, time: '09:00' }), true);
+  const exactBoundary = { ...base, now: new Date('2026-11-25T08:30:00') };
+  assert.equal(validateBooking({ ...exactBoundary, time: '09:00' }), true);
 });
 
 import { groupCriteria, validateEvaluationCriteria, newlyUnlockedAchievements, recommendChallenge, challengeEvaluationResult, radarPoints } from './progression.js';
@@ -96,4 +105,21 @@ test('radar : quatre axes, valeur maximale normalisée', () => {
 
 test('réservation : refuse une date calendaire impossible', () => {
   assert.throws(() => validateBooking({ date: '2027-02-31', time: '10:00', duration: 60, court: 1 }), /date valide/);
+});
+
+
+test('réservation : les durées tiennent compte du planning, des occupations et des absences', () => {
+  const now = new Date('2026-12-01T08:00:00');
+  const base = {
+    coachId:'coach-a', date:'2026-12-01', time:'10:00', court:1, now,
+    weeklyAvailability:[{coach_id:'coach-a',weekday:2,start_time:'09:00',end_time:'12:00',active:true}],
+    occupancy:[], unavailability:[]
+  };
+  assert.deepEqual(availableBookingDurations(base),[60,90,120]);
+  assert.deepEqual(availableBookingDurations({...base,occupancy:[{coach_id:'coach-a',session_date:'2026-12-01',start_time:'11:00',end_time:'12:00',status:'scheduled',source_kind:'group_session',court_number:null}]}),[60]);
+  assert.deepEqual(availableBookingDurations({...base,occupancy:[{coach_id:'coach-b',session_date:'2026-12-01',start_time:'11:00',end_time:'12:00',status:'scheduled',source_kind:'group_session',court_number:null}]}),[60]);
+  assert.deepEqual(availableBookingDurations({...base,occupancy:[{coach_id:'coach-b',session_date:'2026-12-01',start_time:'11:00',end_time:'12:00',status:'scheduled',source_kind:'group_session',court_number:2}]}),[60,90,120]);
+  assert.deepEqual(availableBookingDurations({...base,unavailability:[{coach_id:'coach-a',starts_at:'2026-12-01T10:30:00+01:00',ends_at:'2026-12-01T11:00:00+01:00'}]}),[]);
+  assert.deepEqual(availableBookingDurations({...base,time:'10:15'}),[]);
+  assert.deepEqual(availableBookingDurations({...base,time:'10:30'}),[60,90]);
 });
