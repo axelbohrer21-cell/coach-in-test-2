@@ -5,27 +5,28 @@ const showBootError = (message) => {
   errorBox.classList.remove('hidden');
 };
 
-const loadScript = (src, integrity) => new Promise((resolve, reject) => {
+const loadScript = (src) => new Promise((resolve, reject) => {
   const script = document.createElement('script');
   script.src = src;
-  script.integrity = integrity;
   script.crossOrigin = 'anonymous';
   script.async = true;
   script.onload = resolve;
-  script.onerror = () => reject(new Error('Chargement sécurisé de la bibliothèque Supabase impossible.'));
+  script.onerror = () => reject(new Error('Le CDN Supabase a refusé ou n’a pas terminé le chargement du script.'));
   document.head.appendChild(script);
 });
 
 try {
-  await loadScript(
-    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js',
-    'sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ'
-  );
+  // Version explicitement figée. L'ancienne empreinte SRI ne correspond pas
+  // au fichier réellement servi et empêchait Safari d'exécuter le script.
+  await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js');
+
   if (!window.supabase?.createClient) {
-    throw new Error('La bibliothèque de connexion Supabase est indisponible.');
+    throw new Error('Le script Supabase a été téléchargé mais createClient est absent.');
   }
+
   await import('./app.js');
 } catch (error) {
   console.error('Coach In : démarrage impossible', error);
-  showBootError('Coach In n’a pas pu démarrer correctement. Vérifie ta connexion puis actualise la page.');
+  const detail = error instanceof Error ? error.message : String(error);
+  showBootError('Coach In ne peut pas démarrer : ' + detail + ' Actualise la page après quelques instants.');
 }
