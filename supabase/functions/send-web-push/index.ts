@@ -14,6 +14,17 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
+  const internalSecret = req.headers.get("x-coach-internal-secret") || "";
+  if (!internalSecret) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const { data: authorized, error: authorizationError } = await supabase.rpc(
+    "verify_push_webhook_secret",
+    { p_candidate: internalSecret },
+  );
+  if (authorizationError || authorized !== true) {
+    console.error("Coach In push webhook authentication failed", authorizationError?.message || "invalid secret");
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   let payload: any;
   try {
     payload = await req.json();
