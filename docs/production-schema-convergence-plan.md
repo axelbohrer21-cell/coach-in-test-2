@@ -103,11 +103,12 @@ Comparaison en lecture seule effectuée le 2 décembre 2026 après les dernière
 
 - 75 politiques publiques en TEST contre 71 en PRODUCTION.
 - Les quatre politiques présentes en TEST mais absentes en PRODUCTION sont :
-  - `evaluations_player_select` : lecture par le joueur de ses propres évaluations ;
-  - `training_sessions_player_select` : lecture par le joueur de ses propres séances ;
-  - `profiles_select_self` : lecture de son propre profil ;
-  - `profiles_select_invitation_participant` : lecture des profils impliqués dans une invitation coach-joueur en attente.
-- Ces politiques sont limitées par `auth.uid()` et/ou par une invitation en attente. Leur absence en PRODUCTION peut expliquer des écrans joueur incomplets ; elles doivent être validées sur les comptes de recette avant ajout.
+  - `evaluations_player_select` ;
+  - `training_sessions_player_select` ;
+  - `profiles_select_self` ;
+  - `profiles_select_invitation_participant`.
+- Comparaison des conditions : les trois premières sont fonctionnellement couvertes en PRODUCTION par les politiques combinées `evaluations_coach_or_player_select`, `training_sessions_coach_or_player_select` et `profiles_select_self_or_linked_player`. Les tests RLS authentifiés confirment que le joueur voit ses propres évaluations et séances et que les coachs restent isolés.
+- La seule différence fonctionnelle identifiée est `profiles_select_invitation_participant` : en TEST, un coach invité peut lire les profils du joueur et du coach invitant pendant une invitation en attente ; cette exception n'existe pas dans la politique combinée PRODUCTION. Préparer son ajout ciblé, puis tester le parcours d'invitation avec deux vrais comptes avant toute migration PRODUCTION.
 
 ### Conclusion technique
 
