@@ -235,3 +235,14 @@ Cette section remplace les anciennes mentions indiquant que les migrations de ca
 - Les séances d'entraînement annulées ne bloquent plus les demandes ; les séances actives d'un autre coach bloquent toujours une réservation simultanée pour le même joueur.
 - Test PRODUCTION : séance Margaux annulée à 10 h 30 → demande Axel autorisée ; séance Margaux prévue à 12 h → demande Axel refusée pour le même joueur. Rollback complet.
 - La garde de date PRODUCTION utilise maintenant le helper commun Zone B/jours fériés.
+
+
+### Audit final des politiques et triggers
+
+- Les 72 politiques RLS du schéma public sont identiques entre TEST et PRODUCTION.
+- Les 39 tables publiques ont les mêmes réglages RLS ; aucune table n'a perdu RLS.
+- Les privilèges `authenticated` des 44 tables/vues publiques sont identiques entre les deux environnements.
+- Les politiques Storage sont identiques après alignement du bucket photo.
+- Les triggers publics sont identiques, sauf le trigger PRODUCTION d'association du joueur après acceptation d'une réservation, conservé volontairement. Le trigger de protection du rôle a un nom et une fonction différents entre environnements, mais les deux bloquent les changements de rôle des utilisateurs authentifiés ; PRODUCTION autorise les opérations contrôlées par service_role.
+- Les 16 différences de fonctions restantes après normalisation des espaces ont été examinées sur les fonctions sensibles : les différences restantes sont des wrappers par défaut, des search_path plus stricts en PRODUCTION, des notifications plus complètes/dédoublonnées ou des fonctions propres à un environnement. Aucune synchronisation massive n'a été effectuée.
+- Les quatre tables internes sans politique RLS directe restent inaccessibles à `anon` et `authenticated` par ACL ; accès réservé à `postgres` et `service_role`.
