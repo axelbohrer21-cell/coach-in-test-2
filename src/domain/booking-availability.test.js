@@ -79,7 +79,7 @@ test('capacité partagée : laisse le terrain restant quand les trois terrains o
     court_number, court_count: 1, source_kind: 'group_session', status: 'scheduled'
   }));
   occupancy.push({
-    coach_id: 'coach-b', session_date: '2026-12-07',
+    coach_id: '__other_coach__', session_date: '2026-12-07',
     start_time: '10:00:00', end_time: '12:00:00',
     court_number: null, court_count: 3, source_kind: 'group_session', status: 'scheduled'
   });
