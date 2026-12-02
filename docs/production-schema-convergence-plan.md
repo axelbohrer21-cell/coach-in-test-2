@@ -41,7 +41,7 @@ Quatre migrations additives et ciblées ont été appliquées à TEST et PRODUCT
 1. Sauvegarder la base PRODUCTION et exporter les définitions actuelles des tables, fonctions, triggers, policies et privilèges.
 2. Préparer une migration additive et idempotente pour les neuf colonnes manquantes, les contraintes de capacité, les fonctions de calcul de capacité et les triggers de synchronisation. Ne pas remplacer les fonctions existantes sans comparer leur définition et leurs droits.
 3. Aligner les cinq nullabilités/défauts après contrôle des données. Contrôles en lecture seule effectués : aucun NULL actuellement dans `evaluations.created_by` (3 lignes), `training_sessions.created_by` (2 lignes) et `profiles.email` (4 lignes). Les contrôles devront être répétés juste avant toute migration.
-4. Retirer uniquement le trigger de date redondant sur `booking_requests` en PRODUCTION après validation de la garde canonique. Conserver la garde générique nécessaire aux cours collectifs et séances d'entraînement.
+4. Fait : retirer le trigger de date redondant `guard_booking_request_dates` sur `booking_requests` dans les deux environnements. Conserver `guard_coach_in_schedule_dates()` pour les tables de cours collectifs et séances d'entraînement.
 5. Transformer les 32 blocs du mardi Coach B, créer les huit séries, rattacher les occurrences, et relier l'activité commune du mardi soir sans modifier les liens coach-joueur ni les compteurs individuels.
 6. Rejouer les tests transactionnels de capacité quatre terrains, occupation inconnue, chevauchement entre coachs, chevauchement d'un même coach, dates Zone B, jours fériés, 8 mai et absences.
 7. Comparer à nouveau le schéma, les fonctions, les triggers, les policies RLS et les privilèges TEST/PRODUCTION.
@@ -83,7 +83,7 @@ Comparaison en lecture seule effectuée le 2 décembre 2026 après les dernière
 
 ### Fonctions PostgreSQL
 
-- 74 fonctions dans les schémas `public` et `private` en TEST, 64 en PRODUCTION.
+- 75 fonctions dans les schémas `public` et `private` en TEST, 65 en PRODUCTION.
 - 12 fonctions existent uniquement en TEST :
   - capacité et occupation partagée : `get_club_court_capacity` (public/private), `max_club_court_occupancy` (deux signatures), `guard_group_shared_court_capacity`, `guard_training_shared_court_capacity`, `clear_group_course_court_assignment` ;
   - réservation joueur : `get_private_booking_suggestions` ;
@@ -94,14 +94,14 @@ Comparaison en lecture seule effectuée le 2 décembre 2026 après les dernière
 
 ### Triggers
 
-- 25 triggers applicatifs en TEST contre 24 en PRODUCTION.
+- 26 triggers applicatifs en TEST contre 24 en PRODUCTION.
 - TEST uniquement : `group_course_series_no_court_assignment`, `guard_group_shared_court_capacity`, `guard_training_shared_court_capacity`, `profiles_role_immutable`.
-- PRODUCTION uniquement : `guard_booking_request_dates`, `link_player_to_coach_after_booking_acceptance_trigger`, `protect_profile_role_trigger`.
-- La garde de date PRODUCTION a été inspectée : elle bloque les dimanches, vacances Zone B, jours fériés (29 mars 2027 inclus) et absences coach. Les résultats SQL confirment 29 mars bloqué, 5 avril ouvré et 8 mai autorisé. Il ne faut donc pas remplacer cette garde avant d'avoir comparé les triggers et leurs dépendances.
+- PRODUCTION uniquement : `link_player_to_coach_after_booking_acceptance_trigger`, `protect_profile_role_trigger`.
+- La garde canonique `booking_requests_date_availability_guard` a été testée en PRODUCTION : elle bloque les dimanches, vacances Zone B, jours fériés (29 mars 2027 inclus) et absences coach ; 29 mars bloqué, 5 avril ouvré, 8 mai autorisé. Le trigger générique redondant sur `booking_requests` a été retiré ; la garde générique reste attachée aux autres tables nécessaires.
 
 ### Politiques RLS
 
-- 75 politiques publiques en TEST contre 71 en PRODUCTION.
+- 75 politiques publiques en TEST contre 72 en PRODUCTION.
 - Après la migration ciblée `allow_invited_coach_to_read_invitation_profiles`, les politiques sont : 75 en TEST et 72 en PRODUCTION.
 - La politique `profiles_select_invitation_participant` existe maintenant dans les deux environnements, avec la même condition : un coach invité peut lire les profils du joueur et du coach invitant uniquement pendant une invitation en attente.
 - Les trois politiques supplémentaires en TEST (`evaluations_player_select`, `training_sessions_player_select`, `profiles_select_self`) sont redondantes avec les politiques combinées présentes des deux côtés (`evaluations_coach_or_player_select`, `training_sessions_coach_or_player_select`, `profiles_select_self_or_linked_player`). Les tests RLS authentifiés confirment l'accès aux propres données du joueur et l'isolation des coachs.
@@ -109,7 +109,7 @@ Comparaison en lecture seule effectuée le 2 décembre 2026 après les dernière
 
 ### Conclusion technique
 
-La convergence ne consiste pas à ajouter seulement neuf colonnes. Elle doit également réconcilier les RPC de réservation, les helpers d'accès, les synchronisations d'occupation, les triggers et les quatre politiques RLS manquantes, tout en conservant les deux fonctions et les triggers spécifiques PRODUCTION qui assurent le lien joueur-coach et la protection des rôles. Chaque objet doit être comparé individuellement et testé avec les rôles coach/joueur avant migration PRODUCTION.
+La convergence ne consiste pas à ajouter seulement neuf colonnes. Elle doit également réconcilier les RPC de réservation, les helpers d'accès, les synchronisations d'occupation et les triggers, tout en conservant les deux fonctions et les triggers spécifiques PRODUCTION qui assurent le lien joueur-coach et la protection des rôles. Trois politiques supplémentaires présentes uniquement en TEST sont redondantes ; elles peuvent être nettoyées séparément après vérification. Chaque objet doit être comparé individuellement et testé avec les rôles coach/joueur avant migration PRODUCTION.
 
 
 ## Vérification RLS sous rôle authentifié — lecture seule, transaction annulée
