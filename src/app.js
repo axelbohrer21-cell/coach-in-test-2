@@ -10,7 +10,7 @@ import { pushService } from './services/push.js';
 import { calculateAgeCategory, toLocalISO } from './domain/tennis.js';
 import { PLAYER_COLORS } from './domain/player-colors.js';
 import { isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, GROUP_SEASON } from './domain/group-calendar.js';
-import { groupCriteria, recommendChallenge, hasEvaluationContent } from './domain/progression.js';
+import { groupCriteria, recommendChallenge, hasEvaluationContent, selectRecentObservationDays } from './domain/progression.js';
 import { buildSeriesOccurrences } from './domain/group-series.js';
 import { progressionService } from './services/progression.js';
 import { recommendSessionExercises, buildMatchTransfer, buildSessionCoachingPlan } from './domain/session-recommendations.js';
@@ -1557,13 +1557,18 @@ $('#dialog-content').addEventListener('submit',async event=>{
       toast(values.id?'Séance mise à jour.':'Séance ajoutée à la bibliothèque.');
     } else if(form.id==='challenge-form'){
       const playerId=values.player_id;
-      const reportIds=new Set(state.evaluations.filter(row=>row.player_id===playerId).map(row=>row.id));
-      const rows=state.evaluationCriteria.filter(row=>reportIds.has(row.evaluation_id));
-      const unlocked=state.achievements.filter(row=>row.player_id===playerId).map(row=>row.criterion_id);
+      const reports=state.evaluations.filter(row=>row.player_id===playerId&&row.created_by===state.user.id);
+      const observationDays=selectRecentObservationDays(reports,3);
+      if(observationDays.length<3) throw new Error('Trois journées d’observation distinctes sont nécessaires avant de créer un défi.');
+      const reportIds=new Set(observationDays.flatMap(day=>day.rows.map(row=>row.id)));
+      const dateByEvaluation=new Map(observationDays.flatMap(day=>day.rows.map(row=>[row.id,day.date])));
+      const rows=state.evaluationCriteria.filter(row=>reportIds.has(row.evaluation_id))
+        .map(row=>({...row,observation_date:dateByEvaluation.get(row.evaluation_id)}));
+      const unlocked=state.achievements.filter(row=>row.player_id===playerId&&row.coach_id===state.user.id).map(row=>row.criterion_id);
       const suggested=recommendChallenge(rows,unlocked);
       if(!suggested || suggested.criterion_id!==values.criterion_id) throw new Error('La priorité a changé. Actualise la page avant de créer le défi.');
       const target=Number(values.target_value); if(!Number.isFinite(target)) throw new Error('Saisis un objectif numérique.');
-      const {error}=await supabase.from('player_challenges').insert({coach_id:state.user.id,player_id:playerId,criterion_id:values.criterion_id||null,criterion:values.criterion,objective:values.objective.trim(),comparison_operator:values.comparison_operator,target_value:target,current_value:null,status:'active'}); if(error)throw error; toast('Défi créé.');
+      const {error}=await supabase.from('player_challenges').insert({coach_id:state.user.id,player_id:playerId,criterion_id:values.criterion_id||null,criterion:values.criterion,objective:values.objective.trim(),comparison_operator:values.comparison_operator,target_value:target,current_value:null,tracking_mode:'measured_value',status:'active'}); if(error)throw error; toast('Défi créé.');
     } else if(form.id==='associate-form'){
     
 const email = String(values.email).trim().toLowerCase();
