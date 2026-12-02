@@ -66,7 +66,6 @@ begin
     select 1 from public.booking_requests b
     where b.coach_id = p_coach_id
       and b.session_date = p_session_date
-      and b.court_number = p_court_number
       and b.status in ('pending', 'accepted')
       and (b.session_date + b.start_time) < v_end
       and (b.session_date + b.start_time + make_interval(mins => b.duration_minutes)) > v_start
@@ -78,7 +77,6 @@ begin
     select 1 from public.training_sessions s
     where s.created_by = p_coach_id
       and s.session_date = p_session_date
-      and coalesce(s.court_number, p_court_number) = p_court_number
       and (s.session_date + coalesce(s.session_time, time '00:00')) < v_end
       and (s.session_date + coalesce(s.session_time, time '00:00') + make_interval(mins => coalesce(s.duration_minutes, 60))) > v_start
   ) then
@@ -195,7 +193,6 @@ begin
       where b.id <> v_booking.id
         and b.coach_id = v_booking.coach_id
         and b.session_date = v_booking.session_date
-        and b.court_number = v_booking.court_number
         and b.status in ('pending', 'accepted')
         and (b.session_date + b.start_time) < v_end
         and (b.session_date + b.start_time + make_interval(mins => b.duration_minutes)) > v_start
@@ -207,7 +204,6 @@ begin
       select 1 from public.training_sessions s
       where s.created_by = v_booking.coach_id
         and s.session_date = v_booking.session_date
-        and coalesce(s.court_number, v_booking.court_number) = v_booking.court_number
         and (s.session_date + coalesce(s.session_time, time '00:00')) < v_end
         and (s.session_date + coalesce(s.session_time, time '00:00') + make_interval(mins => coalesce(s.duration_minutes, 60))) > v_start
     ) then
