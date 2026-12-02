@@ -1448,14 +1448,22 @@ function bookingAvailability(form, preferredCourt=null, preferredDuration=null) 
   const durations=selectedCourt?durationsFor(selectedCourt):[];
   const selectedDuration=durations.includes(Number(preferredDuration))?Number(preferredDuration):durations[0];
   const fieldset=form.querySelector('.booking-duration-field');
-  fieldset.innerHTML='<legend>Durée possible sur ce créneau</legend><div class="booking-duration-options">'+durations.map(minutes=>'<label class="booking-duration-option '+(selectedDuration===minutes?'active':'')+'"><input type="radio" name="duration" value="'+minutes+'" '+(selectedDuration===minutes?'checked':'')+' required><span><strong>'+(minutes===60?'1 heure':minutes===90?'1 h 30':'2 heures')+'</strong></span></label>').join('')+'</div>'+(durations.length?'':'<p class="feedback">Aucune durée disponible. Vérifie le planning, les cours collectifs, les absences ou choisis un autre horaire.</p>');
+  const emptyMessage=!coachId?'Choisis d’abord ton coach.':!date?'Choisis une date.':!time?'Choisis une heure.':'Aucune durée disponible : vérifie le planning, les cours collectifs, les absences ou choisis un autre horaire.';
+  fieldset.innerHTML='<legend>Durée possible sur ce créneau</legend><div class="booking-duration-options">'+durations.map(minutes=>'<label class="booking-duration-option '+(selectedDuration===minutes?'active':'')+'"><input type="radio" name="duration" value="'+minutes+'" '+(selectedDuration===minutes?'checked':'')+' required><span><strong>'+(minutes===60?'1 heure':minutes===90?'1 h 30':'2 heures')+'</strong></span></label>').join('')+'</div>'+(durations.length?'':'<p class="feedback">'+emptyMessage+'</p>');
   const submit=form.querySelector('button[type="submit"],button:not([type])');
   if(submit)submit.disabled=durations.length===0;
   return {courts,durations,selectedCourt};
 }
 function bookingDialog(prefill={}){
   const selectedDate=prefill.date?new Date(prefill.date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}):'À choisir';
-  showDialog('<div class="dialog-head"><div><p class="eyebrow">COURS PARTICULIER</p><h2>Demander ce créneau</h2></div><button class="btn icon-btn" data-close>✕</button></div><div class="booking-selected-slot"><span>CRÉNEAU SÉLECTIONNÉ</span><strong>'+selectedDate+' · '+(prefill.time?prefill.time.replace(':','h'):'horaire à choisir')+'</strong><small>Ta demande sera envoyée au coach pour validation.</small></div><form id="booking-form" class="form-grid"><label class="span-2">Coach<select name="coach_id" required data-prefill-coach="'+(prefill.coachId||'')+'">'+(state.playerCoaches||[]).map(c=>'<option value="'+c.id+'" '+(prefill.coachId===c.id?'selected':'')+'>'+escapeHtml(c.first_name)+' '+escapeHtml(c.last_name)+'</option>').join('')+'</select></label><label>Date<input name="date" type="date" required min="'+toLocalISO(new Date())+'" value="'+(prefill.date||'')+'"></label><label>Heure<input name="time" type="time" step="1800" required value="'+(prefill.time||'')+'"></label><fieldset class="booking-duration-field span-2"><legend>Durée possible sur ce créneau</legend><div class="booking-duration-options"></div></fieldset><label>Terrain<select name="court" required></select></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button type="submit" class="btn primary">Envoyer la demande</button></div></form>');
+  const coaches=state.playerCoaches||[];
+  const coachOptions=coaches.length
+    ? '<option value="">Choisis ton coach</option>'+coaches.map((coach,index)=>{
+      const name=[coach.first_name,coach.last_name].filter(Boolean).join(' ').trim();
+      return '<option value="'+escapeHtml(coach.id)+'" '+(prefill.coachId===coach.id?'selected':'')+'>'+escapeHtml(name||('Coach '+(index+1)+' — profil à compléter'))+'</option>';
+    }).join('')
+    : '<option value="">Aucun coach associé à ton compte</option>';
+  showDialog('<div class="dialog-head"><div><p class="eyebrow">COURS PARTICULIER</p><h2>Demander ce créneau</h2></div><button class="btn icon-btn" data-close>✕</button></div><div class="booking-selected-slot"><span>CRÉNEAU SÉLECTIONNÉ</span><strong>'+selectedDate+' · '+(prefill.time?prefill.time.replace(':','h'):'horaire à choisir')+'</strong><small>Ta demande sera envoyée au coach pour validation.</small></div><form id="booking-form" class="form-grid" novalidate><label class="span-2">Coach<select name="coach_id" data-prefill-coach="'+(prefill.coachId||'')+'">'+coachOptions+'</select></label><label>Date<input name="date" type="date" required min="'+toLocalISO(new Date())+'" value="'+(prefill.date||'')+'"></label><label>Heure<input name="time" type="time" step="1800" required value="'+(prefill.time||'')+'"></label><fieldset class="booking-duration-field span-2"><legend>Durée possible sur ce créneau</legend><div class="booking-duration-options"></div></fieldset><label>Terrain<select name="court" required></select></label><p class="booking-form-feedback span-2" data-booking-feedback role="alert" aria-live="polite" hidden></p><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button type="submit" class="btn primary" '+(coaches.length?'':'disabled')+'>Envoyer la demande</button></div></form>');
   const form=$('#booking-form');
   bookingAvailability(form,prefill.court,prefill.duration);
 }
@@ -1527,7 +1535,17 @@ $('#dialog-content').addEventListener('submit',async event=>{
       await dataService.createAvailability({coach_id:state.user.id,weekday:Number(values.weekday),start_time:values.start_time,end_time:values.end_time,court_number:values.court_number?Number(values.court_number):null,active:true});
       toast('Disponibilité ajoutée. Les joueurs associés pourront demander ces créneaux.');
     } else if(form.id==='booking-form'){
-      await bookingService.request({coachId:values.coach_id,date:values.date,time:values.time,duration:values.duration,court:values.court});toast('Demande envoyée. Elle est en attente de validation.');
+      const feedback=form.querySelector('[data-booking-feedback]');
+      const fail=message=>{if(feedback){feedback.textContent=message;feedback.hidden=false;}throw new Error(message);};
+      const coachId=String(values.coach_id||'').trim();
+      if(!coachId)fail('Choisis un coach avant d’envoyer ta demande.');
+      if(!(state.playerCoaches||[]).some(coach=>coach.id===coachId))fail('Ce coach n’est pas associé à ton compte. Actualise la page ou contacte ton entraîneur.');
+      if(!values.date||!values.time)fail('Choisis une date et une heure valides.');
+      if(![60,90,120].includes(Number(values.duration)))fail('Choisis une durée : 1 h, 1 h 30 ou 2 h.');
+      if(![1,2,3,4].includes(Number(values.court)))fail('Choisis un terrain disponible.');
+      if(feedback){feedback.hidden=true;feedback.textContent='';}
+      await bookingService.request({coachId,date:values.date,time:values.time,duration:values.duration,court:values.court});
+      toast('Demande envoyée. Elle est en attente de validation.');
     } else if(form.id==='share-player-form'){
       await dataService.inviteCoachToPlayer(values.player_id,values.coach_email.trim().toLowerCase());toast('Invitation envoyée au coach. Le partage sera actif après son acceptation.');
     } else if(form.id==='group-series-form'){
