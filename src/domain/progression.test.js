@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hasEvaluationContent, validateEvaluationCriteria, newlyUnlockedAchievements, recommendChallenge, challengeEvaluationResult, radarPoints } from './progression.js';
+import { hasEvaluationContent, validateEvaluationCriteria, newlyUnlockedAchievements, recommendChallenge, challengeEvaluationResult, radarPoints, selectRecentObservationDays } from './progression.js';
 
 test('un bilan doit contenir au moins une note ou un critère', () => {
   assert.equal(hasEvaluationContent({}, []), false);
@@ -37,4 +37,36 @@ test('le radar conserve les quatre secteurs et leurs valeurs', () => {
   const result = radarPoints({technical_score:10,tactical_score:12,physical_score:null,mental_score:15});
   assert.equal(result.axes.length,4);
   assert.match(result.polygon, /,/);
+});
+
+
+test('groups multiple reports into distinct observation days', () => {
+  const days = selectRecentObservationDays([
+    { id: 'a', evaluated_at: '2026-12-02T09:00:00Z' },
+    { id: 'b', evaluated_at: '2026-12-02T16:00:00Z' },
+    { id: 'c', evaluated_at: '2026-12-01T10:00:00Z' },
+    { id: 'd', evaluated_at: '2026-11-30T10:00:00Z' }
+  ], 3);
+  assert.deepEqual(days.map(day => day.date), ['2026-12-02', '2026-12-01', '2026-11-30']);
+  assert.equal(days[0].rows.length, 2);
+});
+
+test('unlocks an achievement only across three distinct observation days', () => {
+  const sameDay = [
+    { criterion_id: 'serve', criterion_type: 'positive', evaluation_id: 'a', observation_date: '2026-12-02' },
+    { criterion_id: 'serve', criterion_type: 'positive', evaluation_id: 'b', observation_date: '2026-12-02' },
+    { criterion_id: 'serve', criterion_type: 'positive', evaluation_id: 'c', observation_date: '2026-12-02' }
+  ];
+  assert.deepEqual(newlyUnlockedAchievements(sameDay), []);
+  const distinctDays = sameDay.map((row, index) => ({ ...row, observation_date: `2026-12-0${index + 1}` }));
+  assert.equal(newlyUnlockedAchievements(distinctDays)[0].validation_count, 3);
+});
+
+test('challenge frequency counts distinct observation days, not multiple reports on one day', () => {
+  const rows = [
+    { criterion_id: 'serve', criterion: 'Coude haut', criterion_type: 'improvement', evaluation_id: 'a', observation_date: '2026-12-02' },
+    { criterion_id: 'serve', criterion: 'Coude haut', criterion_type: 'improvement', evaluation_id: 'b', observation_date: '2026-12-02' },
+    { criterion_id: 'serve', criterion: 'Coude haut', criterion_type: 'improvement', evaluation_id: 'c', observation_date: '2026-12-01' }
+  ];
+  assert.equal(recommendChallenge(rows).occurrences, 2);
 });
