@@ -4,7 +4,7 @@
 
 Ne pas fusionner la branche de finalisation dans `main` et ne pas déployer le frontend complet tant que le schéma PRODUCTION n'est pas compatible. Ne pas lancer un `db push` global : les historiques de migrations des deux projets ont divergé et plusieurs migrations portent des noms équivalents avec des versions différentes. Les fichiers de migration ne doivent pas être rejoués uniquement sur la base de leur nom.
 
-Trois migrations additives et ciblées ont été appliquées à TEST et PRODUCTION : accès au profil des participants d'une invitation en attente, durcissement du webhook push et garde serveur contre les cours particuliers simultanés d'un même coach sur plusieurs terrains. Aucune migration de capacité multi-terrains complète, aucun backfill de planning et aucun déploiement du frontend de finalisation n'ont été appliqués à PRODUCTION.
+Quatre migrations additives et ciblées ont été appliquées à TEST et PRODUCTION : accès au profil des participants d'une invitation en attente, durcissement du webhook push, garde serveur contre les cours particuliers simultanés d'un même coach sur plusieurs terrains et retrait d'un ancien trigger de date redondant qui bloquait certaines annulations. Aucune migration de capacité multi-terrains complète, aucun backfill de planning et aucun déploiement du frontend de finalisation n'ont été appliqués à PRODUCTION.
 
 ## État comparé en lecture seule
 
@@ -22,7 +22,7 @@ Trois migrations additives et ciblées ont été appliquées à TEST et PRODUCTI
   - `group_course_series.court_number` : nullable en TEST, NOT NULL en PRODUCTION
   - `profiles.email` : NOT NULL avec défaut vide en TEST, nullable sans défaut en PRODUCTION
   - `training_sessions.created_by` : NOT NULL en TEST, nullable en PRODUCTION
-- Historique après les migrations ciblées : 138 versions enregistrées en TEST contre 111 en PRODUCTION. Ce nombre ne représente pas un delta fonctionnel direct ; les deux historiques ont des migrations de compatibilité et des versions distinctes.
+- Historique après les migrations ciblées : 139 versions enregistrées en TEST contre 112 en PRODUCTION. Ce nombre ne représente pas un delta fonctionnel direct ; les deux historiques ont des migrations de compatibilité et des versions distinctes.
 - Objets comparés : 44 fonctions publiques et 32 privées en TEST, contre 41 publiques et 23 privées en PRODUCTION ; 75 politiques RLS contre 71 ; 51 triggers contre 42.
 
 ## Données de planning PRODUCTION observées
@@ -189,3 +189,11 @@ Le nombre de versions (137 TEST / 110 PRODUCTION) ne représente pas un simple �
 - Le 5 avril 2027 est accepté ; le 8 mai 2027 est accepté conformément à l'exception demandée.
 - Une indisponibilité coach temporaire du 18 décembre 2026, 07:00–08:00, bloque bien une demande qui chevauche cet intervalle.
 - Ces essais ont été exécutés dans des transactions annulées ; aucune indisponibilité ou réservation de recette n'a été conservée.
+
+
+### Correction d'un blocage d'annulation en PRODUCTION
+
+- Le trigger historique `guard_booking_request_dates` répétait le contrôle des jours fériés pour tous les statuts, y compris `cancelled`. Il pouvait donc empêcher une mise à jour d'annulation d'une réservation historique tombant un jour devenu interdit.
+- Ce trigger redondant a été retiré de `booking_requests` dans les deux environnements. La garde canonique `booking_requests_date_availability_guard` continue de protéger les demandes `pending` et `accepted` contre les dimanches, vacances Zone B, jours fériés et absences du coach.
+- La fonction générique `guard_coach_in_schedule_dates()` est conservée pour les autres tables auxquelles elle est attachée.
+- Test transactionnel PRODUCTION : création d'une demande sur une date ouvrée, déplacement de cette réservation au lundi de Pâques avec statut `cancelled` accepté ; une nouvelle demande active le même jour férié reste refusée. Transaction annulée, aucune ligne conservée.
