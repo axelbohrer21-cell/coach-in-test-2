@@ -56,9 +56,14 @@ export function calculateAgeCategory(birthDate, seasonYear = new Date().getFullY
  * Reproduit les règles de capacité du RPC PostgreSQL : 4 terrains, co-animation
  * dédupliquée, capacité inconnue bloquante, et conflits directs de terrain.
  */
+/**
+ * Calcule les durées réellement réservables pour un coach, un horaire et un terrain.
+ * La capacité globale des 4 terrains provient du RPC sécurisé get_club_court_capacity,
+ * qui agrège aussi les occupations des coachs non liés au joueur.
+ */
 export function availableBookingDurations({
   coachId, date, time, court, weeklyAvailability = [], occupancy = [],
-  unavailability = [], now = new Date(), minLeadMinutes = 30
+  unavailability = [], clubCourtCapacity = [], now = new Date(), minLeadMinutes = 30
 }) {
   const match = String(time || '').match(/^([01]\d|2[0-3]):([0-5]\d)$/);
   if (!coachId || !/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !match) return [];
@@ -85,6 +90,10 @@ export function availableBookingDurations({
     row.session_date === date && activeStatuses.has(String(row.status || '').toLowerCase())
     && row.start_time && row.end_time && row.coach_id
   );
+  const capacityBySlot = new Map(clubCourtCapacity
+    .filter(row => row.session_date === date)
+    .map(row => [toMinutes(row.slot_start), row]));
+
   return [60, 90, 120].filter(duration => {
     const endMinute = startMinute + duration;
     if (!coachRules.some(row => endMinute <= toMinutes(row.end_time))) return false;
@@ -104,40 +113,10 @@ export function availableBookingDurations({
       && Number(row.court_number) === courtNumber
     )) return false;
 
-    const checkpoints = new Set([startMinute]);
-    for (const row of overlapping) {
-      const rowStart = toMinutes(row.start_time), rowEnd = toMinutes(row.end_time);
-      if (rowStart > startMinute && rowStart < endMinute) checkpoints.add(rowStart);
-      if (rowEnd > startMinute && rowEnd < endMinute) checkpoints.add(rowEnd);
-    }
-    for (const point of checkpoints) {
-      const active = dayOccupancy.filter(row =>
-        toMinutes(row.start_time) <= point && toMinutes(row.end_time) > point
-      );
-      const activities = new Map();
-      for (const row of active) {
-        const sharedId = row.source_kind === 'group_session' ? row.shared_activity_id : null;
-        const activityKey = row.source_kind === 'group_session'
-          ? (sharedId ? 'shared:' + sharedId : 'group:' + row.id)
-          : 'private:' + row.id;
-        if (!activities.has(activityKey)) activities.set(activityKey, { shared: Boolean(sharedId), coaches: new Map() });
-        const activity = activities.get(activityKey);
-        const coachKey = row.source_kind === 'group_session' ? row.coach_id : 'private:' + row.id;
-        if (!activity.coaches.has(coachKey)) activity.coaches.set(coachKey, { unknown: false, courts: 0 });
-        const coach = activity.coaches.get(coachKey);
-        if (row.court_count == null) coach.unknown = true;
-        else coach.courts += Number(row.court_count);
-      }
-      let occupiedCourts = 0;
-      for (const activity of activities.values()) {
-        const coaches = [...activity.coaches.values()];
-        if (coaches.some(coach => coach.unknown)) occupiedCourts += 4;
-        else {
-          const perCoach = coaches.map(coach => coach.courts);
-          occupiedCourts += activity.shared ? Math.max(0, ...perCoach) : perCoach.reduce((sum, value) => sum + value, 0);
-        }
-      }
-      if (occupiedCourts + 1 > 4) return false;
+    // Check every half-hour slice against the club-wide, anonymized capacity RPC.
+    for (let point = startMinute; point < endMinute; point += 30) {
+      const capacity = capacityBySlot.get(point);
+      if (!capacity || capacity.capacity_known === false || Number(capacity.available_courts) < 1) return false;
     }
     return true;
   });
