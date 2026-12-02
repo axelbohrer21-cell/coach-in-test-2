@@ -1,0 +1,138 @@
+const DEFAULT_DURATIONS = Object.freeze([60, 90, 120]);
+const DEFAULT_COURTS = Object.freeze([1, 2, 3, 4]);
+const ACTIVE_OCCUPANCY_STATUSES = new Set(['scheduled', 'pending', 'accepted', 'confirmed', 'completed']);
+
+function timeToMinutes(value) {
+  const match = String(value || '').slice(0, 5).match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}
+
+function validISODate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ''))) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day, 12));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+function isoWeekday(dateISO) {
+  const [year, month, day] = dateISO.split('-').map(Number);
+  const dayOfWeek = new Date(Date.UTC(year, month - 1, day, 12)).getUTCDay();
+  return dayOfWeek === 0 ? 7 : dayOfWeek;
+}
+
+function wallClockScalar(dateISO, minutes) {
+  const [year, month, day] = dateISO.split('-').map(Number);
+  return Date.UTC(year, month - 1, day, Math.floor(minutes / 60), minutes % 60);
+}
+
+function parisTimestampScalar(value) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return null;
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Paris',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(date);
+  const part = key => Number(parts.find(item => item.type === key)?.value);
+  const year = part('year'), month = part('month'), day = part('day');
+  const hour = part('hour'), minute = part('minute');
+  if (![year, month, day, hour, minute].every(Number.isFinite)) return null;
+  return Date.UTC(year, month - 1, day, hour, minute);
+}
+
+function overlaps(startA, endA, startB, endB) {
+  return startA < endB && endA > startB;
+}
+
+/**
+ * Calcule les durées et terrains réellement compatibles avec le planning chargé.
+ * Un chevauchement sans numéro de terrain est traité de façon conservatrice :
+ * il bloque les quatre terrains. La validation PostgreSQL reste la protection finale.
+ */
+export function getAvailableBookingOptions({
+  coachId,
+  date,
+  time,
+  weeklyAvailability = [],
+  occupancy = [],
+  unavailability = [],
+  courtNumbers = DEFAULT_COURTS,
+  durationOptions = DEFAULT_DURATIONS
+} = {}) {
+  const empty = { courts: [], durationsByCourt: {}, maxDurationByCourt: {} };
+  const start = timeToMinutes(time);
+  if (!coachId || !validISODate(date) || start === null || start % 30 !== 0) return empty;
+
+  const weekday = isoWeekday(date);
+  const rules = (weeklyAvailability || []).filter(rule =>
+    rule.coach_id === coachId &&
+    rule.active !== false &&
+    Number(rule.weekday) === weekday
+  );
+  if (!rules.length) return empty;
+
+  const slotStartScalar = wallClockScalar(date, start);
+  const parisAbsences = (unavailability || [])
+    .filter(row => row.coach_id === coachId)
+    .map(row => ({
+      start: parisTimestampScalar(row.starts_at),
+      end: parisTimestampScalar(row.ends_at)
+    }));
+
+  const activeOccupancy = (occupancy || []).filter(row =>
+    row.session_date === date &&
+    ACTIVE_OCCUPANCY_STATUSES.has(String(row.status || '').toLowerCase())
+  );
+
+  const durationsByCourt = {};
+  const maxDurationByCourt = {};
+
+  for (const court of [...new Set(courtNumbers.map(Number))].filter(value => DEFAULT_COURTS.includes(value)).sort((a, b) => a - b)) {
+    const courtRules = rules.filter(rule =>
+      rule.court_number == null || Number(rule.court_number) === court
+    );
+    const durations = durationOptions
+      .map(Number)
+      .filter(duration => DEFAULT_DURATIONS.includes(duration))
+      .filter(duration => {
+        const end = start + duration;
+        const withinAvailability = courtRules.some(rule => {
+          const ruleStart = timeToMinutes(rule.start_time);
+          const ruleEnd = timeToMinutes(rule.end_time);
+          return ruleStart !== null && ruleEnd !== null && ruleStart <= start && ruleEnd >= end;
+        });
+        if (!withinAvailability) return false;
+
+        const slotEndScalar = slotStartScalar + duration * 60_000;
+        const blockedByCoachAbsence = parisAbsences.some(absence =>
+          absence.start === null || absence.end === null ||
+          overlaps(slotStartScalar, slotEndScalar, absence.start, absence.end)
+        );
+        if (blockedByCoachAbsence) return false;
+
+        const blockedByOccupancy = activeOccupancy.some(row => {
+          const eventStart = timeToMinutes(row.start_time);
+          const eventEnd = timeToMinutes(row.end_time);
+          if (eventStart === null || eventEnd === null) return true;
+          if (!overlaps(start, end, eventStart, eventEnd)) return false;
+          return row.court_number == null || Number(row.court_number) === court;
+        });
+        return !blockedByOccupancy;
+      });
+
+    if (durations.length) {
+      durationsByCourt[court] = durations;
+      maxDurationByCourt[court] = Math.max(...durations);
+    }
+  }
+
+  return {
+    courts: Object.keys(durationsByCourt).map(Number),
+    durationsByCourt,
+    maxDurationByCourt
+  };
+}
