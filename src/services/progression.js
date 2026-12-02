@@ -1,6 +1,6 @@
 import { supabase } from '../core/supabase.js';
 import { calculateAverage } from '../domain/tennis.js';
-import { newlyUnlockedAchievements, recommendChallenge, challengeEvaluationResult, validateEvaluationCriteria, selectRecentObservationDays } from '../domain/progression.js';
+import { newlyUnlockedAchievements, recommendChallenge, challengeEvaluationResult, validateEvaluationCriteria, selectRecentObservationDays, evaluateManualChallenge } from '../domain/progression.js';
 
 async function rows(query) { const { data, error } = await query; if (error) throw error; return data || []; }
 
@@ -156,16 +156,11 @@ return evaluation;
         measuredValue: currentValue, targetValue: challenge.target_value, operator: 'lte'
       });
     } else {
-      // Un défi mesuré ne change que lorsqu'un nouveau bilan fournit sa mesure.
-      const match = selectedRows.find(row => row.criterion_id === challenge.criterion_id && row.criterion_type === 'improvement');
-      // Une mesure absente ne constitue ni une réussite ni un échec :
-      // le défi conserve son état jusqu'à une observation exploitable.
-      if (!match || match.measured_value === null || match.measured_value === undefined || match.measured_value === '') return true;
-      success = challengeEvaluationResult({
-        measuredValue: match.measured_value, targetValue: challenge.target_value,
-        operator: challenge.comparison_operator || 'gte'
-      });
-      currentValue = match.measured_value;
+      // Un défi manuel n'évolue que sur une mesure explicite et exploitable.
+      const manualResult = evaluateManualChallenge(selectedRows, challenge);
+      if (!manualResult) return true;
+      success = manualResult.success;
+      currentValue = manualResult.currentValue;
     }
 
     const nextCount = success ? Number(challenge.consecutive_successes || 0) + 1 : 0;
