@@ -43,6 +43,56 @@ export function calculateAgeCategory(birthDate, seasonYear = new Date().getFullY
   return 'Senior';
 }
 
+/**
+ * Calcule les durées réellement réservables pour un coach, un horaire et un terrain.
+ * La RPC PostgreSQL reste la validation finale et atomique.
+ */
+export function availableBookingDurations({
+  coachId, date, time, court, weeklyAvailability = [], occupancy = [],
+  unavailability = [], now = new Date(), minLeadMinutes = 30
+}) {
+  const match = String(time || '').match(/^([01]\\d|2[0-3]):([0-5]\\d)$/);
+  if (!coachId || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date || '') || !match) return [];
+  const hour = Number(match[1]), minute = Number(match[2]), courtNumber = Number(court);
+  if (![0, 30].includes(minute) || ![1, 2, 3, 4].includes(courtNumber)) return [];
+  const [year, month, day] = date.split('-').map(Number);
+  const localStart = new Date(year, month - 1, day, hour, minute, 0, 0);
+  if (localStart.getFullYear() !== year || localStart.getMonth() !== month - 1 || localStart.getDate() !== day) return [];
+  if (localStart.getTime() < now.getTime() + minLeadMinutes * 60000) return [];
+  const startMinute = hour * 60 + minute;
+  const weekday = ((new Date(year, month - 1, day).getDay() + 6) % 7) + 1;
+  const toMinutes = value => {
+    const [h, m] = String(value || '00:00').slice(0, 5).split(':').map(Number);
+    return h * 60 + (m || 0);
+  };
+  const coachRules = weeklyAvailability.filter(row =>
+    row.coach_id === coachId && row.active !== false && Number(row.weekday) === weekday
+    && startMinute >= toMinutes(row.start_time) && startMinute + 60 <= toMinutes(row.end_time)
+    && (row.court_number == null || Number(row.court_number) === courtNumber)
+  );
+  if (!coachRules.length) return [];
+  const activeStatuses = new Set(['pending', 'accepted', 'confirmed', 'scheduled', 'completed']);
+  const relevantOccupancy = occupancy.filter(row =>
+    row.session_date === date && activeStatuses.has(String(row.status || '').toLowerCase())
+    && row.coach_id && (row.coach_id === coachId || row.court_number == null || Number(row.court_number) === courtNumber)
+  );
+  return [60, 90, 120].filter(duration => {
+    const endMinute = startMinute + duration;
+    if (!coachRules.some(row => endMinute <= toMinutes(row.end_time))) return false;
+    const candidateEnd = localStart.getTime() + duration * 60000;
+    if (unavailability.some(row =>
+      row.coach_id === coachId && row.starts_at && row.ends_at
+      && new Date(row.starts_at).getTime() < candidateEnd
+      && new Date(row.ends_at).getTime() > localStart.getTime()
+    )) return false;
+    return !relevantOccupancy.some(row => {
+      const rowStart = toMinutes(row.start_time), rowEnd = toMinutes(row.end_time);
+      if (!(rowStart < endMinute && rowEnd > startMinute)) return false;
+      return row.coach_id === coachId || row.court_number == null || Number(row.court_number) === courtNumber;
+    });
+  });
+}
+
 export function validateBooking({ date, time, duration, court, now = new Date() }) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) throw new Error('Choisis une date valide.');
   const [year, month, day] = date.split('-').map(Number);
