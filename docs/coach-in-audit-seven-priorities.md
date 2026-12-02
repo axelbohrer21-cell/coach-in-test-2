@@ -108,7 +108,7 @@ Les chiffres ci-dessous remplacent les comptages du contrôle du 29 novembre ; l
 
 ### Dérive TEST / PRODUCTION — blocage avant déploiement
 
-- Les journaux de migrations divergent : 133 versions en TEST contre 108 en production ; seulement 54 noms de migration sont identiques. Les deux environnements ont aussi des migrations de compatibilité propres à leur historique. Le simple écart de comptage ne signifie donc pas que 25 fonctionnalités manquent en production ; il faut comparer les objets SQL et leurs définitions avant de préparer une convergence.
+- Les journaux de migrations divergent : 134 versions en TEST contre 108 en production ; seulement 54 noms de migration sont identiques. Les deux environnements ont aussi des migrations de compatibilité propres à leur historique. Le simple écart de comptage ne signifie donc pas que 25 fonctionnalités manquent en production ; il faut comparer les objets SQL et leurs définitions avant de préparer une convergence.
 - Les deux projets ont les mêmes 39 tables publiques, mais TEST possède 9 colonnes supplémentaires liées à la capacité multi-terrains : booking_requests.court_count, group_course_series.court_count et shared_activity_id, group_sessions.court_count et shared_activity_id, shared_court_occupancy.court_count, audience et shared_activity_id, training_sessions.court_count.
 - Cinq colonnes ont aussi des nullabilités ou valeurs par défaut différentes : evaluations.created_by, evaluations.coach_private_notes, group_course_series.court_number, profiles.email et training_sessions.created_by.
 - Les neuf colonnes supplémentaires et les cinq différences de nullabilité/défaut sont des écarts de schéma avérés. La comparaison des fonctions, vues, politiques RLS, triggers et privilèges doit également être achevée avant de préparer une migration de convergence. Aucun script de rattrapage n'est appliqué en production ; aucune migration de capacité ni aucun changement de données n'a été appliqué à la production.
@@ -120,3 +120,16 @@ Les chiffres ci-dessous remplacent les comptages du contrôle du 29 novembre ; l
 - Le déploiement Vercel Preview du commit 1705397 est READY. Les tests de domaine et le contrôle de syntaxe passent sur Node 20 et Node 22 ; le test navigateur Chromium est encore en cours au moment de cette mise à jour.
 - La recette navigateur avec comptes réels Axel, Margaux et joueur reste nécessaire pour certifier les permissions RLS et les notifications. Aucun résultat de recette réelle n'est revendiqué.
 - Aucun commit direct sur main, aucune fusion en production, aucune migration de production et aucun changement de variables Vercel n'ont été effectués.
+
+
+### Comparaison SQL complémentaire — 2 décembre 2026
+
+- Tables publiques : 39 en TEST et 39 en production ; vues publiques : 5 et 5.
+- Fonctions : 44 publiques + 32 privées en TEST, contre 41 publiques + 23 privées en production.
+- Politiques RLS publiques : 75 en TEST contre 71 en production.
+- Triggers publics : 51 en TEST contre 42 en production.
+- Les différences de triggers ne sont pas toutes des absences : TEST porte les gardes de capacité partagée des collectifs et des séances, tandis que la production conserve notamment le trigger d'association joueur-coach après acceptation et un garde de rôle sous un autre nom. Ces différences doivent être comparées fonction par fonction avant une convergence.
+- Quatre tables ont RLS activé sans policy (coach_referral_invites, coach_referral_links, coach_referrals, push_delivery_log). Vérification des privilèges : ni anon ni authenticated ne disposent de SELECT ; seul service_role a ce droit. Aucun accès client direct n'est accordé.
+- L'advisor signale neuf cas de politiques SELECT permissives multiples et 21 index non utilisés. Ils sont laissés en place : les politiques séparées correspondent aux parcours coach/joueur et les index ne sont pas supprimés sans mesure de charge.
+- Une redondance locale a été trouvée et supprimée en TEST : le trigger booking_requests_half_hour_guard doublonnait guard_booking_start_time_half_hour. Après suppression, test transactionnel réussi : 10 h 15 est refusé et 10 h 30 accepté. La garde restante couvre INSERT et UPDATE.
+- La campagne CI complète sur le commit cb9a4d5 a réussi : tests métier Node 20 et 22, vérification syntaxique et 8 tests navigateur Chromium. Ces tests navigateur utilisent un client Supabase simulé ; ils ne remplacent pas la recette avec les vrais comptes et les données RLS.
