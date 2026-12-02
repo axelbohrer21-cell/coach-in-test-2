@@ -29,3 +29,12 @@
 - La migration `progression_observation_days` est appliquée au projet Supabase de test uniquement.
 - La validation manuelle doit être effectuée sur le déploiement Vercel Preview, avec des comptes de test.
 - Aucune mise en production avant réussite des tests automatisés, recette coach/joueur et contrôle des accès multi-coach.
+
+
+## Recette du cycle personnalisé de 10 séances
+1. Ouvrir une fiche joueur ayant trois journées d'observation et une priorité fiable.
+2. Vérifier que les dix étapes affichent chacune un objectif, une consigne coach et un critère de validation.
+3. Depuis une étape, cliquer sur « Préparer cette séance » : l'objectif et la validation propres à cette étape doivent être préremplis dans le générateur.
+4. Générer la séance et vérifier que l'objectif spécifique est repris dans le contenu et la validation.
+5. Changer de joueur dans le générateur : les champs propres au cycle précédent doivent être masqués et désactivés.
+6. Modifier le thème ou l'objectif : la génération doit respecter les choix manuels du coach.
