@@ -59,6 +59,8 @@ export function getAvailableBookingOptions({
   time,
   weeklyAvailability = [],
   occupancy = [],
+  playerBookings = [],
+  playerSessions = [],
   unavailability = [],
   clubCourtCapacity = [],
   capacitySupported = false,
@@ -95,6 +97,16 @@ export function getAvailableBookingOptions({
     ACTIVE_OCCUPANCY_STATUSES.has(String(row.status || '').toLowerCase())
   );
 
+  const activePlayerBookings = (playerBookings || []).filter(row =>
+    row.session_date === date &&
+    ['pending', 'accepted', 'confirmed'].includes(String(row.status || '').toLowerCase())
+  );
+  const activePlayerSessions = (playerSessions || []).filter(row =>
+    row.session_date === date &&
+    !['cancelled', 'canceled', 'annulé', 'annulee', 'annulée', 'completed', 'done', 'terminé', 'termine']
+      .includes(String(row.status || '').toLowerCase())
+  );
+
   const durationsByCourt = {};
   const maxDurationByCourt = {};
 
@@ -113,6 +125,22 @@ export function getAvailableBookingOptions({
           return ruleStart !== null && ruleEnd !== null && ruleStart <= start && ruleEnd >= end;
         });
         if (!withinAvailability) return false;
+
+        const blockedByPlayerBooking = activePlayerBookings.some(row => {
+          const appointmentStart = timeToMinutes(row.start_time);
+          if (appointmentStart === null) return true;
+          const appointmentEnd = appointmentStart + Number(row.duration_minutes || 60);
+          return overlaps(start, end, appointmentStart, appointmentEnd);
+        });
+        if (blockedByPlayerBooking) return false;
+
+        const blockedByPlayerSession = activePlayerSessions.some(row => {
+          const appointmentStart = timeToMinutes(row.session_time || row.start_time);
+          if (appointmentStart === null) return true;
+          const appointmentEnd = appointmentStart + Number(row.duration_minutes || 60);
+          return overlaps(start, end, appointmentStart, appointmentEnd);
+        });
+        if (blockedByPlayerSession) return false;
 
         const slotEndScalar = slotStartScalar + duration * 60_000;
         const blockedByCoachAbsence = parisAbsences.some(absence =>
