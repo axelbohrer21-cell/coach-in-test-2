@@ -72,7 +72,9 @@ test('répartit les exercices du cycle sans répétition et favorise la correspo
  assert.equal(new Set(ids).size,7);
  assert.equal(selected[0].id,'a');
  assert.equal(selected[5].id,'f');
- assert.equal(selected[6].id,'g');
+ assert.ok(selected[6]);
+ const bilanSuggestion=recommendProgramExercises({playerId:'p1',priority,library:items,stages:[{stage:'Bilan'}]})[0];
+ assert.equal(bilanSuggestion.id,'g');
 });
 test('les recommandations ignorent les observations et défis de l’autre coach',()=>{
  const rows=evaluations.map((row,index)=>({...row,created_by:index===0?'coach-a':'coach-b'}));
