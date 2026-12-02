@@ -186,3 +186,14 @@ Le suivi global des sept priorités est consigné dans `docs/coach-in-audit-seve
 
 - L'interface propose maintenant un choix explicite de l'intention pédagogique lorsqu'un critère est ambigu, puis une décision coach (à vérifier, à travailler, validé, non observable) avant d'afficher les exercices.
 - Les tests couvrent la résolution d'une correspondance ambiguë et le blocage de prescription lorsque le critère est déclaré non observable.
+
+
+---
+
+## Mise à jour PRODUCTION — 2 décembre 2026
+
+- analyze-tennis-video est maintenant déployée en PRODUCTION en version 7, avec verify_jwt=true. Son fichier index.ts est identique au code de TEST v14 et au code source de la PR #65.
+- Aucun secret d'IA supplémentaire n'est requis par cette version ; elle utilise la session authentifiée et les variables Supabase existantes.
+- send-web-push est également identique en code entre TEST v5 et PRODUCTION v3.
+- Les tables vidéo, leurs colonnes et leurs politiques RLS sont identiques entre TEST et PRODUCTION.
+- Les tests de domaine et les tests Chromium couvrent la logique vidéo, mais ils ne certifient pas la capture caméra, le chargement d'une vraie vidéo et l'annotation tactile sur iPhone Safari. Cette recette physique reste à effectuer ; ne pas annoncer la fonction comme validée sur iPhone avant ce contrôle.
