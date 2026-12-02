@@ -74,7 +74,7 @@ AS $function$
   select private.max_club_court_occupancy(
     p_start,p_end,p_exclude_source_kind,p_exclude_source_id,p_add_group_count,null,null
   );
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION private.max_club_court_occupancy(p_start timestamp without time zone, p_end timestamp without time zone, p_exclude_source_kind text, p_exclude_source_id uuid, p_add_group_count smallint, p_add_shared_activity_id uuid, p_add_coach_id uuid)
@@ -149,7 +149,7 @@ begin
   select coalesce(max(occupied_courts),0)::integer into v_max from totals;
   return v_max;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION private.get_club_court_capacity(p_start_date date, p_end_date date)
@@ -218,7 +218,7 @@ begin
   ) cap on true
   order by d.day,slots.slot_start;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.get_club_court_capacity(p_start_date date, p_end_date date)
@@ -228,7 +228,7 @@ CREATE OR REPLACE FUNCTION public.get_club_court_capacity(p_start_date date, p_e
  SET search_path TO ''
 AS $function$
   select * from private.get_club_court_capacity(p_start_date,p_end_date);
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION private.guard_group_shared_court_capacity()
@@ -286,7 +286,7 @@ begin
   end if;
   return new;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION private.guard_training_shared_court_capacity()
@@ -335,7 +335,7 @@ begin
   end if;
   return new;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION private.clear_group_course_court_assignment()
@@ -348,7 +348,7 @@ begin
   new.court_number := null;
   return new;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.sync_group_shared_court_occupancy()
@@ -383,7 +383,7 @@ begin
   end if;
   return new;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.sync_booking_shared_court_occupancy()
@@ -413,7 +413,7 @@ begin
   end if;
   return new;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.sync_training_shared_court_occupancy()
@@ -444,7 +444,7 @@ begin
   end if;
   return new;
 end;
-$function$
+$function$;
 
 
 
