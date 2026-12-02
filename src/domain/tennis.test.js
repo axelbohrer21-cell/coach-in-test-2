@@ -15,6 +15,17 @@ test('âge calculé sans erreur de décalage de date', () => {
 test('catégorie indicative calculée sur la saison', () => {
   assert.equal(calculateAgeCategory('2014-05-01', 2026), '12 ans');
 });
+
+test('annulation : seuil de 24 heures calculé en heure Europe/Paris en hiver, été et changements d’heure', () => {
+  assert.equal(canCancelBookingInParis('2026-12-03','10:00',new Date('2026-12-02T09:00:00Z')),true);
+  assert.equal(canCancelBookingInParis('2026-12-03','10:00',new Date('2026-12-02T09:01:00Z')),false);
+  assert.equal(canCancelBookingInParis('2027-07-01','10:00',new Date('2027-06-30T08:00:00Z')),true);
+  assert.equal(canCancelBookingInParis('2027-03-29','10:00',new Date('2027-03-28T08:00:00Z')),true);
+  assert.equal(canCancelBookingInParis('2026-10-26','10:00',new Date('2026-10-25T09:00:00Z')),true);
+  assert.equal(canCancelBookingInParis('2027-02-31','10:00'),false);
+  assert.equal(canCancelBookingInParis('2027-06-01','10:15'),false);
+});
+
 test('annulation joueur autorisée à 24 h, bloquée après', () => {
   const now = new Date('2026-11-10T10:00:00');
   assert.equal(canPlayerCancel('2026-11-11T10:00:00', now), true);
