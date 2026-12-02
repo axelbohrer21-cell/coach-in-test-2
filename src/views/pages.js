@@ -2,7 +2,7 @@ import { state } from '../core/state.js';
 import { escapeHtml, formatDate, formatTime } from '../core/dom.js';
 import { emptyState, playerName, sessionCard, statCard } from './shared.js';
 import { toLocalISO, countDistinctValidations } from '../domain/tennis.js';
-import { recommendChallenge, radarPoints } from '../domain/progression.js';
+import { recommendChallenge, radarPoints, selectRecentObservationDays } from '../domain/progression.js';
 import { buildCoachIntelligence } from '../domain/intelligence.js';
 import { OBJECTIVES } from '../domain/session-curriculum.js';
 import { recommendSessionExercises } from '../domain/session-recommendations.js';
@@ -565,15 +565,20 @@ function reportsPage(isCoach) {
   if (!isCoach) return playerProgressPage();
   const cards = state.players.map(player => {
     const reports = state.evaluations.filter(row => row.player_id === player.id);
+    const recentDays = selectRecentObservationDays(reports, 3);
     const reportIds = new Set(reports.map(row => row.id));
+    const recentReportIds = new Set(recentDays.flatMap(day => day.rows.map(row => row.id)));
+    const dateByEvaluation = new Map(recentDays.flatMap(day => day.rows.map(row => [row.id, day.date])));
     const criteria = state.evaluationCriteria.filter(row => reportIds.has(row.evaluation_id));
+    const recentCriteria = criteria.filter(row => recentReportIds.has(row.evaluation_id))
+      .map(row => ({ ...row, observation_date: dateByEvaluation.get(row.evaluation_id) }));
     const unlocked = state.achievements.filter(row => row.player_id === player.id).map(row => row.criterion);
     const active = state.challenges.find(row => row.player_id === player.id && row.status === 'active');
-    const recommendation = active || reports.length < 3 ? null : recommendChallenge(criteria, state.achievements.filter(row=>row.player_id===player.id).map(row=>row.criterion_id));
+    const recommendation = active || recentDays.length < 3 ? null : recommendChallenge(recentCriteria, state.achievements.filter(row=>row.player_id===player.id).map(row=>row.criterion_id));
     const earned = countDistinctValidations(criteria).filter(row => unlocked.includes(row.criterion));
     return `<article class="progress-player-card">
       <div class="progress-player-head"><div class="player-avatar">${escapeHtml((player.first_name||'?').slice(0,1))}${escapeHtml((player.last_name||'').slice(0,1))}</div><div class="list-main"><strong>${escapeHtml(player.first_name)} ${escapeHtml(player.last_name)}</strong><span>${reports.length} bilan(s) · ${state.sessions.filter(s=>s.player_id===player.id).length} séance(s)</span></div><span class="tag tag-purple">${unlocked.length} réussite(s)</span><span class="tag">${(state.videoCorrectionFollowups||[]).filter(f=>f.player_id===player.id&&f.status==='verified').length} correction(s) vérifiée(s)</span><button class="btn subtle" data-player-sheet="${player.id}">Ouvrir la fiche</button></div>
-      ${active ? `<div class="challenge-strip"><b>Défi en cours</b><span>${escapeHtml(active.criterion)}</span><small>${escapeHtml(active.objective)}${active.target_value!==null?` · Objectif : ${escapeHtml(String(active.target_value))}`:''}</small></div>` : recommendation ? `<div class="challenge-strip suggested"><b>Priorité repérée</b><span>${escapeHtml(recommendation.criterion)}</span><small>Retrouvé ${recommendation.occurrences} fois dans les critères à améliorer.</small><button class="btn subtle" data-create-challenge="${player.id}" data-criterion="${escapeHtml(recommendation.criterion)}" data-criterion-id="${escapeHtml(recommendation.criterion_id||'')}">Créer un défi mesurable</button></div>` : `<p class="tiny muted">Aucun défi à proposer pour le moment. La suggestion apparaît après trois bilans détaillés.</p>`}
+      ${active ? `<div class="challenge-strip"><b>Défi en cours</b><span>${escapeHtml(active.criterion)}</span><small>${escapeHtml(active.objective)}${active.target_value!==null?` · Objectif : ${escapeHtml(String(active.target_value))}`:''}</small></div>` : recommendation ? `<div class="challenge-strip suggested"><b>Priorité repérée</b><span>${escapeHtml(recommendation.criterion)}</span><small>Retrouvé ${recommendation.occurrences} fois dans les critères à améliorer.</small><button class="btn subtle" data-create-challenge="${player.id}" data-criterion="${escapeHtml(recommendation.criterion)}" data-criterion-id="${escapeHtml(recommendation.criterion_id||'')}">Créer un défi mesurable</button></div>` : `<p class="tiny muted">Aucun défi à proposer pour le moment. La suggestion apparaît après trois journées d’observation distinctes avec des bilans détaillés.</p>`}
       <div class="progress-mini-stats"><span><strong>${reports.length}</strong> bilans</span><span><strong>${unlocked.length}</strong> réussites débloquées</span><span><strong>${criteria.filter(c=>c.criterion_type==='improvement').length}</strong> points à travailler recensés</span></div>
       <div class="report-radar-grid">${[...reports].sort((a,b)=>String(b.evaluated_at||b.created_at).localeCompare(String(a.evaluated_at||a.created_at))).slice(0,2).map(report=>`<div class="report-radar-item"><small>${formatDate(report.evaluated_at||report.created_at,{day:'2-digit',month:'short',year:'numeric'})}</small>${radarChart(report)}</div>`).join('')||'<p class="tiny muted">Les radars apparaîtront après les premiers bilans notés.</p>'}</div>
     </article>`;
