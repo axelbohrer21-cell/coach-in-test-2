@@ -45,6 +45,10 @@ create index if not exists idx_shared_court_occupancy_shared_activity
   on public.shared_court_occupancy(shared_activity_id)
   where shared_activity_id is not null;
 
+-- Production's older RPC omits court_count/source_kind; drop wrappers before changing OUT columns.
+drop function if exists public.get_player_other_coach_occupancy(date,date);
+drop function if exists private.get_player_other_coach_occupancy(date,date);
+
 CREATE OR REPLACE FUNCTION private.clear_group_course_court_assignment()
  RETURNS trigger
  LANGUAGE plpgsql
