@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CANCELLED_GROUP_DATES, generateTeachingDates, isTeachingDate, buildDaySeriesOverview, buildHolidayStageOccurrences, GROUP_SEASON, getWeekProgram } from './group-calendar.js';
+import { CANCELLED_GROUP_DATES, generateTeachingDates, isTeachingDate, isPrivateLessonDateAllowed, isPublicHoliday, buildDaySeriesOverview, buildHolidayStageOccurrences, GROUP_SEASON, getWeekProgram } from './group-calendar.js';
+
+
+test('jours fériés 2027 : lundi de Pâques corrigé au 29 mars, le 5 avril reste ouvré et le 8 mai reste autorisé', () => {
+  assert.equal(isPublicHoliday('2027-03-29'), true);
+  assert.equal(isPrivateLessonDateAllowed('2027-03-29'), false);
+  assert.equal(isPublicHoliday('2027-04-05'), false);
+  assert.equal(isPrivateLessonDateAllowed('2027-04-05'), true);
+  assert.equal(isPrivateLessonDateAllowed('2027-05-06'), false); // Ascension
+  assert.equal(isPrivateLessonDateAllowed('2027-05-08'), true); // Exception validée
+});
 
 test('cours enfants : mercredi et samedi, hors vacances Zone B', () => {
   const wednesdays = generateTeachingDates({ audience:'enfants', weekday:3 });
