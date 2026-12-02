@@ -9,6 +9,7 @@ import { notificationService } from './services/notifications.js';
 import { pushService } from './services/push.js';
 import { calculateAgeCategory, toLocalISO } from './domain/tennis.js';
 import { getAvailableBookingOptions } from './domain/booking-availability.js';
+import { isPrivateLessonDateAllowed } from './domain/group-calendar.js';
 import { PLAYER_COLORS } from './domain/player-colors.js';
 import { normalizeVideoTimestampNotes, createVideoTimestampNote, formatVideoTimestamp } from './domain/video-notes.js';
 import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg } from './domain/video-annotations.js';
@@ -1775,7 +1776,8 @@ function updateBookingDialogAvailability(form, preferredDuration=null, preferred
   const time=form.elements.time?.value||'';
   const previousCourt=Number(preferredCourt??form.elements.court?.value);
   const previousDuration=Number(preferredDuration??form.querySelector('input[name="duration"]:checked')?.value);
-  const options=getAvailableBookingOptions({
+  const dateAllowed=!date||isPrivateLessonDateAllowed(date);
+  const options=dateAllowed?getAvailableBookingOptions({
     coachId,
     date,
     time,
@@ -1784,7 +1786,7 @@ function updateBookingDialogAvailability(form, preferredDuration=null, preferred
     unavailability:state.playerUnavailability||[],
     clubCourtCapacity:state.clubCourtCapacity||[],
     capacitySupported:state.supportsCourtCapacity===true
-  });
+  }):{courts:[],durationsByCourt:{}};
   const courtSelect=form.elements.court;
   const courts=options.courts||[];
   courtSelect.innerHTML=courts.length
@@ -1798,7 +1800,10 @@ function updateBookingDialogAvailability(form, preferredDuration=null, preferred
   const selectedDuration=durations.includes(previousDuration)?previousDuration:(durations[0]||null);
   durationContainer.innerHTML=durations.map(minutes=>'<label class="booking-duration-option '+(selectedDuration===minutes?'active':'')+'"><input type="radio" name="duration" value="'+minutes+'" '+(selectedDuration===minutes?'checked':'')+' required><span><strong>'+(minutes===60?'1 heure':minutes===90?'1 h 30':'2 heures')+'</strong></span></label>').join('');
   const feedback=form.querySelector('[data-booking-feedback]');
-  if(!courts.length){
+  if(!dateAllowed){
+    feedback.textContent='Les cours particuliers ne sont pas disponibles le dimanche, pendant les vacances scolaires ou les jours fériés (sauf le 8 mai).';
+    feedback.hidden=false;
+  }else if(!courts.length){
     feedback.textContent='Aucun terrain n’est disponible pour ce coach à cette date et à cette heure. Choisis un autre créneau.';
     feedback.hidden=false;
   }else if(!durations.length){
@@ -1900,6 +1905,7 @@ $('#dialog-content').addEventListener('submit',async event=>{
       if(!coachId)fail('Choisis un coach avant d’envoyer ta demande.');
       if(!(state.playerCoaches||[]).some(coach=>coach.id===coachId))fail('Ce coach n’est pas associé à ton compte. Actualise la page ou contacte ton entraîneur.');
       if(!values.date||!values.time)fail('Choisis une date et une heure valides.');
+      if(!isPrivateLessonDateAllowed(values.date))fail('Les cours particuliers ne sont pas disponibles le dimanche, pendant les vacances scolaires ou les jours fériés (sauf le 8 mai).');
       if(![60,90,120].includes(Number(values.duration)))fail('Choisis une durée : 1 h, 1 h 30 ou 2 h.');
       if(![1,2,3,4].includes(Number(values.court)))fail('Choisis un terrain disponible.');
       if(feedback){feedback.textContent='';feedback.hidden=true;}
