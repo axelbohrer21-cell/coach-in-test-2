@@ -5171,3 +5171,68 @@ body.camera-fullscreen-open{overflow:hidden}
 .group-day-course-actions{display:flex;gap:8px;flex-wrap:wrap}
 .group-day-course-actions .btn{font-size:11px}
 @media(max-width:600px){.group-day-accordion>summary{grid-template-columns:minmax(0,1fr) auto 18px;gap:8px}.group-day-summary-remaining{grid-column:1/-1;grid-row:2}.group-day-chevron{grid-column:3;grid-row:1}.group-day-course-heading{align-items:flex-start}}
+
+
+/* Compteurs collectifs cohérents : un cours par créneau, terrains agrégés */
+.group-daily-counter-panel{display:grid;gap:14px}
+.group-daily-counter-totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.group-daily-counter-totals article{display:grid;gap:4px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#0a1a2e}
+.group-daily-counter-totals strong{font-size:23px;font-variant-numeric:tabular-nums}
+.group-daily-counter-totals span{font-size:10px;color:var(--muted)}
+.group-daily-counter-list{display:grid;gap:9px}
+.group-day-accordion{overflow:hidden;border:1px solid var(--line);border-radius:14px;background:#0a1a2e}
+.group-day-accordion>summary{display:grid;grid-template-columns:minmax(0,1fr) auto auto 18px;align-items:center;gap:12px;padding:13px 15px;cursor:pointer;list-style:none}
+.group-day-accordion>summary::-webkit-details-marker{display:none}
+.group-day-summary-name,.group-day-summary-count{display:grid;gap:3px}
+.group-day-summary-name strong{font-size:14px}
+.group-day-summary-name small,.group-day-summary-count small{font-size:10px;color:var(--muted)}
+.group-day-summary-count{text-align:right;font-variant-numeric:tabular-nums}
+.group-day-summary-remaining{font-size:11px;font-weight:800;color:#8ee6d8;white-space:nowrap}
+.group-day-chevron{color:var(--muted);transition:transform .18s ease}
+.group-day-accordion[open] .group-day-chevron{transform:rotate(180deg)}
+.group-day-accordion-content{display:grid;gap:10px;padding:0 12px 12px}
+.group-day-total-track,.group-day-course-progress>i{height:6px;overflow:hidden;border-radius:20px;background:#263b56}
+.group-day-total-track i,.group-day-course-progress>i b{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#22b8e8,#55d69e)}
+.group-day-course-card{display:grid;gap:10px;padding:13px;border:1px solid #263e5c;border-radius:12px;background:#10233c}
+.group-day-course-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.group-day-course-heading>div{display:grid;gap:5px}
+.group-day-course-type{font-size:9px;font-weight:900;letter-spacing:1px;color:var(--cyan);text-transform:uppercase}
+.group-day-course-heading strong{font-size:13px}
+.group-day-courts{font-size:10px;color:#b9cbe2;text-align:right}
+.group-day-course-progress{display:grid;gap:7px}
+.group-day-course-progress>div{display:flex;justify-content:space-between;gap:10px;font-size:11px}
+.group-day-course-progress>div span{color:var(--muted)}
+.group-day-course-progress>i{display:block}
+.group-day-course-meta{display:flex;flex-wrap:wrap;gap:8px 14px;color:var(--muted);font-size:10px}
+.group-day-course-actions{display:flex;flex-wrap:wrap;gap:7px}
+.group-day-course-actions .btn{font-size:10px;padding:6px 9px}
+.coach-daily-counter{border:1px solid var(--line);border-radius:11px;background:#0a1a2e;overflow:hidden}
+.coach-daily-counter+.coach-daily-counter{margin-top:7px}
+.coach-daily-counter>summary{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:10px 12px;cursor:pointer;list-style:none}
+.coach-daily-counter>summary::-webkit-details-marker{display:none}
+.coach-daily-counter>summary>span{display:grid;gap:2px;min-width:0}
+.coach-daily-counter>summary strong{font-size:12px}
+.coach-daily-counter>summary small{font-size:10px;color:var(--muted)}
+.coach-daily-counter>summary>b{white-space:nowrap;font-size:12px}
+.coach-daily-counter>summary em{font-size:10px;color:#8ee6d8;font-style:normal;white-space:nowrap}
+.coach-daily-counter-content{display:grid;gap:7px;padding:0 10px 10px}
+.coach-daily-course{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;padding:9px;border-radius:9px;background:#10233c}
+.coach-daily-course>div{display:grid;gap:3px;min-width:0}
+.coach-daily-course>div strong{font-size:11px}
+.coach-daily-course>div span,.coach-daily-course>small{font-size:9px;color:var(--muted)}
+.coach-daily-course>b{font-size:11px;white-space:nowrap}
+.coach-daily-course>b small{font-size:9px;color:var(--muted)}
+.coach-daily-course .coach-goal-track{grid-column:1/-1;height:5px;margin:0}
+.coach-daily-course>small{grid-column:1/-1}
+.player-coach-planning-intro .calendar-hour-row-player-available .calendar-hour-content{background:rgba(72,190,151,.10);border-bottom-color:rgba(72,190,151,.34)}
+.player-coach-planning-intro .calendar-hour-row-player-available .calendar-hour-label{color:#75d9b3}
+.player-coach-planning-intro .calendar-hour-content:not(:has(.calendar-event)):not(:has(.calendar-group-frame)){min-height:28px}
+@media(max-width:680px){
+  .group-daily-counter-totals{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .group-day-accordion>summary{grid-template-columns:minmax(0,1fr) auto 18px;gap:8px}
+  .group-day-summary-remaining{grid-column:2;grid-row:2}
+  .group-day-chevron{grid-column:3;grid-row:1/3}
+  .group-day-course-heading{align-items:flex-start;flex-direction:column}
+  .group-day-courts{text-align:left}
+  .coach-daily-counter>summary{flex-wrap:wrap}
+}
