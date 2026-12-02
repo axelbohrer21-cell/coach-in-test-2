@@ -166,3 +166,8 @@ Aucune modification de `coach_weekly_availability` n'est requise. La différence
 - Historique push : 14 livraisons `sent` en PRODUCTION et 4 entrées `no_subscriptions` en TEST. Aucun envoi de test artificiel n'a été déclenché vers un utilisateur réel.
 - La migration des clés JWT historiques vers les clés modernes `sb_publishable` / `sb_secret` reste planifiée avant le 31 décembre 2026 ; aucune rotation partielle n'a été faite.
 - La PR #65 reste ouverte et non fusionnée. Le frontend de finalisation et les migrations multi-terrains restent bloqués hors production tant que les fonctions, triggers et colonnes divergents ne sont pas réconciliés.
+
+
+## Précision sur l'historique des migrations
+
+Le nombre de versions (137 TEST / 110 PRODUCTION) ne représente pas un simple écart de 27 migrations à rejouer. Les deux projets ont été initialisés et corrigés avec des versions et des noms différents : plusieurs changements équivalents existent sous des horodatages distincts, et certaines migrations TEST sont explicitement préproduction tandis que PRODUCTION possède ses propres variantes `prod_compat`. Les historiques ont donc une correspondance partielle, pas une relation strictement ordonnée. Ne jamais lancer un `db push` global ni rejouer toutes les migrations TEST sur PRODUCTION. La convergence doit être faite à partir des définitions SQL et des données réelles, objet par objet, avec migrations idempotentes ciblées.
