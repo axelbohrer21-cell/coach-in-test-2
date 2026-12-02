@@ -138,6 +138,6 @@ export function buildAdaptiveTrainingProgram({player,evaluations=[],evaluationCr
     reason:recommendation?.reason||'Cycle construit à partir des observations disponibles.',
     activeChallenge:analysis.activeChallenge,
     completedSessionCount:sessions.filter(row=>row.player_id===player.id&&row.status!=='cancelled').length,
-    sessions:stages.map((phase,index)=>({...phase,number:index+1,focus,exercise:exercises.length?exercises[index%exercises.length]:null,challenge:analysis.activeChallenge?.objective||analysis.activeChallenge?.criterion||null}))
+    sessions:stages.map((phase,index)=>({...phase,number:index+1,focus,coachAction:phase.action,exercise:exercises.length?exercises[index%exercises.length]:null,challenge:analysis.activeChallenge?.objective||analysis.activeChallenge?.criterion||null}))
   };
 }
