@@ -74,3 +74,49 @@ Périmètre : Vercel, GitHub, Supabase test et production, réservations, planni
 - Les changements de réservation en production sont limités aux deux corrections décrites ci-dessus.
 - Aucune migration de capacité multi-courts n’a été appliquée en production.
 - La protection Auth contre les mots de passe compromis reste à activer après une recette dédiée.
+
+
+---
+
+## Addendum — contrôle approfondi du 2 décembre 2026
+
+Les chiffres ci-dessous remplacent les comptages du contrôle du 29 novembre ; les décisions de non-modification de la production restent inchangées.
+
+### Réservations et cohérence des créneaux
+
+- Le calcul des durées a été centralisé : disponibilité du coach, absences, occupations partagées, terrains disponibles et délai minimal de 30 minutes sont désormais évalués dans le même module.
+- Le formulaire joueur recalcule les durées et les terrains dès que le coach, la date, l'heure ou le terrain change. Il bloque aussi les dimanches, vacances Zone B et jours fériés, avec l'exception du 8 mai.
+- Le jour férié de Pâques 2027 est corrigé au lundi 29 mars ; le 5 avril 2027 reste ouvré.
+- Le contrôle d'annulation frontend utilise l'heure réelle Europe/Paris et le même seuil de 24 heures que la RPC, y compris au changement d'heure.
+- Les RPC de demande et de validation utilisent désormais un verrou global par date pour éviter les courses entre terrains. Un même coach ne peut pas avoir deux cours particuliers qui se chevauchent, même si deux terrains différents sont choisis.
+- Tests transactionnels TEST : deux demandes successives à 10 h puis 11 h sont acceptées ; deux demandes simultanées du même coach sur deux terrains sont refusées ; une capacité connue de trois terrains permet une demande supplémentaire ; une capacité inconnue bloque par sécurité.
+
+### Capacité des quatre terrains
+
+- Le modèle est aligné sur quatre terrains, et non trois.
+- Les migrations manquantes de capacité partagée ont été réintégrées dans la branche de travail avec des versions de fichiers uniques.
+- Les migrations de restauration de capacité et de valeurs par défaut ont été appliquées à Supabase TEST. Les cours collectifs nouveaux ont un défaut d'un terrain ; les anciennes séries dont le nombre de terrains est inconnu ne sont pas inventées et restent bloquantes.
+- Le calcul de capacité TEST confirme : trois terrains connus occupés + une demande privée = quatre ; une occupation dont le nombre de terrains est inconnu bloque les demandes.
+- Le formulaire de réservation présente le terrain comme un terrain souhaité ; la validation serveur reste l'autorité finale.
+
+### Sécurité Supabase
+
+- Les RPC publiques de parrainage sont maintenant des wrappers SECURITY INVOKER. La logique privilégiée est placée dans le schéma privé et les droits EXECUTE sont limités à authenticated pour la création, et anon/authenticated pour la résolution du lien.
+- Après migration TEST, l'advisor ne signale plus de fonction SECURITY DEFINER de parrainage exposée. Les quatre tables internes sans politique RLS restent volontairement inaccessibles en accès direct ; elles sont utilisées via des fonctions contrôlées ou le service role.
+- Alerte restante sur TEST : la protection Auth contre les mots de passe compromis est désactivée. Le connecteur Supabase disponible ne permet pas de modifier ce réglage ; il reste à activer dans le Dashboard Supabase, section Authentication / Security.
+- Les avertissements de politiques permissives multiples et d'index inutilisés ne sont pas modifiés automatiquement : les politiques séparées protègent les rôles coach/joueur et une suppression d'index sans mesure de charge pourrait dégrader les requêtes.
+
+### Dérive TEST / PRODUCTION — blocage avant déploiement
+
+- Comptage actualisé : 131 versions de migration en TEST contre 108 en production.
+- Les deux projets ont les mêmes 39 tables publiques, mais TEST possède 9 colonnes supplémentaires liées à la capacité multi-terrains : booking_requests.court_count, group_course_series.court_count et shared_activity_id, group_sessions.court_count et shared_activity_id, shared_court_occupancy.court_count, audience et shared_activity_id, training_sessions.court_count.
+- Cinq colonnes ont aussi des nullabilités ou valeurs par défaut différentes : evaluations.created_by, evaluations.coach_private_notes, group_course_series.court_number, profiles.email et training_sessions.created_by.
+- Cette divergence interdit de promouvoir le code capacité directement en production. La séquence de migrations de convergence doit être exécutée et vérifiée avant le déploiement frontend ; aucune migration de capacité ni aucun changement de données n'a été appliqué à la production.
+- Les plannings hebdomadaires Axel/Margaux n'ont pas été réécrits. Les anciennes lignes dont le nombre de terrains est inconnu n'ont pas été complétées par supposition.
+
+### État de livraison
+
+- Les corrections sont isolées dans la branche de travail et les migrations de données ont été appliquées uniquement à TEST.
+- La compilation Vercel Preview et les contrôles CI complets doivent encore être relancés sur le dernier commit après l'intégration de capacité et du formulaire dynamique.
+- La recette navigateur avec comptes réels Axel, Margaux et joueur reste nécessaire pour certifier les permissions RLS et les notifications. Aucun résultat de recette réelle n'est revendiqué.
+- Aucun commit direct sur main, aucune fusion en production, aucune migration de production et aucun changement de variables Vercel n'ont été effectués.
