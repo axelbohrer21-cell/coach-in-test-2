@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSeriesCounters, buildSeriesOccurrences, buildDailyGroupCourseSummary, aggregateGroupSessions, aggregateCourtCount, normalizeGroupCourseTitle } from './group-series.js';
+import { COACH_A_COUNTER_SLOTS } from './group-calendar.js';
 
 const series = { id:'s1', coach_id:'c1', title:'Adultes lundi', audience:'adultes', weekday:1, start_time:'18:00', end_time:'19:30', court_count:2, target_sessions:28 };
 test('un compteur est indépendant par créneau et exclut les annulations', () => {
@@ -136,4 +137,46 @@ test('une annulation enregistrée ne peut pas être remplacée par une occurrenc
  assert.equal(monday.completed,0);
  assert.equal(monday.cancelled,1);
  assert.equal(monday.remaining,28);
+});
+
+
+test('les compteurs Coach A affichent exactement les 17 créneaux enfants et adultes sans modifier les séries',()=>{
+ assert.equal(COACH_A_COUNTER_SLOTS.length,17);
+ assert.equal(COACH_A_COUNTER_SLOTS.filter(row=>row.audience==='enfants').length,12);
+ assert.equal(COACH_A_COUNTER_SLOTS.filter(row=>row.audience==='adultes').length,5);
+ const days=buildDailyGroupCourseSummary({counterSlots:COACH_A_COUNTER_SLOTS,groupSessions:[],groupSeries:[],now:'2026-09-22',coachId:'coach-a'});
+ assert.deepEqual(days.map(day=>[day.weekday,day.courseCount]),[[1,3],[2,2],[3,7],[4,1],[5,1],[6,3]]);
+ assert.equal(days.reduce((sum,day)=>sum+day.courseCount,0),17);
+ const friday=days.find(day=>day.weekday===5).courses[0];
+ assert.equal(friday.audience,'enfants');
+ assert.equal(friday.start,'17:30');
+ assert.equal(friday.end,'20:00');
+ assert.equal(friday.target,30);
+ assert.ok(friday.eligibleDates.length>0);
+ assert.ok(days.flatMap(day=>day.courses).every(row=>row.counterOnly===true));
+});
+
+test('les compteurs Coach A partagent le suivi par jour et public, sans importer les annulations du Coach B',()=>{
+ const rows=[
+  {coach_id:'coach-a',audience:'adultes',session_date:'2026-09-14',start_time:'17:00',end_time:'21:00',status:'scheduled'},
+  {coach_id:'coach-a',audience:'adultes',session_date:'2026-09-21',start_time:'17:00',end_time:'21:00',status:'cancelled'},
+  {coach_id:'coach-b',audience:'enfants',session_date:'2026-09-16',start_time:'09:30',end_time:'18:00',status:'cancelled'}
+ ];
+ const days=buildDailyGroupCourseSummary({
+  counterSlots:COACH_A_COUNTER_SLOTS,
+  groupSessions:rows,
+  groupSeries:[],
+  manualCancellations:[{audience:'enfants',weekday:5,session_date:'2026-09-18'}],
+  now:'2026-09-22',
+  coachId:'coach-a'
+ });
+ const monday=days.find(day=>day.weekday===1);
+ const mondayAdults=monday.courses.filter(row=>row.audience==='adultes');
+ assert.equal(mondayAdults.length,2);
+ assert.ok(mondayAdults.every(row=>row.completed===1&&row.cancelled===1&&row.target===28));
+ const wednesday=days.find(day=>day.weekday===3);
+ assert.ok(wednesday.courses.filter(row=>row.audience==='enfants').every(row=>row.completed===1&&row.cancelled===0));
+ const friday=days.find(day=>day.weekday===5).courses[0];
+ assert.equal(friday.completed,0);
+ assert.equal(friday.cancelled,1);
 });
