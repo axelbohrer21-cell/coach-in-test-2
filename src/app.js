@@ -4,6 +4,7 @@ import { supabase } from './core/supabase.js';
 import { authService } from './services/auth.js';
 import { dataService } from './services/data.js';
 import { pageMeta, renderPage, libraryItemsForCoach, libraryCard } from './views/pages.js';
+import { playerGameCardMarkup } from './views/player-experience.js';
 import { bookingService } from './services/booking.js';
 import { notificationService } from './services/notifications.js';
 import { pushService } from './services/push.js';
@@ -469,12 +470,14 @@ $('#page-content').addEventListener('click', async event=>{
   const challenge=event.target.closest('[data-create-challenge]'); if(challenge) return challengeDialog(challenge.dataset.createChallenge, challenge.dataset.criterion, challenge.dataset.criterionId);
   const sheet=event.target.closest('[data-player-sheet]'); if(sheet) return playerSheetDialog(sheet.dataset.playerSheet);
   const edit=event.target.closest('[data-edit-player]'); if(edit) return editPlayerDialog(edit.dataset.editPlayer);
+  const editCard=event.target.closest('[data-edit-player-card]'); if(editCard) return playerCardDialog(editCard.dataset.editPlayerCard);
   const booking=event.target.closest('[data-booking]'); if(booking) return updateBooking(booking.dataset.booking,booking.dataset.status);
   const cancel=event.target.closest('[data-cancel-booking]'); if(cancel) return cancelBooking(cancel.dataset.cancelBooking);
   const completeGroup=event.target.closest('[data-complete-group]'); if(completeGroup) return completeGroupSession(completeGroup.dataset.completeGroup);
   const cancelGroup=event.target.closest('[data-cancel-group]'); if(cancelGroup) return cancelGroupSession(cancelGroup.dataset.cancelGroup);
   const cancelSession=event.target.closest('[data-cancel-session]');
   if(cancelSession)return cancelPrivateSession(cancelSession.dataset.cancelSession);
+  const removeUnavailability=event.target.closest('[data-delete-unavailability]'); if(removeUnavailability) return deleteUnavailability(removeUnavailability.dataset.deleteUnavailability);
   const calendarEvent=event.target.closest('[data-calendar-event]');
   if(calendarEvent){
     if(calendarEvent.dataset.eventKind==='session')return sessionDialog(undefined,undefined,null,calendarEvent.dataset.eventId);
@@ -1604,12 +1607,8 @@ function renderPlayerSheetDialog(playerId){
     const values=scoreAxes.map(axis=>scoreValue(report,axis[1])).filter(value=>Number.isFinite(value)&&value>=0&&value<=20);
     return values.length?values.reduce((sum,value)=>sum+value,0)/values.length:null;
   }).filter(value=>value!==null);
-  const bestPerformanceScore=ratedReports.length?Math.max(...ratedReports):null;
-  const playerCardScore=bestPerformanceScore===null?0:Math.round(bestPerformanceScore*5);
-  const playerCardTier=playerCardScore>=95?{id:'platinum',name:'Platine',next:null,min:95,max:100,mark:'IV'}:playerCardScore>=90?{id:'gold',name:'Or',next:'Platine',min:90,max:95,mark:'III'}:playerCardScore>=75?{id:'silver',name:'Argent',next:'Or',min:75,max:90,mark:'II'}:{id:'bronze',name:'Bronze',next:'Argent',min:0,max:75,mark:'I'};
-  const tierProgress=playerCardTier.next?Math.max(0,Math.min(100,(playerCardScore-playerCardTier.min)/(playerCardTier.max-playerCardTier.min)*100)):100;
-  const playerCardStats=scoreStats.map(item=>'<div class="game-stat"><div><span>'+item.label+'</span><strong>'+(item.latest===null?'—':Math.round(item.latest*5))+'</strong></div><i><b style="width:'+(item.latest===null?0:item.latest/20*100)+'%"></b></i></div>').join('');
-  const progressionCardMarkup='<section class="player-game-card tier-'+playerCardTier.id+'"><div class="game-card-top"><span>COACH IN <b>PLAYER CARD</b></span><span>CARTE TENNIS · '+playerCardTier.mark+'</span></div><div class="game-card-main"><label class="game-card-photo-trigger" title="Cliquer pour ajouter ou remplacer la photo">'+playerGameAvatarMarkup(player)+'<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-player-card-photo="'+escapeHtml(player.id)+'" aria-label="Ajouter ou remplacer la photo du joueur"></label><div class="game-card-identity"><small>CARTE JOUEUR · '+escapeHtml(player.age_category||'TENNIS')+'</small><h2>'+escapeHtml(player.first_name)+' '+escapeHtml(player.last_name)+'</h2><span>'+escapeHtml(player.fft_ranking||'Classement à renseigner')+' · '+escapeHtml(player.player_type||'Loisir')+'</span><div class="game-card-rating"><strong>'+(bestPerformanceScore===null?'—':playerCardScore)+'</strong><small>'+(bestPerformanceScore===null?'À ÉVALUER':bestPerformanceScore.toFixed(1).replace('.',',')+'/20')+'</small></div><div class="game-card-quick-facts"><span>ÂGE <b>'+escapeHtml(playerAge)+'</b></span><span>CATÉGORIE <b>'+escapeHtml(player.age_category||'—')+'</b></span><span>OBJECTIF <b>'+escapeHtml(playerGoals.objective||challenge?.criterion||'À définir')+'</b></span></div></div></div><div class="game-card-stats">'+playerCardStats+'</div><div class="game-card-progress"><div><span>'+(playerCardTier.next?'PROGRESSION VERS '+playerCardTier.next.toUpperCase():'NIVEAU PLATINE ATTEINT')+'</span><b>'+(playerCardTier.next?(playerCardScore-playerCardTier.min)+' / '+(playerCardTier.max-playerCardTier.min)+' pts':'MAX')+'</b></div><i><b style="width:'+tierProgress+'%"></b></i></div><div class="game-card-bottom"><span>'+sessions.length+' SÉANCES</span><span>'+achievements.length+' BADGES</span><span>MEILLEUR SCORE VALIDÉ</span></div></section>';
+  const cardSettings=state.playerCardSettings?.[playerId]||{};
+  const progressionCardMarkup=playerGameCardMarkup(player,reports,sessions,achievements,cardSettings,{allowPhotoUpload:true})+'<div class="dialog-actions player-card-editor-action"><button type="button" class="btn subtle" data-edit-player-card="'+playerId+'">Modifier la carte évolutive</button></div>';
   showDialog(progressionCardMarkup+'<p class="game-card-loading">Chargement du dossier joueur…</p>');
 
   const reportDayById=new Map(reports.map(report=>[report.id,String(report.evaluated_at||report.created_at||'').slice(0,10)]));
@@ -1765,6 +1764,16 @@ function availabilityDialog(){
   showDialog(`<div class="dialog-head"><div><p class="eyebrow">DISPONIBILITÉS</p><h2>Ajouter une plage réservable</h2></div><button class="btn icon-btn" data-close>✕</button></div><p class="muted">Les joueurs associés pourront demander un cours uniquement dans ces horaires.</p><form id="availability-form" class="form-grid"><label>Jour<select name="weekday" required><option value="" selected disabled>Choisir un jour</option><option value="1">Lundi</option><option value="2">Mardi</option><option value="3">Mercredi</option><option value="4">Jeudi</option><option value="5">Vendredi</option><option value="6">Samedi</option></select></label><label>Terrain<select name="court_number"><option value="">Tous les terrains</option><option value="1">Terrain 1</option><option value="2">Terrain 2</option><option value="3">Terrain 3</option><option value="4">Terrain 4</option></select></label><label>Début<input type="time" name="start_time" required value="08:00"></label><label>Fin<input type="time" name="end_time" required value="16:00"></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button class="btn primary">Publier la disponibilité</button></div></form>`);
 }
 async function deleteAvailability(id){try{await dataService.deleteAvailability(id,state.user.id);toast('Disponibilité supprimée.');await refreshAndRender();}catch(e){toast(e.message||'Suppression impossible.','error');}}
+async function deleteUnavailability(id){try{await dataService.deleteUnavailability(id,state.user.id);toast('Créneau débloqué.');await refreshAndRender();}catch(e){toast(e.message||'Impossible de débloquer ce créneau.','error');}}
+
+function playerCardDialog(playerId){
+  const player=state.players.find(row=>row.id===playerId);if(!player)return;
+  const settings=state.playerCardSettings?.[playerId]||{};
+  const stats=settings.stats_override||{};
+  const tiers=[['','Automatique'],['bronze','Bronze'],['silver','Argent'],['gold','Or'],['platinum','Platine']];
+  const tierOptions=tiers.map(([value,label])=>'<option value="'+value+'" '+((settings.tier||'')===value?'selected':'')+'>'+label+'</option>').join('');
+  showDialog('<div class="dialog-head"><div><p class="eyebrow">CARTE ÉVOLUTIVE · COACH</p><h2>Personnaliser '+escapeHtml(player.first_name)+' '+escapeHtml(player.last_name)+'</h2></div><button class="btn icon-btn" data-close>✕</button></div><p class="muted">Le palier, la note globale et les statistiques enregistrés ici seront identiques dans le compte joueur, ton effectif et toutes les fiches qui affichent cette carte. Laisse un champ vide pour conserver le calcul automatique des bilans.</p><form id="player-card-form" class="form-grid"><input type="hidden" name="player_id" value="'+playerId+'"><label>Palier<select name="tier">'+tierOptions+'</select></label><label>Note globale OVR<input type="number" name="overall_override" min="0" max="100" step="1" value="'+(settings.overall_override??'')+'" placeholder="Automatique"></label><label>Technique / 100<input type="number" name="tec" min="0" max="100" step="1" value="'+(stats.tec??'')+'" placeholder="Automatique"></label><label>Tactique / 100<input type="number" name="tac" min="0" max="100" step="1" value="'+(stats.tac??'')+'" placeholder="Automatique"></label><label>Physique / 100<input type="number" name="phy" min="0" max="100" step="1" value="'+(stats.phy??'')+'" placeholder="Automatique"></label><label>Mental / 100<input type="number" name="men" min="0" max="100" step="1" value="'+(stats.men??'')+'" placeholder="Automatique"></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button type="submit" class="btn primary">Enregistrer la carte</button></div></form>');
+}
 
 function groupSeriesDialog(seriesId='',seriesIds=[],totalCourtCount=null){
   const ids=[...new Set((seriesIds.length?seriesIds:[seriesId]).filter(Boolean))];
@@ -1921,6 +1930,20 @@ $('#dialog-content').addEventListener('submit',async event=>{
       if(values.end_time<=values.start_time) throw new Error('L’heure de fin doit être après l’heure de début.');
       await dataService.createAvailability({coach_id:state.user.id,weekday:Number(values.weekday),start_time:values.start_time,end_time:values.end_time,court_number:values.court_number?Number(values.court_number):null,active:true});
       toast('Disponibilité ajoutée. Les joueurs associés pourront demander ces créneaux.');
+    } else if(form.id==='unavailability-form'){
+      if(!values.date||!values.start_time||!values.end_time||values.end_time<=values.start_time)throw new Error('Choisis une date et une plage horaire valide.');
+      const startsAt=new Date(values.date+'T'+values.start_time+':00');
+      const endsAt=new Date(values.date+'T'+values.end_time+':00');
+      if(!Number.isFinite(startsAt.getTime())||!Number.isFinite(endsAt.getTime())||endsAt<=startsAt)throw new Error('La plage horaire est invalide.');
+      await dataService.createUnavailability({starts_at:startsAt.toISOString(),ends_at:endsAt.toISOString(),private_reason:String(values.private_reason||'').trim()});
+      toast('Créneau bloqué. Aucun joueur ne pourra le réserver.');
+    } else if(form.id==='player-card-form'){
+      const playerId=values.player_id;
+      const numeric=(value,label)=>{if(value==='')return null;const number=Number(value);if(!Number.isInteger(number)||number<0||number>100)throw new Error(label+' doit être compris entre 0 et 100.');return number;};
+      const stats_override=Object.fromEntries(['tec','tac','phy','men'].map(key=>[key,numeric(values[key],key.toUpperCase())]).filter(([,value])=>value!==null));
+      const settings=await dataService.savePlayerCardSettings(playerId,{tier:values.tier||null,overall_override:numeric(values.overall_override,'La note globale'),stats_override});
+      state.playerCardSettings={...(state.playerCardSettings||{}),[playerId]:settings};
+      toast('Carte évolutive enregistrée et partagée sur tous les comptes liés.');
     } else if(form.id==='booking-form'){
       const feedback=form.querySelector('[data-booking-feedback]');
       const fail=message=>{if(feedback){feedback.textContent=message;feedback.hidden=false;}throw new Error(message);};
@@ -2242,7 +2265,7 @@ function subscribeToWorkspaceData(){
       ['player_achievements','coach_id=eq.'+userId],['player_profile_details'],['booking_requests','coach_id=eq.'+userId],
       ['group_sessions','coach_id=eq.'+userId],['group_course_series','coach_id=eq.'+userId],
       ['group_course_cancellations','coach_id=eq.'+userId],['shared_court_occupancy','coach_id=eq.'+userId],
-      ['coach_weekly_availability','coach_id=eq.'+userId],['coach_unavailability','coach_id=eq.'+userId]
+      ['coach_weekly_availability','coach_id=eq.'+userId],['coach_unavailability','coach_id=eq.'+userId],['player_card_settings']
     ].forEach(([table,filter])=>watch(table,filter));
   }else{
     [
@@ -2250,7 +2273,7 @@ function subscribeToWorkspaceData(){
       ['evaluations','player_id=eq.'+userId],['evaluation_criteria'],['player_challenges','player_id=eq.'+userId],
       ['player_achievements','player_id=eq.'+userId],['player_profile_details','player_id=eq.'+userId],
       ['booking_requests','player_id=eq.'+userId],['shared_court_occupancy'],
-      ['coach_weekly_availability'],['coach_unavailability']
+      ['coach_weekly_availability'],['coach_unavailability'],['player_card_settings','player_id=eq.'+userId]
     ].forEach(([table,filter])=>watch(table,filter));
   }
   workspaceChannel=channel;

@@ -213,3 +213,28 @@ test('annulation : calcule 24 heures réelles lors du passage à l’heure d’�
   assert.equal(canCancelBookingInParis('2026-03-29','10:00',beforeTransition), false);
   assert.equal(canCancelBookingInParis('2026-03-29','10:00',exactly24Hours), true);
 });
+
+test('après un cours collectif : le cours particulier redevient réservable jusqu’à 22 h', () => {
+  const now = new Date('2026-12-07T18:00:00+01:00');
+  const eveningAvailability = [{ coach_id: coachId, weekday: 1, start_time: '21:00:00', end_time: '22:00:00', court_number: null, active: true }];
+  const capacity = ['21:00', '21:30'].map(slot_start => ({ session_date: '2026-12-07', slot_start, available_courts: 4, capacity_known: true }));
+  const result = getAvailableBookingOptions({
+    coachId, date: '2026-12-07', time: '21:00',
+    weeklyAvailability: eveningAvailability,
+    occupancy: [{ coach_id: coachId, session_date: '2026-12-07', start_time: '17:00', end_time: '21:00', source_kind: 'group_session', court_count: 2, status: 'scheduled' }],
+    clubCourtCapacity: capacity, capacitySupported: true, now
+  });
+  assert.deepEqual(result.courts, [1, 2, 3, 4]);
+  assert.deepEqual(result.durationsByCourt[1], [60]);
+});
+
+test('après un cours collectif : un blocage ponctuel du coach reste prioritaire', () => {
+  const now = new Date('2026-12-07T18:00:00+01:00');
+  const result = getAvailableBookingOptions({
+    coachId, date: '2026-12-07', time: '21:00',
+    weeklyAvailability: [{ coach_id: coachId, weekday: 1, start_time: '21:00', end_time: '22:00', active: true }],
+    unavailability: [{ coach_id: coachId, starts_at: '2026-12-07T21:30:00+01:00', ends_at: '2026-12-07T22:00:00+01:00' }],
+    now
+  });
+  assert.deepEqual(result.courts, []);
+});
