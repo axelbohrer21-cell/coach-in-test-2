@@ -143,7 +143,9 @@ export function rankChallengeCandidates(history = [], observationDays = []) {
   }
   return [...candidates.values()].map(item => {
     const theme = normalize(item.main_theme);
-    const sector = Object.keys(scoreKeys).find(key => theme.includes(key)) || null;
+    const sector = ['technique','coup droit','revers','service','retour','volee'].some(term => theme.includes(term))
+      ? 'technique'
+      : Object.keys(scoreKeys).find(key => theme.includes(key)) || null;
     const sectorScore = sector ? scoresBySector[sector] : null;
     return {
       ...item, occurrences: item.days.size, measuredOccurrences: item.measuredDays.size,
