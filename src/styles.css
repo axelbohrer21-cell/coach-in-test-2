@@ -5236,3 +5236,9 @@ body.camera-fullscreen-open{overflow:hidden}
   .group-day-courts{text-align:left}
   .coach-daily-counter>summary{flex-wrap:wrap}
 }
+
+/* Coach-managed private calendar blocks */
+.calendar-coach-block-frame{border-color:#718096!important;background:linear-gradient(180deg,rgba(100,116,139,.24),rgba(51,65,85,.18))!important}
+.calendar-coach-block-frame .calendar-group-frame-label{color:#dbe4ef}
+.calendar-coach-block-frame .calendar-group-frame-label small{color:#aab8ca}
+.calendar-coach-block-frame .calendar-group-frame-label button{display:block;margin:7px auto 0;padding:5px 9px;font-size:10px}
