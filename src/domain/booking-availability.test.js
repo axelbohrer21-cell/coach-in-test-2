@@ -213,3 +213,40 @@ test('annulation : calcule 24 heures réelles lors du passage à l’heure d’�
   assert.equal(canCancelBookingInParis('2026-03-29','10:00',beforeTransition), false);
   assert.equal(canCancelBookingInParis('2026-03-29','10:00',exactly24Hours), true);
 });
+
+
+test('réservation après un cours collectif : le créneau se rouvre dès la minute de fin et reste disponible jusqu’à 22 h', () => {
+  const now = new Date('2026-12-07T19:00:00+01:00');
+  const lateAvailability = [{
+    coach_id: coachId, weekday: 1, start_time: '21:00:00',
+    end_time: '22:00:00', court_number: null, active: true
+  }];
+  const groupOccupancy = [{
+    coach_id: coachId, session_date: '2026-12-07',
+    start_time: '17:00:00', end_time: '21:00:00',
+    court_number: null, source_kind: 'group_session', status: 'scheduled'
+  }];
+  const capacity = ['21:00','21:30'].map(slot_start => ({
+    session_date: '2026-12-07', slot_start, available_courts: 4, capacity_known: true
+  }));
+  const afterGroup = getAvailableBookingOptions({
+    coachId, date: '2026-12-07', time: '21:00',
+    weeklyAvailability: lateAvailability,
+    occupancy: groupOccupancy,
+    clubCourtCapacity: capacity,
+    capacitySupported: true,
+    now
+  });
+  assert.deepEqual(afterGroup.courts, [1,2,3,4]);
+  assert.deepEqual(afterGroup.durationsByCourt[1], [60]);
+
+  const overlappingGroup = getAvailableBookingOptions({
+    coachId, date: '2026-12-07', time: '20:30',
+    weeklyAvailability: [{...lateAvailability[0],start_time:'20:30:00'}],
+    occupancy: groupOccupancy,
+    clubCourtCapacity: capacity,
+    capacitySupported: true,
+    now
+  });
+  assert.deepEqual(overlappingGroup.courts, []);
+});
