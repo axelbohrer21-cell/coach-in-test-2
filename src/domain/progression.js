@@ -116,13 +116,17 @@ export function rankChallengeCandidates(history = [], observationDays = []) {
     physique: 'physical_score',
     mental: 'mental_score'
   };
-  const normalize = value => String(value || '').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+  const normalize = value => String(value || '').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const scoresBySector = {};
   for (const [sector, key] of Object.entries(scoreKeys)) {
-    const values = observationDays.flatMap(day => day.rows || [])
-      .map(row => row[key]).filter(value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)))
-      .map(Number);
-    scoresBySector[sector] = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+    // Une journée pèse autant qu'une autre, même si plusieurs bilans ont été saisis ce jour-là.
+    const dailyValues = observationDays.map(day => {
+      const values = (day.rows || []).map(row => row[key])
+        .filter(value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)))
+        .map(Number);
+      return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+    }).filter(value => value !== null);
+    scoresBySector[sector] = dailyValues.length ? dailyValues.reduce((sum, value) => sum + value, 0) / dailyValues.length : null;
   }
   const candidates = new Map();
   for (const row of history) {
