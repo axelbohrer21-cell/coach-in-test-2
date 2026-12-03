@@ -2278,7 +2278,7 @@ function subscribeToWorkspaceData(){
   const watch=(table,filter)=>channel.on('postgres_changes',{event:'*',schema:'public',table,...(filter?{filter}:{})},()=>scheduleWorkspaceRefresh(userId));
   if(isCoach){
     [
-      ['profiles'],['coach_players','coach_id=eq.'+userId],['training_sessions','created_by=eq.'+userId],
+      ['profiles'],['player_card_settings'],['coach_players','coach_id=eq.'+userId],['training_sessions','created_by=eq.'+userId],
       ['evaluations','created_by=eq.'+userId],['evaluation_criteria'],['player_challenges','coach_id=eq.'+userId],
       ['player_achievements','coach_id=eq.'+userId],['player_profile_details'],['booking_requests','coach_id=eq.'+userId],
       ['group_sessions','coach_id=eq.'+userId],['group_course_series','coach_id=eq.'+userId],
@@ -2287,7 +2287,7 @@ function subscribeToWorkspaceData(){
     ].forEach(([table,filter])=>watch(table,filter));
   }else{
     [
-      ['profiles'],['coach_players','player_id=eq.'+userId],['training_sessions','player_id=eq.'+userId],
+      ['profiles'],['player_card_settings','player_id=eq.'+userId],['coach_players','player_id=eq.'+userId],['training_sessions','player_id=eq.'+userId],
       ['evaluations','player_id=eq.'+userId],['evaluation_criteria'],['player_challenges','player_id=eq.'+userId],
       ['player_achievements','player_id=eq.'+userId],['player_profile_details','player_id=eq.'+userId],
       ['booking_requests','player_id=eq.'+userId],['shared_court_occupancy'],
