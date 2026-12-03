@@ -185,6 +185,13 @@ export function getAvailableBookingOptions({
   };
 }
 
+export function parisLocalDateTimeToISOString(dateISO, time) {
+  const minutes = timeToMinutes(time);
+  if (!validISODate(dateISO) || minutes === null) return null;
+  const epoch = parisLocalDateTimeToEpoch(dateISO, minutes);
+  return epoch === null ? null : new Date(epoch).toISOString();
+}
+
 function parisLocalDateTimeToEpoch(dateISO, minutes) {
   const targetWall = wallClockScalar(dateISO, minutes);
   let guess = targetWall;
