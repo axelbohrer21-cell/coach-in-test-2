@@ -17,7 +17,8 @@ export function resolvePlayerCard(reports=[],settings={}){
   const overall=manualOverall===null?automatic:Math.round(manualOverall);
   const manualTier=TIERS.find(t=>t.id===settings.tier);
   const sharedTier=TIERS.find(t=>t.id===settings.automatic_tier);
-  const automaticTier=sharedTier||(overall===null||overall<55?TIERS[0]:overall<70?TIERS[1]:overall<85?TIERS[2]:TIERS[3]);
+  const tierFromOverall=overall===null||overall<55?TIERS[0]:overall<70?TIERS[1]:overall<85?TIERS[2]:TIERS[3];
+  const automaticTier=manualOverall!==null?tierFromOverall:(sharedTier||tierFromOverall);
   const tier=manualTier||automaticTier;
   const latest=[...(reports||[])].sort((a,b)=>String(b.evaluated_at||b.created_at||"").localeCompare(String(a.evaluated_at||a.created_at||"")))[0]||null;
   const overrides=settings.stats_override&&typeof settings.stats_override==="object"?settings.stats_override:{};
