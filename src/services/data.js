@@ -193,11 +193,13 @@ export const dataService = {
     const hydratedPlayers=await Promise.all(visiblePlayers.map(hydratePlayerCardPhoto));
     const physicalPrograms = await unwrap(supabase.from('coach_physical_programs').select('*').eq('coach_id',userId).order('created_at',{ascending:false}));
     const coachUnavailability = await unwrap(supabase.from('coach_unavailability').select('id,coach_id,starts_at,ends_at,private_reason').eq('coach_id',userId).order('starts_at'));
-    Object.assign(state, { clubCourtCapacity:clubCourtCapacityResult.rows, supportsCourtCapacity:clubCourtCapacityResult.supported, physicalPrograms, coachUnavailability, players:hydratedPlayers, sessions, favoriteSessionIds, evaluations, groupSessions, groupSeries, groupCourseCancellations, bookingRequests, library, customSessionExercises, sessionObjectives:loadedSessionObjectives.map(row=>({...row,id:row.objective_id,db_id:row.id})), notifications, notificationPreferences, criteria, evaluationCriteria, challenges, achievements, coachInvitations, coachPlayerShares, weeklyAvailability, messages:hydratedMessages, videoAnalyses, videoCorrectionFollowups, clubEvents, playerProfileDetailsById });
+    const playerCardSettings = playerIds.length ? await unwrap(supabase.from('player_card_settings').select('*').in('player_id',playerIds)) : [];
+    const playerCardSettingsById = Object.fromEntries(playerCardSettings.map(row=>[row.player_id,row]));
+    Object.assign(state, { clubCourtCapacity:clubCourtCapacityResult.rows, supportsCourtCapacity:clubCourtCapacityResult.supported, physicalPrograms, coachUnavailability, playerCardSettingsById, players:hydratedPlayers, sessions, favoriteSessionIds, evaluations, groupSessions, groupSeries, groupCourseCancellations, bookingRequests, library, customSessionExercises, sessionObjectives:loadedSessionObjectives.map(row=>({...row,id:row.objective_id,db_id:row.id})), notifications, notificationPreferences, criteria, evaluationCriteria, challenges, achievements, coachInvitations, coachPlayerShares, weeklyAvailability, messages:hydratedMessages, videoAnalyses, videoCorrectionFollowups, clubEvents, playerProfileDetailsById });
   },
 
   async loadPlayerWorkspace() {
-    const [sessions, evaluations, requests, notifications, notificationPreferences, challenges, achievements, coachLinks, videoRows] = await Promise.all([
+    const [sessions, evaluations, requests, notifications, notificationPreferences, challenges, achievements, coachLinks, videoRows, playerCardSettings] = await Promise.all([
       unwrap(supabase.from('player_sessions').select('*').order('session_date', { ascending: false })),
       unwrap(supabase.from('player_evaluations').select('*').order('evaluated_at', { ascending: false })),
       unwrap(supabase.from('booking_requests').select('*').order('session_date')),
@@ -206,7 +208,8 @@ export const dataService = {
       unwrap(supabase.from('player_challenges').select('*').eq('player_id', state.user.id).order('created_at', { ascending: false })),
       unwrap(supabase.from('player_achievements').select('*').eq('player_id', state.user.id).order('unlocked_at', { ascending: false })),
       unwrap(supabase.from('coach_players').select('coach_id').eq('player_id', state.user.id)),
-      unwrap(supabase.from('player_video_analyses').select('*').order('created_at',{ascending:false}))
+      unwrap(supabase.from('player_video_analyses').select('*').order('created_at',{ascending:false})),
+      unwrap(supabase.from('player_card_settings').select('*').eq('player_id',state.user.id).maybeSingle())
     ]);
     const linkedCoachIds = coachLinks.map(row => row.coach_id);
     const historicalCoachIds = [...new Set([
@@ -244,7 +247,7 @@ export const dataService = {
       unwrap(supabase.from('club_events').select('*').order('starts_at'))
     ]);
     state.profile=await hydratePlayerCardPhoto(state.profile);
-    Object.assign(state, { clubCourtCapacity:clubCourtCapacityResult.rows, supportsCourtCapacity:clubCourtCapacityResult.supported, playerOtherCoachOccupancy:otherCoachOccupancyResult.rows, supportsOtherCoachOccupancy:otherCoachOccupancyResult.supported, players: [state.profile], sessions, evaluations, bookingRequests: requests, sharedCourtOccupancy, notifications, notificationPreferences, challenges, achievements, evaluationCriteria, playerCoaches, playerCoachHistory, weeklyAvailability, playerUnavailability, messages:hydratedMessages, videoAnalyses, playerProfileDetails, matchJournal, clubEvents });
+    Object.assign(state, { clubCourtCapacity:clubCourtCapacityResult.rows, supportsCourtCapacity:clubCourtCapacityResult.supported, playerOtherCoachOccupancy:otherCoachOccupancyResult.rows, supportsOtherCoachOccupancy:otherCoachOccupancyResult.supported, playerCardSettings:playerCardSettings||{}, players: [state.profile], sessions, evaluations, bookingRequests: requests, sharedCourtOccupancy, notifications, notificationPreferences, challenges, achievements, evaluationCriteria, playerCoaches, playerCoachHistory, weeklyAvailability, playerUnavailability, messages:hydratedMessages, videoAnalyses, playerProfileDetails, matchJournal, clubEvents });
   },
 
   async revokeCoachPlayerInvitation(invitationId) {
