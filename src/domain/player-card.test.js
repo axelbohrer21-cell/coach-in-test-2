@@ -14,3 +14,12 @@ test("carte joueur : les statistiques automatiques partagées priment sur les su
   assert.equal(c.tier.id,"gold");
   assert.deepEqual(c.stats.map(x=>x.value),[90,80,75,85]);
 });
+
+test("carte joueur : une métrique globale vide ne retombe pas sur les données privées d’un coach",()=>{
+  const local=[{technical_score:18,tactical_score:18,physical_score:18,mental_score:18}];
+  const shared={automatic_overall:null,automatic_tier:"bronze",automatic_stats:{}};
+  const c=resolvePlayerCard(local,shared);
+  assert.equal(c.overall,null);
+  assert.equal(c.tier.id,"bronze");
+  assert.deepEqual(c.stats.map(x=>x.value),[null,null,null,null]);
+});
