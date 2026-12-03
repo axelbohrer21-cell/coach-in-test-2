@@ -23,3 +23,9 @@ test("carte joueur : une métrique globale vide ne retombe pas sur les données 
   assert.equal(c.tier.id,"bronze");
   assert.deepEqual(c.stats.map(x=>x.value),[null,null,null,null]);
 });
+
+test("carte joueur : le palier automatique suit la note globale manuelle si aucun palier n’est imposé",()=>{
+  const c=resolvePlayerCard([],{automatic_overall:70,automatic_tier:"gold",overall_override:95,automatic_stats:{}});
+  assert.equal(c.overall,95);
+  assert.equal(c.tier.id,"platinum");
+});
