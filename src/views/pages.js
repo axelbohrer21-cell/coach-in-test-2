@@ -2,7 +2,7 @@ import { state } from '../core/state.js';
 import { escapeHtml, formatDate, formatTime } from '../core/dom.js';
 import { emptyState, playerName, sessionCard, statCard } from './shared.js';
 import { toLocalISO, countDistinctValidations } from '../domain/tennis.js';
-import { canCancelBookingInParis } from '../domain/booking-availability.js';
+import { canCancelBookingInParis, getAvailableBookingOptions } from '../domain/booking-availability.js';
 import { recommendChallenge, radarPoints, selectRecentObservationDays, aggregateDailyScores } from '../domain/progression.js';
 import { buildCoachIntelligence } from '../domain/intelligence.js';
 import { OBJECTIVES } from '../domain/session-curriculum.js';
@@ -299,7 +299,6 @@ function playerCoachPlanningPage() {
   const occupancy=allOccupancy.filter(row=>row.coach_id===selected.id);
   const clubCourtCapacity=state.clubCourtCapacity||[];
   const supportsCourtCapacity=state.supportsCourtCapacity===true;
-  const capacityBySlot=new Map(clubCourtCapacity.map(row=>[String(row.session_date)+'|'+String(row.slot_start||'').slice(0,5),row]));
   const dayNames=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
   const days=Array.from({length:7},(_,index)=>{
     const date=new Date(weekStart);date.setDate(weekStart.getDate()+index);
@@ -311,7 +310,6 @@ function playerCoachPlanningPage() {
     const hasHolidayStage=Boolean(schoolBreak&&GROUP_SEASON.holidayStage.weekdays.includes(date.getDay()));
     const disabled=date.getDay()===0||(Boolean(schoolBreak)&&!hasHolidayStage)||publicHolidayBlocks;
     const reason=date.getDay()===0?'Dimanche':schoolBreak?('Vacances de '+schoolBreak.label):publicHoliday?(childCollectiveDay?'Jour férié · cours enfants maintenus':'Jour férié'):'';
-    const rules=availability.filter(row=>Number(row.weekday)===weekday+1);
     const activeStatuses=['pending','accepted','confirmed'];
     const actualEvents=occupancy.filter(row=>row.session_date===iso&&row.source_kind!=='booking'&&!['rejected','cancelled','canceled','annulé','annulee'].includes(String(row.status||'').toLowerCase()));
     const actualGroupEvents=aggregateGroupSessions(actualEvents.filter(row=>row.source_kind==='group_session')).map(event=>({...event,duration:Math.max(30,toMinutes(event.end_time)-toMinutes(event.start_time))}));
@@ -368,37 +366,23 @@ function playerCoachPlanningPage() {
         const durationLabel=Math.floor(event.duration/60)+' h'+(event.duration%60?' '+event.duration%60+' min':'');
         return '<div class="calendar-event player-event '+(event.source_kind==='booking'?'booking-calendar-event booking-'+status:'')+(cancelled?' event-cancelled':'')+'" style="--event-slots:'+durationSlots+'"><div class="calendar-event-main"><b>'+clock(event.start_time)+' – '+endLabel+'</b><strong>'+eventLabel+'</strong><small>'+durationLabel+'</small></div></div>';
       }).join('');
-      const slotDateStart=new Date(date);slotDateStart.setHours(hour,minute,0,0);
-      const slotDateEnd=new Date(date);slotDateEnd.setHours(Math.floor(slotEnd/60),slotEnd%60,0,0);
-      const blocked=(state.playerUnavailability||[]).some(row=>row.coach_id===selected.id&&new Date(row.starts_at)<slotDateEnd&&new Date(row.ends_at)>slotDateStart);
-      const rule=rules.find(row=>slotStart>=toMinutes(row.start_time)&&slotStart+60<=toMinutes(row.end_time));
-      const leadTimeOk=slotDateStart.getTime()>=Date.now()+30*60*1000;
-      const privateOccupied=events.some(event=>event.source_kind!=='group_session'&&toMinutes(event.start_time)<slotEnd&&toMinutes(event.start_time)+event.duration>slotStart&&!['cancelled','canceled','annulé','annulee'].includes(String(event.status||'').toLowerCase()));
-      const playerBookingConflict=(state.bookingRequests||[]).some(row=>{
-        if(row.session_date!==iso||!activeStatuses.includes(String(row.status||'').toLowerCase()))return false;
-        const start=toMinutes(row.start_time);
-        return start===null||(start<slotEnd&&start+Number(row.duration_minutes||60)>slotStart);
+      const bookingOptions=getAvailableBookingOptions({
+        coachId:selected.id,date:iso,time,
+        weeklyAvailability:state.weeklyAvailability||[],
+        occupancy:allOccupancy,
+        playerBookings:state.bookingRequests||[],
+        playerSessions:state.sessions||[],
+        unavailability:state.playerUnavailability||[],
+        clubCourtCapacity,
+        capacitySupported:supportsCourtCapacity,
+        now:new Date()
       });
-      const playerSessionConflict=(state.sessions||[]).some(row=>{
-        if(row.session_date!==iso||['cancelled','canceled','annulé','annulee','annulée','completed','done','terminé','termine'].includes(String(row.status||'').toLowerCase()))return false;
-        const start=toMinutes(row.session_time||row.start_time);
-        return start===null||(start<slotEnd&&start+Number(row.duration_minutes||60)>slotStart);
-      });
-      const playerAppointmentConflict=playerBookingConflict||playerSessionConflict;
-      const otherCoachRows=allOccupancy.filter(row=>row.coach_id!==selected.id&&row.session_date===iso&&!['cancelled','canceled','rejected','annulé','annulee'].includes(String(row.status||'').toLowerCase())&&toMinutes(row.start_time)<slotEnd&&toMinutes(row.end_time)>slotStart);
-      const otherCoachUnknownBlock=!supportsCourtCapacity&&otherCoachRows.some(row=>row.court_number==null);
-      const otherCoachCourts=new Set(otherCoachRows.map(row=>Number(row.court_number)).filter(court=>court>=1&&court<=4));
-      const otherCoachAllCourtsBlocked=otherCoachUnknownBlock||otherCoachCourts.size>=4;
-      const supportsOtherCoachOccupancy=state.supportsOtherCoachOccupancy===true;
-      const capacity=capacityBySlot.get(iso+'|'+time);
-      const capacityKnown=Boolean(capacity)&&(capacity.capacity_known===true||String(capacity.capacity_known).toLowerCase()==='true');
-      const capacityAvailable=supportsCourtCapacity
-        ?Boolean(capacity)&&capacityKnown&&Number(capacity.available_courts)>0
-        :supportsOtherCoachOccupancy&&!otherCoachAllCourtsBlocked;
-      const available=Boolean(rule&&!disabled&&!blockedByGroup&&!privateOccupied&&!playerAppointmentConflict&&!otherCoachUnknownBlock&&!blocked&&leadTimeOk&&isPrivateLessonDateAllowed(iso)&&capacityAvailable);
-      const allowedCourts=rule?.court_number?[Number(rule.court_number)]:[1,2,3,4];
-      const freeCourtLabel=supportsCourtCapacity&&capacity&&capacityKnown?Number(capacity.available_courts)+' terrain(s) libre(s)':'';
-      const addButton=available?'<button type="button" class="calendar-hour-slot" data-book-slot data-coach="'+escapeHtml(selected.id)+'" data-date="'+iso+'" data-time="'+time+'" data-court="'+escapeHtml(String(allowedCourts[0]))+'" data-courts="'+escapeHtml(allowedCourts.join(','))+'" data-max-duration="'+Math.max(0,toMinutes(rule.end_time)-slotStart)+'" aria-label="Demander un cours à '+clock(time)+'" title="Demander un cours particulier'+(freeCourtLabel?' · '+freeCourtLabel:'')+'"></button>':'';
+      const allowedCourts=bookingOptions.courts||[];
+      const capacityReady=supportsCourtCapacity||state.supportsOtherCoachOccupancy===true;
+      const available=Boolean(capacityReady&&!disabled&&!blockedByGroup&&isPrivateLessonDateAllowed(iso)&&allowedCourts.length);
+      const maxDuration=Object.values(bookingOptions.durationsByCourt||{}).flat().reduce((max,value)=>Math.max(max,Number(value)||0),0);
+      const freeCourtLabel=allowedCourts.length?allowedCourts.length+' terrain(s) disponible(s)':'';
+      const addButton=available?'<button type="button" class="calendar-hour-slot" data-book-slot data-coach="'+escapeHtml(selected.id)+'" data-date="'+iso+'" data-time="'+time+'" data-court="'+escapeHtml(String(allowedCourts[0]))+'" data-courts="'+escapeHtml(allowedCourts.join(','))+'" data-max-duration="'+maxDuration+'" aria-label="Demander un cours à '+clock(time)+'" title="Demander un cours particulier'+(freeCourtLabel?' · '+freeCourtLabel:'')+'"></button>':'';
       const groupFrame=blockedByGroup?'<div class="calendar-group-frame '+occupiedClass+'">'+groupLabel+'</div>':cards+addButton;
       return '<div class="calendar-hour-row '+(available?'calendar-hour-row-player-available':'')+' '+(blockedByGroup?'calendar-hour-row-group-occupied':'')+'"><span class="calendar-hour-label">'+clock(time)+'</span><div class="calendar-hour-content">'+groupFrame+'</div></div>';
     }).join('');
