@@ -250,3 +250,18 @@ test('réservation après un cours collectif : le créneau se rouvre dès la min
   });
   assert.deepEqual(overlappingGroup.courts, []);
 });
+
+
+test('un blocage privé du coach retire toute durée qui le chevauche', () => {
+  const result = getAvailableBookingOptions({
+    coachId, date: '2026-12-07', time: '21:00',
+    weeklyAvailability: [{...availability[0],start_time:'20:00:00',end_time:'22:00:00'}],
+    unavailability: [{
+      coach_id: coachId,
+      starts_at: '2026-12-07T20:30:00+01:00',
+      ends_at: '2026-12-07T22:00:00+01:00'
+    }],
+    now: new Date('2026-12-07T18:00:00+01:00')
+  });
+  assert.deepEqual(result.courts, []);
+});
