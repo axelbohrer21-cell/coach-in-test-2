@@ -516,6 +516,7 @@ $('#page-content').addEventListener('click', async event=>{
   const week=event.target.closest('[data-week]'); if(week){state.planningWeekOffset=Number(week.dataset.week)===0?0:(state.planningWeekOffset||0)+Number(week.dataset.week);state.planningDayIndex=Math.max(0,Math.min(6,(new Date().getDay()+6)%7));render(state.currentPage==='planning'?'planning':'bookings');}
 });
 $('#dialog-content').addEventListener('click',async event=>{
+  const editCard=event.target.closest('[data-edit-player-card]');if(editCard){event.preventDefault();return playerCardDialog(editCard.dataset.editPlayerCard);}
   const personalizedSession=event.target.closest('[data-personalized-session]');
   if(personalizedSession){const programStep=personalizedSession.dataset.programObjective?{objective:personalizedSession.dataset.programObjective,success:personalizedSession.dataset.programSuccess||'',focus:personalizedSession.dataset.programFocus||'',title:personalizedSession.dataset.programTitle,stage:personalizedSession.dataset.programStage,exerciseId:personalizedSession.dataset.programExercise||null}:null;sessionBuilderDialog(personalizedSession.dataset.personalizedSession,personalizedSession.dataset.sessionDate,personalizedSession.dataset.sessionTime,Number(personalizedSession.dataset.sessionDuration)||90,programStep);return;}
   const exerciseOption=event.target.closest('[data-exercise-one-option]');
