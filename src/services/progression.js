@@ -1,6 +1,6 @@
 import { supabase } from '../core/supabase.js';
 import { calculateAverage } from '../domain/tennis.js';
-import { newlyUnlockedAchievements, recommendChallenge, challengeEvaluationResult, validateEvaluationCriteria, selectRecentObservationDays, evaluateManualChallenge } from '../domain/progression.js';
+import { newlyUnlockedAchievements, rankChallengeCandidates, challengeEvaluationResult, validateEvaluationCriteria, selectRecentObservationDays, evaluateManualChallenge } from '../domain/progression.js';
 
 async function rows(query) { const { data, error } = await query; if (error) throw error; return data || []; }
 
@@ -175,7 +175,7 @@ return evaluation;
   async createNextChallenge(playerId, coachId) {
     const [{ data: active, error: activeError }, { data: evaluations, error: evaluationError }, { data: unlocked, error: unlockedError }, { data: completed, error: completedError }] = await Promise.all([
       supabase.from('player_challenges').select('id').eq('player_id', playerId).eq('coach_id', coachId).eq('status', 'active').maybeSingle(),
-      supabase.from('evaluations').select('id,evaluated_at,created_at').eq('player_id', playerId).eq('created_by', coachId).order('evaluated_at', { ascending: false }),
+      supabase.from('evaluations').select('id,evaluated_at,created_at,technical_score,tactical_score,physical_score,mental_score').eq('player_id', playerId).eq('created_by', coachId).order('evaluated_at', { ascending: false }),
       supabase.from('player_achievements').select('criterion_id').eq('player_id', playerId).eq('coach_id', coachId),
       supabase.from('player_challenges').select('criterion_id,completed_at').eq('player_id', playerId).eq('coach_id', coachId).eq('status', 'completed')
     ]);
@@ -192,7 +192,7 @@ return evaluation;
     const ids = [...dateByEvaluation.keys()];
     const history = (await rows(
       supabase.from('evaluation_criteria')
-        .select('evaluation_id,criterion_id,criterion,criterion_type')
+        .select('evaluation_id,criterion_id,criterion,criterion_type,main_theme,subtheme,measured_value')
         .in('evaluation_id', ids).eq('criterion_type', 'improvement')
         .not('criterion_id', 'is', null)
     )).map(row => ({ ...row, observation_date: dateByEvaluation.get(row.evaluation_id) }));
@@ -200,7 +200,8 @@ return evaluation;
       ...(unlocked || []).map(row => row.criterion_id),
       ...(completed || []).map(row => row.criterion_id)
     ].filter(Boolean);
-    const suggestion = recommendChallenge(history, excluded);
+    const suggestion = rankChallengeCandidates(history, observationDays)
+      .find(row => !excluded.includes(row.criterion_id));
     if (!suggestion) return null;
 
     const { data: criterion, error: criterionError } = await supabase
@@ -212,7 +213,8 @@ return evaluation;
     // dans une fenêtre de trois journées, puis deux fenêtres consécutives réussies.
     const baseline = Number(suggestion.occurrences);
     const target = Math.max(0, baseline - 1);
-    const objective = `Faire apparaître « ${suggestion.criterion} » dans au plus ${target} journée(s) sur les 3 prochaines (contre ${baseline} sur les 3 dernières).`;
+    const themeLabel = [criterion.main_theme, criterion.subtheme].filter(Boolean).join(' · ');
+    const objective = `Priorité : ${suggestion.criterion}. Sur les 3 prochaines journées de bilan, viser au maximum ${target} journée(s) où ce point est encore relevé comme difficulté (contre ${baseline}/3 actuellement).${themeLabel ? ' Secteur de travail : ' + themeLabel + '.' : ''} Le défi sera validé après deux périodes consécutives atteignant cet objectif.`;
     const { data: created, error: insertError } = await supabase
       .from('player_challenges')
       .insert({
