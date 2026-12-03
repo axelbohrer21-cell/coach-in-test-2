@@ -11,6 +11,7 @@ test('la note manuelle est prioritaire, sinon la note automatique globale est ut
 
 test('le niveau manuel est prioritaire, sinon le niveau automatique global est utilisé', () => {
   assert.equal(resolvePlayerCardTier({player_card_tier:'gold'}, 60, {automatic_tier:'platinum'}).id, 'gold');
+  assert.equal(resolvePlayerCardTier({player_card_tier:null,player_card_rating:90}, 60, {automatic_tier:'gold'}).id, 'platinum');
   assert.equal(resolvePlayerCardTier({player_card_tier:null}, 79, {automatic_tier:'gold'}).id, 'gold');
   assert.equal(resolvePlayerCardTier({player_card_tier:null}, 80, {}).id, 'gold');
   assert.equal(resolvePlayerCardTier({player_card_tier:null}, 92, {}).id, 'platinum');
