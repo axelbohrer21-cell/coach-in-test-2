@@ -226,7 +226,7 @@ test('réservation après un cours collectif : le créneau se rouvre dès la min
     start_time: '17:00:00', end_time: '21:00:00',
     court_number: null, source_kind: 'group_session', status: 'scheduled'
   }];
-  const capacity = ['21:00','21:30'].map(slot_start => ({
+  const capacity = ['20:30','21:00','21:30'].map(slot_start => ({
     session_date: '2026-12-07', slot_start, available_courts: 4, capacity_known: true
   }));
   const afterGroup = getAvailableBookingOptions({
