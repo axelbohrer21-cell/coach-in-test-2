@@ -9,15 +9,19 @@ function validScore(value,max=20){if(value===null||value===undefined||value===""
 function reportAverage(report){const values=AXES.map(([,key])=>validScore(report?.[key])).filter(v=>v!==null);if(values.length)return values.reduce((a,b)=>a+b,0)/values.length;return validScore(report?.score);}
 export function resolvePlayerCard(reports=[],settings={}){
   const best=(reports||[]).map(reportAverage).filter(v=>v!==null).reduce((a,b)=>Math.max(a,b),-1);
-  const automatic=best<0?null:Math.round(best*5);
+  const localAutomatic=best<0?null:Math.round(best*5);
+  const sharedAutomatic=validScore(settings.automatic_overall,100);
+  const automatic=sharedAutomatic===null?localAutomatic:Math.round(sharedAutomatic);
   const manualOverall=validScore(settings.overall_override,100);
   const overall=manualOverall===null?automatic:Math.round(manualOverall);
   const manualTier=TIERS.find(t=>t.id===settings.tier);
-  const automaticTier=overall===null||overall<55?TIERS[0]:overall<70?TIERS[1]:overall<85?TIERS[2]:TIERS[3];
+  const sharedTier=TIERS.find(t=>t.id===settings.automatic_tier);
+  const automaticTier=sharedTier||(overall===null||overall<55?TIERS[0]:overall<70?TIERS[1]:overall<85?TIERS[2]:TIERS[3]);
   const tier=manualTier||automaticTier;
   const latest=[...(reports||[])].sort((a,b)=>String(b.evaluated_at||b.created_at||"").localeCompare(String(a.evaluated_at||a.created_at||"")))[0]||null;
   const overrides=settings.stats_override&&typeof settings.stats_override==="object"?settings.stats_override:{};
-  const stats=AXES.map(([label,key])=>{const manual=validScore(overrides[label.toLowerCase()],100);const automaticValue=validScore(latest?.[key]);return {label,value:manual===null?(automaticValue===null?null:Math.round(automaticValue*5)):Math.round(manual)};});
+  const sharedStats=settings.automatic_stats&&typeof settings.automatic_stats==="object"?settings.automatic_stats:{};
+  const stats=AXES.map(([label,key])=>{const manual=validScore(overrides[label.toLowerCase()],100);const shared=validScore(sharedStats[label.toLowerCase()],100);const local=validScore(latest?.[key]);const automaticValue=shared===null?(local===null?null:Math.round(local*5)):Math.round(shared);return {label,value:manual===null?automaticValue:Math.round(manual)};});
   const progress=tier.next?Math.max(0,Math.min(100,((overall??tier.min)-tier.min)/(tier.max-tier.min)*100)):100;
   return {overall,tier,stats,progress,isTierManual:Boolean(manualTier),isOverallManual:manualOverall!==null};
 }
