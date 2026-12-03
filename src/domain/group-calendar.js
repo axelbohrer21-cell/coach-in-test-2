@@ -7,6 +7,28 @@ export const COACH_B_GROUP_BLOCKS = Object.freeze([
   { key:'samedi-matin', audience:'enfants', weekday:6, start:'09:30', end:'13:30' }
 ]);
 
+// Affichage des compteurs uniquement pour le Coach A.
+// Cette liste ne pilote ni le calendrier, ni les réservations, ni la génération des séances.
+export const COACH_A_COUNTER_SLOTS = Object.freeze([
+  { key:'a-lun-enf-1700', audience:'enfants', weekday:1, start:'17:00', end:'18:00', target:30 },
+  { key:'a-lun-adu-1800', audience:'adultes', weekday:1, start:'18:00', end:'19:30', target:28 },
+  { key:'a-lun-adu-1930', audience:'adultes', weekday:1, start:'19:30', end:'21:00', target:28 },
+  { key:'a-mar-enf-1730', audience:'enfants', weekday:2, start:'17:30', end:'19:00', target:30 },
+  { key:'a-mar-adu-1900', audience:'adultes', weekday:2, start:'19:00', end:'20:30', target:28 },
+  { key:'a-mer-enf-0930', audience:'enfants', weekday:3, start:'09:30', end:'11:00', target:30 },
+  { key:'a-mer-enf-1100', audience:'enfants', weekday:3, start:'11:00', end:'12:30', target:30 },
+  { key:'a-mer-enf-1400', audience:'enfants', weekday:3, start:'14:00', end:'15:00', target:30 },
+  { key:'a-mer-enf-1500', audience:'enfants', weekday:3, start:'15:00', end:'16:30', target:30 },
+  { key:'a-mer-enf-1630', audience:'enfants', weekday:3, start:'16:30', end:'18:00', target:30 },
+  { key:'a-mer-adu-1800', audience:'adultes', weekday:3, start:'18:00', end:'19:30', target:28 },
+  { key:'a-mer-adu-1930', audience:'adultes', weekday:3, start:'19:30', end:'21:00', target:28 },
+  { key:'a-jeu-adu-1730', audience:'adultes', weekday:4, start:'17:30', end:'19:00', target:28 },
+  { key:'a-ven-enf-1730', audience:'enfants', weekday:5, start:'17:30', end:'20:00', target:30 },
+  { key:'a-sam-enf-0930', audience:'enfants', weekday:6, start:'09:30', end:'11:00', target:30 },
+  { key:'a-sam-enf-1100', audience:'enfants', weekday:6, start:'11:00', end:'12:30', target:30 },
+  { key:'a-sam-enf-1300', audience:'enfants', weekday:6, start:'13:00', end:'14:30', target:30 }
+]);
+
 export const GROUP_SEASON = Object.freeze({
   start: '2026-09-14',
   end: '2027-06-20',
