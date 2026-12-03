@@ -152,11 +152,16 @@ export function rankChallengeCandidates(history = [], observationDays = []) {
       sectorScore, confidence: item.days.size >= 2 ? 'confirmé' : 'à confirmer'
     };
   }).filter(item => item.occurrences >= 2)
-    .sort((a, b) => b.occurrences - a.occurrences
-      || (a.sectorScore === null ? 1 : b.sectorScore === null ? -1 : a.sectorScore - b.sectorScore)
-      || b.measuredOccurrences - a.measuredOccurrences
-      || b.latestDate.localeCompare(a.latestDate)
-      || a.criterion.localeCompare(b.criterion, 'fr'));
+    .sort((a, b) => {
+      const recurrence = b.occurrences - a.occurrences;
+      if (recurrence) return recurrence;
+      if (a.sectorScore !== null && b.sectorScore !== null && a.sectorScore !== b.sectorScore) return a.sectorScore - b.sectorScore;
+      if (a.sectorScore === null && b.sectorScore !== null) return 1;
+      if (b.sectorScore === null && a.sectorScore !== null) return -1;
+      return b.measuredOccurrences - a.measuredOccurrences
+        || b.latestDate.localeCompare(a.latestDate)
+        || a.criterion.localeCompare(b.criterion, 'fr');
+    });
 }
 
 export function challengeEvaluationResult({ measuredValue, targetValue, operator = 'gte' }) {
