@@ -105,6 +105,54 @@ export function recommendChallenge(rows = [], alreadyUnlockedIds = []) {
     .sort((a,b) => b.occurrences-a.occurrences || a.criterion.localeCompare(b.criterion, 'fr'))[0] || null;
 }
 
+/**
+ * Classe les besoins récurrents en tenant compte aussi du secteur réellement faible.
+ * Une difficulté doit être observée sur au moins deux journées distinctes.
+ */
+export function rankChallengeCandidates(history = [], observationDays = []) {
+  const scoreKeys = {
+    technique: 'technical_score',
+    tactique: 'tactical_score',
+    physique: 'physical_score',
+    mental: 'mental_score'
+  };
+  const normalize = value => String(value || '').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+  const scoresBySector = {};
+  for (const [sector, key] of Object.entries(scoreKeys)) {
+    const values = observationDays.flatMap(day => day.rows || [])
+      .map(row => row[key]).filter(value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)))
+      .map(Number);
+    scoresBySector[sector] = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+  }
+  const candidates = new Map();
+  for (const row of history) {
+    if (row.criterion_type !== 'improvement' || !row.criterion_id || !row.observation_date) continue;
+    if (!candidates.has(row.criterion_id)) candidates.set(row.criterion_id, {
+      criterion_id: row.criterion_id, criterion: row.criterion || 'Point à travailler',
+      main_theme: row.main_theme || '', subtheme: row.subtheme || '',
+      days: new Set(), measuredDays: new Set(), latestDate: ''
+    });
+    const item = candidates.get(row.criterion_id);
+    item.days.add(row.observation_date);
+    if (row.measured_value !== null && row.measured_value !== undefined && row.measured_value !== '') item.measuredDays.add(row.observation_date);
+    if (row.observation_date > item.latestDate) item.latestDate = row.observation_date;
+  }
+  return [...candidates.values()].map(item => {
+    const theme = normalize(item.main_theme);
+    const sector = Object.keys(scoreKeys).find(key => theme.includes(key)) || null;
+    const sectorScore = sector ? scoresBySector[sector] : null;
+    return {
+      ...item, occurrences: item.days.size, measuredOccurrences: item.measuredDays.size,
+      sectorScore, confidence: item.days.size >= 2 ? 'confirmé' : 'à confirmer'
+    };
+  }).filter(item => item.occurrences >= 2)
+    .sort((a, b) => b.occurrences - a.occurrences
+      || (a.sectorScore === null ? 1 : b.sectorScore === null ? -1 : a.sectorScore - b.sectorScore)
+      || b.measuredOccurrences - a.measuredOccurrences
+      || b.latestDate.localeCompare(a.latestDate)
+      || a.criterion.localeCompare(b.criterion, 'fr'));
+}
+
 export function challengeEvaluationResult({ measuredValue, targetValue, operator = 'gte' }) {
   if (measuredValue === null || measuredValue === undefined || measuredValue === '' || targetValue === null || targetValue === undefined) return false;
   const measured = Number(measuredValue), target = Number(targetValue);
