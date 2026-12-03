@@ -67,8 +67,25 @@ export function recommendSessionExercises({playerId,evaluations=[],evaluationCri
   const scopedChallenges=coachId?challenges.filter(row=>row.coach_id===coachId):challenges;
   const scopedVideos=coachId?videoAnalyses.filter(row=>row.coach_id===coachId):videoAnalyses;
   if(!playerId)return null;
-  const playerReports=scopedEvaluations.filter(row=>row.player_id===playerId),priority=recentPriority(scopedEvaluations,scopedCriteria,playerId);
+  const playerReports=scopedEvaluations.filter(row=>row.player_id===playerId);
   const activeChallenge=scopedChallenges.find(row=>row.player_id===playerId&&row.status==='active')||null;
+  const observedPriority=recentPriority(scopedEvaluations,scopedCriteria,playerId);
+  // Tant qu'un défi est actif, les séances doivent le servir avant de repartir
+  // sur une autre difficulté récurrente. On récupère le thème exact depuis le bilan
+  // d'origine, sans mélanger les données d'un autre coach.
+  const challengeCriterion=activeChallenge?.criterion_id
+    ? [...scopedCriteria].reverse().find(row=>row.criterion_id===activeChallenge.criterion_id&&row.criterion_type==='improvement')
+    : null;
+  const challengePriority=activeChallenge?.criterion ? {
+    criterion_id:activeChallenge.criterion_id||challengeCriterion?.criterion_id||null,
+    criterion:activeChallenge.criterion||challengeCriterion?.criterion||'',
+    main_theme:challengeCriterion?.main_theme||'',
+    subtheme:challengeCriterion?.subtheme||'',
+    occurrences:observedPriority?.criterion_id===activeChallenge.criterion_id?observedPriority.occurrences:null,
+    confidence:'défi actif confirmé',
+    source:'active_challenge'
+  } : null;
+  const priority=challengePriority||observedPriority;
   if(!priority)return {priority:null,activeChallenge,exerciseOne:null,exerciseTwo:null,reportCount:playerReports.length,observationDayCount:new Set(playerReports.map(dayKey).filter(Boolean)).size,reason:'Priorité non déterminée : trois journées d’observation distinctes sont nécessaires. Plusieurs bilans saisis le même jour ne comptent que comme une seule journée.'};
   const recentVideos=scopedVideos.filter(row=>row.player_id===playerId).sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))).slice(0,2);
   const videoText=normalize(recentVideos.map(row=>[row.coach_summary,row.observations,row.recommendation].join(' ')).join(' '));
@@ -78,7 +95,7 @@ export function recommendSessionExercises({playerId,evaluations=[],evaluationCri
     return {item,score:score-(repeat?12:0),repeat};
   }).filter(row=>row.score>0).sort((a,b)=>b.score-a.score||String(a.item.title).localeCompare(String(b.item.title),'fr'));
   const first=candidates[0]||null,second=candidates.find(row=>row.item.id!==first?.item.id&&row.score>=Math.max(3,first.score-8))||null;
-  return {priority,activeChallenge,exerciseOne:first?.item||null,exerciseTwo:second?.item||null,reportCount:playerReports.length,observationDayCount:3,videoSignalUsed:Boolean(videoText&&candidates.some(row=>normalize([row.item.title,row.item.theme,row.item.subtheme,row.item.objective,row.item.instructions].join(' ')).split(/[^a-z0-9]+/).some(token=>token.length>3&&videoText.includes(token)))),reason:first?'Priorité observée sur au moins deux journées distinctes parmi les trois dernières. Les exercices correspondent aux mots-clés du critère, du sous-thème et du thème.':'Priorité confirmée, mais aucun exercice de la bibliothèque privée ne correspond assez précisément. La création originale peut construire des situations à partir du critère et du programme pédagogique.',varietyApplied:Boolean(first&&!first.repeat)};
+  return {priority,activeChallenge,exerciseOne:first?.item||null,exerciseTwo:second?.item||null,reportCount:playerReports.length,observationDayCount:3,videoSignalUsed:Boolean(videoText&&candidates.some(row=>normalize([row.item.title,row.item.theme,row.item.subtheme,row.item.objective,row.item.instructions].join(' ')).split(/[^a-z0-9]+/).some(token=>token.length>3&&videoText.includes(token)))),reason:first?(priority.source==='active_challenge'?'Séance alignée sur le défi actif : les exercices sont sélectionnés à partir du critère exact et de son thème.':'Priorité observée sur au moins deux journées distinctes parmi les trois dernières. Les exercices correspondent aux mots-clés du critère, du sous-thème et du thème.'):'Priorité confirmée, mais aucun exercice de la bibliothèque privée ne correspond assez précisément. La création originale peut construire des situations à partir du critère et du programme pédagogique.',varietyApplied:Boolean(first&&!first.repeat)};
 }
 export function buildSessionCoachingPlan(recommendation,duration=90){
   const priority=recommendation?.priority;
