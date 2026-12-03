@@ -16,7 +16,7 @@ export function resolvePlayerCardRating(profile = {}, derivedRating = null, sett
   if (manual !== null) return manual;
   const automatic = validRating(settings?.automatic_overall);
   if (automatic !== null) return automatic;
-  return validRating(derivedRating);
+  return settings?.player_id ? null : validRating(derivedRating);
 }
 
 export function resolvePlayerCardTier(profile = {}, rating = null, settings = {}) {
@@ -24,6 +24,7 @@ export function resolvePlayerCardTier(profile = {}, rating = null, settings = {}
   if (Object.hasOwn(TIERS, selected)) return TIERS[selected];
   const automatic = String(settings?.automatic_tier || '').trim().toLowerCase();
   if (Object.hasOwn(TIERS, automatic)) return TIERS[automatic];
+  if (settings?.player_id) return TIERS.bronze;
   const value = rating === null || rating === undefined || rating === '' ? 0 : Number(rating);
   if (value >= 85) return TIERS.platinum;
   if (value >= 70) return TIERS.gold;
@@ -35,7 +36,7 @@ export function resolvePlayerCardStats(settings = {}, fallback = {}) {
   const automatic = settings?.automatic_stats && typeof settings.automatic_stats === 'object' ? settings.automatic_stats : {};
   const overrides = settings?.stats_override && typeof settings.stats_override === 'object' ? settings.stats_override : {};
   return Object.fromEntries(['tec','tac','phy','men'].map(key => {
-    const value = validRating(overrides[key]) ?? validRating(automatic[key]) ?? validRating(fallback[key]);
+    const value = validRating(overrides[key]) ?? validRating(automatic[key]) ?? (settings?.player_id ? null : validRating(fallback[key]));
     return [key, value];
   }));
 }
