@@ -115,7 +115,8 @@ export function buildDailyGroupCourseSummary({
   groupSeries = [],
   manualCancellations = [],
   now = new Date().toISOString().slice(0,10),
-  coachId = null
+  coachId = null,
+  counterSlots = null
 } = {}) {
   const sessions = coachId ? groupSessions.filter(row => row.coach_id === coachId) : groupSessions;
   const series = coachId ? groupSeries.filter(row => row.coach_id === coachId) : groupSeries;
