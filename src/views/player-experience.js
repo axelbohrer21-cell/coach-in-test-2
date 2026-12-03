@@ -1,6 +1,6 @@
 import { state } from '../core/state.js';
 import { escapeHtml, formatDate } from '../core/dom.js';
-import { resolvePlayerCardRating, resolvePlayerCardTier, playerCardTierProgress } from '../domain/player-card.js';
+import { resolvePlayerCardRating, resolvePlayerCardTier, resolvePlayerCardStats, playerCardTierProgress } from '../domain/player-card.js';
 
 const safe = value => escapeHtml(String(value ?? ''));
 const safeHttpUrl = value => { try { const url = new URL(String(value||'')); return ['https:','http:'].includes(url.protocol) ? safe(url.href) : ''; } catch (_) { return ''; } };
@@ -11,7 +11,7 @@ const localToday = () => {
 const formatStamp = value => value ? new Date(value).toLocaleString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}) : 'Date à préciser';
 const initials = profile => [profile?.first_name?.[0],profile?.last_name?.[0]].filter(Boolean).join('').toUpperCase() || 'CI';
 
-export function playerGameCardMarkup(profile={}, reports=state.evaluations||[], sessions=state.sessions||[], achievements=state.achievements||[]) {
+export function playerGameCardMarkup(profile={}, reports=state.evaluations||[], sessions=state.sessions||[], achievements=state.achievements||[], cardSettings=state.playerCardSettings||{}) {
   const axes=[['TEC','technical_score'],['TAC','tactical_score'],['PHY','physical_score'],['MEN','mental_score']];
   const overall=row=>{
     const values=axes.map(([,key])=>row?.[key]===null||row?.[key]===undefined||row?.[key]===''?null:Number(row[key])).filter(value=>Number.isFinite(value)&&value>=0&&value<=20);
@@ -22,13 +22,18 @@ export function playerGameCardMarkup(profile={}, reports=state.evaluations||[], 
   };
   const best=(reports||[]).map(overall).filter(value=>value!==null).reduce((max,value)=>Math.max(max,value),-1);
   const derivedOvr=best<0?null:Math.round(best*5);
-  const ovr=resolvePlayerCardRating(profile,derivedOvr);
-  const tier=resolvePlayerCardTier(profile,ovr);
+  const ovr=resolvePlayerCardRating(profile,derivedOvr,cardSettings);
+  const tier=resolvePlayerCardTier(profile,ovr,cardSettings);
   const tierProgress=playerCardTierProgress(tier,ovr);
   const latest=[...(reports||[])].sort((a,b)=>String(b.evaluated_at||b.created_at||'').localeCompare(String(a.evaluated_at||a.created_at||'')))[0]||null;
-  const stats=axes.map(([label,key])=>{
-    const raw=latest?.[key],value=raw===null||raw===undefined||raw===''?null:Number(raw),valid=Number.isFinite(value)&&value>=0&&value<=20;
-    return '<div class="fut-stat"><span>'+label+'</span><strong>'+(valid?Math.round(value*5):'—')+'</strong><i><b style="width:'+(valid?value/20*100:0)+'%"></b></i></div>';
+  const fallbackStats=Object.fromEntries(axes.map(([label,key])=>{
+    const raw=latest?.[key],value=raw===null||raw===undefined||raw===''?null:Number(raw);
+    return [label.toLowerCase(),Number.isFinite(value)&&value>=0&&value<=20?Math.round(value*5):null];
+  }));
+  const cardStats=resolvePlayerCardStats(cardSettings,fallbackStats);
+  const stats=axes.map(([label])=>{
+    const value=cardStats[label.toLowerCase()],valid=Number.isFinite(value);
+    return '<div class="fut-stat"><span>'+label+'</span><strong>'+(valid?value:'—')+'</strong><i><b style="width:'+(valid?value:0)+'%"></b></i></div>';
   }).join('');
   const photo=String(profile.avatar_url||'');
   const portrait=photo.startsWith('https://')?'<img src="'+safe(photo)+'" alt="Portrait du joueur">':'<div class="fut-card-photo-placeholder"><strong>'+safe(initials(profile))+'</strong><span>PHOTO JOUEUR</span><small>Portrait à ajouter</small></div>';
@@ -37,7 +42,7 @@ export function playerGameCardMarkup(profile={}, reports=state.evaluations||[], 
 }
 
 export function playerUltimateCard() {
-  return playerGameCardMarkup(state.profile||{},state.evaluations||[],state.sessions||[],state.achievements||[]);
+  return playerGameCardMarkup(state.profile||{},state.evaluations||[],state.sessions||[],state.achievements||[],state.playerCardSettings||{});
 }
 
 export function playerTennisPage() {
