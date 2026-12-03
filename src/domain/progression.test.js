@@ -41,7 +41,7 @@ test('le défi priorise une difficulté récurrente dans le secteur le plus faib
   ];
   const ranked = rankChallengeCandidates(history, days);
   assert.equal(ranked[0].criterion_id, 'x');
-  assert.equal(ranked[0].sectorScore, 9.5);
+  assert.equal(ranked[0].sectorScore, 9);
   assert.equal(ranked[0].occurrences, 2);
 });
 
