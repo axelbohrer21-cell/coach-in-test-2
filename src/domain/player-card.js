@@ -1,29 +1,43 @@
 const TIERS = Object.freeze({
-  bronze: Object.freeze({ id:'bronze', name:'Bronze', next:'Argent', min:0, max:75, mark:'I' }),
-  silver: Object.freeze({ id:'silver', name:'Argent', next:'Or', min:75, max:90, mark:'II' }),
-  gold: Object.freeze({ id:'gold', name:'Or', next:'Platine', min:90, max:95, mark:'III' }),
-  platinum: Object.freeze({ id:'platinum', name:'Platine', next:null, min:95, max:100, mark:'IV' })
+  bronze: Object.freeze({ id:'bronze', name:'Bronze', next:'Argent', min:0, max:55, mark:'I' }),
+  silver: Object.freeze({ id:'silver', name:'Argent', next:'Or', min:55, max:70, mark:'II' }),
+  gold: Object.freeze({ id:'gold', name:'Or', next:'Platine', min:70, max:85, mark:'III' }),
+  platinum: Object.freeze({ id:'platinum', name:'Platine', next:null, min:85, max:100, mark:'IV' })
 });
 
-export function resolvePlayerCardRating(profile = {}, derivedRating = null) {
-  const manual = profile?.player_card_rating;
-  if (manual !== null && manual !== undefined && manual !== '') {
-    const value = Number(manual);
-    if (Number.isInteger(value) && value >= 0 && value <= 100) return value;
-  }
-  if (derivedRating === null || derivedRating === undefined || derivedRating === '') return null;
-  const value = Number(derivedRating);
-  return Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : null;
+const validRating = value => {
+  if (value === null || value === undefined || value === '') return null;
+  const number = Number(value);
+  return Number.isInteger(number) && number >= 0 && number <= 100 ? number : null;
+};
+
+export function resolvePlayerCardRating(profile = {}, derivedRating = null, settings = {}) {
+  const manual = validRating(profile?.player_card_rating);
+  if (manual !== null) return manual;
+  const automatic = validRating(settings?.automatic_overall);
+  if (automatic !== null) return automatic;
+  return validRating(derivedRating);
 }
 
-export function resolvePlayerCardTier(profile = {}, rating = null) {
+export function resolvePlayerCardTier(profile = {}, rating = null, settings = {}) {
   const selected = String(profile?.player_card_tier || '').trim().toLowerCase();
   if (Object.hasOwn(TIERS, selected)) return TIERS[selected];
+  const automatic = String(settings?.automatic_tier || '').trim().toLowerCase();
+  if (Object.hasOwn(TIERS, automatic)) return TIERS[automatic];
   const value = rating === null || rating === undefined || rating === '' ? 0 : Number(rating);
-  if (value >= 95) return TIERS.platinum;
-  if (value >= 90) return TIERS.gold;
-  if (value >= 75) return TIERS.silver;
+  if (value >= 85) return TIERS.platinum;
+  if (value >= 70) return TIERS.gold;
+  if (value >= 55) return TIERS.silver;
   return TIERS.bronze;
+}
+
+export function resolvePlayerCardStats(settings = {}, fallback = {}) {
+  const automatic = settings?.automatic_stats && typeof settings.automatic_stats === 'object' ? settings.automatic_stats : {};
+  const overrides = settings?.stats_override && typeof settings.stats_override === 'object' ? settings.stats_override : {};
+  return Object.fromEntries(['tec','tac','phy','men'].map(key => {
+    const value = validRating(overrides[key]) ?? validRating(automatic[key]) ?? validRating(fallback[key]);
+    return [key, value];
+  }));
 }
 
 export function playerCardTierProgress(tier, rating = null) {
