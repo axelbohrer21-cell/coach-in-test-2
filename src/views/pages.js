@@ -123,10 +123,10 @@ function dashboard(isCoach) {
   const nextPrivate = (state.sessions || [])
     .filter(row => row.session_date >= today && !isCancelledPrivateSession(row))
     .map(row => ({ ...row, kind: 'private', sortTime: row.session_time || '08:00' }));
-  const nextGroup = aggregateGroupSessions(state.groupSessions || [])
-    .filter(row => row.session_date >= today && row.status === 'scheduled')
-    .map(row => ({ ...row, kind: 'group', sortTime: row.start_time || '08:00' }));
-  const nextEvents = [...nextPrivate, ...nextGroup]
+  // L’agenda du tableau de bord est réservé aux cours particuliers.
+  // Les cours collectifs restent gérés dans le calendrier collectif et continuent
+  // de bloquer les créneaux du planning.
+  const nextEvents = nextPrivate
     .sort((a,b) => `${a.session_date} ${a.sortTime}`.localeCompare(`${b.session_date} ${b.sortTime}`))
     .slice(0,5);
   if (!isCoach) {
@@ -180,7 +180,7 @@ function dashboard(isCoach) {
     return score(b)-score(a) || String(a.lastTouch).localeCompare(String(b.lastTouch));
   }).slice(0,6);
   const followUpCount = playerActivity.filter(row => row.reasons.some(reason => reason !== 'Défi en cours')).length;
-  const upcomingCount = nextPrivate.length + nextGroup.length;
+  const upcomingCount = nextPrivate.length;
   const isCoachACounters = state.profile?.role === 'coach' && (
     String(state.profile?.first_name || '').trim().toLowerCase() === 'axel' ||
     String(state.profile?.email || state.user?.email || '').trim().toLowerCase() === 'coacha@gmail.com'
@@ -205,15 +205,14 @@ function dashboard(isCoach) {
     return `<details class="coach-daily-counter"><summary><span><strong>${dayLabels[day.weekday]}</strong><small>${day.courseCount} créneau(x) collectif(s)</small></span><b>${day.completed}<small> / ${day.target} effectués</small></b><em>${day.remaining} restant(s)⌄</em></summary><div class="coach-daily-counter-content">${courses}</div></details>`;
   }).join('') : '<div class="coach-empty-state"><strong>Aucun cours collectif suivi.</strong><span>Ajoute les créneaux de la saison pour afficher les compteurs par jour.</span><button class="btn subtle" data-go="group-calendar">Configurer la saison</button></div>';
   const upcomingHtml = nextEvents.length ? nextEvents.map(row => {
-    const isGroup = row.kind === 'group';
-    const player = !isGroup ? playerById.get(row.player_id) : null;
-    const title = isGroup ? row.title : (player ? `${player.first_name} ${player.last_name}` : 'Cours particulier');
+    const player = playerById.get(row.player_id);
+    const title = player ? `${player.first_name} ${player.last_name}` : 'Cours particulier';
     const time = row.sortTime || '08:00';
-    const recommendation = !isGroup ? recommendSessionExercises({ playerId: row.player_id, evaluations: state.evaluations, evaluationCriteria: state.evaluationCriteria, library: state.library, sessions: state.sessions, challenges: state.challenges, videoAnalyses: state.videoAnalyses, coachId: state.user?.id || null }) : null;
+    const recommendation = recommendSessionExercises({ playerId: row.player_id, evaluations: state.evaluations, evaluationCriteria: state.evaluationCriteria, library: state.library, sessions: state.sessions, challenges: state.challenges, videoAnalyses: state.videoAnalyses, coachId: state.user?.id || null });
     const focus = recommendation?.priority?.criterion || recommendation?.activeChallenge?.criterion || '';
-    const prepare = !isGroup && player ? `<button class="btn subtle" data-personalized-session="${escapeHtml(row.player_id)}" data-session-date="${escapeHtml(row.session_date)}" data-session-time="${escapeHtml(time)}" data-session-duration="${Number(row.duration_minutes || 90)}">✦ Préparer</button>` : '';
-    return `<article class="coach-agenda-row"><div class="coach-agenda-date"><strong>${new Date(row.session_date+'T12:00:00').toLocaleDateString('fr-FR',{day:'2-digit'})}</strong><span>${new Date(row.session_date+'T12:00:00').toLocaleDateString('fr-FR',{month:'short'})}</span></div><div class="coach-agenda-main"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(row.theme || (isGroup ? (row.audience==='enfants'?'Collectif enfants':'Collectif adultes') : 'Cours particulier'))} · ${isGroup ? (row.court_count ? row.court_count+' terrain'+(row.court_count>1?'s':'')+' utilisé'+(row.court_count>1?'s':'') : 'Terrains non renseignés') : 'Individuel'}</span>${focus ? `<small class="muted">Piste de travail : ${escapeHtml(focus)}</small>` : ''}</div><time>${escapeHtml(formatTime(time))}</time>${prepare}</article>`;
-  }).join('') : '<div class="coach-empty-state"><strong>Aucun cours à venir.</strong><span>Ajoute un cours particulier ou programme une séance collective.</span></div>';
+    const prepare = player ? `<button class="btn subtle" data-personalized-session="${escapeHtml(row.player_id)}" data-session-date="${escapeHtml(row.session_date)}" data-session-time="${escapeHtml(time)}" data-session-duration="${Number(row.duration_minutes || 90)}">✦ Préparer</button>` : '';
+    return `<article class="coach-agenda-row"><div class="coach-agenda-date"><strong>${new Date(row.session_date+'T12:00:00').toLocaleDateString('fr-FR',{day:'2-digit'})}</strong><span>${new Date(row.session_date+'T12:00:00').toLocaleDateString('fr-FR',{month:'short'})}</span></div><div class="coach-agenda-main"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(row.theme || 'Cours particulier')} · Individuel</span>${focus ? `<small class="muted">Piste de travail : ${escapeHtml(focus)}</small>` : ''}</div><time>${escapeHtml(formatTime(time))}</time>${prepare}</article>`;
+  }).join('') : '<div class="coach-empty-state"><strong>Aucun cours particulier à venir.</strong><span>Les prochains cours particuliers apparaîtront ici après leur réservation.</span></div>';
   const recentReports = [...(state.evaluations || [])].sort((a,b) => String(b.evaluated_at || b.created_at || '').localeCompare(String(a.evaluated_at || a.created_at || ''))).slice(0,4);
   const reportsHtml = recentReports.length ? recentReports.map(row => {
     const player = playerById.get(row.player_id);
