@@ -22,13 +22,14 @@ export function resolvePlayerCardRating(profile = {}, derivedRating = null, sett
 export function resolvePlayerCardTier(profile = {}, rating = null, settings = {}) {
   const selected = String(profile?.player_card_tier || '').trim().toLowerCase();
   if (Object.hasOwn(TIERS, selected)) return TIERS[selected];
+  const manualRating = validRating(profile?.player_card_rating);
   const automatic = String(settings?.automatic_tier || '').trim().toLowerCase();
-  if (Object.hasOwn(TIERS, automatic)) return TIERS[automatic];
-  if (settings?.player_id) return TIERS.bronze;
-  const value = rating === null || rating === undefined || rating === '' ? 0 : Number(rating);
-  if (value >= 85) return TIERS.platinum;
-  if (value >= 70) return TIERS.gold;
-  if (value >= 55) return TIERS.silver;
+  if (manualRating === null && Object.hasOwn(TIERS, automatic)) return TIERS[automatic];
+  const value = manualRating ?? (rating === null || rating === undefined || rating === '' ? null : Number(rating));
+  if (value === null && settings?.player_id) return TIERS.bronze;
+  if ((value ?? 0) >= 85) return TIERS.platinum;
+  if ((value ?? 0) >= 70) return TIERS.gold;
+  if ((value ?? 0) >= 55) return TIERS.silver;
   return TIERS.bronze;
 }
 
