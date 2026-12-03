@@ -8,7 +8,7 @@ import { bookingService } from './services/booking.js';
 import { notificationService } from './services/notifications.js';
 import { pushService } from './services/push.js';
 import { calculateAgeCategory, toLocalISO } from './domain/tennis.js';
-import { getAvailableBookingOptions } from './domain/booking-availability.js';
+import { getAvailableBookingOptions, parisLocalDateTimeToISOString } from './domain/booking-availability.js';
 import { resolvePlayerCardRating, resolvePlayerCardTier, playerCardTierProgress } from './domain/player-card.js';
 import { PLAYER_COLORS } from './domain/player-colors.js';
 import { normalizeVideoTimestampNotes, createVideoTimestampNote, formatVideoTimestamp } from './domain/video-notes.js';
@@ -1871,7 +1871,7 @@ function bookingDialog(prefill={}){
   updateBookingDialogAvailability($('#booking-form'),prefill.duration,prefill.court);
 }
 function coachUnavailabilityDialog(){
-  const today=toLocalISO(new Date());
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   showDialog('<div class="dialog-head"><div><p class="eyebrow">ORGANISATION PERSONNELLE</p><h2>Bloquer un créneau</h2></div><button class="btn icon-btn" data-close>✕</button></div><p class="muted">Ce créneau sera retiré des disponibilités réservables. Le joueur verra uniquement qu’il est indisponible, jamais ton motif.</p><form id="coach-unavailability-form" class="form-grid"><label>Date<input type="date" name="date" min="'+today+'" value="'+today+'" required></label><label>Motif privé (facultatif)<input name="private_reason" maxlength="160" placeholder="Pause, déplacement, organisation…"></label><label>Heure de début<input type="time" name="start_time" step="1800" value="12:00" required></label><label>Heure de fin<input type="time" name="end_time" step="1800" value="13:00" required></label><p class="tiny muted span-2">Les horaires sont réglés par pas de 30 minutes, entre 8 h et 22 h.</p><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button type="submit" class="btn primary">Bloquer ce créneau</button></div></form>');
 }
 function sharePlayerDialog(playerId){
@@ -2045,9 +2045,9 @@ toast('Joueur ajouté à ton effectif.');
       if(state.profile?.role!=='coach')throw new Error('Seul le coach peut bloquer son planning.');
       const startMinutes=timeToMinutes(values.start_time),endMinutes=timeToMinutes(values.end_time);
       if(!values.date||startMinutes===null||endMinutes===null||startMinutes<480||endMinutes>1320||startMinutes%30!==0||endMinutes%30!==0||endMinutes<=startMinutes)throw new Error('Choisis un intervalle valide de 30 minutes minimum, entre 8 h et 22 h.');
-      const startsAt=new Date(values.date+'T'+values.start_time+':00');
-      const endsAt=new Date(values.date+'T'+values.end_time+':00');
-      if(!Number.isFinite(startsAt.getTime())||!Number.isFinite(endsAt.getTime())||startsAt.getTime()<=Date.now())throw new Error('Le blocage doit commencer dans le futur.');
+      const startsAt=parisLocalDateTimeToISOString(values.date,values.start_time);
+      const endsAt=parisLocalDateTimeToISOString(values.date,values.end_time);
+      if(!startsAt||!endsAt||Date.parse(startsAt)<=Date.now()||Date.parse(endsAt)<=Date.parse(startsAt))throw new Error('Le blocage doit être un intervalle valide dans le futur, à l’heure de Paris.');
       const overlaps=(start,end,eventStart,eventEnd)=>start<eventEnd&&end>eventStart;
       const conflicts=[
         ...(state.sessions||[]).filter(row=>row.created_by===state.user.id&&row.session_date===values.date&&!['cancelled','canceled','annulé','annulee','annulée'].includes(String(row.status||'').toLowerCase())).map(row=>({start:timeToMinutes(row.session_time||'00:00'),end:timeToMinutes(row.session_time||'00:00')+Number(row.duration_minutes||60),label:'un cours particulier'})),
@@ -2055,7 +2055,7 @@ toast('Joueur ajouté à ton effectif.');
         ...(state.groupSessions||[]).filter(row=>row.coach_id===state.user.id&&row.session_date===values.date&&!['cancelled','canceled','annulé','annulee','annulée'].includes(String(row.status||'').toLowerCase())).map(row=>({start:timeToMinutes(row.start_time||'00:00'),end:timeToMinutes(row.end_time||'00:00'),label:'un cours collectif'}))
       ].find(row=>overlaps(startMinutes,endMinutes,row.start,row.end));
       if(conflicts)throw new Error('Ce blocage chevauche déjà '+conflicts.label+'.');
-      const {error}=await supabase.from('coach_unavailability').insert({coach_id:state.user.id,starts_at:startsAt.toISOString(),ends_at:endsAt.toISOString(),private_reason:String(values.private_reason||'').trim()});
+      const {error}=await supabase.from('coach_unavailability').insert({coach_id:state.user.id,starts_at:startsAt,ends_at:endsAt,private_reason:String(values.private_reason||'').trim()});
       if(error)throw error;
       toast('Créneau bloqué. Il ne sera plus réservable par les joueurs.');
     } else if(form.id==='player-form'){
