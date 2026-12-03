@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hasEvaluationContent, validateEvaluationCriteria, newlyUnlockedAchievements, recommendChallenge, challengeEvaluationResult, radarPoints, selectRecentObservationDays, evaluateManualChallenge, aggregateDailyScores } from './progression.js';
+import { hasEvaluationContent, validateEvaluationCriteria, newlyUnlockedAchievements, recommendChallenge, challengeEvaluationResult, radarPoints, selectRecentObservationDays, evaluateManualChallenge, aggregateDailyScores, rankChallengeCandidates } from './progression.js';
 
 test('un bilan doit contenir au moins une note ou un critère', () => {
   assert.equal(hasEvaluationContent({}, []), false);
@@ -25,6 +25,31 @@ test('un critère répété dans un même bilan ne gonfle pas sa fréquence', ()
     {criterion_id:'c1',criterion:'Régularité',criterion_type:'improvement',evaluation_id:'e2'}
   ];
   assert.deepEqual(recommendChallenge(rows), {criterion_id:'c1',criterion:'Régularité',occurrences:2});
+});
+
+test('le défi priorise une difficulté récurrente dans le secteur le plus faible à fréquence égale', () => {
+  const days = [
+    { date:'2026-12-03', rows:[{technical_score:8,tactical_score:14,physical_score:13,mental_score:12}] },
+    { date:'2026-12-02', rows:[{technical_score:9,tactical_score:15,physical_score:14,mental_score:12}] },
+    { date:'2026-12-01', rows:[{technical_score:10,tactical_score:13,physical_score:15,mental_score:13}] }
+  ];
+  const history = [
+    {criterion_id:'t',criterion:'Choix tactique',criterion_type:'improvement',main_theme:'Tactique',evaluation_id:'a',observation_date:'2026-12-03'},
+    {criterion_id:'t',criterion:'Choix tactique',criterion_type:'improvement',main_theme:'Tactique',evaluation_id:'b',observation_date:'2026-12-02'},
+    {criterion_id:'x',criterion:'Placement revers',criterion_type:'improvement',main_theme:'Technique',evaluation_id:'a',observation_date:'2026-12-03'},
+    {criterion_id:'x',criterion:'Placement revers',criterion_type:'improvement',main_theme:'Technique',evaluation_id:'b',observation_date:'2026-12-02'}
+  ];
+  const ranked = rankChallengeCandidates(history, days);
+  assert.equal(ranked[0].criterion_id, 'x');
+  assert.equal(ranked[0].sectorScore, 9.5);
+  assert.equal(ranked[0].occurrences, 2);
+});
+
+test('un critère isolé ne déclenche pas automatiquement un défi', () => {
+  const ranked = rankChallengeCandidates([
+    {criterion_id:'x',criterion:'Service',criterion_type:'improvement',main_theme:'Technique',evaluation_id:'a',observation_date:'2026-12-03'}
+  ], [{date:'2026-12-03',rows:[{technical_score:7}]}]);
+  assert.deepEqual(ranked, []);
 });
 
 test('un défi compare la mesure à la cible selon son opérateur', () => {
