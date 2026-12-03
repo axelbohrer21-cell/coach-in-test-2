@@ -265,3 +265,10 @@ test('un blocage privé du coach retire toute durée qui le chevauche', () => {
   });
   assert.deepEqual(result.courts, []);
 });
+
+
+test('les blocages saisis suivent le fuseau Europe/Paris en hiver et en été', async () => {
+  const { parisLocalDateTimeToISOString } = await import('./booking-availability.js');
+  assert.equal(parisLocalDateTimeToISOString('2026-12-10','12:00'),'2026-12-10T11:00:00.000Z');
+  assert.equal(parisLocalDateTimeToISOString('2026-07-10','12:00'),'2026-07-10T10:00:00.000Z');
+});
