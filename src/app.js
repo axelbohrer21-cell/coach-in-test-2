@@ -346,6 +346,19 @@ $('#page-content').addEventListener('keydown', event=>{
 $('#page-content').addEventListener('click', async event=>{
   const bookSlot=event.target.closest('[data-book-slot]');
   if(bookSlot){bookingDialog({coachId:bookSlot.dataset.coach,date:bookSlot.dataset.date,time:bookSlot.dataset.time,court:bookSlot.dataset.court,courts:String(bookSlot.dataset.courts||bookSlot.dataset.court||'1').split(',').map(Number),maxDuration:Number(bookSlot.dataset.maxDuration||120)});return;}
+  const addCoachBlock=event.target.closest('[data-action="add-coach-block"]');
+  if(addCoachBlock){coachUnavailabilityDialog();return;}
+  const deleteCoachBlock=event.target.closest('[data-delete-coach-block]');
+  if(deleteCoachBlock){
+    event.preventDefault();event.stopPropagation();
+    if(!confirm('Supprimer ce blocage et rouvrir le créneau aux réservations ?'))return;
+    try{
+      const {error}=await supabase.from('coach_unavailability').delete().eq('id',deleteCoachBlock.dataset.deleteCoachBlock).eq('coach_id',state.user.id);
+      if(error)throw error;
+      await refreshAndRender();toast('Blocage supprimé. Le créneau peut de nouveau être réservé si les autres conditions sont réunies.');
+    }catch(error){toast(error.message||'Impossible de supprimer ce blocage.','error');}
+    return;
+  }
   const rosterCard=event.target.closest('[data-player-card-edit]');
   if(rosterCard&&!event.target.closest('button,a,label,input,select,textarea,[data-player-sheet],[data-edit-player],[data-share-player]')){editPlayerDialog(rosterCard.dataset.playerCardEdit);return;}
   const videoStep=event.target.closest('[data-video-step]');
@@ -1857,6 +1870,10 @@ function bookingDialog(prefill={}){
   showDialog('<div class="dialog-head"><div><p class="eyebrow">COURS PARTICULIER</p><h2>Demander ce créneau</h2></div><button class="btn icon-btn" data-close>✕</button></div><div class="booking-selected-slot"><span>CRÉNEAU SÉLECTIONNÉ</span><strong data-booking-slot-summary>'+selectedDate+' · '+(prefill.time?prefill.time.replace(':','h'):'horaire à choisir')+'</strong><small>Choisis ton terrain souhaité et la durée. Le coach confirmera la demande.</small></div><form id="booking-form" class="form-grid"><label class="span-2">Coach<select name="coach_id" required '+(coaches.length?'':'disabled')+'>'+coachOptions+'</select></label><label>Date<input name="date" type="date" required min="'+toLocalISO(new Date())+'" value="'+(prefill.date||'')+'"></label><label>Heure<input name="time" type="time" step="1800" required value="'+(prefill.time||'')+'"></label><fieldset class="booking-duration-field span-2"><legend>Choisis la durée de ton cours</legend><div class="booking-duration-options" data-booking-duration-options></div><p class="form-hint" data-booking-feedback role="status" aria-live="polite" hidden></p></fieldset><label>Terrain souhaité<select name="court" required disabled><option value="">Calcul des terrains disponibles…</option></select></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button type="submit" class="btn primary" disabled>Envoyer la demande</button></div></form>');
   updateBookingDialogAvailability($('#booking-form'),prefill.duration,prefill.court);
 }
+function coachUnavailabilityDialog(){
+  const today=toLocalISO(new Date());
+  showDialog('<div class="dialog-head"><div><p class="eyebrow">ORGANISATION PERSONNELLE</p><h2>Bloquer un créneau</h2></div><button class="btn icon-btn" data-close>✕</button></div><p class="muted">Ce créneau sera retiré des disponibilités réservables. Le joueur verra uniquement qu’il est indisponible, jamais ton motif.</p><form id="coach-unavailability-form" class="form-grid"><label>Date<input type="date" name="date" min="'+today+'" value="'+today+'" required></label><label>Motif privé (facultatif)<input name="private_reason" maxlength="160" placeholder="Pause, déplacement, organisation…"></label><label>Heure de début<input type="time" name="start_time" step="1800" value="12:00" required></label><label>Heure de fin<input type="time" name="end_time" step="1800" value="13:00" required></label><p class="tiny muted span-2">Les horaires sont réglés par pas de 30 minutes, entre 8 h et 22 h.</p><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button type="submit" class="btn primary">Bloquer ce créneau</button></div></form>');
+}
 function sharePlayerDialog(playerId){
   const player=state.players.find(item=>item.id===playerId); if(!player)return;
   showDialog(`<div class="dialog-head"><div><p class="eyebrow">DOSSIER PARTAGÉ</p><h2>Partager ${escapeHtml(player.first_name)} ${escapeHtml(player.last_name)}</h2></div><button class="btn icon-btn" data-close>✕</button></div><p class="muted">Le coach invité devra accepter. Après acceptation, il accédera à la fiche d’identité du joueur et créera son propre suivi. Tes séances, bilans et notes privées resteront visibles uniquement par toi.</p><form id="share-player-form" class="stack"><input type="hidden" name="player_id" value="${player.id}"><label>E-mail du coach<input type="email" name="coach_email" required placeholder="coach@email.fr"></label><div class="dialog-actions"><button type="button" class="btn subtle" data-close>Annuler</button><button class="btn primary">Envoyer l’invitation</button></div></form>`);
@@ -2024,6 +2041,24 @@ if (error) throw error;
 
 toast('Joueur ajouté à ton effectif.');
 
+    } else if(form.id==='coach-unavailability-form'){
+      if(state.profile?.role!=='coach')throw new Error('Seul le coach peut bloquer son planning.');
+      const startMinutes=timeToMinutes(values.start_time),endMinutes=timeToMinutes(values.end_time);
+      if(!values.date||startMinutes===null||endMinutes===null||startMinutes<480||endMinutes>1320||startMinutes%30!==0||endMinutes%30!==0||endMinutes<=startMinutes)throw new Error('Choisis un intervalle valide de 30 minutes minimum, entre 8 h et 22 h.');
+      const startsAt=new Date(values.date+'T'+values.start_time+':00');
+      const endsAt=new Date(values.date+'T'+values.end_time+':00');
+      if(!Number.isFinite(startsAt.getTime())||!Number.isFinite(endsAt.getTime())||startsAt.getTime()<=Date.now())throw new Error('Le blocage doit commencer dans le futur.');
+      const overlaps=(start,end,eventStart,eventEnd)=>start<eventEnd&&end>eventStart;
+      const start=endMinutes?startMinutes:0;
+      const conflicts=[
+        ...(state.sessions||[]).filter(row=>row.created_by===state.user.id&&row.session_date===values.date&&!['cancelled','canceled','annulé','annulee','annulée'].includes(String(row.status||'').toLowerCase())).map(row=>({start:timeToMinutes(row.session_time||'00:00'),end:timeToMinutes(row.session_time||'00:00')+Number(row.duration_minutes||60),label:'un cours particulier'})),
+        ...(state.bookingRequests||[]).filter(row=>row.coach_id===state.user.id&&row.session_date===values.date&&['pending','accepted','confirmed'].includes(String(row.status||'').toLowerCase())).map(row=>({start:timeToMinutes(row.start_time||'00:00'),end:timeToMinutes(row.start_time||'00:00')+Number(row.duration_minutes||60),label:'une réservation'})),
+        ...(state.groupSessions||[]).filter(row=>row.coach_id===state.user.id&&row.session_date===values.date&&!['cancelled','canceled','annulé','annulee','annulée'].includes(String(row.status||'').toLowerCase())).map(row=>({start:timeToMinutes(row.start_time||'00:00'),end:timeToMinutes(row.end_time||'00:00'),label:'un cours collectif'}))
+      ].find(row=>overlaps(startMinutes,endMinutes,row.start,row.end));
+      if(conflicts)throw new Error('Ce blocage chevauche déjà '+conflicts.label+'.');
+      const {error}=await supabase.from('coach_unavailability').insert({coach_id:state.user.id,starts_at:startsAt.toISOString(),ends_at:endsAt.toISOString(),private_reason:String(values.private_reason||'').trim()});
+      if(error)throw error;
+      toast('Créneau bloqué. Il ne sera plus réservable par les joueurs.');
     } else if(form.id==='player-form'){
       const {id,...changes}=values;
       if(!PLAYER_COLORS.includes(changes.player_color))throw new Error('Choisis une couleur parmi les 50 couleurs proposées.');
