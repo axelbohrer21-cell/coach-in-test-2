@@ -5236,3 +5236,5 @@ body.camera-fullscreen-open{overflow:hidden}
   .group-day-courts{text-align:left}
   .coach-daily-counter>summary{flex-wrap:wrap}
 }
+
+.calendar-event-blocked{border-left-color:#ef6b78;background:linear-gradient(120deg,#4a2638,#2a1c30)}.calendar-event-blocked .calendar-event-main small{color:#ffd2d9}.blocked-slot-card{border-left:3px solid #ef6b78}.planning-recap-slot.is-blocked{border-color:#874153;background:#3a2030}.fut-card-photo-edit{position:absolute;z-index:3;top:10px;right:10px;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#08172dcc;color:white;cursor:pointer}.fut-card-photo-edit input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.player-card-editor-action{justify-content:flex-start;margin-top:12px}
