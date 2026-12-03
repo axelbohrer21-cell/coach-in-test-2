@@ -2049,7 +2049,6 @@ toast('Joueur ajouté à ton effectif.');
       const endsAt=new Date(values.date+'T'+values.end_time+':00');
       if(!Number.isFinite(startsAt.getTime())||!Number.isFinite(endsAt.getTime())||startsAt.getTime()<=Date.now())throw new Error('Le blocage doit commencer dans le futur.');
       const overlaps=(start,end,eventStart,eventEnd)=>start<eventEnd&&end>eventStart;
-      const start=endMinutes?startMinutes:0;
       const conflicts=[
         ...(state.sessions||[]).filter(row=>row.created_by===state.user.id&&row.session_date===values.date&&!['cancelled','canceled','annulé','annulee','annulée'].includes(String(row.status||'').toLowerCase())).map(row=>({start:timeToMinutes(row.session_time||'00:00'),end:timeToMinutes(row.session_time||'00:00')+Number(row.duration_minutes||60),label:'un cours particulier'})),
         ...(state.bookingRequests||[]).filter(row=>row.coach_id===state.user.id&&row.session_date===values.date&&['pending','accepted','confirmed'].includes(String(row.status||'').toLowerCase())).map(row=>({start:timeToMinutes(row.start_time||'00:00'),end:timeToMinutes(row.start_time||'00:00')+Number(row.duration_minutes||60),label:'une réservation'})),
