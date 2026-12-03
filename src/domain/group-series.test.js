@@ -142,8 +142,8 @@ test('une annulation enregistrée ne peut pas être remplacée par une occurrenc
 
 test('les compteurs Coach A affichent exactement les 17 créneaux enfants et adultes sans modifier les séries',()=>{
  assert.equal(COACH_A_COUNTER_SLOTS.length,17);
- assert.equal(COACH_A_COUNTER_SLOTS.filter(row=>row.audience==='enfants').length,12);
- assert.equal(COACH_A_COUNTER_SLOTS.filter(row=>row.audience==='adultes').length,5);
+ assert.equal(COACH_A_COUNTER_SLOTS.filter(row=>row.audience==='enfants').length,11);
+ assert.equal(COACH_A_COUNTER_SLOTS.filter(row=>row.audience==='adultes').length,6);
  const days=buildDailyGroupCourseSummary({counterSlots:COACH_A_COUNTER_SLOTS,groupSessions:[],groupSeries:[],now:'2026-09-22',coachId:'coach-a'});
  assert.deepEqual(days.map(day=>[day.weekday,day.courseCount]),[[1,3],[2,2],[3,7],[4,1],[5,1],[6,3]]);
  assert.equal(days.reduce((sum,day)=>sum+day.courseCount,0),17);
