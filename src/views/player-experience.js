@@ -1,5 +1,6 @@
 import { state } from '../core/state.js';
 import { escapeHtml, formatDate } from '../core/dom.js';
+import { resolvePlayerCardRating, resolvePlayerCardTier, playerCardTierProgress } from '../domain/player-card.js';
 
 const safe = value => escapeHtml(String(value ?? ''));
 const safeHttpUrl = value => { try { const url = new URL(String(value||'')); return ['https:','http:'].includes(url.protocol) ? safe(url.href) : ''; } catch (_) { return ''; } };
@@ -20,8 +21,10 @@ export function playerGameCardMarkup(profile={}, reports=state.evaluations||[], 
     return Number.isFinite(fallback)&&fallback>=0&&fallback<=20?fallback:null;
   };
   const best=(reports||[]).map(overall).filter(value=>value!==null).reduce((max,value)=>Math.max(max,value),-1);
-  const ovr=best<0?null:Math.round(best*5);
-  const tier=ovr===null||ovr<55?{id:'bronze',name:'Bronze',next:'Argent',min:0,max:55,mark:'I'}:ovr<70?{id:'silver',name:'Argent',next:'Or',min:55,max:70,mark:'II'}:ovr<85?{id:'gold',name:'Or',next:'Platine',min:70,max:85,mark:'III'}:{id:'platinum',name:'Platine',next:null,min:85,max:100,mark:'IV'};
+  const derivedOvr=best<0?null:Math.round(best*5);
+  const ovr=resolvePlayerCardRating(profile,derivedOvr);
+  const tier=resolvePlayerCardTier(profile,ovr);
+  const tierProgress=playerCardTierProgress(tier,ovr);
   const latest=[...(reports||[])].sort((a,b)=>String(b.evaluated_at||b.created_at||'').localeCompare(String(a.evaluated_at||a.created_at||'')))[0]||null;
   const stats=axes.map(([label,key])=>{
     const raw=latest?.[key],value=raw===null||raw===undefined||raw===''?null:Number(raw),valid=Number.isFinite(value)&&value>=0&&value<=20;
@@ -29,8 +32,8 @@ export function playerGameCardMarkup(profile={}, reports=state.evaluations||[], 
   }).join('');
   const photo=String(profile.avatar_url||'');
   const portrait=photo.startsWith('https://')?'<img src="'+safe(photo)+'" alt="Portrait du joueur">':'<div class="fut-card-photo-placeholder"><strong>'+safe(initials(profile))+'</strong><span>PHOTO JOUEUR</span><small>Portrait à ajouter</small></div>';
-  const progress=tier.next?Math.max(0,Math.min(100,((ovr||0)-tier.min)/(tier.max-tier.min)*100)):100;
-  return '<section class="player-game-card fut-inspired-card tier-'+tier.id+'"><div class="fut-card-top"><span>COACH IN <b>PLAYER CARD</b></span><span>SAISON 2026 / 2027</span></div><div class="fut-card-layout"><div class="fut-card-portrait">'+portrait+'<div class="fut-card-photo-shade"></div><div class="fut-card-overall"><strong>'+(ovr===null?'—':ovr)+'</strong><span>OVR</span></div><div class="fut-card-crest"><span>'+tier.mark+'</span><b>'+tier.name.toUpperCase()+'</b></div><div class="fut-card-player-name"><h2>'+safe(profile.first_name)+' '+safe(profile.last_name)+'</h2><span>'+safe(profile.fft_ranking||'Classement à renseigner')+' · '+safe(profile.age_category||'TENNIS')+'</span></div></div><div class="fut-card-details"><div class="fut-card-tierline"><span class="game-tier-emblem">'+tier.mark+'</span><div><small>CARTE ÉVOLUTIVE</small><strong>'+tier.name.toUpperCase()+'</strong></div><span class="fut-tier-level">NIVEAU '+tier.mark+'</span></div><div class="fut-card-stat-grid">'+stats+'</div><div class="game-card-progress"><div><span>'+(tier.next?'PROGRESSION VERS '+tier.next.toUpperCase():'RANG MAXIMAL ATTEINT')+'</span><b>'+(tier.next?(ovr||0)-tier.min+' / '+(tier.max-tier.min)+' pts':'MAX')+'</b></div><i><b style="width:'+progress+'%"></b></i></div><div class="fut-card-foot"><span><b>'+(sessions||[]).length+'</b> SÉANCES</span><span><b>'+(achievements||[]).length+'</b> BADGES</span><span>'+safe(profile.player_type||'JOUEUR')+'</span></div></div></div></section>';
+  const progress=tierProgress.percent;
+  return '<section class="player-game-card fut-inspired-card tier-'+tier.id+'"><div class="fut-card-top"><span>COACH IN <b>PLAYER CARD</b></span><span>SAISON 2026 / 2027</span></div><div class="fut-card-layout"><div class="fut-card-portrait">'+portrait+'<div class="fut-card-photo-shade"></div><div class="fut-card-overall"><strong>'+(ovr===null?'—':ovr)+'</strong><span>OVR</span></div><div class="fut-card-crest"><span>'+tier.mark+'</span><b>'+tier.name.toUpperCase()+'</b></div><div class="fut-card-player-name"><h2>'+safe(profile.first_name)+' '+safe(profile.last_name)+'</h2><span>'+safe(profile.fft_ranking||'Classement à renseigner')+' · '+safe(profile.age_category||'TENNIS')+'</span></div></div><div class="fut-card-details"><div class="fut-card-tierline"><span class="game-tier-emblem">'+tier.mark+'</span><div><small>CARTE ÉVOLUTIVE</small><strong>'+tier.name.toUpperCase()+'</strong></div><span class="fut-tier-level">NIVEAU '+tier.mark+'</span></div><div class="fut-card-stat-grid">'+stats+'</div><div class="game-card-progress"><div><span>'+(tier.next?'PROGRESSION VERS '+tier.next.toUpperCase():'RANG MAXIMAL ATTEINT')+'</span><b>'+(tier.next?tierProgress.points+' / '+tierProgress.total+' pts':'MAX')+'</b></div><i><b style="width:'+progress+'%"></b></i></div><div class="fut-card-foot"><span><b>'+(sessions||[]).length+'</b> SÉANCES</span><span><b>'+(achievements||[]).length+'</b> BADGES</span><span>'+safe(profile.player_type||'JOUEUR')+'</span></div></div></div></section>';
 }
 
 export function playerUltimateCard() {
