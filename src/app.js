@@ -502,7 +502,7 @@ $('#page-content').addEventListener('click', async event=>{
   const enablePush=event.target.closest('[data-enable-push]');
   if(enablePush){
     enablePush.disabled=true;
-    try{await pushService.enable(state.user.id);toast('Notifications activées sur cet appareil.');}
+    try{await pushService.enable(state.user.id,{forceRenew:true});toast('Notifications réactivées sur cet appareil.');}
     catch(error){toast(error.message||'Impossible d’activer les notifications.','error');}
     finally{enablePush.disabled=false;}
     return;
