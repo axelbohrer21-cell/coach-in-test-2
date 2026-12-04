@@ -295,11 +295,7 @@ begin
     raise exception 'Migration Coach B interrompue : 8 séries historiques attendues, % modifiées.', v_updated;
   end if;
 
-  -- Les anciennes séances Coach B ont un nombre de terrains non renseigné.
-  -- Elles occupent déjà ces mêmes plages larges dans le planning partagé.
-  -- On désactive uniquement le contrôle de capacité pendant ce remplacement atomique ;
-  -- le contrôle des dates reste actif et les conflits horaires sont vérifiés en fin de migration.
-  -- Chaque bloc Coach B réserve un terrain : les contrôles de capacité restent actifs.
+  -- Chaque bloc Coach B réserve un terrain ; les contrôles de capacité restent actifs.
 
   -- Met à jour les occurrences futures existantes sans toucher aux séances passées.
   update public.group_sessions g
