@@ -7,6 +7,22 @@ function decodeApplicationServerKey(value) {
   return Uint8Array.from(raw, char => char.charCodeAt(0));
 }
 
+export async function getPushFunctionError(error, fallback = 'Erreur lors de la communication avec le service push.') {
+  const response = error?.context;
+  let payload = null;
+  let raw = '';
+  if (response && typeof response.clone === 'function') {
+    try { payload = await response.clone().json(); } catch {
+      try { raw = await response.clone().text(); } catch { /* response already consumed */ }
+    }
+  } else if (response && typeof response === 'object') {
+    payload = response;
+  }
+  const message = payload?.error || payload?.message || raw || error?.message || fallback;
+  const status = response?.status;
+  return status ? `Push (${status}) : ${message}` : String(message || fallback);
+}
+
 export const pushService = {
   async enable(userId, { forceRenew = false } = {}) {
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
@@ -37,8 +53,7 @@ export const pushService = {
       body: { subscription: json, userAgent }
     });
     if (error) {
-      const detail = error.context?.body?.error || error.message || 'Erreur serveur lors de l’enregistrement de cet appareil.';
-      throw new Error(detail);
+      throw new Error(await getPushFunctionError(error, 'Erreur serveur lors de l’enregistrement de cet appareil.'));
     }
     if (!data?.ok) throw new Error(data?.error || 'Supabase n’a pas confirmé l’enregistrement de cet appareil.');
     return subscription;
