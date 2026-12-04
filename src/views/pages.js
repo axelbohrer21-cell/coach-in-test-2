@@ -859,11 +859,22 @@ function bookingsPage(isCoach) {
         const minute=480+slotIndex*30,endMinute=minute+30;
         const time=String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
         const toMin=v=>{const [h,m]=String(v||'00:00').slice(0,5).split(':').map(Number);return h*60+m;};
+        const isCancelledStatus=value=>['cancelled','canceled','rejected','annulé','annule','annulée','annulee','refusé','refuse'].includes(String(value||'').trim().toLowerCase());
         const bookings=(state.bookingRequests||[]).filter(row=>row.coach_id===coach.id&&row.session_date===iso&&['pending','accepted','confirmed'].includes(String(row.status).toLowerCase()));
-        const sessions=(state.sessions||[]).filter(row=>row.created_by===coach.id&&row.session_date===iso);
-        const groups=(state.groupSessions||[]).filter(row=>row.coach_id===coach.id&&row.session_date===iso&&row.status!=='cancelled');
-        const shared=(state.sharedCourtOccupancy||[]).filter(row=>row.coach_id===coach.id&&row.session_date===iso&&!['cancelled','rejected'].includes(String(row.status||'').toLowerCase()));
-        const busy=shared.length?shared.map(row=>({start:toMin(row.start_time),end:toMin(row.end_time),title:row.source_kind==='group_session'?'Cours collectif':'Cours particulier',kind:row.source_kind==='group_session'?'group':'busy'})):[...bookings.map(row=>({start:toMin(row.start_time||row.session_time),end:toMin(row.start_time||row.session_time)+Number(row.duration_minutes||60),title:row.status==='pending'?'Demande en attente':'Cours réservé',kind:'busy'})),...sessions.map(row=>({start:toMin(row.session_time),end:toMin(row.session_time)+Number(row.duration_minutes||60),title:'Cours particulier',kind:'busy'})),...groups.map(row=>({start:toMin(row.start_time),end:toMin(row.end_time),title:'Cours collectif',kind:'group'}))];
+        const sessions=(state.sessions||[]).filter(row=>row.created_by===coach.id&&row.session_date===iso&&!isCancelledStatus(row.status));
+        const groups=(state.groupSessions||[]).filter(row=>row.coach_id===coach.id&&row.session_date===iso&&!isCancelledStatus(row.status));
+        const shared=(state.sharedCourtOccupancy||[]).filter(row=>row.coach_id===coach.id&&row.session_date===iso&&!isCancelledStatus(row.status));
+        const sharedBusy=shared.map(row=>{
+          const isGroup=row.source_kind==='group_session';
+          const start=toMin(row.start_time),actualEnd=toMin(row.end_time);
+          return {start,end:isGroup?1320:actualEnd,title:isGroup?'Cours collectif · réservations fermées jusqu’à 22 h':'Cours particulier',kind:isGroup?'group':'busy'};
+        });
+        const fallbackBusy=[...bookings.map(row=>({start:toMin(row.start_time||row.session_time),end:toMin(row.start_time||row.session_time)+Number(row.duration_minutes||60),title:row.status==='pending'?'Demande en attente':'Cours réservé',kind:'busy'})),...sessions.map(row=>({start:toMin(row.session_time),end:toMin(row.session_time)+Number(row.duration_minutes||60),title:'Cours particulier',kind:'busy'})),...groups.map(row=>({start:toMin(row.start_time),end:1320,title:'Cours collectif · réservations fermées jusqu’à 22 h',kind:'group'}))];
+        const absences=(state.coachUnavailability||[]).filter(row=>row.coach_id===coach.id).map(row=>{
+          const start=parisDateTimeParts(row.starts_at),end=parisDateTimeParts(row.ends_at);
+          return {start:toMin(start.time),end:toMin(end.time),title:'Créneau bloqué par le coach',kind:'blocked'};
+        }).filter(row=>row.end>row.start);
+        const busy=[...(shared.length?sharedBusy:fallbackBusy),...absences];
         const event=busy.find(row=>row.start<endMinute&&row.end>minute);
         const blockedByEvent=busy.some(row=>row.start<minute+60&&row.end>minute);
         const bookingRule=rules.find(rule=>minute>=toMin(rule.start_time)&&minute+60<=toMin(rule.end_time));
