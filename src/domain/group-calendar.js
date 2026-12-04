@@ -1,10 +1,18 @@
 export const COACH_B_GROUP_BLOCKS = Object.freeze([
-  { key:'lundi-soir', audience:'adultes', weekday:1, start:'18:00', end:'21:00' },
-  { key:'mardi-midi', audience:'adultes', weekday:2, start:'12:15', end:'13:45' },
-  { key:'mardi-soir', audience:'adultes', weekday:2, start:'17:30', end:'20:30' },
-  { key:'mercredi', audience:'enfants', weekday:3, start:'09:30', end:'19:30' },
-  { key:'jeudi-soir', audience:'adultes', weekday:4, start:'18:00', end:'19:30' },
-  { key:'samedi-matin', audience:'enfants', weekday:6, start:'09:30', end:'13:30' }
+  { key:'b-lun-adu-1800', audience:'adultes', weekday:1, start:'18:00', end:'19:30' },
+  { key:'b-lun-adu-1930', audience:'adultes', weekday:1, start:'19:30', end:'21:00' },
+  { key:'b-mar-adu-1215', audience:'adultes', weekday:2, start:'12:15', end:'13:45' },
+  { key:'b-mar-enf-1730', audience:'enfants', weekday:2, start:'17:30', end:'19:00' },
+  { key:'b-mar-adu-1900', audience:'adultes', weekday:2, start:'19:00', end:'20:30' },
+  { key:'b-mer-enf-0930', audience:'enfants', weekday:3, start:'09:30', end:'11:00' },
+  { key:'b-mer-enf-1100', audience:'enfants', weekday:3, start:'11:00', end:'12:30' },
+  { key:'b-mer-enf-1330', audience:'enfants', weekday:3, start:'13:30', end:'15:00' },
+  { key:'b-mer-enf-1500', audience:'enfants', weekday:3, start:'15:00', end:'16:30' },
+  { key:'b-mer-enf-1630', audience:'enfants', weekday:3, start:'16:30', end:'18:00' },
+  { key:'b-mer-adu-1800', audience:'adultes', weekday:3, start:'18:00', end:'19:30' },
+  { key:'b-jeu-adu-1800', audience:'adultes', weekday:4, start:'18:00', end:'19:30' },
+  { key:'b-sam-adu-0930', audience:'adultes', weekday:6, start:'09:30', end:'11:00' },
+  { key:'b-sam-enf-1100', audience:'enfants', weekday:6, start:'11:00', end:'12:00' }
 ]);
 
 // Affichage des compteurs uniquement pour le Coach A.
@@ -27,6 +35,23 @@ export const COACH_A_COUNTER_SLOTS = Object.freeze([
   { key:'a-sam-enf-0930', audience:'enfants', weekday:6, start:'09:30', end:'11:00', target:30 },
   { key:'a-sam-enf-1100', audience:'enfants', weekday:6, start:'11:00', end:'12:30', target:30 },
   { key:'a-sam-enf-1300', audience:'enfants', weekday:6, start:'13:00', end:'14:30', target:30 }
+]);
+
+export const COACH_B_COUNTER_SLOTS = Object.freeze([
+  { key:'b-lun-adu-1800', audience:'adultes', weekday:1, start:'18:00', end:'19:30', target:28 },
+  { key:'b-lun-adu-1930', audience:'adultes', weekday:1, start:'19:30', end:'21:00', target:28 },
+  { key:'b-mar-adu-1215', audience:'adultes', weekday:2, start:'12:15', end:'13:45', target:28 },
+  { key:'b-mar-enf-1730', audience:'enfants', weekday:2, start:'17:30', end:'19:00', target:30 },
+  { key:'b-mar-adu-1900', audience:'adultes', weekday:2, start:'19:00', end:'20:30', target:28 },
+  { key:'b-mer-enf-0930', audience:'enfants', weekday:3, start:'09:30', end:'11:00', target:30 },
+  { key:'b-mer-enf-1100', audience:'enfants', weekday:3, start:'11:00', end:'12:30', target:30 },
+  { key:'b-mer-enf-1330', audience:'enfants', weekday:3, start:'13:30', end:'15:00', target:30 },
+  { key:'b-mer-enf-1500', audience:'enfants', weekday:3, start:'15:00', end:'16:30', target:30 },
+  { key:'b-mer-enf-1630', audience:'enfants', weekday:3, start:'16:30', end:'18:00', target:30 },
+  { key:'b-mer-adu-1800', audience:'adultes', weekday:3, start:'18:00', end:'19:30', target:28 },
+  { key:'b-jeu-adu-1800', audience:'adultes', weekday:4, start:'18:00', end:'19:30', target:28 },
+  { key:'b-sam-adu-0930', audience:'adultes', weekday:6, start:'09:30', end:'11:00', target:28 },
+  { key:'b-sam-enf-1100', audience:'enfants', weekday:6, start:'11:00', end:'12:00', target:30 }
 ]);
 
 export const GROUP_SEASON = Object.freeze({
@@ -93,8 +118,12 @@ export function isPrivateLessonDateAllowed(dateISO, options = {}) {
   const { holidays = ZONE_B_HOLIDAYS_2026_2027, publicHolidays = PUBLIC_HOLIDAYS_2026_2027 } = options;
   return parseISO(dateISO).getUTCDay() !== 0 && !isSchoolHoliday(dateISO, holidays) && (!isPublicHoliday(dateISO, publicHolidays) || dateISO === '2027-05-08');
 }
-export function isWithinTeachingWindow(dateISO, startTime, endTime, audience = 'enfants') {
+export function isWithinTeachingWindow(dateISO, startTime, endTime, audience = 'enfants', coachType = null) {
   const day = parseISO(dateISO).getUTCDay();
+  if (coachType === 'coach_b') {
+    return COACH_B_GROUP_BLOCKS.some(row => row.audience === audience && row.weekday === day
+      && startTime >= row.start && endTime <= row.end && endTime > startTime);
+  }
   const windows = audience === 'adultes'
     ? GROUP_SEASON.weeklySchedule.filter(row => row.audience === 'adultes' && row.weekday === day).map(row => [row.start, row.end])
     : GROUP_SEASON.availabilityWindows[day];
@@ -102,11 +131,16 @@ export function isWithinTeachingWindow(dateISO, startTime, endTime, audience = '
   return windows.some(([start, end]) => startTime >= start && endTime <= end && endTime > startTime);
 }
 
+function allowedWeekdays(audience, coachType = null) {
+  if (coachType === 'coach_b') return audience === 'adultes' ? [1,2,3,4,6] : audience === 'enfants' ? [2,3,6] : [];
+  return GROUP_SEASON.weekdays[audience] || [];
+}
+
 export function isTeachingDate(dateISO, audience, options = {}) {
-  const { holidays = ZONE_B_HOLIDAYS_2026_2027, publicHolidays = PUBLIC_HOLIDAYS_2026_2027 } = options;
+  const { holidays = ZONE_B_HOLIDAYS_2026_2027, publicHolidays = PUBLIC_HOLIDAYS_2026_2027, coachType = null } = options;
   const day = parseISO(dateISO).getUTCDay();
-  const weekdays = GROUP_SEASON.weekdays[audience];
-  if (!weekdays?.includes(day)) return false;
+  const weekdays = allowedWeekdays(audience, coachType);
+  if (!weekdays.includes(day)) return false;
   // Le premier samedi de chaque période de vacances reste un cours collectif enfants.
   const firstHolidaySaturday = audience === 'enfants' && day === 6
     && holidays.some(period => firstSaturdayOfHoliday(period) === dateISO);
@@ -115,15 +149,15 @@ export function isTeachingDate(dateISO, audience, options = {}) {
   return true;
 }
 
-export function generateTeachingDates({ start = GROUP_SEASON.start, end = GROUP_SEASON.end, audience, weekday, holidays, publicHolidays } = {}) {
+export function generateTeachingDates({ start = GROUP_SEASON.start, end = GROUP_SEASON.end, audience, weekday, holidays, publicHolidays, coachType = null } = {}) {
   if (!['adultes','enfants'].includes(audience)) throw new TypeError('Audience invalide.');
   if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6) throw new RangeError('Jour de semaine invalide.');
-  const allowed = GROUP_SEASON.weekdays[audience];
+  const allowed = allowedWeekdays(audience, coachType);
   if (!allowed.includes(weekday)) return [];
   const dates = [];
   for (let date = parseISO(start); isoUTC(date) <= end; date = addDays(date,1)) {
     const iso = isoUTC(date);
-    if (parseISO(iso).getUTCDay() === weekday && isTeachingDate(iso,audience,{holidays,publicHolidays})) dates.push(iso);
+    if (parseISO(iso).getUTCDay() === weekday && isTeachingDate(iso,audience,{holidays,publicHolidays,coachType})) dates.push(iso);
   }
   return dates;
 }
