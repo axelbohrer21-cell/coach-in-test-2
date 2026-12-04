@@ -32,6 +32,14 @@ import { solveCourtHomography, calibratedFootDistances } from './domain/court-ca
 const courtCalibrationSelections=new Map();
 const videoAnnotationDrafts=new Map();
 
+function currentCoachScheduleType() {
+  const email = String(state.profile?.email || state.user?.email || '').trim().toLowerCase();
+  const firstName = String(state.profile?.first_name || '').trim().toLowerCase();
+  if (email === 'coachb@gmail.com' || firstName === 'margaux') return 'coach_b';
+  if (email === 'coacha@gmail.com' || firstName === 'axel') return 'coach_a';
+  return null;
+}
+
 const stableInviteMatch = window.location.pathname.match(/^\/invitation\/([0-9a-f-]{36})\/?$/i);
 let coachInviteToken = new URLSearchParams(window.location.search).get('coach_invite');
 let coachInviteError = '';
@@ -1964,7 +1972,11 @@ $('#dialog-content').addEventListener('submit',async event=>{
       await dataService.inviteCoachToPlayer(values.player_id,values.coach_email.trim().toLowerCase());toast('Invitation envoyée au coach. Le partage sera actif après son acceptation.');
     } else if(form.id==='group-series-form'){
       const weekday=Number(values.weekday), audience=values.audience;
-      const allowed=audience==='adultes'?[1,2,4,5]:[3,6]; if(!allowed.includes(weekday)) throw new Error('Ce jour ne correspond pas au public choisi.');
+      const coachType=currentCoachScheduleType();
+       const allowed=coachType==='coach_b'
+         ? (audience==='adultes'?[1,2,3,4,6]:[2,3,6])
+         : (audience==='adultes'?[1,2,4,5]:[3,6]);
+       if(!allowed.includes(weekday)) throw new Error('Ce jour ne correspond pas au public choisi pour ce coach.');
       if(values.end_time<=values.start_time) throw new Error('L’heure de fin doit être après l’heure de début.');
       const seriesPayload={title:values.title.trim(),audience,weekday,start_time:values.start_time,end_time:values.end_time,court_number:null,court_count:Number(values.court_count),target_sessions:Number(values.target_sessions),theme:values.theme||''};
       const groupedIds=String(values.series_ids||values.id||'').split(',').filter(Boolean);
@@ -1978,8 +1990,8 @@ $('#dialog-content').addEventListener('submit',async event=>{
       else{await dataService.createGroupSeries({coach_id:state.user.id,...seriesPayload});toast('Créneau annuel créé. Tu peux maintenant générer ses dates.');}
     } else if(form.id==='group-session-form'){
       if(values.end_time<=values.start_time) throw new Error('L’heure de fin doit être après l’heure de début.');
-      if(values.session_date>=GROUP_SEASON.start&&values.session_date<=GROUP_SEASON.end&&!isTeachingDate(values.session_date,values.audience)) throw new Error('Ce cours collectif ne peut pas être programmé ce jour : vérifie le jour autorisé, les vacances Zone B et les jours fériés.');
-      if(values.session_date>=GROUP_SEASON.start&&values.session_date<=GROUP_SEASON.end&&!isWithinTeachingWindow(values.session_date,values.start_time,values.end_time)) throw new Error('Les cours enfants doivent respecter les horaires du mercredi (9 h 30–18 h) ou du samedi (9 h 30–14 h 30).');
+      if(values.session_date>=GROUP_SEASON.start&&values.session_date<=GROUP_SEASON.end&&!isTeachingDate(values.session_date,values.audience,{coachType:currentCoachScheduleType()})) throw new Error('Ce cours collectif ne peut pas être programmé ce jour : vérifie le jour autorisé, les vacances Zone B et les jours fériés.');
+      if(values.session_date>=GROUP_SEASON.start&&values.session_date<=GROUP_SEASON.end&&!isWithinTeachingWindow(values.session_date,values.start_time,values.end_time,values.audience,currentCoachScheduleType())) throw new Error('Ce cours collectif ne respecte pas les horaires autorisés du coach.');
       const groupDuration=timeToMinutes(values.end_time)-timeToMinutes(values.start_time);
       const conflict=findScheduleConflict({session_date:values.session_date,session_time:values.start_time,duration_minutes:groupDuration,excludeGroupId:values.id});
       if(conflict)throw new Error('Ce créneau chevauche déjà '+conflict+'. Choisis un autre horaire.');
@@ -2102,7 +2114,7 @@ async function updateBooking(id,status){
 async function generateGroupSeries(id){
   try{
     const series=state.groupSeries.find(row=>row.id===id); if(!series)throw new Error('Créneau introuvable.');
-    const all=buildSeriesOccurrences(series);
+    const all=buildSeriesOccurrences(series,{coachType:currentCoachScheduleType()});
     const existing=new Set(state.groupSessions.filter(row=>row.series_id===id).map(row=>row.session_date));
     const missing=all.filter(row=>!existing.has(row.session_date));
     if(!missing.length){toast('Toutes les dates de la saison sont déjà générées.');return;}
