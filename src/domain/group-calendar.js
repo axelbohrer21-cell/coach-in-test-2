@@ -122,7 +122,7 @@ export function isWithinTeachingWindow(dateISO, startTime, endTime, audience = '
   const day = parseISO(dateISO).getUTCDay();
   if (coachType === 'coach_b') {
     return COACH_B_GROUP_BLOCKS.some(row => row.audience === audience && row.weekday === day
-      && startTime >= row.start && endTime <= row.end && endTime > startTime);
+      && startTime === row.start && endTime === row.end);
   }
   const windows = audience === 'adultes'
     ? GROUP_SEASON.weeklySchedule.filter(row => row.audience === 'adultes' && row.weekday === day).map(row => [row.start, row.end])
