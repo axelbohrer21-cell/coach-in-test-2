@@ -7,7 +7,7 @@ import { pageMeta, renderPage, libraryItemsForCoach, libraryCard } from './views
 import { playerGameCardMarkup } from './views/player-experience.js';
 import { bookingService } from './services/booking.js';
 import { notificationService } from './services/notifications.js';
-import { pushService } from './services/push.js';
+import { pushService, getPushFunctionError } from './services/push.js';
 import { calculateAgeCategory, toLocalISO } from './domain/tennis.js';
 import { getAvailableBookingOptions } from './domain/booking-availability.js';
 import { PLAYER_COLORS } from './domain/player-colors.js';
@@ -505,11 +505,11 @@ $('#page-content').addEventListener('click', async event=>{
   const coachState=event.target.closest('[data-coach-state]'); if(coachState) return setCoachState(coachState.dataset.coachState,coachState.dataset.coachId);
   const generateSeries=event.target.closest('[data-generate-series]'); if(generateSeries) return generateGroupSeries(generateSeries.dataset.generateSeries);
   const testPush=event.target.closest('[data-test-push]');
-  if(testPush){testPush.disabled=true;try{const {data,error}=await supabase.functions.invoke('send-web-push',{body:{test:true}});if(error)throw error;if(data?.status==='no_subscriptions')throw new Error('Active d’abord les notifications sur cet appareil.');if(data?.delivered===0)throw new Error('Aucune notification push n’a pu être envoyée.');toast('Notification test envoyée sur cet appareil.');}catch(error){toast(error.message||'Échec de la notification test.','error');}finally{testPush.disabled=false;}return;}
+  if(testPush){testPush.disabled=true;try{const {data,error}=await supabase.functions.invoke('send-web-push',{body:{test:true}});if(error)throw new Error(await getPushFunctionError(error,'Échec de la notification test.'));if(data?.error)throw new Error(data.error);if(data?.status==='no_subscriptions')throw new Error('Active d’abord les notifications sur cet appareil.');if(data?.delivered===0)throw new Error('Aucune notification push n’a pu être envoyée.');toast('Notification test envoyée sur cet appareil.');}catch(error){toast(error.message||'Échec de la notification test.','error');}finally{testPush.disabled=false;}return;}
   const enablePush=event.target.closest('[data-enable-push]');
   if(enablePush){
     enablePush.disabled=true;
-    try{await pushService.enable(state.user.id,{forceRenew:true});toast('Notifications réactivées sur cet appareil.');}
+    try{await pushService.enable(state.user.id);toast('Notifications réactivées sur cet appareil.');}
     catch(error){toast(error.message||'Impossible d’activer les notifications.','error');}
     finally{enablePush.disabled=false;}
     return;
