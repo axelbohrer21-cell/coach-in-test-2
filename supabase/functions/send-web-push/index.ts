@@ -11,8 +11,78 @@ const supabase = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSess
 const allowedTables = new Set(["coach_notifications", "player_notifications"]);
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+async function configurePush() {
+  const { data: privateKey, error } = await supabase.rpc("get_coach_in_vapid_secret");
+  if (error || !privateKey) throw new Error("Push signing key is not configured");
+  webpush.setVapidDetails(vapidSubject, vapidPublicKey, privateKey);
+}
+
+async function sendTestPush(req: Request) {
+  const authorization = req.headers.get("Authorization") || "";
+  const token = authorization.replace(/^Bearer\s+/i, "");
+  if (!token) return Response.json({ error: "Authentication required" }, { status: 401 });
+  const { data: authData, error: authError } = await supabase.auth.getUser(token);
+  if (authError || !authData.user) return Response.json({ error: "Invalid session" }, { status: 401 });
+
+  const { data: subscriptions, error } = await supabase
+    .from("push_subscriptions")
+    .select("id, subscription")
+    .eq("user_id", authData.user.id);
+  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (!subscriptions?.length) {
+    return Response.json({ ok: true, delivered: 0, subscriptions: 0, status: "no_subscriptions" });
+  }
+
+  try {
+    await configurePush();
+  } catch (error) {
+    return Response.json({ error: String((error as Error)?.message || error) }, { status: 503 });
+  }
+
+  let delivered = 0;
+  const failures: string[] = [];
+  const message = JSON.stringify({
+    title: "Test Coach In",
+    body: "Les notifications push fonctionnent sur cet appareil.",
+    url: "/?open=notifications",
+    tag: "coach-in-test-" + crypto.randomUUID()
+  });
+
+  await Promise.all(subscriptions.map(async (row: any) => {
+    try {
+      await webpush.sendNotification(row.subscription, message, { TTL: 300 });
+      delivered++;
+    } catch (error: any) {
+      if (error?.statusCode === 404 || error?.statusCode === 410) {
+        await supabase.from("push_subscriptions").delete().eq("id", row.id);
+      } else {
+        failures.push(String(error?.message || error));
+      }
+    }
+  }));
+
+  return Response.json({
+    ok: failures.length === 0,
+    delivered,
+    subscriptions: subscriptions.length,
+    status: failures.length ? (delivered ? "partial" : "failed") : (delivered ? "sent" : "no_subscriptions"),
+    errors: failures.length ? failures : undefined
+  });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+
+  let payload: any;
+  try {
+    payload = await req.json();
+  } catch {
+    return Response.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  // The settings-page test is authenticated with the current user's JWT.
+  // It can only send to that user's own registered devices.
+  if (payload?.test === true) return await sendTestPush(req);
 
   const internalSecret = req.headers.get("x-coach-internal-secret") || "";
   if (!internalSecret) return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -23,13 +93,6 @@ Deno.serve(async (req: Request) => {
   if (authorizationError || authorized !== true) {
     console.error("Coach In push webhook authentication failed", authorizationError?.message || "invalid secret");
     return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  let payload: any;
-  try {
-    payload = await req.json();
-  } catch {
-    return Response.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
   const table = payload?.table;
@@ -77,15 +140,13 @@ Deno.serve(async (req: Request) => {
     return Response.json({ error: "Persisted notification has no recipient" }, { status: 400 });
   }
 
-  const { data: privateKey, error: keyError } = await supabase.rpc("get_coach_in_vapid_secret");
-  if (keyError || !privateKey) return Response.json({ error: "Push signing key is not configured" }, { status: 503 });
   try {
-    webpush.setVapidDetails(vapidSubject, vapidPublicKey, privateKey);
-  } catch {
-    return Response.json({ error: "Invalid VAPID key pair" }, { status: 500 });
+    await configurePush();
+  } catch (error) {
+    return Response.json({ error: String((error as Error)?.message || error) }, { status: 503 });
   }
 
-  // Atomic claim: only one invocation can deliver this persisted notification.
+  // Atomic claim: only one invocation can process this notification at a time.
   const { data: claim, error: claimError } = await supabase
     .from("push_delivery_log")
     .update({ status: "sending", updated_at: new Date().toISOString() })
@@ -112,6 +173,32 @@ Deno.serve(async (req: Request) => {
     return Response.json({ error: subError.message }, { status: 500 });
   }
 
+  if (!subscriptions?.length) {
+    await supabase.from("push_delivery_log").update({
+      status: "no_subscriptions",
+      delivered_count: 0,
+      last_error: null,
+      updated_at: new Date().toISOString()
+    }).eq("notification_id", notificationId).eq("notification_table", table);
+    return Response.json({ ok: true, delivered: 0, subscriptions: 0, status: "no_subscriptions" });
+  }
+
+  const { data: receipts, error: receiptError } = await supabase
+    .from("push_delivery_receipts")
+    .select("subscription_id,status,attempt_count")
+    .eq("notification_table", table)
+    .eq("notification_id", notificationId);
+
+  if (receiptError) {
+    await supabase.from("push_delivery_log").update({
+      status: "failed",
+      last_error: receiptError.message,
+      updated_at: new Date().toISOString()
+    }).eq("notification_id", notificationId).eq("notification_table", table);
+    return Response.json({ error: receiptError.message }, { status: 500 });
+  }
+
+  const receiptBySubscription = new Map((receipts || []).map((row: any) => [row.subscription_id, row]));
   const target = ["bookings", "notifications", "messages", "planning", "club", "reports", "sessions"]
     .includes((notification as any).target_path)
     ? (notification as any).target_path
@@ -125,16 +212,43 @@ Deno.serve(async (req: Request) => {
 
   let delivered = 0;
   const failures: string[] = [];
-  await Promise.all((subscriptions || []).map(async (row: any) => {
+  await Promise.all(subscriptions.map(async (row: any) => {
+    const previous: any = receiptBySubscription.get(row.id);
+    if (previous?.status === "sent") {
+      delivered++;
+      return;
+    }
+
     try {
       await webpush.sendNotification(row.subscription, message, { TTL: 86400 });
+      const { error: saveError } = await supabase.from("push_delivery_receipts").upsert({
+        notification_table: table,
+        notification_id: notificationId,
+        subscription_id: row.id,
+        status: "sent",
+        attempt_count: Number(previous?.attempt_count || 0) + 1,
+        last_error: null,
+        sent_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      }, { onConflict: "notification_table,notification_id,subscription_id" });
       delivered++;
+      if (saveError) failures.push("Push sent but receipt could not be saved: " + saveError.message);
     } catch (error: any) {
-      if (error?.statusCode === 404 || error?.statusCode === 410) {
-        await supabase.from("push_subscriptions").delete().eq("id", row.id);
-      } else {
-        failures.push(String(error?.message || error));
-      }
+      const expired = error?.statusCode === 404 || error?.statusCode === 410;
+      const messageText = String(error?.message || error);
+      if (expired) await supabase.from("push_subscriptions").delete().eq("id", row.id);
+      const { error: saveError } = await supabase.from("push_delivery_receipts").upsert({
+        notification_table: table,
+        notification_id: notificationId,
+        subscription_id: row.id,
+        status: expired ? "expired" : "failed",
+        attempt_count: Number(previous?.attempt_count || 0) + 1,
+        last_error: messageText.slice(0, 1000),
+        sent_at: null,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "notification_table,notification_id,subscription_id" });
+      if (saveError) failures.push("Receipt could not be saved: " + saveError.message);
+      if (!expired) failures.push(messageText);
     }
   }));
 
@@ -142,12 +256,13 @@ Deno.serve(async (req: Request) => {
     ? (delivered ? "partial" : "failed")
     : (delivered ? "sent" : "no_subscriptions");
 
-  await supabase.from("push_delivery_log").update({
+  const { error: finalError } = await supabase.from("push_delivery_log").update({
     status: finalStatus,
     delivered_count: delivered,
     last_error: failures.length ? failures.join("; ").slice(0, 1500) : null,
     updated_at: new Date().toISOString()
   }).eq("notification_id", notificationId).eq("notification_table", table);
 
-  return Response.json({ ok: true, delivered, subscriptions: subscriptions?.length || 0, status: finalStatus });
+  if (finalError) return Response.json({ error: finalError.message, delivered }, { status: 500 });
+  return Response.json({ ok: true, delivered, subscriptions: subscriptions.length, status: finalStatus });
 });
