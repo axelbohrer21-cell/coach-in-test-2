@@ -142,7 +142,20 @@ $function$;
 -- Les séances passées sont conservées ; seules les séances futures sont réalignées.
 -- Les créneaux, compteurs et réservations restent strictement propres à chaque coach.
 
-do $$
+-- Permit the two Coach B-specific weekday/public combinations without widening Coach A.
+alter table public.group_course_series
+  drop constraint if exists group_course_series_check1;
+
+alter table public.group_course_series
+  add constraint group_course_series_check1
+  check (
+    (audience='adultes' and weekday = any(array[1,2,3,4,5]))
+    or (audience='enfants' and weekday = any(array[3,6]))
+    or (coach_id='5360a637-eed3-4201-87f0-437f67baffac'::uuid and audience='adultes' and weekday=6)
+    or (coach_id='5360a637-eed3-4201-87f0-437f67baffac'::uuid and audience='enfants' and weekday=2)
+  );
+
+do $
 declare
   v_coach_id uuid;
   v_updated integer;
