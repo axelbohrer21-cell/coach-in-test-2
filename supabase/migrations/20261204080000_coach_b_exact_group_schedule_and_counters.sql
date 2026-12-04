@@ -387,7 +387,7 @@ begin
       and g.status in ('scheduled','completed')
       and g.start_time < b.start_time + make_interval(mins=>b.duration_minutes)
       and g.end_time > b.start_time
-    where g.coach_id=v_coach_id
+    where g.coach_id=v_coach_id and g.session_date>=current_date
   ) or exists (
     select 1
     from public.group_sessions g
@@ -396,7 +396,7 @@ begin
       and g.status in ('scheduled','completed')
       and g.start_time < coalesce(s.session_time,time '00:00') + make_interval(mins=>coalesce(s.duration_minutes,60))
       and g.end_time > coalesce(s.session_time,time '00:00')
-    where g.coach_id=v_coach_id
+    where g.coach_id=v_coach_id and g.session_date>=current_date
   ) then
     raise exception 'Une réservation ou une séance particulière chevauche le nouveau planning du Coach B.';
   end if;
