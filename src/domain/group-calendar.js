@@ -41,7 +41,7 @@ export const COACH_B_COUNTER_SLOTS = Object.freeze([
   { key:'b-lun-adu-1800', audience:'adultes', weekday:1, start:'18:00', end:'19:30', target:28 },
   { key:'b-lun-adu-1930', audience:'adultes', weekday:1, start:'19:30', end:'21:00', target:28 },
   { key:'b-mar-adu-1215', audience:'adultes', weekday:2, start:'12:15', end:'13:45', target:28 },
-  { key:'b-mar-enf-1730', audience:'enfants', weekday:2, start:'17:30', end:'19:00', target:30 },
+  { key:'b-mar-enf-1730', audience:'enfants', weekday:2, start:'17:30', end:'19:00', target:30, season_start:'2026-12-08' },
   { key:'b-mar-adu-1900', audience:'adultes', weekday:2, start:'19:00', end:'20:30', target:28 },
   { key:'b-mer-enf-0930', audience:'enfants', weekday:3, start:'09:30', end:'11:00', target:30 },
   { key:'b-mer-enf-1100', audience:'enfants', weekday:3, start:'11:00', end:'12:30', target:30 },
@@ -50,7 +50,7 @@ export const COACH_B_COUNTER_SLOTS = Object.freeze([
   { key:'b-mer-enf-1630', audience:'enfants', weekday:3, start:'16:30', end:'18:00', target:30 },
   { key:'b-mer-adu-1800', audience:'adultes', weekday:3, start:'18:00', end:'19:30', target:28 },
   { key:'b-jeu-adu-1800', audience:'adultes', weekday:4, start:'18:00', end:'19:30', target:28 },
-  { key:'b-sam-adu-0930', audience:'adultes', weekday:6, start:'09:30', end:'11:00', target:28 },
+  { key:'b-sam-adu-0930', audience:'adultes', weekday:6, start:'09:30', end:'11:00', target:28, season_start:'2026-12-05' },
   { key:'b-sam-enf-1100', audience:'enfants', weekday:6, start:'11:00', end:'12:00', target:30 }
 ]);
 
