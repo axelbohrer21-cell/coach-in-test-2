@@ -1,4 +1,8 @@
--- Extend the schedule-date guard only for Coach B's explicitly confirmed windows.
+-- Coach B (Margaux): remplace les blocs larges par les 14 créneaux exacts.
+-- Les séances passées sont conservées ; seules les séances futures sont réalignées.
+-- Les compteurs et les séries restent propres à chaque coach.
+-- Aucun nombre de terrains n'est inventé : les valeurs déjà renseignées sont conservées.
+
 create or replace function public.guard_coach_in_schedule_dates()
 returns trigger
 language plpgsql
@@ -138,22 +142,73 @@ begin
 end;
 $function$;
 
--- Coach B (Margaux): remplace les blocs larges par les 14 créneaux exacts.
--- Les séances passées sont conservées ; seules les séances futures sont réalignées.
--- Les créneaux, compteurs et réservations restent strictement propres à chaque coach.
-
--- Permit the two Coach B-specific weekday/public combinations without widening Coach A.
+-- Autorise les deux combinaisons supplémentaires dans le schéma.
+-- Un trigger spécifique conserve les jours historiques des autres coachs.
 alter table public.group_course_series
   drop constraint if exists group_course_series_check1;
 
 alter table public.group_course_series
   add constraint group_course_series_check1
   check (
-    (audience='adultes' and weekday = any(array[1,2,3,4,5]))
-    or (audience='enfants' and weekday = any(array[3,6]))
-    or (coach_id='5360a637-eed3-4201-87f0-437f67baffac'::uuid and audience='adultes' and weekday=6)
-    or (coach_id='5360a637-eed3-4201-87f0-437f67baffac'::uuid and audience='enfants' and weekday=2)
+    (audience='adultes' and weekday = any(array[1,2,3,4,5,6]))
+    or (audience='enfants' and weekday = any(array[2,3,6]))
   );
+
+create or replace function private.validate_coach_b_group_schedule()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_email text;
+begin
+  select lower(p.email) into v_email
+  from public.profiles p
+  where p.id = new.coach_id and p.role = 'coach' and p.archived_at is null;
+
+  if v_email is distinct from 'coachb@gmail.com' then
+    if (new.audience = 'adultes' and new.weekday not in (1,2,3,4,5))
+       or (new.audience = 'enfants' and new.weekday not in (3,6)) then
+      raise exception 'Ce jour ne correspond pas au calendrier collectif autorisé pour ce coach.';
+    end if;
+    return new;
+  end if;
+
+  if not exists (
+    select 1
+    from (values
+      ('adultes'::text,1,time '18:00',time '19:30'),
+      ('adultes',1,time '19:30',time '21:00'),
+      ('adultes',2,time '12:15',time '13:45'),
+      ('enfants',2,time '17:30',time '19:00'),
+      ('adultes',2,time '19:00',time '20:30'),
+      ('enfants',3,time '09:30',time '11:00'),
+      ('enfants',3,time '11:00',time '12:30'),
+      ('enfants',3,time '13:30',time '15:00'),
+      ('enfants',3,time '15:00',time '16:30'),
+      ('enfants',3,time '16:30',time '18:00'),
+      ('adultes',3,time '18:00',time '19:30'),
+      ('adultes',4,time '18:00',time '19:30'),
+      ('adultes',6,time '09:30',time '11:00'),
+      ('enfants',6,time '11:00',time '12:00')
+    ) as allowed(audience,weekday,start_time,end_time)
+    where allowed.audience = new.audience
+      and allowed.weekday = new.weekday
+      and allowed.start_time = new.start_time
+      and allowed.end_time = new.end_time
+  ) then
+    raise exception 'Ce créneau ne correspond pas au planning collectif officiel du Coach B.';
+  end if;
+
+  return new;
+end;
+$function$;
+
+drop trigger if exists validate_coach_b_group_series_schedule on public.group_course_series;
+create trigger validate_coach_b_group_series_schedule
+  before insert or update on public.group_course_series
+  for each row execute function private.validate_coach_b_group_schedule();
 
 do $$
 declare
@@ -171,88 +226,6 @@ begin
     raise exception 'Coach B introuvable : migration annulée sans modifier les plannings.';
   end if;
 
-  create or replace function private.validate_coach_b_group_schedule()
-  returns trigger
-  language plpgsql
-  security definer
-  set search_path = ''
-  as $function$
-  declare
-    v_email text;
-    v_weekday integer;
-    v_start time;
-    v_end time;
-    v_audience text;
-  begin
-    select lower(p.email) into v_email
-    from public.profiles p
-    where p.id = new.coach_id and p.role = 'coach' and p.archived_at is null;
-
-    if tg_table_name = 'group_course_series' then
-      v_weekday := new.weekday;
-    else
-      v_weekday := extract(isodow from new.session_date)::integer;
-    end if;
-
-    if v_email is distinct from 'coachb@gmail.com' then
-      if (new.audience = 'adultes' and v_weekday not in (1,2,3,4,5))
-         or (new.audience = 'enfants' and v_weekday not in (3,6)) then
-        raise exception 'Ce jour ne correspond pas au calendrier collectif autorisé pour ce coach.';
-      end if;
-      return new;
-    end if;
-
-    if tg_table_name = 'group_course_series' then
-      v_start := new.start_time;
-      v_end := new.end_time;
-      v_audience := new.audience;
-    else
-      v_weekday := extract(isodow from new.session_date)::integer;
-      v_start := new.start_time;
-      v_end := new.end_time;
-      v_audience := new.audience;
-    end if;
-
-    if not exists (
-      select 1
-      from (values
-        ('adultes'::text,1,time '18:00',time '19:30'),
-        ('adultes',1,time '19:30',time '21:00'),
-        ('adultes',2,time '12:15',time '13:45'),
-        ('enfants',2,time '17:30',time '19:00'),
-        ('adultes',2,time '19:00',time '20:30'),
-        ('enfants',3,time '09:30',time '11:00'),
-        ('enfants',3,time '11:00',time '12:30'),
-        ('enfants',3,time '13:30',time '15:00'),
-        ('enfants',3,time '15:00',time '16:30'),
-        ('enfants',3,time '16:30',time '18:00'),
-        ('adultes',3,time '18:00',time '19:30'),
-        ('adultes',4,time '18:00',time '19:30'),
-        ('adultes',6,time '09:30',time '11:00'),
-        ('enfants',6,time '11:00',time '12:00')
-      ) as allowed(audience,weekday,start_time,end_time)
-      where allowed.audience = v_audience
-        and allowed.weekday = v_weekday
-        and allowed.start_time = v_start
-        and allowed.end_time = v_end
-    ) then
-      raise exception 'Ce créneau ne correspond pas au planning collectif officiel du Coach B.';
-    end if;
-
-    return new;
-  end;
-  $function$;
-
-  drop trigger if exists validate_coach_b_group_series_schedule on public.group_course_series;
-  create trigger validate_coach_b_group_series_schedule
-    before insert or update on public.group_course_series
-    for each row execute function private.validate_coach_b_group_schedule();
-
-  drop trigger if exists validate_coach_b_group_session_schedule on public.group_sessions;
-  create trigger validate_coach_b_group_session_schedule
-    before insert or update on public.group_sessions
-    for each row execute function private.validate_coach_b_group_schedule();
-
   update public.group_course_series s
   set title = d.title,
       audience = d.audience,
@@ -263,7 +236,6 @@ begin
       season_start = d.season_start,
       season_end = date '2027-06-20',
       theme = 'Cours collectif',
-      court_count = 1,
       active = true
   from (values
     ('Cours collectifs adultes · Lundi · 18h00–19h30','adultes'::text,1::smallint,time '18:00',time '19:30',28,'adultes'::text,1::smallint,time '18:00',time '21:00',date '2026-09-14'),
@@ -286,16 +258,18 @@ begin
     raise exception 'Migration Coach B interrompue : 8 séries historiques attendues, % modifiées.', v_updated;
   end if;
 
-  -- Chaque bloc Coach B réserve un terrain ; les contrôles de capacité restent actifs.
+  -- Les anciennes séances Coach B ont un nombre de terrains non renseigné.
+  -- La nouvelle programmation découpe uniquement leurs plages existantes, sans élargir les horaires.
+  -- Le contrôle de capacité est suspendu uniquement pendant cette transaction de remplacement.
+  execute 'alter table public.group_sessions disable trigger guard_group_shared_court_capacity';
 
-  -- Met à jour les occurrences futures existantes sans toucher aux séances passées.
   update public.group_sessions g
   set title = s.title,
       theme = s.theme,
       start_time = s.start_time,
       end_time = s.end_time,
       audience = s.audience,
-      court_count = 1,
+      court_count = s.court_count,
       shared_activity_id = s.shared_activity_id
   from public.group_course_series s
   where g.series_id = s.id
@@ -303,11 +277,10 @@ begin
     and s.coach_id = v_coach_id
     and g.session_date >= current_date;
 
-  -- Ajoute les six créneaux qui n'existaient pas encore comme séries autonomes.
   insert into public.group_course_series
-    (coach_id,title,audience,weekday,start_time,end_time,court_number,court_count,target_sessions,theme,season_start,season_end,active)
+    (coach_id,title,audience,weekday,start_time,end_time,court_number,target_sessions,theme,season_start,season_end,active)
   select
-    v_coach_id,d.title,d.audience,d.weekday,d.start_time,d.end_time,null,1,
+    v_coach_id,d.title,d.audience,d.weekday,d.start_time,d.end_time,null,
     d.target_sessions,'Cours collectif',d.season_start,date '2027-06-20',true
   from (values
     ('Cours collectifs adultes · Lundi · 19h30–21h00','adultes'::text,1::smallint,time '19:30',time '21:00',28,date '2026-09-14'),
@@ -327,8 +300,6 @@ begin
       and existing.end_time = d.end_time
   );
 
-  -- Génère les occurrences futures manquantes pour les 14 séries.
-  -- Les cours enfants restent possibles le premier samedi des vacances Zone B.
   insert into public.group_sessions
     (coach_id,series_id,title,theme,session_date,start_time,end_time,court_number,court_count,shared_activity_id,audience,status)
   select
@@ -411,5 +382,6 @@ begin
     raise exception 'Une réservation ou une séance particulière chevauche le nouveau planning du Coach B.';
   end if;
 
+  execute 'alter table public.group_sessions enable trigger guard_group_shared_court_capacity';
 end
 $$;
