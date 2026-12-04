@@ -32,17 +32,11 @@ export const pushService = {
     }
     const json = subscription.toJSON();
     if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) throw new Error('L’abonnement de cet appareil est incomplet. Réessaie d’activer les notifications.');
-    const userAgent = navigator.userAgent;
-    const now = new Date().toISOString();
-    // Use only the original, long-standing table columns in PostgREST.
-    // Device metadata columns may exist in PostgreSQL before the REST schema cache refreshes.
-    const { error } = await supabase.from('push_subscriptions').upsert({
-      user_id: userId,
-      endpoint: json.endpoint,
-      subscription: json,
-      user_agent: userAgent,
-      updated_at: now
-    }, { onConflict: 'endpoint' });
+    const { error } = await supabase.rpc('register_push_subscription', {
+      p_endpoint: json.endpoint,
+      p_subscription: json,
+      p_user_agent: navigator.userAgent
+    });
     if (error) throw error;
     return subscription;
   }
