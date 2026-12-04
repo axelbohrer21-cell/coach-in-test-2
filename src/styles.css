@@ -5251,3 +5251,18 @@ body.camera-fullscreen-open{overflow:hidden}
 .notification-history-heading{margin-top:24px;padding-top:16px;border-top:1px solid rgba(126,157,190,.16)}
 .notification-empty{margin:0;padding:16px;border:1px dashed rgba(126,157,190,.2);border-radius:12px;color:var(--muted);font-size:12px;text-align:center}
 @media(max-width:560px){.notification-summary-grid{gap:6px}.notification-summary-card{padding:10px 8px}.notification-summary-card strong{font-size:18px}.notification-summary-card span{font-size:9px}.notification-section-heading{align-items:flex-start}}
+
+
+/* Notifications non lues en gras ; les lues restent hors de la boîte principale. */
+.notification-item.is-unread .notification-item-title,
+.notification-item.is-unread .notification-item-title strong,
+.notification-item.is-unread .notification-item-content p{font-weight:750;color:#f5f8ff}
+.notification-item.is-unread .notification-item-content small{font-weight:600}
+.notification-trash{margin-top:14px;border:1px solid rgba(126,157,190,.2);border-radius:15px;background:rgba(8,24,43,.48);overflow:hidden}
+.notification-trash>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px;cursor:pointer;list-style:none;font-weight:750;color:#d4e0ef}
+.notification-trash>summary::-webkit-details-marker{display:none}
+.notification-trash>summary:after{content:'＋';color:var(--muted);font-size:18px}
+.notification-trash[open]>summary:after{content:'−'}
+.notification-trash>summary small{font-size:11px;color:var(--muted);font-weight:600}
+.notification-trash-note{margin:0;padding:0 15px 12px;color:var(--muted);font-size:11px}
+.notification-trash .notification-inbox-list{padding:0 10px 10px}
