@@ -1,7 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CANCELLED_GROUP_DATES, generateTeachingDates, isTeachingDate, isPrivateLessonDateAllowed, isPublicHoliday, isSchoolHoliday, buildDaySeriesOverview, buildHolidayStageOccurrences, GROUP_SEASON, getWeekProgram } from './group-calendar.js';
+import { CANCELLED_GROUP_DATES, generateTeachingDates, isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, isPublicHoliday, isSchoolHoliday, buildDaySeriesOverview, buildHolidayStageOccurrences, GROUP_SEASON, getWeekProgram, COACH_B_GROUP_BLOCKS, COACH_B_COUNTER_SLOTS } from './group-calendar.js';
 
+
+test('planning Coach B : 14 créneaux distincts, mardi enfants et samedi adultes autorisés', () => {
+  assert.equal(COACH_B_GROUP_BLOCKS.length,14);
+  assert.equal(COACH_B_COUNTER_SLOTS.length,14);
+  assert.deepEqual(COACH_B_GROUP_BLOCKS.find(row=>row.key==='b-mar-enf-1730'), {
+    key:'b-mar-enf-1730', audience:'enfants', weekday:2, start:'17:30', end:'19:00'
+  });
+  assert.equal(isTeachingDate('2026-09-15','enfants',{coachType:'coach_b'}),true);
+  assert.equal(isTeachingDate('2026-09-15','enfants'),false);
+  assert.equal(isWithinTeachingWindow('2026-09-15','17:30','19:00','enfants','coach_b'),true);
+  assert.equal(isWithinTeachingWindow('2026-09-16','12:30','13:30','enfants','coach_b'),false);
+  assert.equal(isTeachingDate('2027-05-08','adultes',{coachType:'coach_b'}),true);
+  assert.deepEqual(generateTeachingDates({
+    start:'2026-12-08',end:'2026-12-15',audience:'enfants',weekday:2,coachType:'coach_b'
+  }),['2026-12-08','2026-12-15']);
+});
 
 test('jours fériés 2027 : lundi de Pâques corrigé au 29 mars, le 5 avril reste ouvré et le 8 mai reste autorisé', () => {
   assert.equal(isPublicHoliday('2027-03-29'), true);
