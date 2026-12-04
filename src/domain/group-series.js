@@ -1,10 +1,10 @@
 import { GROUP_SEASON, generateTeachingDates, isWithinTeachingWindow, SPECIAL_VACATION_SATURDAYS, buildDaySeriesOverview, isSchoolHoliday } from './group-calendar.js';
 
-export function buildSeriesCounters(series, sessions, today = new Date().toISOString().slice(0,10), manualCancellations = []) {
+export function buildSeriesCounters(series, sessions, today = new Date().toISOString().slice(0,10), manualCancellations = [], coachType = null) {
   return series.map(item => {
     const rows = sessions.filter(row => row.series_id === item.id);
     const target = Number(item.target_sessions || (item.audience === 'adultes' ? GROUP_SEASON.adultTarget : GROUP_SEASON.childTarget));
-    const eligibleDates = generateTeachingDates({ start: item.season_start || GROUP_SEASON.start, end: item.season_end || GROUP_SEASON.end, audience: item.audience, weekday: Number(item.weekday) });
+    const eligibleDates = generateTeachingDates({ start: item.season_start || GROUP_SEASON.start, end: item.season_end || GROUP_SEASON.end, audience: item.audience, weekday: Number(item.weekday), coachType });
     const cancelledDates = new Set([
       ...rows.filter(row => row.status === 'cancelled' && row.session_date).map(row => row.session_date),
       ...manualCancellations.filter(row => row.audience === item.audience && Number(row.weekday) === Number(item.weekday)).map(row => row.session_date)
@@ -20,14 +20,17 @@ export function buildSeriesCounters(series, sessions, today = new Date().toISOSt
   });
 }
 
-export function buildSeriesOccurrences(series, { start = GROUP_SEASON.start, end = GROUP_SEASON.end } = {}) {
+export function buildSeriesOccurrences(series, { start = GROUP_SEASON.start, end = GROUP_SEASON.end, coachType = null } = {}) {
   if (!series?.id || !series?.audience || !Number.isInteger(Number(series.weekday))) throw new TypeError('Créneau annuel incomplet.');
   if (!['adultes', 'enfants'].includes(series.audience)) throw new TypeError('Public du créneau invalide.');
-  if (!GROUP_SEASON.weekdays[series.audience].includes(Number(series.weekday))) throw new TypeError('Jour incompatible avec le public du créneau.');
+  const allowed = coachType === 'coach_b'
+    ? (series.audience === 'adultes' ? [1,2,3,4,6] : [2,3,6])
+    : GROUP_SEASON.weekdays[series.audience];
+  if (!allowed.includes(Number(series.weekday))) throw new TypeError('Jour incompatible avec le public du créneau.');
   if (!series.start_time || !series.end_time || series.end_time <= series.start_time) throw new TypeError('Horaires du créneau invalides.');
   if (!Number.isInteger(Number(series.court_count)) || Number(series.court_count) < 1 || Number(series.court_count) > 4) throw new TypeError('Le nombre de terrains utilisés doit être compris entre 1 et 4.');
-  const dates = generateTeachingDates({ start: series.season_start || start, end: series.season_end || end, audience: series.audience, weekday: Number(series.weekday) });
-  if (dates.some(date => !isWithinTeachingWindow(date, series.start_time, series.end_time, series.audience))) throw new RangeError(series.audience === 'adultes' ? 'Les cours adultes doivent respecter les horaires du planning collectif confirmé.' : 'Les cours enfants doivent respecter les horaires du mercredi (9 h 30–18 h) ou du samedi (9 h 30–14 h 30).');
+  const dates = generateTeachingDates({ start: series.season_start || start, end: series.season_end || end, audience: series.audience, weekday: Number(series.weekday), coachType });
+  if (dates.some(date => !isWithinTeachingWindow(date, series.start_time, series.end_time, series.audience, coachType))) throw new RangeError(series.audience === 'adultes' ? 'Les cours adultes doivent respecter les horaires du planning collectif confirmé.' : 'Les cours enfants doivent respecter les horaires du mercredi (9 h 30–18 h) ou du samedi (9 h 30–14 h 30).');
   return dates.map(session_date => ({
     coach_id: series.coach_id, series_id: series.id, title: series.title,
     theme: series.theme || '', session_date, start_time: series.start_time,
@@ -39,23 +42,22 @@ export function buildSeriesOccurrences(series, { start = GROUP_SEASON.start, end
 
 const timeKey = value => String(value || '').slice(0,5);
 
-function generateCounterTeachingDates(audience, weekday) {
-  // Les créneaux enfants du lundi, mardi et vendredi existent uniquement dans les compteurs Coach A.
-  // On respecte les vacances Zone B sans élargir les règles du calendrier collectif.
-  if (audience === 'enfants' && ![3,6].includes(Number(weekday))) {
+function generateCounterTeachingDates(audience, weekday, { start = GROUP_SEASON.start, end = GROUP_SEASON.end, coachType = null } = {}) {
+  // Les compteurs enfants du Coach A peuvent porter sur des jours hors mercredi/samedi.
+  if (audience === 'enfants' && ![3,6].includes(Number(weekday)) && coachType !== 'coach_b') {
     const dates = [];
-    const [startYear,startMonth,startDay] = GROUP_SEASON.start.split('-').map(Number);
-    const [endYear,endMonth,endDay] = GROUP_SEASON.end.split('-').map(Number);
+    const [startYear,startMonth,startDay] = start.split('-').map(Number);
+    const [endYear,endMonth,endDay] = end.split('-').map(Number);
     const date = new Date(Date.UTC(startYear,startMonth-1,startDay,12));
-    const end = Date.UTC(endYear,endMonth-1,endDay,12);
-    while (date.getTime() <= end) {
+    const last = Date.UTC(endYear,endMonth-1,endDay,12);
+    while (date.getTime() <= last) {
       const iso = date.toISOString().slice(0,10);
       if (date.getUTCDay() === Number(weekday) && !isSchoolHoliday(iso)) dates.push(iso);
       date.setUTCDate(date.getUTCDate()+1);
     }
     return dates;
   }
-  return generateTeachingDates({ audience, weekday:Number(weekday) });
+  return generateTeachingDates({ start, end, audience, weekday:Number(weekday), coachType });
 }
 
 export function normalizeGroupCourseTitle(value = '') {
@@ -116,7 +118,8 @@ export function buildDailyGroupCourseSummary({
   manualCancellations = [],
   now = new Date().toISOString().slice(0,10),
   coachId = null,
-  counterSlots = null
+  counterSlots = null,
+  coachType = null
 } = {}) {
   const sessions = coachId ? groupSessions.filter(row => row.coach_id === coachId) : groupSessions;
   const series = coachId ? groupSeries.filter(row => row.coach_id === coachId) : groupSeries;
@@ -127,7 +130,7 @@ export function buildDailyGroupCourseSummary({
     .map(row=>String(row.series_id)+'|'+String(row.session_date)));
   const seriesOccurrences = series.flatMap(item => {
     try {
-      return buildSeriesOccurrences(item).filter(row=>!existingSeriesDates.has(String(row.series_id)+'|'+String(row.session_date)));
+      return buildSeriesOccurrences(item,{coachType}).filter(row=>!existingSeriesDates.has(String(row.series_id)+'|'+String(row.session_date)));
     } catch { return []; }
   });
 
@@ -141,14 +144,26 @@ export function buildDailyGroupCourseSummary({
         const sessionWeekday = item.weekday != null && item.weekday !== ''
           ? Number(item.weekday)
           : new Date(String(item.session_date)+'T00:00:00Z').getUTCDay();
-        return sessionWeekday === weekday;
+        if (sessionWeekday !== weekday) return false;
+        const sessionStart = timeKey(item.start_time);
+        const sessionEnd = timeKey(item.end_time);
+        const slotStart = timeKey(slot.start);
+        const slotEnd = timeKey(slot.end);
+        if (!sessionStart || !sessionEnd || !slotStart || !slotEnd) return false;
+        const exactSlot = sessionStart === slotStart && sessionEnd === slotEnd;
+        const legacyPastOverlap = item.session_date < now && sessionStart < slotEnd && sessionEnd > slotStart;
+        return exactSlot || legacyPastOverlap;
       });
       const statusesByDate = new Map();
       for (const item of matchingSessions) {
         if (!statusesByDate.has(item.session_date)) statusesByDate.set(item.session_date,[]);
         statusesByDate.get(item.session_date).push(String(item.status || 'scheduled').toLowerCase());
       }
-      const eligibleDates = generateCounterTeachingDates(slot.audience,weekday);
+      const eligibleDates = generateCounterTeachingDates(slot.audience,weekday,{
+        start:slot.season_start || GROUP_SEASON.start,
+        end:slot.season_end || GROUP_SEASON.end,
+        coachType
+      });
       const eligibleSet = new Set(eligibleDates);
       const fullyCancelledDates = [...statusesByDate.entries()]
         .filter(([,statuses]) => statuses.length && statuses.every(status => ['cancelled','canceled','annulé','annulee','annulée'].includes(status)))
@@ -163,7 +178,8 @@ export function buildDailyGroupCourseSummary({
       const completed = eligibleDates.filter(date => date < now && !cancelledDates.has(date)).length;
       const planned = eligibleDates.filter(date => date >= now && !cancelledDates.has(date)).length;
       const remaining = Math.max(0,target-completed);
-      const matchingSeries = series.filter(item => item.audience === slot.audience && Number(item.weekday) === weekday);
+      const matchingSeries = series.filter(item => item.audience === slot.audience && Number(item.weekday) === weekday
+        && timeKey(item.start_time) === timeKey(slot.start) && timeKey(item.end_time) === timeKey(slot.end));
       return {
         ...slot,
         title: slot.audience === 'adultes' ? 'Collectif adultes' : 'Collectif enfants',
