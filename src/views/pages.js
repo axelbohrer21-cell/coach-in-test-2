@@ -870,7 +870,7 @@ function bookingsPage(isCoach) {
           return {start,end:isGroup?1320:actualEnd,title:isGroup?'Cours collectif · réservations fermées jusqu’à 22 h':'Cours particulier',kind:isGroup?'group':'busy'};
         });
         const fallbackBusy=[...bookings.map(row=>({start:toMin(row.start_time||row.session_time),end:toMin(row.start_time||row.session_time)+Number(row.duration_minutes||60),title:row.status==='pending'?'Demande en attente':'Cours réservé',kind:'busy'})),...sessions.map(row=>({start:toMin(row.session_time),end:toMin(row.session_time)+Number(row.duration_minutes||60),title:'Cours particulier',kind:'busy'})),...groups.map(row=>({start:toMin(row.start_time),end:1320,title:'Cours collectif · réservations fermées jusqu’à 22 h',kind:'group'}))];
-        const absences=(state.coachUnavailability||[]).filter(row=>row.coach_id===coach.id).map(row=>{
+        const absences=(state.playerUnavailability||[]).filter(row=>row.coach_id===coach.id).map(row=>{
           const start=parisDateTimeParts(row.starts_at),end=parisDateTimeParts(row.ends_at);
           return {start:toMin(start.time),end:toMin(end.time),title:'Créneau bloqué par le coach',kind:'blocked'};
         }).filter(row=>row.end>row.start);
@@ -883,7 +883,7 @@ function bookingsPage(isCoach) {
         const available=Boolean(bookingRule)&&!blockedByEvent&&!past;
         const allowedCourts=bookingRule?.court_number?[Number(bookingRule.court_number)]:[1,2,3,4];
         const maxDuration=bookingRule?toMin(bookingRule.end_time)-minute:0;
-        const content=event?'<div class="calendar-event '+(event.kind==='group'?'group-event':'player-event')+'"><div class="calendar-event-main"><b>'+time.replace(':','h')+'</b><strong>'+escapeHtml(event.title)+'</strong></div></div>':available?'<button class="calendar-hour-slot" data-book-slot data-coach="'+coach.id+'" data-date="'+iso+'" data-time="'+time+'" data-court="'+allowedCourts[0]+'" data-courts="'+allowedCourts.join(',')+'" data-max-duration="'+maxDuration+'" aria-label="Réserver '+time+'"></button>':'';
+        const content=event?'<div class="calendar-event '+(event.kind==='group'?'group-event':event.kind==='blocked'?'blocked-event':'player-event')+'"><div class="calendar-event-main"><b>'+time.replace(':','h')+'</b><strong>'+escapeHtml(event.title)+'</strong></div></div>':available?'<button class="calendar-hour-slot" data-book-slot data-coach="'+coach.id+'" data-date="'+iso+'" data-time="'+time+'" data-court="'+allowedCourts[0]+'" data-courts="'+allowedCourts.join(',')+'" data-max-duration="'+maxDuration+'" aria-label="Réserver '+time+'"></button>':'';
         return '<div class="calendar-hour-row"><span class="calendar-hour-label">'+time.replace(':','h')+'</span><div class="calendar-hour-content">'+content+'</div></div>';
       }).join('');
       return '<div class="calendar-day '+(iso===today?'calendar-day-today':'')+'"><div class="calendar-day-head"><strong>'+dayNames[index]+'</strong><span>'+date.getDate()+'</span><small>'+date.toLocaleDateString('fr-FR',{month:'short'})+'</small></div><div class="calendar-hours">'+slots+'</div></div>';
