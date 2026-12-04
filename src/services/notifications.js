@@ -10,6 +10,7 @@ export const notificationService = {
   },
   async listCoach(limit = 40) {
     const { data, error } = await supabase.from('coach_notifications').select('*')
+      .gte('created_at', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString())
       .order('created_at', { ascending: false }).limit(limit);
     if (error) throw error;
     return data || [];
