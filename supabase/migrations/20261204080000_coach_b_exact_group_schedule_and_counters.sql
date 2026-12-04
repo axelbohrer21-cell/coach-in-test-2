@@ -270,6 +270,12 @@ begin
       end_time = s.end_time,
       audience = s.audience,
       court_count = s.court_count,
+      status = case
+        when s.audience='adultes'
+          and g.session_date in (date '2027-03-29',date '2027-05-01',date '2027-05-06',date '2027-05-17')
+          then 'cancelled'
+        else g.status
+      end,
       shared_activity_id = s.shared_activity_id
   from public.group_course_series s
   where g.series_id = s.id
