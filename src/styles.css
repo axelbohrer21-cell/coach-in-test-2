@@ -5391,3 +5391,6 @@ body.camera-fullscreen-open{overflow:hidden}
  .coach-booking-details{gap:5px}
  .coach-booking-details span{font-size:9px;padding:5px 6px}
 }
+
+/* Réservations joueur : indisponibilités ponctuelles posées par le coach. */
+.calendar-event.blocked-event{border-left-color:var(--red)!important;background:rgba(255,116,116,.13)!important;color:#ffe1e1}
