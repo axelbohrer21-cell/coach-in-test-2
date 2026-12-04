@@ -28,7 +28,8 @@ self.addEventListener("fetch", event => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (/\/(rest\/v1|auth\/v1|realtime\/v1)(\/|$)/.test(url.pathname)) return;
+  // API requests always go directly to Vercel/Supabase; never use the offline shell cache.
+  if (url.pathname.startsWith('/api/') || /\/(rest\/v1|auth\/v1|realtime\/v1)(\/|$)/.test(url.pathname)) return;
 
   if (request.mode === "navigate") {
     event.respondWith(
