@@ -813,7 +813,36 @@ function bookingsPage(isCoach) {
     const dateB = new Date(b.created_at || `${b.session_date || "1970-01-01"}T${b.start_time || "00:00"}`).getTime();
     return dateB - dateA;
   });
-  const rows = orderedBookings.map(b=>`<article class="list-card"><div class="list-date"><strong>${formatDate(b.session_date,{day:'2-digit',month:'short'})}</strong><small>${formatTime(b.start_time)}</small></div><div class="list-main"><strong>${escapeHtml(isCoach?playerName(b.player_id):'Cours particulier')}</strong><span>${b.duration_minutes} min${isCoach?' · Court '+(b.court_number || '—'):''}</span></div><span class="tag">${escapeHtml(b.status)}</span>${isCoach&&b.status==='pending'?`<button class="btn subtle" data-booking="${b.id}" data-status="accepted">Accepter</button><button class="btn danger" data-booking="${b.id}" data-status="rejected">Refuser</button>`:''}${!isCoach&&['pending','accepted'].includes(b.status)?(canCancelBookingInParis(b.session_date,b.start_time)?`<button class="btn danger" data-cancel-booking="${b.id}">Annuler</button>`:`<button class="btn subtle" disabled title="Annulation impossible moins de 24 heures avant le cours">Annulation fermée (&lt; 24 h)</button>`):''}</article>`).join('');
+  const pendingBookings=orderedBookings.filter(b=>b.status==='pending');
+  const confirmedBookings=orderedBookings.filter(b=>['accepted','confirmed'].includes(String(b.status).toLowerCase()));
+  const otherBookings=orderedBookings.filter(b=>!['pending','accepted','confirmed'].includes(String(b.status).toLowerCase()));
+  const coachBookingCard=b=>{
+    const status=String(b.status||'').toLowerCase();
+    const statusLabel=status==='pending'?'En attente':(['accepted','confirmed'].includes(status)?'Acceptée':'Refusée / annulée');
+    const statusClass=status==='pending'?'is-pending':(['accepted','confirmed'].includes(status)?'is-confirmed':'is-closed');
+    const date=new Date((b.session_date||'')+'T12:00:00');
+    const day=Number.isNaN(date.getTime())?'—':date.toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit'});
+    const month=Number.isNaN(date.getTime())?'':date.toLocaleDateString('fr-FR',{month:'short'});
+    return `<article class="coach-booking-card ${statusClass}">
+      <div class="coach-booking-date"><strong>${escapeHtml(day)}</strong><span>${escapeHtml(month)}</span></div>
+      <div class="coach-booking-main"><div class="coach-booking-title"><strong>${escapeHtml(playerName(b.player_id))}</strong><span class="coach-booking-status">${statusLabel}</span></div>
+        <div class="coach-booking-details"><span>◷ ${formatTime(b.start_time)}</span><span>◴ ${Number(b.duration_minutes)||60} min</span><span>▣ Court ${escapeHtml(String(b.court_number||'—'))}</span></div>
+      </div>
+      ${status==='pending'?'<div class="coach-booking-actions"><button class="btn primary" data-booking="'+b.id+'" data-status="accepted">✓ Accepter</button><button class="btn danger" data-booking="'+b.id+'" data-status="rejected">Refuser</button></div>':''}
+    </article>`;
+  };
+  const coachSection=(title,subtitle,items,kind)=>items.length?`<section class="coach-booking-group ${kind}"><div class="coach-booking-group-head"><div><h3>${title}</h3><p>${subtitle}</p></div><span>${items.length}</span></div><div class="coach-booking-list">${items.map(coachBookingCard).join('')}</div></section>`:'';
+  const coachRows=isCoach?`<div class="coach-booking-overview">
+    <div class="coach-booking-stat is-pending"><strong>${pendingBookings.length}</strong><span>À traiter</span></div>
+    <div class="coach-booking-stat is-confirmed"><strong>${confirmedBookings.length}</strong><span>Acceptées</span></div>
+    <div class="coach-booking-stat"><strong>${orderedBookings.length}</strong><span>Total demandes</span></div>
+  </div>
+  ${coachSection('À traiter','Demandes qui attendent ta réponse',pendingBookings,'pending')}
+  ${coachSection('Cours confirmés','Réservations validées',confirmedBookings,'confirmed')}
+  ${coachSection('Autres demandes','Refusées ou annulées',otherBookings,'history')}
+  ${orderedBookings.length?'':'<div class="coach-booking-empty"><span>◷</span><strong>Aucune demande pour le moment</strong><small>Les nouvelles demandes de tes joueurs apparaîtront ici.</small></div>'}`:
+  orderedBookings.map(b=>`<article class="list-card"><div class="list-date"><strong>${formatDate(b.session_date,{day:'2-digit',month:'short'})}</strong><small>${formatTime(b.start_time)}</small></div><div class="list-main"><strong>Cours particulier</strong><span>${b.duration_minutes} min</span></div><span class="tag">${escapeHtml(b.status)}</span>${!isCoach&&['pending','accepted'].includes(b.status)?(canCancelBookingInParis(b.session_date,b.start_time)?`<button class="btn danger" data-cancel-booking="${b.id}">Annuler</button>`:`<button class="btn subtle" disabled title="Annulation impossible moins de 24 heures avant le cours">Annulation fermée (&lt; 24 h)</button>`):''}</article>`).join('');
+  const rows=isCoach?coachRows:orderedBookings.length?coachRows:emptyState('Aucune réservation','Les demandes et cours particuliers apparaîtront ici.');
   
   const coachCalendar = !isCoach ? (state.playerCoaches||[]).map(coach=>{
     const offset=Number(state.planningWeekOffset||0);
@@ -851,7 +880,7 @@ function bookingsPage(isCoach) {
     const label=formatDate(weekStart,{day:'2-digit',month:'short'})+' – '+formatDate(new Date(weekStart.getTime()+6*86400000),{day:'2-digit',month:'short',year:'numeric'});
     return '<section class="panel"><div class="section-heading"><div><p class="eyebrow">PLANNING HEBDOMADAIRE · 8 H–22 H</p><h2>'+escapeHtml(coach.first_name)+' '+escapeHtml(coach.last_name)+'</h2><p class="tiny muted">'+label+' · 7 jours · créneaux de 30 minutes</p></div><div class="toolbar planning-week-controls"><button class="btn subtle" data-week="-1">← Semaine</button><button class="btn subtle" data-week="0">Aujourd’hui</button><button class="btn subtle" data-week="1">Semaine →</button></div></div><div class="planning-legend"><span><i class="legend-private"></i>Créneau occupé</span><span><i class="legend-adults"></i>Collectif</span><span><i class="legend-completed"></i>Disponible · cliquer pour réserver</span></div><div class="calendar-week">'+days+'</div></section>';
   }).join('') : '';
-  return `${coachCalendar}<section class="panel"><div class="section-heading"><div><p class="eyebrow">COURS PARTICULIERS</p><h2>${isCoach?'Demandes de réservation':'Mes réservations'}</h2></div>${!isCoach?'<button class="btn primary" data-action="request-booking">＋ Demander un cours</button>':''}</div>${rows || emptyState('Aucune réservation','Les demandes et cours particuliers apparaîtront ici.')}${!isCoach?'<p class="tiny muted">Une demande reste en attente jusqu’à la décision du coach. L’annulation par le joueur est possible jusqu’à 24 h avant le cours.</p>':''}</section>`;
+  return `${coachCalendar}<section class="panel ${isCoach?'coach-bookings-panel':''}"><div class="section-heading"><div><p class="eyebrow">${isCoach?'ESPACE COACH':'COURS PARTICULIERS'}</p><h2>${isCoach?'Demandes de réservation':'Mes réservations'}</h2>${isCoach?'<p class="tiny muted">Retrouve les demandes et décide rapidement des créneaux à valider.</p>':''}</div>${!isCoach?'<button class="btn primary" data-action="request-booking">＋ Demander un cours</button>':''}</div>${rows}${!isCoach?'<p class="tiny muted">Une demande reste en attente jusqu’à la décision du coach. L’annulation par le joueur est possible jusqu’à 24 h avant le cours.</p>':''}</section>`;
 }
 
 function notificationsPage(isCoach) {
