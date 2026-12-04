@@ -33,21 +33,14 @@ export const pushService = {
     const json = subscription.toJSON();
     if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) throw new Error('L’abonnement de cet appareil est incomplet. Réessaie d’activer les notifications.');
     const userAgent = navigator.userAgent;
-    const isIOS = /iphone|ipad|ipod/i.test(userAgent);
-    const deviceLabel = /iphone/i.test(userAgent) ? 'iPhone' : /ipad/i.test(userAgent) ? 'iPad' : /android/i.test(userAgent) ? 'Android' : /macintosh/i.test(userAgent) ? 'Mac' : /windows/i.test(userAgent) ? 'Windows' : 'Appareil';
-    const devicePlatform = isIOS ? 'iOS' : /android/i.test(userAgent) ? 'Android' : /macintosh/i.test(userAgent) ? 'macOS' : /windows/i.test(userAgent) ? 'Windows' : 'Autre';
-    const { error } = await supabase.from('push_subscriptions').upsert({
-      user_id: userId,
-      endpoint: json.endpoint,
-      subscription: json,
-      user_agent: userAgent,
-      device_label: deviceLabel,
-      device_platform: devicePlatform,
-      consented_at: new Date().toISOString(),
-      last_seen_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
-    }, { onConflict: 'endpoint' });
-    if (error) throw error;
+    const { data, error } = await supabase.functions.invoke('register-push-subscription', {
+      body: { subscription: json, userAgent }
+    });
+    if (error) {
+      const detail = error.context?.body?.error || error.message || 'Erreur serveur lors de l’enregistrement de cet appareil.';
+      throw new Error(detail);
+    }
+    if (!data?.ok) throw new Error(data?.error || 'Supabase n’a pas confirmé l’enregistrement de cet appareil.');
     return subscription;
   }
 };
