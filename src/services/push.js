@@ -32,11 +32,30 @@ export const pushService = {
     }
     const json = subscription.toJSON();
     if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) throw new Error('L’abonnement de cet appareil est incomplet. Réessaie d’activer les notifications.');
-    const { error } = await supabase.rpc('register_push_subscription', {
-      p_endpoint: json.endpoint,
-      p_subscription: json,
-      p_user_agent: navigator.userAgent
-    });
+    const userAgent = navigator.userAgent;
+    const deviceLabel = /iphone/i.test(userAgent) ? 'iPhone'
+      : /ipad/i.test(userAgent) ? 'iPad'
+      : /android/i.test(userAgent) ? 'Android'
+      : /macintosh/i.test(userAgent) ? 'Mac'
+      : /windows/i.test(userAgent) ? 'Windows'
+      : 'Appareil non identifié';
+    const devicePlatform = /iphone|ipad/i.test(userAgent) ? 'iOS'
+      : /android/i.test(userAgent) ? 'Android'
+      : /macintosh/i.test(userAgent) ? 'macOS'
+      : /windows/i.test(userAgent) ? 'Windows'
+      : 'Autre';
+    const now = new Date().toISOString();
+    const { error } = await supabase.from('push_subscriptions').upsert({
+      user_id: userId,
+      endpoint: json.endpoint,
+      subscription: json,
+      user_agent: userAgent,
+      device_label: deviceLabel,
+      device_platform: devicePlatform,
+      consented_at: now,
+      last_seen_at: now,
+      updated_at: now
+    }, { onConflict: 'endpoint' });
     if (error) throw error;
     return subscription;
   }
