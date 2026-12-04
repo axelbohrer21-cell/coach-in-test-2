@@ -8,7 +8,7 @@ function decodeApplicationServerKey(value) {
 }
 
 export const pushService = {
-  async enable(userId) {
+  async enable(userId, { forceRenew = false } = {}) {
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
       throw new Error('Les notifications push ne sont pas prises en charge par ce navigateur. Sur iPhone, ajoute Coach In à l’écran d’accueil et ouvre l’application installée.');
     }
@@ -20,6 +20,10 @@ export const pushService = {
     if (permission !== 'granted') throw new Error('Tu n’as pas autorisé les notifications.');
     const registration = await navigator.serviceWorker.ready;
     let subscription = await registration.pushManager.getSubscription();
+    if (subscription && forceRenew) {
+      const removed = await subscription.unsubscribe();
+      if (removed) subscription = null;
+    }
     if (!subscription) {
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
@@ -27,6 +31,7 @@ export const pushService = {
       });
     }
     const json = subscription.toJSON();
+    if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) throw new Error('L’abonnement de cet appareil est incomplet. Réessaie d’activer les notifications.');
     const { error } = await supabase.rpc('register_push_subscription', {
       p_endpoint: json.endpoint,
       p_subscription: json,
