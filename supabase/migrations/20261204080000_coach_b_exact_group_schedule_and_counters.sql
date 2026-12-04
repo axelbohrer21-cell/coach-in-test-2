@@ -403,4 +403,4 @@ begin
 
   execute 'alter table public.group_sessions enable trigger guard_group_shared_court_capacity';
 end
-$;
+$$;
