@@ -197,16 +197,21 @@ begin
     from public.profiles p
     where p.id = new.coach_id and p.role = 'coach' and p.archived_at is null;
 
+    if tg_table_name = 'group_course_series' then
+      v_weekday := new.weekday;
+    else
+      v_weekday := extract(isodow from new.session_date)::integer;
+    end if;
+
     if v_email is distinct from 'coachb@gmail.com' then
-      if (new.audience = 'adultes' and new.weekday not in (1,2,3,4,5))
-         or (new.audience = 'enfants' and new.weekday not in (3,6)) then
+      if (new.audience = 'adultes' and v_weekday not in (1,2,3,4,5))
+         or (new.audience = 'enfants' and v_weekday not in (3,6)) then
         raise exception 'Ce jour ne correspond pas au calendrier collectif autorisé pour ce coach.';
       end if;
       return new;
     end if;
 
     if tg_table_name = 'group_course_series' then
-      v_weekday := new.weekday;
       v_start := new.start_time;
       v_end := new.end_time;
       v_audience := new.audience;
