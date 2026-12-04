@@ -1,4 +1,4 @@
-const CACHE_NAME = "coach-in-shell-v18";
+const CACHE_NAME = "coach-in-shell-v19";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -71,7 +71,7 @@ self.addEventListener('push', event => {
     badge: './icons/coach-in.svg',
     tag: payload.tag || 'coach-in-notification',
     data: { url: payload.url || './' },
-    renotify: true
+    renotify: false
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
