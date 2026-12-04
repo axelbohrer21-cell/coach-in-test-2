@@ -155,7 +155,7 @@ alter table public.group_course_series
     or (coach_id='5360a637-eed3-4201-87f0-437f67baffac'::uuid and audience='enfants' and weekday=2)
   );
 
-do $
+do $$
 declare
   v_coach_id uuid;
   v_updated integer;
