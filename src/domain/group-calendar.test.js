@@ -12,6 +12,7 @@ test('planning Coach B : 14 créneaux distincts, mardi enfants et samedi adultes
   assert.equal(isTeachingDate('2026-09-15','enfants',{coachType:'coach_b'}),true);
   assert.equal(isTeachingDate('2026-09-15','enfants'),false);
   assert.equal(isWithinTeachingWindow('2026-09-15','17:30','19:00','enfants','coach_b'),true);
+  assert.equal(isWithinTeachingWindow('2026-09-15','17:30','18:30','enfants','coach_b'),false);
   assert.equal(isWithinTeachingWindow('2026-09-16','12:30','13:30','enfants','coach_b'),false);
   assert.equal(isTeachingDate('2027-05-08','adultes',{coachType:'coach_b'}),true);
   assert.deepEqual(generateTeachingDates({
