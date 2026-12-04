@@ -272,6 +272,12 @@ begin
     raise exception 'Migration Coach B interrompue : 8 séries historiques attendues, % modifiées.', v_updated;
   end if;
 
+  -- Les anciennes séances Coach B ont un nombre de terrains non renseigné.
+  -- Elles occupent déjà ces mêmes plages larges dans le planning partagé.
+  -- On désactive uniquement le contrôle de capacité pendant ce remplacement atomique ;
+  -- le contrôle des dates reste actif et les conflits horaires sont vérifiés en fin de migration.
+  execute 'alter table public.group_sessions disable trigger guard_group_shared_court_capacity';
+
   -- Met à jour les occurrences futures existantes sans toucher aux séances passées.
   update public.group_sessions g
   set title = s.title,
@@ -355,5 +361,46 @@ begin
       where existing.series_id = s.id
         and existing.session_date = dates.session_date
     );
+
+  if (select count(*) from public.group_course_series
+      where coach_id=v_coach_id and active=true) <> 14 then
+    raise exception 'Le planning Coach B doit contenir exactement 14 séries actives.';
+  end if;
+
+  if exists (
+    select 1
+    from public.group_sessions a
+    join public.group_sessions b on b.coach_id=a.coach_id and b.session_date=a.session_date and a.id<b.id
+      and a.start_time<b.end_time and a.end_time>b.start_time
+    where a.coach_id=v_coach_id
+      and a.status in ('scheduled','completed')
+      and b.status in ('scheduled','completed')
+  ) then
+    raise exception 'Chevauchement détecté entre deux cours collectifs du Coach B.';
+  end if;
+
+  if exists (
+    select 1
+    from public.group_sessions g
+    join public.booking_requests b on b.coach_id=g.coach_id and b.session_date=g.session_date
+      and b.status in ('pending','accepted')
+      and g.status in ('scheduled','completed')
+      and g.start_time < b.start_time + make_interval(mins=>b.duration_minutes)
+      and g.end_time > b.start_time
+    where g.coach_id=v_coach_id
+  ) or exists (
+    select 1
+    from public.group_sessions g
+    join public.training_sessions s on s.created_by=g.coach_id and s.session_date=g.session_date
+      and lower(coalesce(s.status,'')) not in ('cancelled','canceled','annulé','annulee','annulée','completed','done','terminé','termine')
+      and g.status in ('scheduled','completed')
+      and g.start_time < coalesce(s.session_time,time '00:00') + make_interval(mins=>coalesce(s.duration_minutes,60))
+      and g.end_time > coalesce(s.session_time,time '00:00')
+    where g.coach_id=v_coach_id
+  ) then
+    raise exception 'Une réservation ou une séance particulière chevauche le nouveau planning du Coach B.';
+  end if;
+
+  execute 'alter table public.group_sessions enable trigger guard_group_shared_court_capacity';
 end
-$$;
+$;
