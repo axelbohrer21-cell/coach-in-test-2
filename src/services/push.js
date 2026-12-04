@@ -49,13 +49,14 @@ export const pushService = {
     const json = subscription.toJSON();
     if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) throw new Error('L’abonnement de cet appareil est incomplet. Réessaie d’activer les notifications.');
     const userAgent = navigator.userAgent;
-    const { data, error } = await supabase.functions.invoke('register-push-subscription', {
-      body: { subscription: json, userAgent }
+    const { error } = await supabase.rpc('register_push_subscription', {
+      p_endpoint: json.endpoint,
+      p_subscription: json,
+      p_user_agent: userAgent
     });
     if (error) {
-      throw new Error(await getPushFunctionError(error, 'Erreur serveur lors de l’enregistrement de cet appareil.'));
+      throw new Error(error.message || 'Supabase n’a pas pu enregistrer cet appareil.');
     }
-    if (!data?.ok) throw new Error(data?.error || 'Supabase n’a pas confirmé l’enregistrement de cet appareil.');
     return subscription;
   }
 };
