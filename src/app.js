@@ -141,6 +141,13 @@ async function loadWorkspace() {
     if(state.user?.id && state.user.id!==user.id) stopRealtimeChannels();
     state.user = user;
     state.profile = await dataService.loadProfile(user.id);
+    // If this device already granted permission, silently restore its subscription
+    // on every authenticated app start. No prompt or user action is required.
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      pushService.enable(user.id).catch(error => {
+        console.warn('Coach In: synchronisation silencieuse du push impossible', error);
+      });
+    }
     const isAdmin = state.profile.is_admin === true || state.profile.role === 'admin';
     if (state.profile.role === 'coach') await dataService.loadCoachWorkspace(user.id);
     else if (!isAdmin) await dataService.loadPlayerWorkspace();
