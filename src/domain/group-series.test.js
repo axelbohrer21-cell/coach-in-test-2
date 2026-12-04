@@ -1,9 +1,43 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSeriesCounters, buildSeriesOccurrences, buildDailyGroupCourseSummary, aggregateGroupSessions, aggregateCourtCount, normalizeGroupCourseTitle } from './group-series.js';
-import { COACH_A_COUNTER_SLOTS } from './group-calendar.js';
+import { COACH_A_COUNTER_SLOTS, COACH_B_COUNTER_SLOTS } from './group-calendar.js';
 
 const series = { id:'s1', coach_id:'c1', title:'Adultes lundi', audience:'adultes', weekday:1, start_time:'18:00', end_time:'19:30', court_count:2, target_sessions:28 };
+test('compteurs Coach B : chaque créneau du même jour et du même public garde son propre décompte',()=>{
+ const slots=COACH_B_COUNTER_SLOTS.filter(row=>row.weekday===1);
+ const rows=[
+  {coach_id:'coach-b',audience:'adultes',session_date:'2026-09-14',start_time:'18:00',end_time:'19:30',status:'completed'},
+  {coach_id:'coach-b',audience:'adultes',session_date:'2026-09-14',start_time:'19:30',end_time:'21:00',status:'cancelled'},
+  {coach_id:'coach-a',audience:'adultes',session_date:'2026-09-14',start_time:'18:00',end_time:'19:30',status:'completed'}
+ ];
+ const days=buildDailyGroupCourseSummary({groupSessions:rows,now:'2026-09-15',coachId:'coach-b',counterSlots:slots,coachType:'coach_b'});
+ const monday=days.find(day=>day.weekday===1);
+ assert.equal(monday.courses.length,2);
+ const first=monday.courses.find(row=>row.start==='18:00');
+ const second=monday.courses.find(row=>row.start==='19:30');
+ assert.equal(first.completed,1);
+ assert.equal(first.cancelled,0);
+ assert.equal(second.completed,0);
+ assert.equal(second.cancelled,1);
+ assert.ok(monday.courses.every(row=>row.series_ids.length===0));
+});
+
+test('séries Coach B : mardi enfants et samedi adultes peuvent générer leurs dates',()=>{
+ const tuesday=buildSeriesOccurrences({
+  id:'b-tue-kids',coach_id:'coach-b',title:'Enfants mardi',audience:'enfants',weekday:2,
+  start_time:'17:30',end_time:'19:00',court_count:3,target_sessions:30,
+  season_start:'2026-12-08',season_end:'2026-12-15'
+ },{coachType:'coach_b'});
+ assert.deepEqual(tuesday.map(row=>row.session_date),['2026-12-08','2026-12-15']);
+ const saturday=buildSeriesOccurrences({
+  id:'b-sat-adults',coach_id:'coach-b',title:'Adultes samedi',audience:'adultes',weekday:6,
+  start_time:'09:30',end_time:'11:00',court_count:3,target_sessions:28,
+  season_start:'2027-05-08',season_end:'2027-05-08'
+ },{coachType:'coach_b'});
+ assert.deepEqual(saturday.map(row=>row.session_date),['2027-05-08']);
+});
+
 test('un compteur est indépendant par créneau et exclut les annulations', () => {
  const rows=[{series_id:'s1',status:'scheduled',session_date:'2027-01-10'},{series_id:'s1',status:'cancelled',session_date:'2026-09-21'},{series_id:'other',status:'completed',session_date:'2026-09-14'}];
  const row=buildSeriesCounters([series],rows,'2026-09-22')[0];
