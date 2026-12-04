@@ -145,6 +145,7 @@ export function buildDailyGroupCourseSummary({
           ? Number(item.weekday)
           : new Date(String(item.session_date)+'T00:00:00Z').getUTCDay();
         if (sessionWeekday !== weekday) return false;
+        if (coachType !== 'coach_b') return true;
         const sessionStart = timeKey(item.start_time);
         const sessionEnd = timeKey(item.end_time);
         const slotStart = timeKey(slot.start);
@@ -179,7 +180,7 @@ export function buildDailyGroupCourseSummary({
       const planned = eligibleDates.filter(date => date >= now && !cancelledDates.has(date)).length;
       const remaining = Math.max(0,target-completed);
       const matchingSeries = series.filter(item => item.audience === slot.audience && Number(item.weekday) === weekday
-        && timeKey(item.start_time) === timeKey(slot.start) && timeKey(item.end_time) === timeKey(slot.end));
+        && (coachType !== 'coach_b' || (timeKey(item.start_time) === timeKey(slot.start) && timeKey(item.end_time) === timeKey(slot.end))));
       return {
         ...slot,
         title: slot.audience === 'adultes' ? 'Collectif adultes' : 'Collectif enfants',
