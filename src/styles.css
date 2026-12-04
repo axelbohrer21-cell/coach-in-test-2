@@ -5266,3 +5266,73 @@ body.camera-fullscreen-open{overflow:hidden}
 .notification-trash>summary small{font-size:11px;color:var(--muted);font-weight:600}
 .notification-trash-note{margin:0;padding:0 15px 12px;color:var(--muted);font-size:11px}
 .notification-trash .notification-inbox-list{padding:0 10px 10px}
+
+
+/* Centre de notifications : hiérarchie visuelle plus douce et aérée. */
+.notification-inbox{padding:clamp(17px,3vw,26px);border-radius:22px}
+.notification-simple-head{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:2px 2px 21px;border-bottom:1px solid rgba(126,157,190,.16)}
+.notification-simple-head h2{margin:5px 0 7px;font-size:clamp(21px,3vw,26px);letter-spacing:-.035em}
+.notification-simple-head .tiny{margin:0;font-size:12px;line-height:1.55}
+.notification-total-pill{min-width:76px;min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border:1px solid rgba(104,218,196,.24);border-radius:20px;background:linear-gradient(145deg,rgba(74,191,174,.15),rgba(22,52,77,.55));color:#8ce5d2}
+.notification-total-pill strong{font-size:27px;line-height:1.1;font-weight:850}
+.notification-total-pill span{font-size:10px;font-weight:700}
+.notification-summary-grid{gap:12px;margin:20px 0 27px}
+.notification-summary-card{position:relative;min-height:104px;align-content:start;gap:7px;padding:14px 15px;border-radius:17px;background:linear-gradient(145deg,rgba(18,42,66,.78),rgba(8,24,43,.62));border-color:rgba(126,157,190,.14)}
+.notification-summary-icon{width:26px;height:26px;display:grid;place-items:center;border-radius:9px;background:rgba(104,218,196,.11);color:#83dfcf;font-size:14px}
+.notification-summary-card strong{font-size:22px;margin-top:2px}
+.notification-summary-card span:last-child{font-size:10px;letter-spacing:.015em}
+.notification-section-heading{margin:0 1px 14px;align-items:center}
+.notification-section-heading h3{font-size:16px;letter-spacing:-.015em;margin-bottom:5px}
+.notification-section-heading span{font-size:11px}
+.notification-clear{border:1px solid rgba(104,218,196,.22);border-radius:11px;padding:9px 12px;background:rgba(55,151,139,.12);color:#8ce5d2;font-size:10px;font-weight:750}
+.notification-inbox-list{gap:12px}
+.notification-item{grid-template-columns:42px minmax(0,1fr) auto;gap:13px;min-height:94px;padding:15px 14px;border:1px solid rgba(126,157,190,.12);border-radius:17px;background:linear-gradient(120deg,rgba(13,34,56,.82),rgba(8,24,43,.58));transition:border-color .18s ease,background .18s ease}
+.notification-item.is-unread{border-color:rgba(104,202,236,.28);background:linear-gradient(110deg,rgba(27,83,108,.25),rgba(12,31,52,.84))}
+.notification-item.is-read{opacity:.9}
+.notification-item-icon{width:40px;height:40px;border-radius:13px;font-size:18px;background:rgba(48,104,139,.27)}
+.notification-item-content{display:grid;gap:5px}
+.notification-item-title{gap:9px}
+.notification-item-title strong{font-size:13px;line-height:1.4}
+.notification-item-content p{margin:0;font-size:12px;line-height:1.55;color:#b9c9dc}
+.notification-item-content small{font-size:10px;margin-top:2px}
+.notification-item.is-unread .notification-item-title strong,.notification-item.is-unread .notification-item-content p{font-weight:750;color:#f5f8ff}
+.notification-new{padding:3px 7px;border-radius:20px;background:rgba(105,220,199,.13);color:#83dfcf;font-size:9px;font-weight:850;letter-spacing:.06em;text-transform:uppercase}
+.notification-item-actions{gap:7px}
+.notification-open,.notification-read-action{border-radius:11px}
+.notification-read-action{width:32px;height:32px}
+.notification-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-height:142px;padding:22px;border-radius:17px;background:rgba(8,24,43,.38);border-style:dashed}
+.notification-empty>span{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:rgba(104,218,196,.12);color:#83dfcf;font-size:18px}
+.notification-empty strong{font-size:13px;color:#dce8f6}
+.notification-empty small{font-size:11px;color:var(--muted)}
+.notification-trash{margin-top:22px;border-radius:17px;background:rgba(8,24,43,.35);border-color:rgba(126,157,190,.14)}
+.notification-trash>summary{min-height:70px;padding:13px 16px}
+.notification-trash-label{display:flex;align-items:center;gap:12px}
+.notification-trash-icon{width:36px;height:36px;display:grid;place-items:center;border-radius:12px;background:rgba(126,157,190,.1);color:#a9bdd3;font-size:17px}
+.notification-trash-label>span:last-child{display:grid;gap:3px}
+.notification-trash-label strong{font-size:12px;color:#dce8f6}
+.notification-trash-label small{font-size:10px;color:var(--muted);font-weight:500}
+.notification-trash-count{margin-left:auto;margin-right:8px;min-width:27px;height:27px;display:grid;place-items:center;border-radius:9px;background:rgba(126,157,190,.12);color:#c5d4e5;font-size:11px;font-weight:800}
+.notification-trash-note{padding:0 16px 14px;font-size:11px;line-height:1.5}
+.notification-trash .notification-inbox-list{padding:0 12px 12px}
+.notification-settings-compact{margin-top:16px;border-radius:18px}
+.notification-settings-compact>summary{padding:17px 18px}
+.notification-device-settings{padding:0 18px 15px}
+.notification-preferences-grid{padding:0 18px 18px}
+@media(max-width:560px){
+ .notification-inbox{padding:16px;border-radius:18px}
+ .notification-simple-head{align-items:flex-start;padding-bottom:17px}
+ .notification-total-pill{min-width:61px;min-height:61px;border-radius:16px}
+ .notification-total-pill strong{font-size:23px}
+ .notification-summary-grid{gap:8px;margin:16px 0 23px}
+ .notification-summary-card{min-height:94px;padding:11px 9px;border-radius:14px}
+ .notification-summary-card strong{font-size:19px}
+ .notification-summary-card span:last-child{font-size:9px}
+ .notification-section-heading{align-items:flex-start;gap:8px}
+ .notification-clear{max-width:132px;white-space:normal;line-height:1.35}
+ .notification-item{grid-template-columns:36px minmax(0,1fr);gap:10px;padding:13px 11px;min-height:unset}
+ .notification-item-icon{width:36px;height:36px}
+ .notification-item-actions{grid-column:2;justify-content:flex-start;flex-wrap:wrap;margin-top:4px}
+ .notification-item-actions .notification-open{font-size:10px;padding:8px 11px}
+ .notification-item-actions .btn{font-size:10px;padding:8px 10px}
+ .notification-trash{margin-top:18px}
+}
