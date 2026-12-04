@@ -158,6 +158,88 @@ begin
     raise exception 'Coach B introuvable : migration annulée sans modifier les plannings.';
   end if;
 
+  -- Autorise les jours nécessaires à Margaux tout en conservant la validation
+  -- stricte des jours et horaires propres à chaque coach via les triggers ci-dessous.
+  alter table public.group_course_series drop constraint if exists group_course_series_check1;
+  alter table public.group_course_series
+    add constraint group_course_series_check1 check (
+      (audience = 'adultes' and weekday = any(array[1,2,3,4,5,6]))
+      or (audience = 'enfants' and weekday = any(array[2,3,6]))
+    );
+
+  create or replace function private.validate_coach_b_group_schedule()
+  returns trigger
+  language plpgsql
+  security definer
+  set search_path = ''
+  as $function$
+  declare
+    v_email text;
+    v_weekday integer;
+    v_start time;
+    v_end time;
+    v_audience text;
+  begin
+    select lower(p.email) into v_email
+    from public.profiles p
+    where p.id = new.coach_id and p.role = 'coach' and p.archived_at is null;
+
+    if v_email <> 'coachb@gmail.com' then
+      return new;
+    end if;
+
+    if tg_table_name = 'group_course_series' then
+      v_weekday := new.weekday;
+      v_start := new.start_time;
+      v_end := new.end_time;
+      v_audience := new.audience;
+    else
+      v_weekday := extract(isodow from new.session_date)::integer;
+      v_start := new.start_time;
+      v_end := new.end_time;
+      v_audience := new.audience;
+    end if;
+
+    if not exists (
+      select 1
+      from (values
+        ('adultes'::text,1,time '18:00',time '19:30'),
+        ('adultes',1,time '19:30',time '21:00'),
+        ('adultes',2,time '12:15',time '13:45'),
+        ('enfants',2,time '17:30',time '19:00'),
+        ('adultes',2,time '19:00',time '20:30'),
+        ('enfants',3,time '09:30',time '11:00'),
+        ('enfants',3,time '11:00',time '12:30'),
+        ('enfants',3,time '13:30',time '15:00'),
+        ('enfants',3,time '15:00',time '16:30'),
+        ('enfants',3,time '16:30',time '18:00'),
+        ('adultes',3,time '18:00',time '19:30'),
+        ('adultes',4,time '18:00',time '19:30'),
+        ('adultes',6,time '09:30',time '11:00'),
+        ('enfants',6,time '11:00',time '12:00')
+      ) as allowed(audience,weekday,start_time,end_time)
+      where allowed.audience = v_audience
+        and allowed.weekday = v_weekday
+        and allowed.start_time = v_start
+        and allowed.end_time = v_end
+    ) then
+      raise exception 'Ce créneau ne correspond pas au planning collectif officiel du Coach B.';
+    end if;
+
+    return new;
+  end;
+  $function$;
+
+  drop trigger if exists validate_coach_b_group_series_schedule on public.group_course_series;
+  create trigger validate_coach_b_group_series_schedule
+    before insert or update on public.group_course_series
+    for each row execute function private.validate_coach_b_group_schedule();
+
+  drop trigger if exists validate_coach_b_group_session_schedule on public.group_sessions;
+  create trigger validate_coach_b_group_session_schedule
+    before insert or update on public.group_sessions
+    for each row execute function private.validate_coach_b_group_schedule();
+
   update public.group_course_series s
   set title = d.title,
       audience = d.audience,
