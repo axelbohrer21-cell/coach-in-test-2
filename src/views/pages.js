@@ -872,8 +872,11 @@ function bookingsPage(isCoach) {
         const fallbackBusy=[...bookings.map(row=>({start:toMin(row.start_time||row.session_time),end:toMin(row.start_time||row.session_time)+Number(row.duration_minutes||60),title:row.status==='pending'?'Demande en attente':'Cours réservé',kind:'busy'})),...sessions.map(row=>({start:toMin(row.session_time),end:toMin(row.session_time)+Number(row.duration_minutes||60),title:'Cours particulier',kind:'busy'})),...groups.map(row=>({start:toMin(row.start_time),end:toMin(row.end_time),title:'Cours collectif',kind:'group'}))];
         const absences=(state.playerUnavailability||[]).filter(row=>row.coach_id===coach.id).map(row=>{
           const start=parisDateTimeParts(row.starts_at),end=parisDateTimeParts(row.ends_at);
-          return {start:toMin(start.time),end:toMin(end.time),title:'Créneau bloqué par le coach',kind:'blocked'};
-        }).filter(row=>row.end>row.start);
+          if(!start.date||!end.date||end.date<iso||start.date>iso)return null;
+          const startMinute=start.date<iso?0:toMin(start.time);
+          const endMinute=end.date>iso?1440:toMin(end.time);
+          return {start:startMinute,end:endMinute,title:'Créneau bloqué par le coach',kind:'blocked'};
+        }).filter(row=>row&&row.end>row.start);
         const busy=[...(shared.length?sharedBusy:fallbackBusy),...absences];
         const event=busy.find(row=>row.start<endMinute&&row.end>minute);
         const blockedByEvent=busy.some(row=>row.start<minute+60&&row.end>minute);
