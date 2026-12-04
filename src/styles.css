@@ -5238,3 +5238,16 @@ body.camera-fullscreen-open{overflow:hidden}
 }
 
 .calendar-event-blocked{border-left-color:#ef6b78;background:linear-gradient(120deg,#4a2638,#2a1c30)}.calendar-event-blocked .calendar-event-main small{color:#ffd2d9}.blocked-slot-card{border-left:3px solid #ef6b78}.planning-recap-slot.is-blocked{border-color:#874153;background:#3a2030}.fut-card-photo-edit{position:absolute;z-index:3;top:10px;right:10px;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#08172dcc;color:white;cursor:pointer}.fut-card-photo-edit input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.player-card-editor-action{justify-content:flex-start;margin-top:12px}
+
+
+/* Centre de notifications : hiérarchie visuelle et repères de conservation */
+.notification-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:17px 0 20px}
+.notification-summary-card{display:grid;gap:4px;padding:12px;border:1px solid rgba(126,157,190,.18);border-radius:13px;background:rgba(8,24,43,.55)}
+.notification-summary-card strong{font-size:20px;line-height:1.1;color:#eaf4ff;font-variant-numeric:tabular-nums}
+.notification-summary-card span{font-size:10px;color:var(--muted);font-weight:700}
+.notification-section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 9px}
+.notification-section-heading h3{margin:0 0 3px;font-size:14px}
+.notification-section-heading span{font-size:10px;color:var(--muted)}
+.notification-history-heading{margin-top:24px;padding-top:16px;border-top:1px solid rgba(126,157,190,.16)}
+.notification-empty{margin:0;padding:16px;border:1px dashed rgba(126,157,190,.2);border-radius:12px;color:var(--muted);font-size:12px;text-align:center}
+@media(max-width:560px){.notification-summary-grid{gap:6px}.notification-summary-card{padding:10px 8px}.notification-summary-card strong{font-size:18px}.notification-summary-card span{font-size:9px}.notification-section-heading{align-items:flex-start}}
