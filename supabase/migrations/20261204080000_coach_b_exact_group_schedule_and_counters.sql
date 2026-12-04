@@ -263,6 +263,7 @@ begin
       season_start = d.season_start,
       season_end = date '2027-06-20',
       theme = 'Cours collectif',
+      court_count = 1,
       active = true
   from (values
     ('Cours collectifs adultes · Lundi · 18h00–19h30','adultes'::text,1::smallint,time '18:00',time '19:30',28,'adultes'::text,1::smallint,time '18:00',time '21:00',date '2026-09-14'),
@@ -289,7 +290,7 @@ begin
   -- Elles occupent déjà ces mêmes plages larges dans le planning partagé.
   -- On désactive uniquement le contrôle de capacité pendant ce remplacement atomique ;
   -- le contrôle des dates reste actif et les conflits horaires sont vérifiés en fin de migration.
-  execute 'alter table public.group_sessions disable trigger guard_group_shared_court_capacity';
+  -- Chaque bloc Coach B réserve un terrain : les contrôles de capacité restent actifs.
 
   -- Met à jour les occurrences futures existantes sans toucher aux séances passées.
   update public.group_sessions g
@@ -298,7 +299,7 @@ begin
       start_time = s.start_time,
       end_time = s.end_time,
       audience = s.audience,
-      court_count = s.court_count,
+      court_count = 1,
       shared_activity_id = s.shared_activity_id
   from public.group_course_series s
   where g.series_id = s.id
@@ -308,9 +309,9 @@ begin
 
   -- Ajoute les six créneaux qui n'existaient pas encore comme séries autonomes.
   insert into public.group_course_series
-    (coach_id,title,audience,weekday,start_time,end_time,court_number,target_sessions,theme,season_start,season_end,active)
+    (coach_id,title,audience,weekday,start_time,end_time,court_number,court_count,target_sessions,theme,season_start,season_end,active)
   select
-    v_coach_id,d.title,d.audience,d.weekday,d.start_time,d.end_time,null,
+    v_coach_id,d.title,d.audience,d.weekday,d.start_time,d.end_time,null,1,
     d.target_sessions,'Cours collectif',d.season_start,date '2027-06-20',true
   from (values
     ('Cours collectifs adultes · Lundi · 19h30–21h00','adultes'::text,1::smallint,time '19:30',time '21:00',28,date '2026-09-14'),
@@ -414,6 +415,5 @@ begin
     raise exception 'Une réservation ou une séance particulière chevauche le nouveau planning du Coach B.';
   end if;
 
-  execute 'alter table public.group_sessions enable trigger guard_group_shared_court_capacity';
 end
 $$;
