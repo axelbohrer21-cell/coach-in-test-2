@@ -176,7 +176,7 @@ function render(page) {
   state.currentPage = page;
   subscribeToNotifications();
   const unreadNotifications = (state.notifications || []).filter(item => !item.read_at).length;
-  $('#navigation').innerHTML = navItems.map(([key,label,icon]) => `<button class="nav-item ${key===page?'active':''}" data-page="${key}"><span>${icon}</span>${label}${key==='notifications'&&unreadNotifications?`<span class="nav-count" aria-label="${unreadNotifications} notifications non lues">${unreadNotifications>99?'99+':unreadNotifications}</span>`:''}</button>`).join('');
+  $('#navigation').innerHTML = navItems.map(([key,label,icon]) => `<button type="button" class="nav-item ${key===page?'active':''}" data-page="${key}" aria-current="${key===page?'page':'false'}"><span>${icon}</span>${label}${key==='notifications'&&unreadNotifications?`<span class="nav-count" aria-label="${unreadNotifications} notifications non lues">${unreadNotifications>99?'99+':unreadNotifications}</span>`:''}</button>`).join('');
   const [kicker,title,description] = pageMeta[page];
   $('#page-kicker').textContent=kicker; $('#page-title').textContent=title; $('#page-description').textContent=description;
   const isPlayer = !isCoach && !isAdmin;
@@ -222,12 +222,20 @@ async function logoutCurrentAccount(){try{stopRealtimeChannels();await authServi
 $('#logout').addEventListener('click',logoutCurrentAccount);
 $('#logout-mobile')?.addEventListener('click',logoutCurrentAccount);
 $('#navigation').addEventListener('click',event=>{
-  const button=event.target.closest('[data-page]');if(!button)return;
-  if(button.dataset.page==='messages'){
+  const button=event.target.closest('button[data-page]');if(!button||!$('#navigation').contains(button))return;
+  event.preventDefault();
+  event.stopPropagation();
+  const destination=button.dataset.page;
+  if(destination==='notifications'){
+    // Keep notification navigation local and deterministic on mobile Safari.
+    if(state.currentPage!=='notifications')render('notifications');
+    return;
+  }
+  if(destination==='messages'){
     refreshMessagesOnly().then(()=>{if(state.currentPage!=='messages')render('messages');}).catch(error=>toast(error.message||'Actualisation des messages impossible.','error'));
     return;
   }
-  render(button.dataset.page);
+  render(destination);
 });
 
 $('#page-actions').addEventListener('click', event => {
