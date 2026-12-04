@@ -8,7 +8,7 @@ import { buildCoachIntelligence } from '../domain/intelligence.js';
 import { OBJECTIVES } from '../domain/session-curriculum.js';
 import { recommendSessionExercises } from '../domain/session-recommendations.js';
 import { generateOriginalSession } from '../domain/session-generator.js';
-import { buildHolidayStageOccurrences, getWeekProgram, GROUP_SEASON, isPublicHoliday, isPrivateLessonDateAllowed, ZONE_B_HOLIDAYS_2026_2027, COACH_A_COUNTER_SLOTS } from '../domain/group-calendar.js';
+import { buildHolidayStageOccurrences, getWeekProgram, GROUP_SEASON, isPublicHoliday, isPrivateLessonDateAllowed, ZONE_B_HOLIDAYS_2026_2027, COACH_A_COUNTER_SLOTS, COACH_B_COUNTER_SLOTS } from '../domain/group-calendar.js';
 import { buildDailyGroupCourseSummary, aggregateGroupSessions } from '../domain/group-series.js';
 import groupProgram from '../data/group-course-program.js';
 import { playerTennisPage, playerUltimateCard, playerGameCardMarkup, playerMatchesPage, clubLifePage } from './player-experience.js';
@@ -29,6 +29,19 @@ function parisDateTimeParts(value) {
 function timeToMinutes(value) {
   const [hours, minutes] = String(value || '00:00').split(':').map(Number);
   return hours * 60 + (minutes || 0);
+}
+
+function currentCoachScheduleType() {
+  const email = String(state.profile?.email || state.user?.email || '').trim().toLowerCase();
+  const firstName = String(state.profile?.first_name || '').trim().toLowerCase();
+  if (email === 'coachb@gmail.com' || firstName === 'margaux') return 'coach_b';
+  if (email === 'coacha@gmail.com' || firstName === 'axel') return 'coach_a';
+  return null;
+}
+
+function currentCoachCounterSlots() {
+  const type = currentCoachScheduleType();
+  return type === 'coach_b' ? COACH_B_COUNTER_SLOTS : type === 'coach_a' ? COACH_A_COUNTER_SLOTS : null;
 }
 
 function playerAccent(playerId) {
@@ -181,10 +194,8 @@ function dashboard(isCoach) {
   }).slice(0,6);
   const followUpCount = playerActivity.filter(row => row.reasons.some(reason => reason !== 'Défi en cours')).length;
   const upcomingCount = nextPrivate.length;
-  const isCoachACounters = state.profile?.role === 'coach' && (
-    String(state.profile?.first_name || '').trim().toLowerCase() === 'axel' ||
-    String(state.profile?.email || state.user?.email || '').trim().toLowerCase() === 'coacha@gmail.com'
-  );
+  const coachScheduleType = currentCoachScheduleType();
+  const counterSlots = currentCoachCounterSlots();
   const attentionHtml = attention.length ? attention.map(row => `<article class="coach-attention-row"><div class="coach-player-avatar">${escapeHtml((row.player.first_name || '?').slice(0,1))}${escapeHtml((row.player.last_name || '').slice(0,1))}</div><div class="coach-attention-main"><strong>${escapeHtml(row.player.first_name)} ${escapeHtml(row.player.last_name)}</strong><span>${row.reasons.map(escapeHtml).join(' · ')}</span><small>${row.lastReport ? 'Dernier bilan : '+formatDate(row.reportDate) : 'Aucun bilan enregistré'}${row.lastSession ? ' · Dernière séance : '+formatDate(row.sessionDate) : ''}</small></div><button class="btn subtle" data-player-sheet="${row.player.id}">Ouvrir</button></article>`).join('') : '<div class="coach-empty-state"><strong>Tout est à jour.</strong><span>Aucun joueur ne nécessite de suivi prioritaire selon les données disponibles.</span></div>';
   const dailyGroupSummary = buildDailyGroupCourseSummary({
     groupSessions:state.groupSessions||[],
@@ -192,7 +203,8 @@ function dashboard(isCoach) {
     manualCancellations:state.groupCourseCancellations||[],
     now:today,
     coachId:state.user?.id||null,
-    counterSlots:isCoachACounters ? COACH_A_COUNTER_SLOTS : null
+    counterSlots,
+    coachType:coachScheduleType
   });
   const dayLabels = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
   const seriesHtml = dailyGroupSummary.length ? dailyGroupSummary.map(day => {
@@ -519,12 +531,16 @@ function groupCalendarPage() {
   const coachGroupSeries = (state.groupSeries || []).filter(row => !coachId || row.coach_id === coachId);
   const coachCancellations = (state.groupCourseCancellations || []).filter(row => !coachId || row.coach_id === coachId);
   const todayKey = new Date().toISOString().slice(0,10);
+  const coachScheduleType = currentCoachScheduleType();
+  const counterSlots = currentCoachCounterSlots();
   const dailySummary = buildDailyGroupCourseSummary({
     groupSessions:coachGroupSessions,
     groupSeries:coachGroupSeries,
     manualCancellations:coachCancellations,
     now:todayKey,
-    coachId:null
+    coachId:null,
+    counterSlots,
+    coachType:coachScheduleType
   });
   const totalTarget = dailySummary.reduce((sum,day)=>sum+day.target,0);
   const totalCompleted = dailySummary.reduce((sum,day)=>sum+day.completed,0);
