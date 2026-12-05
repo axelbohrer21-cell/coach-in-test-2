@@ -210,3 +210,42 @@ test('une durée non autorisée est bloquée avant tout appel réseau', async ({
   expect(result.error).toBeTruthy();
   expect(result.calls).toBe(0);
 });
+
+
+test('toutes les entrées de navigation coach ouvrent leur rubrique sans erreur', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await boot(page, 'coach');
+  await signIn(page);
+
+  const count = await page.locator('#navigation .nav-item').count();
+  expect(count).toBeGreaterThan(0);
+  for (let index = 0; index < count; index += 1) {
+    const item = page.locator('#navigation .nav-item').nth(index);
+    const destination = await item.getAttribute('data-page');
+    await item.click();
+    await expect(page.locator('#navigation .nav-item.active')).toHaveAttribute('data-page', destination);
+    await expect(page.locator('#page-title')).not.toBeEmpty();
+    await expect(page.locator('#page-content')).toBeVisible();
+  }
+  expect(pageErrors).toEqual([]);
+});
+
+test('toutes les entrées de navigation joueur ouvrent leur rubrique sans erreur', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await boot(page, 'player');
+  await signIn(page);
+
+  const count = await page.locator('#navigation .nav-item').count();
+  expect(count).toBeGreaterThan(0);
+  for (let index = 0; index < count; index += 1) {
+    const item = page.locator('#navigation .nav-item').nth(index);
+    const destination = await item.getAttribute('data-page');
+    await item.click();
+    await expect(page.locator('#navigation .nav-item.active')).toHaveAttribute('data-page', destination);
+    await expect(page.locator('#page-title')).not.toBeEmpty();
+    await expect(page.locator('#page-content')).toBeVisible();
+  }
+  expect(pageErrors).toEqual([]);
+});
