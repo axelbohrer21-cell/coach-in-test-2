@@ -88,7 +88,8 @@ begin
   from public.group_sessions g
   where g.series_id in (v_axel_17_18, v_axel_18_21, v_margaux_18_21)
     and g.session_date >= current_date
-    and g.status = 'scheduled';
+    and g.status = 'scheduled'
+    and public.is_private_lesson_date_allowed(g.session_date);
 
   -- Met les seules séances capturées en pause pour déplacer les blocs sans
   -- déclencher de faux conflits pendant la transition des horaires.
