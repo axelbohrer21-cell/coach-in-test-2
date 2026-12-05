@@ -11,6 +11,7 @@ declare
   v_axel_18_21 uuid;
   v_margaux_18_21 uuid;
   v_shared_activity uuid := gen_random_uuid();
+  v_axel_pre18_activity uuid := gen_random_uuid();
   v_axel_series_count integer;
 begin
   select p.id into v_axel
@@ -81,7 +82,7 @@ begin
       start_time = time '17:00',
       end_time = time '18:00',
       court_count = 2,
-      shared_activity_id = null
+      shared_activity_id = v_axel_pre18_activity
   where id = v_axel_17_18;
 
   update public.group_course_series
@@ -103,7 +104,7 @@ begin
       start_time = time '17:00',
       end_time = time '18:00',
       court_count = 2,
-      shared_activity_id = null
+      shared_activity_id = v_axel_pre18_activity
   where series_id = v_axel_17_18
     and session_date >= current_date
     and status = 'scheduled';
