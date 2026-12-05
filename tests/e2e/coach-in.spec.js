@@ -66,7 +66,7 @@ async function mockBootstrap(page, { configStatus = 200 } = {}) {
         status: configStatus,
         contentType: 'application/json',
         body: JSON.stringify(configStatus === 200
-          ? { supabaseUrl: 'https://coach-in-e2e.supabase.co', supabaseAnonKey: 'e2e-public-anon-key-for-browser-tests-1234567890' }
+          ? { supabaseUrl: 'https://coach-in-e2e.supabase.co', supabaseAnonKey: 'e2e-public-anon-key-1234567890-for-browser-tests-1234567890' }
           : { error: 'configuration unavailable' })
       });
     }
