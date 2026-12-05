@@ -1,7 +1,7 @@
 import { GROUP_SEASON, generateTeachingDates, isWithinTeachingWindow, SPECIAL_VACATION_SATURDAYS, buildDaySeriesOverview, isSchoolHoliday } from './group-calendar.js';
 
 export function buildSeriesCounters(series, sessions, today = new Date().toISOString().slice(0,10), manualCancellations = [], coachType = null) {
-  return series.map(item => {
+  return series.filter(item => item.active !== false).map(item => {
     const rows = sessions.filter(row => row.series_id === item.id);
     const target = Number(item.target_sessions || (item.audience === 'adultes' ? GROUP_SEASON.adultTarget : GROUP_SEASON.childTarget));
     const eligibleDates = generateTeachingDates({ start: item.season_start || GROUP_SEASON.start, end: item.season_end || GROUP_SEASON.end, audience: item.audience, weekday: Number(item.weekday), coachType });
@@ -21,6 +21,7 @@ export function buildSeriesCounters(series, sessions, today = new Date().toISOSt
 }
 
 export function buildSeriesOccurrences(series, { start = GROUP_SEASON.start, end = GROUP_SEASON.end, coachType = null } = {}) {
+  if (series?.active === false) return [];
   if (!series?.id || !series?.audience || !Number.isInteger(Number(series.weekday))) throw new TypeError('Créneau annuel incomplet.');
   if (!['adultes', 'enfants'].includes(series.audience)) throw new TypeError('Public du créneau invalide.');
   const allowed = coachType === 'coach_b'
@@ -122,7 +123,8 @@ export function buildDailyGroupCourseSummary({
   coachType = null
 } = {}) {
   const sessions = coachId ? groupSessions.filter(row => row.coach_id === coachId) : groupSessions;
-  const series = coachId ? groupSeries.filter(row => row.coach_id === coachId) : groupSeries;
+  const series = (coachId ? groupSeries.filter(row => row.coach_id === coachId) : groupSeries)
+    .filter(row => row.active !== false);
   // Les séries annuelles servent aussi à découvrir les compteurs même si leurs dates
   // n'ont pas encore toutes été générées dans group_sessions.
   const existingSeriesDates = new Set(sessions
@@ -187,7 +189,9 @@ export function buildDailyGroupCourseSummary({
         if (!sessionDatesByDate.has(item.session_date)) sessionDatesByDate.set(item.session_date,[]);
         sessionDatesByDate.get(item.session_date).push(item);
       }
-      const sessionCourtCounts = [...sessionDatesByDate.values()].map(aggregateCourtCount).filter(value=>value!==null);
+      const sessionCourtCounts = [...sessionDatesByDate.values()]
+        .map(items=>aggregateCourtCount(items.filter(item=>!['cancelled','canceled','annulé','annulee','annulée'].includes(String(item.status||'').toLowerCase()))))
+        .filter(value=>value!==null);
       const courtCount = aggregateCourtCount(matchingSeries)
         ?? (sessionCourtCounts.length ? Math.max(...sessionCourtCounts) : (Number(slot.court_count)>0 ? Number(slot.court_count) : null));
       return {
@@ -253,7 +257,9 @@ export function buildDailyGroupCourseSummary({
       if (!sessionDates.has(item.session_date)) sessionDates.set(item.session_date, []);
       sessionDates.get(item.session_date).push(item);
     }
-    const sessionCourtCounts = [...sessionDates.values()].map(aggregateCourtCount).filter(value => value !== null);
+    const sessionCourtCounts = [...sessionDates.values()]
+      .map(items=>aggregateCourtCount(items.filter(item=>!['cancelled','canceled','annulé','annulee','annulée'].includes(String(item.status||'').toLowerCase()))))
+      .filter(value => value !== null);
     const courtCount = aggregateCourtCount(matchingSeries) ?? (sessionCourtCounts.length ? Math.max(...sessionCourtCounts) : null);
     const targetValues = matchingSeries.map(item => Number(item.target_sessions)).filter(value => Number.isFinite(value) && value > 0);
     const target = targetValues.length ? Math.max(...targetValues) : Number(row.target);
