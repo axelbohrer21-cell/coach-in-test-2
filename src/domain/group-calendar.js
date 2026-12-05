@@ -24,18 +24,18 @@ export const COACH_A_COUNTER_SLOTS = Object.freeze([
   { key:'a-mar-adu-1730', audience:'adultes', weekday:2, start:'17:30', end:'19:00', target:28, court_count:1 },
   { key:'a-mar-adu-1900', audience:'adultes', weekday:2, start:'19:00', end:'20:30', target:28, court_count:3 },
   { key:'a-mer-enf-0930', audience:'enfants', weekday:3, start:'09:30', end:'11:00', target:30, court_count:2 },
-  { key:'a-mer-enf-1100', audience:'enfants', weekday:3, start:'11:00', end:'12:30', target:30, court_count:3 },
-  { key:'a-mer-enf-1400', audience:'enfants', weekday:3, start:'14:00', end:'15:00', target:30, court_count:3 },
+  { key:'a-mer-enf-1100', audience:'enfants', weekday:3, start:'11:00', end:'12:30', target:30, court_count:2 }, 
+  { key:'a-mer-enf-1400', audience:'enfants', weekday:3, start:'14:00', end:'15:00', target:30, court_count:1 }, 
   { key:'a-mer-enf-1500', audience:'enfants', weekday:3, start:'15:00', end:'16:30', target:30, court_count:3 },
   { key:'a-mer-enf-1630', audience:'enfants', weekday:3, start:'16:30', end:'18:00', target:30, court_count:3 },
   { key:'a-mer-adu-1800', audience:'adultes', weekday:3, start:'18:00', end:'19:30', target:28, court_count:3 },
   { key:'a-mer-adu-1930', audience:'adultes', weekday:3, start:'19:30', end:'21:00', target:28, court_count:3 },
   { key:'a-jeu-adu-1730', audience:'adultes', weekday:4, start:'17:30', end:'19:00', target:28, court_count:2 },
-  { key:'a-ven-adu-1730', audience:'adultes', weekday:5, start:'17:30', end:'19:00', target:28, court_count:2 },
-  { key:'a-ven-adu-1900', audience:'adultes', weekday:5, start:'19:00', end:'20:00', target:28, court_count:2 },
-  { key:'a-sam-enf-0930', audience:'enfants', weekday:6, start:'09:30', end:'11:00', target:30, court_count:3 },
-  { key:'a-sam-enf-1100', audience:'enfants', weekday:6, start:'11:00', end:'12:30', target:30, court_count:3 },
-  { key:'a-sam-enf-1300', audience:'enfants', weekday:6, start:'13:00', end:'14:30', target:30, court_count:3 }
+  { key:'a-ven-adu-1730', audience:'adultes', weekday:5, start:'17:30', end:'18:30', target:28, court_count:2 },
+  { key:'a-ven-adu-1830', audience:'adultes', weekday:5, start:'18:30', end:'20:00', target:28, court_count:2 }, 
+  { key:'a-sam-enf-0930', audience:'enfants', weekday:6, start:'09:30', end:'11:00', target:30, court_count:1 }, 
+  { key:'a-sam-enf-1100', audience:'enfants', weekday:6, start:'11:00', end:'12:30', target:30, court_count:2 }, 
+  { key:'a-sam-enf-1300', audience:'enfants', weekday:6, start:'13:00', end:'14:30', target:30, court_count:2 }
 ]);
 
 export const COACH_B_COUNTER_SLOTS = Object.freeze([
