@@ -238,3 +238,45 @@ test('après un cours collectif : un blocage ponctuel du coach reste prioritaire
   });
   assert.deepEqual(result.courts, []);
 });
+
+
+test('disponibilités réelles Axel mercredi : pause 12h30–14h réservée, collectif à 14h bloqué, reprise 21h', () => {
+  const date='2026-12-09';
+  const now=new Date('2026-12-08T18:00:00+01:00');
+  const weeklyAvailability=[
+    {coach_id:'axel',weekday:3,start_time:'09:30:00',end_time:'14:00:00',active:true},
+    {coach_id:'axel',weekday:3,start_time:'21:00:00',end_time:'22:00:00',active:true}
+  ];
+  const occupancy=[
+    {coach_id:'axel',session_date:date,start_time:'09:30:00',end_time:'12:30:00',court_count:2,source_kind:'group_session',status:'scheduled'},
+    {coach_id:'axel',session_date:date,start_time:'14:00:00',end_time:'15:00:00',court_count:1,source_kind:'group_session',status:'scheduled'}
+  ];
+  const capacity=['12:30','13:00','13:30','21:00','21:30'].map(slot_start=>({session_date:date,slot_start,available_courts:4,capacity_known:true}));
+  const base={coachId:'axel',date,weeklyAvailability,occupancy,clubCourtCapacity:capacity,capacitySupported:true,now};
+  const lunch=getAvailableBookingOptions({...base,time:'12:30'});
+  assert.deepEqual(lunch.durationsByCourt[1],[60,90]);
+  assert.deepEqual(getAvailableBookingOptions({...base,time:'13:30'}).courts,[]);
+  assert.deepEqual(getAvailableBookingOptions({...base,time:'21:00'}).durationsByCourt[1],[60]);
+});
+
+test('disponibilités réelles Margaux mercredi : seule la pause 12h30–13h30 est libre avant reprise à 21h', () => {
+  const date='2026-12-09';
+  const now=new Date('2026-12-08T18:00:00+01:00');
+  const weeklyAvailability=[
+    {coach_id:'margaux',weekday:3,start_time:'09:30:00',end_time:'19:30:00',active:true},
+    {coach_id:'margaux',weekday:3,start_time:'21:00:00',end_time:'22:00:00',active:true}
+  ];
+  const occupancy=[
+    {coach_id:'margaux',session_date:date,start_time:'09:30:00',end_time:'11:00:00',court_count:1,source_kind:'group_session',status:'scheduled'},
+    {coach_id:'margaux',session_date:date,start_time:'11:00:00',end_time:'12:30:00',court_count:1,source_kind:'group_session',status:'scheduled'},
+    {coach_id:'margaux',session_date:date,start_time:'13:30:00',end_time:'15:00:00',court_count:1,source_kind:'group_session',status:'scheduled'},
+    {coach_id:'margaux',session_date:date,start_time:'15:00:00',end_time:'16:30:00',court_count:1,source_kind:'group_session',status:'scheduled'},
+    {coach_id:'margaux',session_date:date,start_time:'16:30:00',end_time:'18:00:00',court_count:1,source_kind:'group_session',status:'scheduled'},
+    {coach_id:'margaux',session_date:date,start_time:'18:00:00',end_time:'19:30:00',court_count:3,source_kind:'group_session',status:'scheduled'}
+  ];
+  const capacity=['12:30','13:00','13:30','21:00','21:30'].map(slot_start=>({session_date:date,slot_start,available_courts:4,capacity_known:true}));
+  const base={coachId:'margaux',date,weeklyAvailability,occupancy,clubCourtCapacity:capacity,capacitySupported:true,now};
+  assert.deepEqual(getAvailableBookingOptions({...base,time:'12:30'}).durationsByCourt[1],[60]);
+  assert.deepEqual(getAvailableBookingOptions({...base,time:'13:30'}).courts,[]);
+  assert.deepEqual(getAvailableBookingOptions({...base,time:'21:00'}).durationsByCourt[1],[60]);
+});
