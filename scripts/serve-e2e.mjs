@@ -19,7 +19,7 @@ createServer(async (request, response) => {
     response.writeHead(200, { 'content-type': 'application/json' });
     response.end(JSON.stringify({
       supabaseUrl: 'https://coach-in-e2e.supabase.co',
-      supabaseAnonKey: 'e2e-public-anon-key'
+      supabaseAnonKey: 'e2e-public-anon-key-for-tests'
     }));
     return;
   }
