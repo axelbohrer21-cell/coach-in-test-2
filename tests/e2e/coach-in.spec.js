@@ -230,7 +230,8 @@ test('toutes les entrées de navigation coach ouvrent leur rubrique sans erreur'
       if (!target) return;
       const navRect = nav.getBoundingClientRect();
       const itemRect = target.getBoundingClientRect();
-      nav.scrollLeft += itemRect.left + itemRect.width / 2 - (navRect.left + navRect.width / 2);
+      nav.style.scrollBehavior = 'auto';
+      nav.scrollLeft = Math.max(0, Math.min(nav.scrollWidth - nav.clientWidth, nav.scrollLeft + itemRect.left + itemRect.width / 2 - (navRect.left + navRect.width / 2)));
     }, destination);
     await item.click();
     await expect(page.locator('#navigation .nav-item.active')).toHaveAttribute('data-page', destination);
@@ -258,7 +259,8 @@ test('toutes les entrées de navigation joueur ouvrent leur rubrique sans erreur
       if (!target) return;
       const navRect = nav.getBoundingClientRect();
       const itemRect = target.getBoundingClientRect();
-      nav.scrollLeft += itemRect.left + itemRect.width / 2 - (navRect.left + navRect.width / 2);
+      nav.style.scrollBehavior = 'auto';
+      nav.scrollLeft = Math.max(0, Math.min(nav.scrollWidth - nav.clientWidth, nav.scrollLeft + itemRect.left + itemRect.width / 2 - (navRect.left + navRect.width / 2)));
     }, destination);
     await item.click();
     await expect(page.locator('#navigation .nav-item.active')).toHaveAttribute('data-page', destination);
