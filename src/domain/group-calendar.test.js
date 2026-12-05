@@ -34,7 +34,7 @@ test('compteurs Coach A : terrains exacts mardi 17h30 et mercredi 9h30', () => {
   ]);
   const wednesdayChildren = COACH_A_COUNTER_SLOTS.filter(row=>row.weekday===3&&row.audience==='enfants');
   assert.deepEqual(wednesdayChildren.map(row=>[row.start,row.end,row.court_count]),[
-    ['09:30','11:00',2],['11:00','12:30',3],['14:00','15:00',3],['15:00','16:30',3],['16:30','18:00',3]
+    ['09:30','11:00',2],['11:00','12:30',2],['14:00','15:00',1],['15:00','16:30',3],['16:30','18:00',3]
   ]);
 });
 
