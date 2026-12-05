@@ -225,6 +225,53 @@ function dashboard(isCoach) {
     const prepare = player ? `<button class="btn subtle" data-personalized-session="${escapeHtml(row.player_id)}" data-session-date="${escapeHtml(row.session_date)}" data-session-time="${escapeHtml(time)}" data-session-duration="${Number(row.duration_minutes || 90)}">✦ Préparer</button>` : '';
     return `<article class="coach-agenda-row"><div class="coach-agenda-date"><strong>${new Date(row.session_date+'T12:00:00').toLocaleDateString('fr-FR',{day:'2-digit'})}</strong><span>${new Date(row.session_date+'T12:00:00').toLocaleDateString('fr-FR',{month:'short'})}</span></div><div class="coach-agenda-main"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(row.theme || 'Cours particulier')} · Individuel</span>${focus ? `<small class="muted">Piste de travail : ${escapeHtml(focus)}</small>` : ''}</div><time>${escapeHtml(formatTime(time))}</time>${prepare}</article>`;
   }).join('') : '<div class="coach-empty-state"><strong>Aucun cours particulier à venir.</strong><span>Les prochains cours particuliers apparaîtront ici après leur réservation.</span></div>';
+  // Programme du jour : cours collectifs et cours particuliers réunis dans une seule chronologie.
+  const dayEvents = [];
+  const dayGroupMap = new Map();
+  (state.groupSessions || []).filter(row => row.session_date === today && !['cancelled','canceled','annulé','annulee','annulée'].includes(String(row.status || '').toLowerCase())).forEach(row => {
+    const start = String(row.start_time || '08:00').slice(0,5);
+    const end = String(row.end_time || '09:00').slice(0,5);
+    const audience = row.audience || 'adultes';
+    const key = [start,end,audience,row.title || ''].join('|');
+    const current = dayGroupMap.get(key) || { ...row, start_time:start, end_time:end, court_count:0, source_kind:'group' };
+    current.court_count += Number(row.court_count || 1);
+    dayGroupMap.set(key,current);
+  });
+  dayEvents.push(...dayGroupMap.values());
+  const privateDaySessions = (state.sessions || []).filter(row => row.session_date === today && !isCancelledPrivateSession(row));
+  privateDaySessions.forEach(row => {
+    const start = String(row.session_time || row.start_time || '08:00').slice(0,5);
+    const duration = Math.max(30,Number(row.duration_minutes || 60));
+    const player = playerById.get(row.player_id);
+    const endMinutes = Number(start.slice(0,2))*60+Number(start.slice(3,5))+duration;
+    dayEvents.push({ ...row, source_kind:'private', start_time:start, end_time:String(Math.floor(endMinutes/60)).padStart(2,'0')+':'+String(endMinutes%60).padStart(2,'0'), player_name:player ? [player.first_name,player.last_name].filter(Boolean).join(' ') : 'Cours particulier' });
+  });
+  (state.bookingRequests || []).filter(row => row.session_date === today && ['pending','accepted','confirmed'].includes(String(row.status || '').toLowerCase())).forEach(row => {
+    const start = String(row.start_time || '08:00').slice(0,5);
+    const alreadyShown = privateDaySessions.some(session => session.player_id === row.player_id && String(session.session_time || session.start_time || '').slice(0,5) === start);
+    if (alreadyShown) return;
+    const duration = Math.max(30,Number(row.duration_minutes || 60));
+    const endMinutes = Number(start.slice(0,2))*60+Number(start.slice(3,5))+duration;
+    const player = playerById.get(row.player_id);
+    dayEvents.push({ ...row, source_kind:'booking', start_time:start, end_time:String(Math.floor(endMinutes/60)).padStart(2,'0')+':'+String(endMinutes%60).padStart(2,'0'), player_name:player ? [player.first_name,player.last_name].filter(Boolean).join(' ') : 'Cours particulier' });
+  });
+  const dayClock = value => String(value || '00:00').slice(0,5).replace(':','h');
+  dayEvents.sort((a,b) => String(a.start_time || '').localeCompare(String(b.start_time || '')) || String(a.end_time || '').localeCompare(String(b.end_time || '')));
+  const dailyAgendaHtml = `<section class="panel coach-day-summary">
+    <div class="section-heading"><div><p class="eyebrow">AUJOURD’HUI · ${escapeHtml(formatDate(today,{weekday:'long',day:'numeric',month:'long'}))}</p><h2>Programme de la journée</h2><p class="dashboard-section-note">Tous tes cours, créneau par créneau, dans l’ordre de la journée.</p></div><span class="tag">${dayEvents.length} créneau(x)</span></div>
+    <div class="coach-day-timeline">${dayEvents.length ? dayEvents.map(row => {
+      const isGroup = row.source_kind === 'group';
+      const isBooking = row.source_kind === 'booking';
+      const audience = row.audience === 'enfants' ? 'Enfants' : 'Adultes';
+      const title = isGroup ? (row.title || 'Cours collectif ' + audience.toLowerCase()) : row.player_name || 'Cours particulier';
+      const subtitle = isGroup ? 'Collectif ' + audience.toLowerCase() + (row.court_count ? ' · ' + row.court_count + ' terrain' + (row.court_count > 1 ? 's' : '') : '') : (row.theme || 'Cours particulier') + (isBooking && row.status === 'pending' ? ' · Demande en attente' : '');
+      return `<article class="coach-day-event ${isGroup ? 'is-group' : 'is-private'}">
+        <div class="coach-day-time"><strong>${escapeHtml(dayClock(row.start_time))}</strong><span>${escapeHtml(dayClock(row.end_time))}</span></div>
+        <div class="coach-day-event-main"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(subtitle)}</span></div>
+        <span class="coach-day-kind">${isGroup ? 'Collectif' : isBooking && row.status === 'pending' ? 'À valider' : 'Particulier'}</span>
+      </article>`;
+    }).join('') : '<div class="coach-empty-state"><strong>Aucun cours prévu aujourd’hui.</strong><span>Les cours collectifs et les cours particuliers apparaîtront ici dès qu’ils seront programmés.</span></div>'}</div>
+  </section>`;
   const recentReports = [...(state.evaluations || [])].sort((a,b) => String(b.evaluated_at || b.created_at || '').localeCompare(String(a.evaluated_at || a.created_at || ''))).slice(0,4);
   const reportsHtml = recentReports.length ? recentReports.map(row => {
     const player = playerById.get(row.player_id);
@@ -236,6 +283,7 @@ function dashboard(isCoach) {
   return `<div class="welcome-panel coach-dashboard-hero"><div><p class="eyebrow">ESPACE ENTRAÎNEUR · ${escapeHtml(state.profile.first_name || '')}</p><h2>Bonjour ${escapeHtml(state.profile.first_name || 'coach')}, prêt pour ta prochaine séance ?</h2><p>Retrouve tes priorités, ton effectif et ton activité au même endroit.</p><div class="coach-quick-actions"><button class="btn primary" data-action="generate-session">✦ Préparer une séance</button><button class="btn subtle" data-action="new-evaluation">＋ Nouveau bilan</button><button class="btn subtle" data-go="intelligence">✦ Coach In Intelligence</button><button class="btn ghost" data-action="add-player">＋ Ajouter un joueur</button></div></div><div class="welcome-mark">CI<span>+</span></div></div>
   ${invitationPanel}
   <div class="stats-grid coach-dashboard-stats">${statCard('Joueurs actifs', activePlayers.length, 'blue', 'Dans ton effectif')}${statCard('Suivis prioritaires', followUpCount, 'purple', 'Bilan ou activité à relancer')}${statCard('Cours à venir', upcomingCount, 'green', 'Individuels et collectifs')}${statCard('Demandes à traiter', pendingBookings.length, 'orange', 'Réservations en attente')}</div>
+  ${dailyAgendaHtml}
   <section class="coach-dashboard-grid"><div class="panel coach-dashboard-panel"><div class="section-heading"><div><p class="eyebrow">PRIORITÉS DE SUIVI</p><h2>Joueurs à accompagner</h2><p class="dashboard-section-note">${followUpCount} suivi(s) nécessitent une action</p></div><button class="btn subtle" data-go="players">Tout l’effectif</button></div><div class="coach-attention-list">${attentionHtml}</div></div><div class="panel coach-dashboard-panel"><div class="section-heading"><div><p class="eyebrow">OBJECTIFS DE SAISON</p><h2>Compteurs des cours collectifs</h2><p class="dashboard-section-note">Clique sur un jour pour voir les cours enfants et adultes, les séances effectuées et celles restantes.</p></div><button class="btn subtle" data-go="group-calendar">Voir la saison</button></div><div class="coach-goals-list">${seriesHtml}</div></div></section>
   <section class="coach-dashboard-grid coach-dashboard-grid-bottom"><div class="panel coach-dashboard-panel"><div class="section-heading"><div><p class="eyebrow">AGENDA</p><h2>Les prochains rendez-vous</h2><p class="dashboard-section-note">${nextPrivate.length} cours particulier(s) à venir</p></div><button class="btn subtle" data-go="planning">Planning complet</button></div><div class="coach-agenda-list">${upcomingHtml}</div></div><div class="panel coach-dashboard-panel"><div class="section-heading"><div><p class="eyebrow">PROGRESSION</p><h2>Derniers bilans enregistrés</h2></div><button class="btn subtle" data-go="reports">Tous les bilans</button></div><div class="coach-reports-list">${reportsHtml}</div></div></section>
   <p class="tiny muted coach-dashboard-footnote">Les données de suivi, les bilans, les défis et les notes affichés ici correspondent uniquement à ton espace coach. Les objectifs collectifs sont calculés à partir des séries et séances réellement enregistrées.</p>`;
