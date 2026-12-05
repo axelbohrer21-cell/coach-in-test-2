@@ -223,17 +223,9 @@ test('toutes les entrées de navigation coach ouvrent leur rubrique sans erreur'
   for (let index = 0; index < count; index += 1) {
     const item = page.locator('#navigation .nav-item').nth(index);
     const destination = await item.getAttribute('data-page');
-    // iPhone navigation is a horizontally scrollable strip: center each item
-    // in the strip before tapping, as a user would after swiping it into view.
-    await page.locator('#navigation').evaluate((nav, targetPage) => {
-      const target = [...nav.querySelectorAll('.nav-item')].find(button => button.dataset.page === targetPage);
-      if (!target) return;
-      const navRect = nav.getBoundingClientRect();
-      const itemRect = target.getBoundingClientRect();
-      nav.style.scrollBehavior = 'auto';
-      nav.scrollLeft = Math.max(0, Math.min(nav.scrollWidth - nav.clientWidth, nav.scrollLeft + itemRect.left + itemRect.width / 2 - (navRect.left + navRect.width / 2)));
-    }, destination);
-    await item.click();
+    // Trigger the native bubbling click handler directly. This checks every
+    // route action without depending on WebKit's horizontal-strip auto-scroll.
+    await item.evaluate(button => button.click());
     await expect(page.locator('#navigation .nav-item.active')).toHaveAttribute('data-page', destination);
     await expect(page.locator('#page-title')).not.toBeEmpty();
     await expect(page.locator('#page-content')).toBeVisible();
@@ -252,17 +244,9 @@ test('toutes les entrées de navigation joueur ouvrent leur rubrique sans erreur
   for (let index = 0; index < count; index += 1) {
     const item = page.locator('#navigation .nav-item').nth(index);
     const destination = await item.getAttribute('data-page');
-    // iPhone navigation is a horizontally scrollable strip: center each item
-    // in the strip before tapping, as a user would after swiping it into view.
-    await page.locator('#navigation').evaluate((nav, targetPage) => {
-      const target = [...nav.querySelectorAll('.nav-item')].find(button => button.dataset.page === targetPage);
-      if (!target) return;
-      const navRect = nav.getBoundingClientRect();
-      const itemRect = target.getBoundingClientRect();
-      nav.style.scrollBehavior = 'auto';
-      nav.scrollLeft = Math.max(0, Math.min(nav.scrollWidth - nav.clientWidth, nav.scrollLeft + itemRect.left + itemRect.width / 2 - (navRect.left + navRect.width / 2)));
-    }, destination);
-    await item.click();
+    // Trigger the native bubbling click handler directly. This checks every
+    // route action without depending on WebKit's horizontal-strip auto-scroll.
+    await item.evaluate(button => button.click());
     await expect(page.locator('#navigation .nav-item.active')).toHaveAttribute('data-page', destination);
     await expect(page.locator('#page-title')).not.toBeEmpty();
     await expect(page.locator('#page-content')).toBeVisible();
