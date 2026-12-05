@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          supabaseUrl: 'https://coach-in-e2e.invalid',
+          supabaseUrl: 'https://coach-in-e2e.supabase.co',
           supabaseAnonKey: 'e2e-public-anon-key-for-tests'
         })
       });
