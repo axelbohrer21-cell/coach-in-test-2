@@ -8,9 +8,8 @@ where id = 'fff65328-1f91-4c5a-aa2b-aa7751ef2567'
   and start_time = time '09:30:00'
   and end_time = time '12:30:00';
 
--- Keep the private-booking suggestion RPC aligned with the canonical
--- is_private_lesson_date_allowed() calendar: Easter Monday is 29 March 2027;
--- 5 April 2027 is a normal teaching day.
+-- Reuse the canonical private-lesson date guard so this RPC cannot drift
+-- from the client calendar or the booking insert trigger.
 CREATE OR REPLACE FUNCTION public.get_private_booking_suggestions(
   p_coach_id uuid,
   p_session_date date,
@@ -32,8 +31,6 @@ declare
   v_user_id uuid := auth.uid();
   v_role text;
   v_weekday smallint;
-  v_school_holiday boolean;
-  v_public_holiday boolean;
 begin
   if v_user_id is null then
     raise exception 'Connexion requise.';
@@ -65,18 +62,7 @@ begin
     raise exception 'Accès réservé aux coachs et aux joueurs.';
   end if;
   v_weekday := extract(isodow from p_session_date)::smallint;
-  v_school_holiday := (
-    p_session_date between date '2026-10-17' and date '2026-11-01'
-    or p_session_date between date '2026-12-19' and date '2027-01-03'
-    or p_session_date between date '2027-02-20' and date '2027-03-07'
-    or p_session_date between date '2027-04-17' and date '2027-05-02'
-  );
-  v_public_holiday := p_session_date in (
-    date '2026-11-01', date '2026-11-11', date '2026-12-25', date '2027-01-01',
-    date '2027-03-29', date '2027-05-01', date '2027-05-06', date '2027-05-08',
-    date '2027-05-17'
-  );
-  if v_weekday = 7 or v_school_holiday or (v_public_holiday and p_session_date <> date '2027-05-08') then return; end if;
+  if not public.is_private_lesson_date_allowed(p_session_date) then return; end if;
   return query
   with candidate_slots as (
     select p_coach_id as candidate_coach_id, p_session_date as candidate_date,
