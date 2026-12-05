@@ -18,10 +18,10 @@ export const COACH_B_GROUP_BLOCKS = Object.freeze([
 // Affichage des compteurs uniquement pour le Coach A.
 // Cette liste ne pilote ni le calendrier, ni les réservations, ni la génération des séances.
 export const COACH_A_COUNTER_SLOTS = Object.freeze([
-  { key:'a-lun-enf-1700', audience:'enfants', weekday:1, start:'17:00', end:'18:00', target:30, court_count:2 },
-  { key:'a-lun-adu-1800', audience:'adultes', weekday:1, start:'18:00', end:'19:30', target:28, court_count:2 },
-  { key:'a-lun-adu-1930', audience:'adultes', weekday:1, start:'19:30', end:'21:00', target:28, court_count:2 },
-  { key:'a-mar-enf-1730', audience:'enfants', weekday:2, start:'17:30', end:'19:00', target:30, court_count:3 },
+  { key:'a-lun-adu-1700', audience:'adultes', weekday:1, start:'17:00', end:'18:30', target:28, court_count:2 },
+  { key:'a-lun-adu-1830', audience:'adultes', weekday:1, start:'18:30', end:'20:00', target:28, court_count:2 },
+  { key:'a-lun-adu-2000', audience:'adultes', weekday:1, start:'20:00', end:'21:00', target:28, court_count:2 },
+  { key:'a-mar-adu-1730', audience:'adultes', weekday:2, start:'17:30', end:'19:00', target:28, court_count:3 },
   { key:'a-mar-adu-1900', audience:'adultes', weekday:2, start:'19:00', end:'20:30', target:28, court_count:3 },
   { key:'a-mer-enf-0930', audience:'enfants', weekday:3, start:'09:30', end:'11:00', target:30, court_count:3 },
   { key:'a-mer-enf-1100', audience:'enfants', weekday:3, start:'11:00', end:'12:30', target:30, court_count:3 },
@@ -31,7 +31,8 @@ export const COACH_A_COUNTER_SLOTS = Object.freeze([
   { key:'a-mer-adu-1800', audience:'adultes', weekday:3, start:'18:00', end:'19:30', target:28, court_count:3 },
   { key:'a-mer-adu-1930', audience:'adultes', weekday:3, start:'19:30', end:'21:00', target:28, court_count:3 },
   { key:'a-jeu-adu-1730', audience:'adultes', weekday:4, start:'17:30', end:'19:00', target:28, court_count:2 },
-  { key:'a-ven-enf-1730', audience:'enfants', weekday:5, start:'17:30', end:'20:00', target:30, court_count:2 },
+  { key:'a-ven-adu-1730', audience:'adultes', weekday:5, start:'17:30', end:'19:00', target:28, court_count:2 },
+  { key:'a-ven-adu-1900', audience:'adultes', weekday:5, start:'19:00', end:'20:00', target:28, court_count:2 },
   { key:'a-sam-enf-0930', audience:'enfants', weekday:6, start:'09:30', end:'11:00', target:30, court_count:3 },
   { key:'a-sam-enf-1100', audience:'enfants', weekday:6, start:'11:00', end:'12:30', target:30, court_count:3 },
   { key:'a-sam-enf-1300', audience:'enfants', weekday:6, start:'13:00', end:'14:30', target:30, court_count:3 }
@@ -126,10 +127,6 @@ export function isWithinTeachingWindow(dateISO, startTime, endTime, audience = '
     return COACH_B_GROUP_BLOCKS.some(row => row.audience === audience && row.weekday === day
       && start === row.start && end === row.end);
   }
-  if (coachType === 'coach_a') {
-    return COACH_A_COUNTER_SLOTS.some(row => row.audience === audience && row.weekday === day
-      && start === row.start && end === row.end);
-  }
   const windows = audience === 'adultes'
     ? GROUP_SEASON.weeklySchedule.filter(row => row.audience === 'adultes' && row.weekday === day).map(row => [row.start, row.end])
     : GROUP_SEASON.availabilityWindows[day];
@@ -139,7 +136,6 @@ export function isWithinTeachingWindow(dateISO, startTime, endTime, audience = '
 
 function allowedWeekdays(audience, coachType = null) {
   if (coachType === 'coach_b') return audience === 'adultes' ? [1,2,3,4,6] : audience === 'enfants' ? [2,3,6] : [];
-  if (coachType === 'coach_a') return [...new Set(COACH_A_COUNTER_SLOTS.filter(row=>row.audience===audience).map(row=>Number(row.weekday)))];
   return GROUP_SEASON.weekdays[audience] || [];
 }
 

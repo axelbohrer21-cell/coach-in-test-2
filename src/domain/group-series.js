@@ -1,4 +1,4 @@
-import { GROUP_SEASON, COACH_A_COUNTER_SLOTS, generateTeachingDates, isWithinTeachingWindow, SPECIAL_VACATION_SATURDAYS, buildDaySeriesOverview, isSchoolHoliday } from './group-calendar.js';
+import { GROUP_SEASON, generateTeachingDates, isWithinTeachingWindow, SPECIAL_VACATION_SATURDAYS, buildDaySeriesOverview, isSchoolHoliday } from './group-calendar.js';
 
 export function buildSeriesCounters(series, sessions, today = new Date().toISOString().slice(0,10), manualCancellations = [], coachType = null) {
   return series.map(item => {
@@ -25,9 +25,7 @@ export function buildSeriesOccurrences(series, { start = GROUP_SEASON.start, end
   if (!['adultes', 'enfants'].includes(series.audience)) throw new TypeError('Public du créneau invalide.');
   const allowed = coachType === 'coach_b'
     ? (series.audience === 'adultes' ? [1,2,3,4,6] : [2,3,6])
-    : coachType === 'coach_a'
-      ? [...new Set(COACH_A_COUNTER_SLOTS.filter(row=>row.audience===series.audience).map(row=>Number(row.weekday)))]
-      : GROUP_SEASON.weekdays[series.audience];
+    : GROUP_SEASON.weekdays[series.audience];
   if (!allowed.includes(Number(series.weekday))) throw new TypeError('Jour incompatible avec le public du créneau.');
   if (!series.start_time || !series.end_time || series.end_time <= series.start_time) throw new TypeError('Horaires du créneau invalides.');
   if (!Number.isInteger(Number(series.court_count)) || Number(series.court_count) < 1 || Number(series.court_count) > 4) throw new TypeError('Le nombre de terrains utilisés doit être compris entre 1 et 4.');
