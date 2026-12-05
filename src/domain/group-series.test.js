@@ -174,19 +174,21 @@ test('une annulation enregistrée ne peut pas être remplacée par une occurrenc
 });
 
 
-test('les compteurs Coach A affichent exactement les 17 créneaux enfants et adultes sans modifier les séries',()=>{
- assert.equal(COACH_A_COUNTER_SLOTS.length,17);
- assert.equal(COACH_A_COUNTER_SLOTS.filter(row=>row.audience==='enfants').length,11);
- assert.equal(COACH_A_COUNTER_SLOTS.filter(row=>row.audience==='adultes').length,6);
+test('les compteurs Coach A affichent exactement les 18 créneaux enfants et adultes sans modifier les séries',()=>{
+ assert.equal(COACH_A_COUNTER_SLOTS.length,18);
+ assert.equal(COACH_A_COUNTER_SLOTS.filter(row=>row.audience==='enfants').length,8);
+ assert.equal(COACH_A_COUNTER_SLOTS.filter(row=>row.audience==='adultes').length,10);
  const days=buildDailyGroupCourseSummary({counterSlots:COACH_A_COUNTER_SLOTS,groupSessions:[],groupSeries:[],now:'2026-09-22',coachId:'coach-a'});
- assert.deepEqual(days.map(day=>[day.weekday,day.courseCount]),[[1,3],[2,2],[3,7],[4,1],[5,1],[6,3]]);
- assert.equal(days.reduce((sum,day)=>sum+day.courseCount,0),17);
- const friday=days.find(day=>day.weekday===5).courses[0];
- assert.equal(friday.audience,'enfants');
- assert.equal(friday.start,'17:30');
- assert.equal(friday.end,'20:00');
- assert.equal(friday.target,30);
- assert.ok(friday.eligibleDates.length>0);
+ assert.deepEqual(days.map(day=>[day.weekday,day.courseCount]),[[1,3],[2,2],[3,7],[4,1],[5,2],[6,3]]);
+ assert.equal(days.reduce((sum,day)=>sum+day.courseCount,0),18);
+ const friday=days.find(day=>day.weekday===5).courses;
+ assert.equal(friday.length,2);
+ assert.ok(friday.every(row=>row.audience==='adultes'&&row.target===28));
+ assert.equal(friday[0].start,'17:30');
+ assert.equal(friday[0].end,'19:00');
+ assert.equal(friday[1].start,'19:00');
+ assert.equal(friday[1].end,'20:00');
+ assert.ok(friday.every(row=>row.eligibleDates.length>0));
  assert.ok(days.flatMap(day=>day.courses).every(row=>row.counterOnly===true));
 });
 
@@ -206,13 +208,13 @@ test('les compteurs Coach A partagent le suivi par jour et public, sans importer
  });
  const monday=days.find(day=>day.weekday===1);
  const mondayAdults=monday.courses.filter(row=>row.audience==='adultes');
- assert.equal(mondayAdults.length,2);
+ assert.equal(mondayAdults.length,3);
  assert.ok(mondayAdults.every(row=>row.completed===1&&row.cancelled===1&&row.target===28));
  const wednesday=days.find(day=>day.weekday===3);
  assert.ok(wednesday.courses.filter(row=>row.audience==='enfants').every(row=>row.completed===1&&row.cancelled===0));
- const friday=days.find(day=>day.weekday===5).courses[0];
- assert.equal(friday.completed,0);
- assert.equal(friday.cancelled,1);
+ const fridayAdults=days.find(day=>day.weekday===5).courses;
+ assert.equal(fridayAdults.length,2);
+ assert.ok(fridayAdults.every(row=>row.audience==='adultes'&&row.completed===1&&row.cancelled===0));
 });
 
 test('séries Coach A : les créneaux découpés restent générables avec les règles collectives existantes',()=>{

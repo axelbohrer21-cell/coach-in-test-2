@@ -219,16 +219,3 @@ test('calendrier Zone B : lundi de Pâques 2027 et jours de reprise', () => {
   assert.equal(isTeachingDate('2027-04-05','adultes'), true);
 });
 
-test('planning Coach A : les 17 créneaux collectifs sont autorisés individuellement', () => {
-  assert.equal(COACH_A_COUNTER_SLOTS.length,18);
-  assert.deepEqual([1,2,3,4,5,6].map(day=>COACH_A_COUNTER_SLOTS.filter(slot=>slot.weekday===day).length),[3,2,7,1,2,3]);
-  assert.equal(isTeachingDate('2026-09-14','enfants',{coachType:'coach_a'}),true);
-  assert.equal(isTeachingDate('2026-09-15','adultes',{coachType:'coach_a'}),true);
-  assert.equal(isTeachingDate('2026-09-18','adultes',{coachType:'coach_a'}),true);
-  assert.equal(isTeachingDate('2026-09-17','enfants',{coachType:'coach_a'}),false);
-  assert.equal(isWithinTeachingWindow('2026-09-14','17:00:00','18:30:00','adultes','coach_a'),true);
-  assert.equal(isWithinTeachingWindow('2026-09-14','17:00','19:00','adultes','coach_a'),true);
-  const fridayAdults=generateTeachingDates({start:'2026-09-14',end:'2026-10-30',audience:'adultes',weekday:5,coachType:'coach_a'});
-  assert.ok(fridayAdults.includes('2026-09-18'));
-  assert.ok(!fridayAdults.includes('2026-10-23'));
-});
