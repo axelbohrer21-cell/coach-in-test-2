@@ -1,4 +1,4 @@
-import { GROUP_SEASON, generateTeachingDates, isWithinTeachingWindow, SPECIAL_VACATION_SATURDAYS, buildDaySeriesOverview, isSchoolHoliday } from './group-calendar.js';
+import { GROUP_SEASON, COACH_A_COUNTER_SLOTS, generateTeachingDates, isWithinTeachingWindow, SPECIAL_VACATION_SATURDAYS, buildDaySeriesOverview, isSchoolHoliday } from './group-calendar.js';
 
 export function buildSeriesCounters(series, sessions, today = new Date().toISOString().slice(0,10), manualCancellations = [], coachType = null) {
   return series.map(item => {
@@ -25,7 +25,9 @@ export function buildSeriesOccurrences(series, { start = GROUP_SEASON.start, end
   if (!['adultes', 'enfants'].includes(series.audience)) throw new TypeError('Public du créneau invalide.');
   const allowed = coachType === 'coach_b'
     ? (series.audience === 'adultes' ? [1,2,3,4,6] : [2,3,6])
-    : GROUP_SEASON.weekdays[series.audience];
+    : coachType === 'coach_a'
+      ? [...new Set(COACH_A_COUNTER_SLOTS.filter(row=>row.audience===series.audience).map(row=>Number(row.weekday)))]
+      : GROUP_SEASON.weekdays[series.audience];
   if (!allowed.includes(Number(series.weekday))) throw new TypeError('Jour incompatible avec le public du créneau.');
   if (!series.start_time || !series.end_time || series.end_time <= series.start_time) throw new TypeError('Horaires du créneau invalides.');
   if (!Number.isInteger(Number(series.court_count)) || Number(series.court_count) < 1 || Number(series.court_count) > 4) throw new TypeError('Le nombre de terrains utilisés doit être compris entre 1 et 4.');
@@ -145,13 +147,14 @@ export function buildDailyGroupCourseSummary({
           ? Number(item.weekday)
           : new Date(String(item.session_date)+'T00:00:00Z').getUTCDay();
         if (sessionWeekday !== weekday) return false;
-        if (coachType !== 'coach_b') return true;
         const sessionStart = timeKey(item.start_time);
         const sessionEnd = timeKey(item.end_time);
         const slotStart = timeKey(slot.start);
         const slotEnd = timeKey(slot.end);
         if (!sessionStart || !sessionEnd || !slotStart || !slotEnd) return false;
         const exactSlot = sessionStart === slotStart && sessionEnd === slotEnd;
+        // Les anciens cours passés restent rattachés aux compteurs qu'ils recouvrent.
+        // Toutes les séances à venir doivent correspondre exactement au créneau.
         const legacyPastOverlap = item.session_date < now && sessionStart < slotEnd && sessionEnd > slotStart;
         return exactSlot || legacyPastOverlap;
       });
@@ -180,7 +183,15 @@ export function buildDailyGroupCourseSummary({
       const planned = eligibleDates.filter(date => date >= now && !cancelledDates.has(date)).length;
       const remaining = Math.max(0,target-completed);
       const matchingSeries = series.filter(item => item.audience === slot.audience && Number(item.weekday) === weekday
-        && (coachType !== 'coach_b' || (timeKey(item.start_time) === timeKey(slot.start) && timeKey(item.end_time) === timeKey(slot.end))));
+        && timeKey(item.start_time) === timeKey(slot.start) && timeKey(item.end_time) === timeKey(slot.end));
+      const sessionDatesByDate = new Map();
+      for (const item of matchingSessions) {
+        if (!sessionDatesByDate.has(item.session_date)) sessionDatesByDate.set(item.session_date,[]);
+        sessionDatesByDate.get(item.session_date).push(item);
+      }
+      const sessionCourtCounts = [...sessionDatesByDate.values()].map(aggregateCourtCount).filter(value=>value!==null);
+      const courtCount = aggregateCourtCount(matchingSeries)
+        ?? (sessionCourtCounts.length ? Math.max(...sessionCourtCounts) : (Number(slot.court_count)>0 ? Number(slot.court_count) : null));
       return {
         ...slot,
         title: slot.audience === 'adultes' ? 'Collectif adultes' : 'Collectif enfants',
@@ -198,7 +209,7 @@ export function buildDailyGroupCourseSummary({
         paceGap: 0,
         remaining,
         toSchedule: Math.max(0,target-completed-planned),
-        court_count: null,
+        court_count: courtCount,
         counterOnly: true,
         series_ids: matchingSeries.map(item=>item.id).filter(Boolean),
         status: completed >= target ? 'target_reached' : eligibleDates.length < target ? 'availability_risk' : 'on_track'

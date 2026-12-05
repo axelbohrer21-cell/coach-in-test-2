@@ -16,7 +16,7 @@ import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotation
 import { videoSyncCorrection, videoSyncPlaybackAction, estimateFrameDuration } from './domain/video-compare.js';
 import { buildVideoLearningPlan } from './domain/video-pedagogy.js';
 
-import { isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, GROUP_SEASON } from './domain/group-calendar.js';
+import { isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, GROUP_SEASON, COACH_A_COUNTER_SLOTS } from './domain/group-calendar.js';
 import { groupCriteria, recommendChallenge, hasEvaluationContent, selectRecentObservationDays } from './domain/progression.js';
 import { buildSeriesOccurrences } from './domain/group-series.js';
 import { progressionService } from './services/progression.js';
@@ -1990,7 +1990,9 @@ $('#dialog-content').addEventListener('submit',async event=>{
       const coachType=currentCoachScheduleType();
        const allowed=coachType==='coach_b'
          ? (audience==='adultes'?[1,2,3,4,6]:[2,3,6])
-         : (audience==='adultes'?[1,2,4,5]:[3,6]);
+         : coachType==='coach_a'
+           ? [...new Set(COACH_A_COUNTER_SLOTS.filter(slot=>slot.audience===audience).map(slot=>Number(slot.weekday)))]
+           : (audience==='adultes'?[1,2,4,5]:[3,6]);
        if(!allowed.includes(weekday)) throw new Error('Ce jour ne correspond pas au public choisi pour ce coach.');
       if(values.end_time<=values.start_time) throw new Error('L’heure de fin doit être après l’heure de début.');
       const seriesPayload={title:values.title.trim(),audience,weekday,start_time:values.start_time,end_time:values.end_time,court_number:null,court_count:Number(values.court_count),target_sessions:Number(values.target_sessions),theme:values.theme||''};

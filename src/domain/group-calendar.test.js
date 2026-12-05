@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CANCELLED_GROUP_DATES, generateTeachingDates, isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, isPublicHoliday, isSchoolHoliday, buildDaySeriesOverview, buildHolidayStageOccurrences, GROUP_SEASON, getWeekProgram, COACH_B_GROUP_BLOCKS, COACH_B_COUNTER_SLOTS } from './group-calendar.js';
+import { CANCELLED_GROUP_DATES, generateTeachingDates, isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, isPublicHoliday, isSchoolHoliday, buildDaySeriesOverview, buildHolidayStageOccurrences, GROUP_SEASON, getWeekProgram, COACH_A_COUNTER_SLOTS, COACH_B_GROUP_BLOCKS, COACH_B_COUNTER_SLOTS } from './group-calendar.js';
 
 
 test('planning Coach B : 14 créneaux distincts, mardi enfants et samedi adultes autorisés', () => {
@@ -217,4 +217,18 @@ test('calendrier Zone B : lundi de Pâques 2027 et jours de reprise', () => {
   assert.equal(isSchoolHoliday('2027-05-03'), false);
   assert.equal(isTeachingDate('2027-03-29','adultes'), false);
   assert.equal(isTeachingDate('2027-04-05','adultes'), true);
+});
+
+test('planning Coach A : les 17 créneaux collectifs sont autorisés individuellement', () => {
+  assert.equal(COACH_A_COUNTER_SLOTS.length,17);
+  assert.deepEqual([1,2,3,4,5,6].map(day=>COACH_A_COUNTER_SLOTS.filter(slot=>slot.weekday===day).length),[3,2,7,1,1,3]);
+  assert.equal(isTeachingDate('2026-09-14','enfants',{coachType:'coach_a'}),true);
+  assert.equal(isTeachingDate('2026-09-15','enfants',{coachType:'coach_a'}),true);
+  assert.equal(isTeachingDate('2026-09-18','enfants',{coachType:'coach_a'}),true);
+  assert.equal(isTeachingDate('2026-09-17','enfants',{coachType:'coach_a'}),false);
+  assert.equal(isWithinTeachingWindow('2026-09-14','17:00:00','18:00:00','enfants','coach_a'),true);
+  assert.equal(isWithinTeachingWindow('2026-09-14','17:00','19:00','enfants','coach_a'),false);
+  const fridayKids=generateTeachingDates({start:'2026-09-14',end:'2026-10-30',audience:'enfants',weekday:5,coachType:'coach_a'});
+  assert.ok(fridayKids.includes('2026-09-18'));
+  assert.ok(!fridayKids.includes('2026-10-23'));
 });

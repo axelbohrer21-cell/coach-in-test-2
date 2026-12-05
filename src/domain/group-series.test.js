@@ -214,3 +214,28 @@ test('les compteurs Coach A partagent le suivi par jour et public, sans importer
  assert.equal(friday.completed,0);
  assert.equal(friday.cancelled,1);
 });
+
+test('séries Coach A : les cours enfants du lundi, mardi et vendredi sont générables par créneau exact',()=>{
+ const monday=buildSeriesOccurrences({...series,id:'a-mon-kids',audience:'enfants',weekday:1,start_time:'17:00',end_time:'18:00',target_sessions:30},{coachType:'coach_a'});
+ const tuesday=buildSeriesOccurrences({...series,id:'a-tue-kids',audience:'enfants',weekday:2,start_time:'17:30',end_time:'19:00',target_sessions:30},{coachType:'coach_a'});
+ const friday=buildSeriesOccurrences({...series,id:'a-fri-kids',audience:'enfants',weekday:5,start_time:'17:30',end_time:'20:00',target_sessions:30},{coachType:'coach_a'});
+ assert.ok(monday.some(row=>row.session_date==='2026-09-14'));
+ assert.ok(tuesday.some(row=>row.session_date==='2026-09-15'));
+ assert.ok(friday.some(row=>row.session_date==='2026-09-18'));
+ assert.ok(monday.every(row=>row.start_time==='17:00'&&row.end_time==='18:00'));
+});
+
+test('compteurs Coach A : les séries futures sont associées au créneau exact et les terrains sont regroupés',()=>{
+ const slots=COACH_A_COUNTER_SLOTS.filter(row=>row.weekday===1&&row.audience==='adultes');
+ const definitions=[
+  {...series,id:'a-mon-18-1',coach_id:'coach-a',weekday:1,start_time:'18:00',end_time:'19:30',court_count:1},
+  {...series,id:'a-mon-18-2',coach_id:'coach-a',weekday:1,start_time:'18:00',end_time:'19:30',court_count:1},
+  {...series,id:'a-mon-1930-1',coach_id:'coach-a',weekday:1,start_time:'19:30',end_time:'21:00',court_count:1},
+  {...series,id:'a-mon-1930-2',coach_id:'coach-a',weekday:1,start_time:'19:30',end_time:'21:00',court_count:1}
+ ];
+ const days=buildDailyGroupCourseSummary({counterSlots:slots,groupSessions:[],groupSeries:definitions,now:'2026-12-01',coachId:'coach-a',coachType:'coach_a'});
+ const monday=days.find(day=>day.weekday===1);
+ assert.equal(monday.courses.length,2);
+ assert.deepEqual(monday.courses.map(row=>row.court_count),[2,2]);
+ assert.deepEqual(monday.courses.map(row=>row.series_ids.length),[2,2]);
+});

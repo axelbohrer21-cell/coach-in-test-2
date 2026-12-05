@@ -211,7 +211,7 @@ function dashboard(isCoach) {
     const pct = day.target ? Math.min(100,Math.round(day.completed/day.target*100)) : 0;
     const courses = day.courses.map(row => {
       const coursePct = row.target ? Math.min(100,Math.round(row.completed/row.target*100)) : 0;
-      const courts = row.counterOnly ? '' : row.court_count ? row.court_count+' terrain'+(row.court_count>1?'s':'')+' utilisé'+(row.court_count>1?'s':'') : 'Terrains non renseignés';
+      const courts = row.court_count ? row.court_count+' terrain'+(row.court_count>1?'s':'')+' utilisé'+(row.court_count>1?'s':'') : row.counterOnly ? '' : 'Terrains non renseignés';
       return `<article class="coach-daily-course"><div><strong>${row.audience==='adultes'?'Collectif adultes':'Collectif enfants'}</strong><span>${escapeHtml(row.start_time)}–${escapeHtml(row.end_time)}${courts ? ' · '+courts : ''}</span></div><b>${row.completed}<small> / ${row.target}</small></b><div class="coach-goal-track"><i style="width:${coursePct}%"></i></div><small>${row.remaining} restante(s) · ${row.planned} à venir · ${row.cancelled} annulée(s)</small></article>`;
     }).join('');
     return `<details class="coach-daily-counter"><summary><span><strong>${dayLabels[day.weekday]}</strong><small>${day.courseCount} créneau(x) collectif(s)</small></span><b>${day.completed}<small> / ${day.target} effectués</small></b><em>${day.remaining} restant(s)⌄</em></summary><div class="coach-daily-counter-content">${courses}</div></details>`;
