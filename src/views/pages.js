@@ -562,11 +562,22 @@ function planningPage() {
   const quickStart=recapAvailability.map(row=>Math.ceil(timeToMinutes(row.start_time)/30)*30).find(value=>recapAvailability.some(row=>value>=timeToMinutes(row.start_time)&&value+60<=timeToMinutes(row.end_time)));
   const recapPrivate=(state.sessions||[]).filter(row=>row.created_by===coachId&&row.session_date===recapISO&&!['annulée','annulee','cancelled'].includes(String(row.status||'').toLowerCase()));
   const recapGroups=(state.groupSessions||[]).filter(row=>row.coach_id===coachId&&row.session_date===recapISO);
-  const recapGroupActive=recapGroups.filter(row=>row.status!=='cancelled');
-  const recapCancelled=recapGroups.filter(row=>row.status==='cancelled').length;
-const recapStages=[];
+  const recapGroupActive=recapGroups.filter(row=>!['cancelled','canceled','annulé','annulee','annulée'].includes(String(row.status||'').toLowerCase()));
+  const recapCancelled=aggregateGroupSessions(recapGroups.filter(row=>['cancelled','canceled','annulé','annulee','annulée'].includes(String(row.status||'').toLowerCase()))).length;
+  const recapStages=[];
   const recapBookings=(state.bookingRequests||[]).filter(row=>row.coach_id===coachId&&row.session_date===recapISO&&['pending','accepted','confirmed'].includes(String(row.status||'').toLowerCase())).map(row=>({time:row.start_time||'08:00',title:playerName(row.player_id),detail:row.status==='pending'?'Demande à valider':'Cours particulier réservé',duration:Number(row.duration_minutes||60),kind:'booking',id:row.id,status:row.status}));
-  const recapEntries=[...recapPrivate.map(row=>({time:row.session_time||'08:00',title:playerName(row.player_id),detail:row.theme||'Cours particulier',duration:Number(row.duration_minutes||60),kind:'session',id:row.id})),...recapBookings,...recapGroupActive.map(row=>({time:row.start_time||'08:00',title:row.title,detail:row.status==='completed'?'Cours collectif · effectué':'Cours collectif',duration:Math.max(0,timeToMinutes(row.end_time)-timeToMinutes(row.start_time)),kind:'group',id:row.id,status:row.status})),...recapStages].sort((a,b)=>timeToMinutes(a.time)-timeToMinutes(b.time));
+  // Découpe le récapitulatif selon les séquences pédagogiques configurées pour chaque coach,
+  // sans répéter une ligne par terrain. Les séances réelles confirment qu'un bloc est actif.
+  const recapWeekday=recapDate.getDay()||7;
+  const recapGroupEntries=counterSlots.filter(slot=>Number(slot.weekday)===recapWeekday).flatMap(slot=>{
+    const slotStart=timeToMinutes(slot.start),slotEnd=timeToMinutes(slot.end);
+    const matching=recapGroupActive.filter(row=>row.audience===slot.audience&&timeToMinutes(row.start_time)<slotEnd&&timeToMinutes(row.end_time)>slotStart);
+    if(!matching.length)return [];
+    const completed=matching.every(row=>['completed','done','effectué','effectue'].includes(String(row.status||'').toLowerCase()));
+    const title=slot.audience==='enfants'?'Cours collectifs enfants':'Cours collectifs adultes';
+    return [{time:slot.start,title,detail:completed?'Cours collectif · effectué':'Cours collectif',duration:slotEnd-slotStart,kind:'group',id:matching[0].id,status:completed?'completed':'scheduled',audience:slot.audience}];
+  });
+  const recapEntries=[...recapPrivate.map(row=>({time:row.session_time||'08:00',title:playerName(row.player_id),detail:row.theme||'Cours particulier',duration:Number(row.duration_minutes||60),kind:'session',id:row.id})),...recapBookings,...recapGroupEntries,...recapStages].sort((a,b)=>timeToMinutes(a.time)-timeToMinutes(b.time));
   const recapMinutes=recapEntries.reduce((sum,row)=>sum+row.duration,0);
   const recapDateLabel=formatDate(recapDate,{weekday:'long',day:'numeric',month:'long'});
   const recapTimeline=recapEntries.length?recapEntries.map(row=>{const end=timeToMinutes(row.time)+row.duration;const endLabel=String(Math.floor(end/60)).padStart(2,'0')+':'+String(end%60).padStart(2,'0');return '<button type="button" class="planning-recap-slot '+(row.kind==='session'||row.kind==='booking'?'is-private':row.kind==='stage'?'is-stage':'is-group')+'" '+(row.id?'data-calendar-event data-event-kind="'+row.kind+'" data-event-id="'+escapeHtml(row.id)+'"':'')+'><span class="planning-recap-time">'+clock(row.time)+'–'+clock(endLabel)+'</span><span class="planning-recap-copy"><strong>'+escapeHtml(row.title)+'</strong><small>'+escapeHtml(row.detail)+' · '+Math.floor(row.duration/60)+' h'+(row.duration%60?' '+row.duration%60:'')+'</small></span><span class="planning-recap-action">'+(row.kind==='session'?'Ouvrir':row.kind==='booking'?(row.status==='pending'?'À valider':'Réservé'):row.kind==='group'?'Gérer':'Prévu')+'</span></button>';}).join(''):'<p class="planning-recap-empty">Aucun créneau planifié pour cette journée.</p>';
