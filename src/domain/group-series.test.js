@@ -241,3 +241,36 @@ test('compteurs Coach A : les séries futures sont associées au créneau exact 
  assert.deepEqual(monday.courses.map(row=>row.court_count),[2,2,2]);
  assert.deepEqual(monday.courses.map(row=>row.series_ids.length),[2,2,2]);
 });
+
+
+test('les séries inactives ne gonflent pas le nombre de terrains des compteurs',()=>{
+ const definitions=[
+  {...series,id:'wed-11-active-1',coach_id:'coach-a',weekday:3,audience:'enfants',start_time:'11:00',end_time:'12:30',court_count:1,active:true},
+  {...series,id:'wed-11-active-2',coach_id:'coach-a',weekday:3,audience:'enfants',start_time:'11:00',end_time:'12:30',court_count:1,active:true},
+  {...series,id:'wed-11-inactive',coach_id:'coach-a',weekday:3,audience:'enfants',start_time:'11:00',end_time:'12:30',court_count:1,active:false},
+  {...series,id:'wed-14-active',coach_id:'coach-a',weekday:3,audience:'enfants',start_time:'14:00',end_time:'15:00',court_count:1,active:true},
+  {...series,id:'wed-14-inactive-1',coach_id:'coach-a',weekday:3,audience:'enfants',start_time:'14:00',end_time:'15:00',court_count:1,active:false},
+  {...series,id:'wed-14-inactive-2',coach_id:'coach-a',weekday:3,audience:'enfants',start_time:'14:00',end_time:'15:00',court_count:1,active:false},
+  {...series,id:'sat-0930-active',coach_id:'coach-a',weekday:6,audience:'enfants',start_time:'09:30',end_time:'11:00',court_count:1,active:true},
+  {...series,id:'sat-0930-inactive-1',coach_id:'coach-a',weekday:6,audience:'enfants',start_time:'09:30',end_time:'11:00',court_count:1,active:false},
+  {...series,id:'sat-0930-inactive-2',coach_id:'coach-a',weekday:6,audience:'enfants',start_time:'09:30',end_time:'11:00',court_count:1,active:false},
+  {...series,id:'sat-11-active-1',coach_id:'coach-a',weekday:6,audience:'enfants',start_time:'11:00',end_time:'12:30',court_count:1,active:true},
+  {...series,id:'sat-11-active-2',coach_id:'coach-a',weekday:6,audience:'enfants',start_time:'11:00',end_time:'12:30',court_count:1,active:true},
+  {...series,id:'sat-11-inactive',coach_id:'coach-a',weekday:6,audience:'enfants',start_time:'11:00',end_time:'12:30',court_count:1,active:false},
+  {...series,id:'sat-13-active-1',coach_id:'coach-a',weekday:6,audience:'enfants',start_time:'13:00',end_time:'14:30',court_count:1,active:true},
+  {...series,id:'sat-13-active-2',coach_id:'coach-a',weekday:6,audience:'enfants',start_time:'13:00',end_time:'14:30',court_count:1,active:true},
+  {...series,id:'sat-13-inactive',coach_id:'coach-a',weekday:6,audience:'enfants',start_time:'13:00',end_time:'14:30',court_count:1,active:false}
+ ];
+ const slots=COACH_A_COUNTER_SLOTS.filter(row=>
+  (row.weekday===3&&(row.start==='11:00'||row.start==='14:00')) ||
+  (row.weekday===6&&['09:30','11:00','13:00'].includes(row.start))
+ );
+ const days=buildDailyGroupCourseSummary({
+  counterSlots:slots,groupSessions:[],groupSeries:definitions,
+  now:'2026-12-01',coachId:'coach-a',coachType:'coach_a'
+ });
+ const wednesday=days.find(day=>day.weekday===3).courses;
+ const saturday=days.find(day=>day.weekday===6).courses;
+ assert.deepEqual(wednesday.map(row=>[row.start,row.court_count]),[['11:00',2],['14:00',1]]);
+ assert.deepEqual(saturday.map(row=>[row.start,row.court_count]),[['09:30',1],['11:00',2],['13:00',2]]);
+});
