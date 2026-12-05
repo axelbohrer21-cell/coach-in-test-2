@@ -77,6 +77,14 @@ begin
     raise exception 'Série du lundi 18h–21h de Margaux introuvable : répartition non appliquée.';
   end if;
 
+  -- Met les séances futures en pause le temps de déplacer les blocs sans
+  -- déclencher de faux conflits pendant la transition des horaires.
+  update public.group_sessions
+  set status = 'cancelled'
+  where series_id in (v_axel_17_18, v_axel_18_21, v_margaux_18_21)
+    and session_date >= current_date
+    and status = 'scheduled';
+
   update public.group_course_series
   set title = 'Cours collectifs adultes · Lundi · Axel · 17h–18h (2 terrains)',
       start_time = time '17:00',
@@ -104,30 +112,33 @@ begin
       start_time = time '17:00',
       end_time = time '18:00',
       court_count = 2,
-      shared_activity_id = v_axel_pre18_activity
+      shared_activity_id = v_axel_pre18_activity,
+      status = 'scheduled'
   where series_id = v_axel_17_18
     and session_date >= current_date
-    and status = 'scheduled';
+    and status = 'cancelled';
 
   update public.group_sessions
   set title = 'Cours collectifs adultes · Axel · 18h–21h',
       start_time = time '18:00',
       end_time = time '21:00',
       court_count = 1,
-      shared_activity_id = v_shared_activity
+      shared_activity_id = v_shared_activity,
+      status = 'scheduled'
   where series_id = v_axel_18_21
     and session_date >= current_date
-    and status = 'scheduled';
+    and status = 'cancelled';
 
   update public.group_sessions
   set title = 'Cours collectifs adultes · Margaux · 18h–21h',
       start_time = time '18:00',
       end_time = time '21:00',
       court_count = 2,
-      shared_activity_id = v_shared_activity
+      shared_activity_id = v_shared_activity,
+      status = 'scheduled'
   where series_id = v_margaux_18_21
     and session_date >= current_date
-    and status = 'scheduled';
+    and status = 'cancelled';
 
   -- Synchronise explicitement la projection partagée utilisée par les plannings
   -- coach/joueur et par le contrôle anti-chevauchement des réservations.
