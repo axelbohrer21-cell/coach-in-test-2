@@ -137,7 +137,7 @@ begin
       shared_activity_id = v_shared_activity,
       status = 'scheduled'
   where series_id = v_axel_18_21
-    and session_date >= current_date
+    and id in (select id from coach_in_monday_sessions_to_restore)
     and status = 'cancelled';
 
   update public.group_sessions
@@ -148,7 +148,7 @@ begin
       shared_activity_id = v_shared_activity,
       status = 'scheduled'
   where series_id = v_margaux_18_21
-    and session_date >= current_date
+    and id in (select id from coach_in_monday_sessions_to_restore)
     and status = 'cancelled';
 
   -- Synchronise explicitement la projection partagée utilisée par les plannings
