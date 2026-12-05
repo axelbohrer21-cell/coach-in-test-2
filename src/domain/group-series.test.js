@@ -274,3 +274,12 @@ test('les séries inactives ne gonflent pas le nombre de terrains des compteurs'
  assert.deepEqual(wednesday.map(row=>[row.start,row.court_count]),[['11:00',2],['14:00',1]]);
  assert.deepEqual(saturday.map(row=>[row.start,row.court_count]),[['09:30',1],['11:00',2],['13:00',2]]);
 });
+
+
+test('les séries inactives sont exclues des compteurs et des occurrences futures',()=>{
+ const inactive={...series,id:'inactive-series',active:false};
+ const active={...series,id:'active-series',active:true};
+ const counters=buildSeriesCounters([inactive,active],[],'2026-12-05');
+ assert.deepEqual(counters.map(row=>row.id),['active-series']);
+ assert.deepEqual(buildSeriesOccurrences(inactive,{coachType:'coach_a'}),[]);
+});
