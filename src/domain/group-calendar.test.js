@@ -27,6 +27,17 @@ test('compteurs Coach A du lundi : cours indépendant puis plateau partagé puis
   ]);
 });
 
+test('compteurs Coach A : terrains exacts mardi 17h30 et mercredi 9h30', () => {
+  const tuesday = COACH_A_COUNTER_SLOTS.filter(row=>row.weekday===2);
+  assert.deepEqual(tuesday.map(row=>[row.start,row.end,row.court_count]),[
+    ['17:30','19:00',1],['19:00','20:30',3]
+  ]);
+  const wednesdayChildren = COACH_A_COUNTER_SLOTS.filter(row=>row.weekday===3&&row.audience==='enfants');
+  assert.deepEqual(wednesdayChildren.map(row=>[row.start,row.end,row.court_count]),[
+    ['09:30','11:00',2],['11:00','12:30',3],['14:00','15:00',3],['15:00','16:30',3],['16:30','18:00',3]
+  ]);
+});
+
 test('jours fériés 2027 : lundi de Pâques corrigé au 29 mars, le 5 avril reste ouvré et le 8 mai reste autorisé', () => {
   assert.equal(isPublicHoliday('2027-03-29'), true);
   assert.equal(isPrivateLessonDateAllowed('2027-03-29'), false);
