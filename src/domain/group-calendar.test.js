@@ -248,3 +248,14 @@ test('calendrier Zone B : lundi de Pâques 2027 et jours de reprise', () => {
   assert.equal(isTeachingDate('2027-04-05','adultes'), true);
 });
 
+
+
+test('compteurs Coach B : nombre de terrains conforme au planning de Margaux', () => {
+  const pick = (weekday) => COACH_B_COUNTER_SLOTS.filter(row=>row.weekday===weekday).map(row=>[row.start,row.end,row.court_count]);
+  assert.deepEqual(pick(2),[['12:15','13:45',2],['17:30','19:00',2],['19:00','20:30',3]]);
+  assert.deepEqual(pick(3),[['09:30','11:00',1],['11:00','12:30',1],['13:30','15:00',1],['15:00','16:30',1],['16:30','18:00',1],['18:00','19:30',3]]);
+  assert.deepEqual(pick(4),[['18:00','19:30',1]]);
+  assert.deepEqual(pick(6),[['09:30','11:00',2],['11:00','12:00',1]]);
+  assert.equal(COACH_A_COUNTER_SLOTS.some(row=>row.weekday===2&&row.start==='09:30'),false);
+  assert.equal(COACH_A_COUNTER_SLOTS.find(row=>row.weekday===3&&row.start==='09:30')?.court_count,2);
+});
