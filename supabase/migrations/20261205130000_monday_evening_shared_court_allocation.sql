@@ -14,6 +14,9 @@ declare
   v_axel_pre18_activity uuid := gen_random_uuid();
   v_axel_series_count integer;
 begin
+  create temporary table coach_in_monday_sessions_to_restore (
+    id uuid primary key
+  ) on commit drop;
   select p.id into v_axel
   from public.profiles p
   where p.role = 'coach' and p.archived_at is null and lower(p.first_name) = 'axel';
@@ -77,13 +80,21 @@ begin
     raise exception 'Série du lundi 18h–21h de Margaux introuvable : répartition non appliquée.';
   end if;
 
-  -- Met les séances futures en pause le temps de déplacer les blocs sans
+  -- Capture uniquement les séances qui étaient réellement planifiées avant
+  -- la migration. Les annulations antérieures (vacances, jours fériés, etc.)
+  -- restent annulées et ne sont jamais réactivées.
+  insert into coach_in_monday_sessions_to_restore(id)
+  select g.id
+  from public.group_sessions g
+  where g.series_id in (v_axel_17_18, v_axel_18_21, v_margaux_18_21)
+    and g.session_date >= current_date
+    and g.status = 'scheduled';
+
+  -- Met les seules séances capturées en pause pour déplacer les blocs sans
   -- déclencher de faux conflits pendant la transition des horaires.
   update public.group_sessions
   set status = 'cancelled'
-  where series_id in (v_axel_17_18, v_axel_18_21, v_margaux_18_21)
-    and session_date >= current_date
-    and status = 'scheduled';
+  where id in (select id from coach_in_monday_sessions_to_restore);
 
   update public.group_course_series
   set title = 'Cours collectifs adultes · Lundi · Axel · 17h–18h (2 terrains)',
@@ -115,7 +126,7 @@ begin
       shared_activity_id = v_axel_pre18_activity,
       status = 'scheduled'
   where series_id = v_axel_17_18
-    and session_date >= current_date
+    and id in (select id from coach_in_monday_sessions_to_restore)
     and status = 'cancelled';
 
   update public.group_sessions
