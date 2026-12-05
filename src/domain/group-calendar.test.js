@@ -20,6 +20,13 @@ test('planning Coach B : 14 créneaux distincts, mardi enfants et samedi adultes
   }),['2026-12-08','2026-12-15']);
 });
 
+test('compteurs Coach A du lundi : cours indépendant puis plateau partagé puis cours indépendant', () => {
+  const monday = COACH_A_COUNTER_SLOTS.filter(row=>row.weekday===1);
+  assert.deepEqual(monday.map(row=>[row.start,row.end,row.court_count]),[
+    ['17:00','18:30',2],['18:30','19:30',2],['19:30','21:00',2]
+  ]);
+});
+
 test('jours fériés 2027 : lundi de Pâques corrigé au 29 mars, le 5 avril reste ouvré et le 8 mai reste autorisé', () => {
   assert.equal(isPublicHoliday('2027-03-29'), true);
   assert.equal(isPrivateLessonDateAllowed('2027-03-29'), false);
