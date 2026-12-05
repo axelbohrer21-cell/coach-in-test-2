@@ -185,8 +185,8 @@ test('les compteurs Coach A affichent exactement les 18 créneaux enfants et adu
  assert.equal(friday.length,2);
  assert.ok(friday.every(row=>row.audience==='adultes'&&row.target===28));
  assert.equal(friday[0].start,'17:30');
- assert.equal(friday[0].end,'19:00');
- assert.equal(friday[1].start,'19:00');
+ assert.equal(friday[0].end,'18:30');
+ assert.equal(friday[1].start,'18:30');
  assert.equal(friday[1].end,'20:00');
  assert.ok(friday.every(row=>row.eligibleDates.length>0));
  assert.ok(days.flatMap(day=>day.courses).every(row=>row.counterOnly===true));
@@ -230,12 +230,14 @@ test('compteurs Coach A : les séries futures sont associées au créneau exact 
  const definitions=[
   {...series,id:'a-mon-17-1',coach_id:'coach-a',weekday:1,start_time:'17:00',end_time:'18:30',court_count:1},
   {...series,id:'a-mon-17-2',coach_id:'coach-a',weekday:1,start_time:'17:00',end_time:'18:30',court_count:1},
-  {...series,id:'a-mon-1830-1',coach_id:'coach-a',weekday:1,start_time:'18:30',end_time:'20:00',court_count:1},
-  {...series,id:'a-mon-1830-2',coach_id:'coach-a',weekday:1,start_time:'18:30',end_time:'20:00',court_count:1}
+  {...series,id:'a-mon-1830-1',coach_id:'coach-a',weekday:1,start_time:'18:30',end_time:'19:30',court_count:1},
+  {...series,id:'a-mon-1830-2',coach_id:'coach-a',weekday:1,start_time:'18:30',end_time:'19:30',court_count:1},
+  {...series,id:'a-mon-1930-1',coach_id:'coach-a',weekday:1,start_time:'19:30',end_time:'21:00',court_count:1},
+  {...series,id:'a-mon-1930-2',coach_id:'coach-a',weekday:1,start_time:'19:30',end_time:'21:00',court_count:1}
  ];
  const days=buildDailyGroupCourseSummary({counterSlots:slots,groupSessions:[],groupSeries:definitions,now:'2026-12-01',coachId:'coach-a',coachType:'coach_a'});
  const monday=days.find(day=>day.weekday===1);
  assert.equal(monday.courses.length,3);
  assert.deepEqual(monday.courses.map(row=>row.court_count),[2,2,2]);
- assert.deepEqual(monday.courses.map(row=>row.series_ids.length),[2,2,0]);
+ assert.deepEqual(monday.courses.map(row=>row.series_ids.length),[2,2,2]);
 });
