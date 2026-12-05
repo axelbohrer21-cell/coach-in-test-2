@@ -4109,10 +4109,9 @@ body.camera-fullscreen-open{overflow:hidden}
  .planning-day-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}
  .planning-day-tab{padding:9px 5px;border:1px solid #29435f;border-radius:9px;background:#10243b;color:#aebfd2;font-size:11px;font-weight:800}
  .planning-day-tab.active{border-color:#71dfd0;background:rgba(113,223,208,.16);color:#d8fff6}
- .calendar-week{display:block;overflow:visible;padding:0}
- .calendar-day{display:none;min-height:0;width:100%;padding:12px}
- .calendar-day[data-calendar-day="0"],.calendar-day[data-calendar-day="1"],.calendar-day[data-calendar-day="2"],.calendar-day[data-calendar-day="3"],.calendar-day[data-calendar-day="4"],.calendar-day[data-calendar-day="5"],.calendar-day[data-calendar-day="6"]{display:none}
- .calendar-week[data-selected-day="0"] .calendar-day[data-calendar-day="0"],.calendar-week[data-selected-day="1"] .calendar-day[data-calendar-day="1"],.calendar-week[data-selected-day="2"] .calendar-day[data-calendar-day="2"],.calendar-week[data-selected-day="3"] .calendar-day[data-calendar-day="3"],.calendar-week[data-selected-day="4"] .calendar-day[data-calendar-day="4"],.calendar-week[data-selected-day="5"] .calendar-day[data-calendar-day="5"],.calendar-week[data-selected-day="6"] .calendar-day[data-calendar-day="6"]{display:block}
+ /* Semaine complète visible sur mobile, présentée jour après jour. */
+ .calendar-week{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;overflow:visible;padding:0}
+ .calendar-day{display:block!important;min-height:0;width:100%;padding:12px}
  .calendar-hour-row{grid-template-columns:48px minmax(0,1fr);min-height:42px;gap:7px}
  .calendar-hour-label{padding-top:9px;font-size:11px}
  .calendar-hour-content{min-height:38px}
