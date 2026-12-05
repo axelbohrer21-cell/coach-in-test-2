@@ -4109,18 +4109,18 @@ body.camera-fullscreen-open{overflow:hidden}
  .planning-day-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}
  .planning-day-tab{padding:9px 5px;border:1px solid #29435f;border-radius:9px;background:#10243b;color:#aebfd2;font-size:11px;font-weight:800}
  .planning-day-tab.active{border-color:#71dfd0;background:rgba(113,223,208,.16);color:#d8fff6}
- /* Semaine complète visible sur mobile, présentée jour après jour. */
- .calendar-week{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;overflow:visible;padding:0}
- .calendar-day{display:block!important;min-height:0;width:100%;padding:12px}
- .calendar-hour-row{grid-template-columns:48px minmax(0,1fr);min-height:42px;gap:7px}
- .calendar-hour-label{padding-top:9px;font-size:11px}
- .calendar-hour-content{min-height:38px}
- .calendar-hour-content>.calendar-event{height:calc(var(--event-slots,2)*42px - 5px);min-height:38px;padding:8px 10px!important}
- .calendar-event-main>strong{font-size:12px}
- .calendar-event small{font-size:10px}
- .calendar-group-frame{min-height:38px}
- .calendar-group-frame-label{min-height:34px;font-size:10px}
- .calendar-group-frame-label small{font-size:10px}
+ /* Vue hebdomadaire d'origine : les 7 jours restent côte à côte et défilent horizontalement. */
+ .calendar-week{display:grid;grid-template-columns:repeat(7,minmax(235px,1fr));gap:10px;overflow-x:auto;overflow-y:visible;padding:0 0 8px;scroll-snap-type:x proximity}
+ .calendar-day{display:block;min-width:0;width:auto;min-height:unset;padding:11px;scroll-snap-align:start}
+ .calendar-hour-row{grid-template-columns:43px minmax(0,1fr);min-height:30px;gap:5px}
+ .calendar-hour-label{padding-top:6px;font-size:10px}
+ .calendar-hour-content{min-height:29px}
+ .calendar-hour-content>.calendar-event{height:calc(var(--event-slots,2)*30px - 4px);min-height:26px;padding:7px!important}
+ .calendar-event-main>strong{font-size:11px}
+ .calendar-event small{font-size:9px}
+ .calendar-group-frame{min-height:29px}
+ .calendar-group-frame-label{min-height:26px;font-size:9px}
+ .calendar-group-frame-label small{font-size:9px}
 }
 
 
