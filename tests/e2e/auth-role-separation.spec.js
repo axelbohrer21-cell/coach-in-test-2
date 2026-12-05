@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
         contentType: 'application/json',
         body: JSON.stringify({
           supabaseUrl: 'https://coach-in-e2e.invalid',
-          supabaseAnonKey: 'e2e-anon-key'
+          supabaseAnonKey: 'e2e-public-anon-key-for-tests'
         })
       });
     }
