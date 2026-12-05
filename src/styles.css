@@ -5423,3 +5423,8 @@ body.camera-fullscreen-open{overflow:hidden}
 .coach-day-event.is-group .coach-day-kind{color:#4969bd;background:#edf2ff}
 .coach-day-event.is-private .coach-day-kind{color:#16815e;background:#e8f8f1}
 @media(max-width:520px){.coach-day-event{grid-template-columns:58px minmax(0,1fr);gap:8px;padding:10px}.coach-day-kind{grid-column:2;justify-self:start}.coach-day-time strong{font-size:14px}.coach-day-event-main strong{font-size:13px}}
+
+/* Légende explicite des disponibilités du planning coach */
+.planning-legend .legend-available{background:#48be97}
+.planning-legend .legend-unavailable{background:#536477}
+.planning-legend .legend-adults{background:#a78bfa}
