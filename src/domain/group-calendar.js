@@ -19,8 +19,8 @@ export const COACH_B_GROUP_BLOCKS = Object.freeze([
 // Cette liste ne pilote ni le calendrier, ni les réservations, ni la génération des séances.
 export const COACH_A_COUNTER_SLOTS = Object.freeze([
   { key:'a-lun-adu-1700', audience:'adultes', weekday:1, start:'17:00', end:'18:30', target:28, court_count:2 },
-  { key:'a-lun-adu-1830', audience:'adultes', weekday:1, start:'18:30', end:'20:00', target:28, court_count:2 },
-  { key:'a-lun-adu-2000', audience:'adultes', weekday:1, start:'20:00', end:'21:00', target:28, court_count:2 },
+  { key:'a-lun-adu-1830', audience:'adultes', weekday:1, start:'18:30', end:'19:30', target:28, court_count:2 },
+  { key:'a-lun-adu-1930', audience:'adultes', weekday:1, start:'19:30', end:'21:00', target:28, court_count:2 },
   { key:'a-mar-adu-1730', audience:'adultes', weekday:2, start:'17:30', end:'19:00', target:28, court_count:3 },
   { key:'a-mar-adu-1900', audience:'adultes', weekday:2, start:'19:00', end:'20:30', target:28, court_count:3 },
   { key:'a-mer-enf-0930', audience:'enfants', weekday:3, start:'09:30', end:'11:00', target:30, court_count:3 },
