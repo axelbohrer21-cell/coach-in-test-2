@@ -184,7 +184,12 @@ function render(page) {
   $('#page-actions').innerHTML = page==='players' && isCoach ? '<button class="btn primary" data-action="add-player">＋ Ajouter un joueur</button>' : page==='dashboard' && isCoach ? '<button class="btn primary" data-action="invite-coach">＋ Parrainer un coach</button>' : '';
   $('#logout-mobile').hidden = !showTopbarLogout;
   $('#logout').hidden = isPlayer && !showTopbarLogout;
-  $('#page-content').innerHTML=renderPage(page);
+  try {
+    $('#page-content').innerHTML=renderPage(page);
+  } catch (error) {
+    console.error('Coach In page render failed:', page, error);
+    $('#page-content').innerHTML='<section class="panel"><h2>Impossible d’afficher cette page</h2><p class="muted">Une erreur de chargement est survenue. Réessaie ; si le problème persiste, contacte ton administrateur.</p></section>';
+  }
   if(page==='videos') initializeCourtCalibrationCanvases();
   if(page==='planning') loadWeatherForecast();
   if(page==='messages'){subscribeToMessages();markVisibleConversationRead();}
