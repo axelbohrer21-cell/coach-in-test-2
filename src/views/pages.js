@@ -679,7 +679,9 @@ function sessionsPage(isCoach) {
     {label:'Revers', keys:['revers']},
     {label:'Volée', keys:['volee']},
     {label:'Service', keys:['service']},
-    {label:'Déplacement', keys:['deplacement','jeudejambesdeplacements','jeudejambesdeplacement']},
+    // Codes historiques enregistrés dans training_sessions avant la normalisation des thèmes.
+    {label:'Déplacement', keys:['deplacement','jeudejambesdeplacements','jeudejambesdeplacement','jlj']},
+    {label:'Défense', keys:['defense','defe']},
     {label:'Mental', keys:['mental']}
   ];
   const preparedGroups = preparedCategories.map(category => ({
