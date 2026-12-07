@@ -20,6 +20,7 @@ import { buildVideoLearningPlan } from './domain/video-pedagogy.js';
 import { isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, GROUP_SEASON } from './domain/group-calendar.js';
 import { groupCriteria, recommendChallenge, hasEvaluationContent, selectRecentObservationDays } from './domain/progression.js';
 import { buildSeriesOccurrences } from './domain/group-series.js';
+import { buildPrivateSessionOccurrences } from './domain/private-session-series.js';
 import { progressionService } from './services/progression.js';
 import { recommendSessionExercises, buildMatchTransfer, buildSessionCoachingPlan } from './domain/session-recommendations.js';
 import { generateOriginalSession } from './domain/session-generator.js';
