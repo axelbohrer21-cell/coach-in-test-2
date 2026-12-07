@@ -2353,13 +2353,20 @@ function subscribeToWorkspaceData(){
   }
   workspaceChannel=channel;
   channel.subscribe(status=>{
-    if(status==='SUBSCRIBED')workspaceRetryCount=0;
+    if(status==='SUBSCRIBED'){
+      workspaceRetryCount=0;
+      // Catch up on changes that may have landed between the initial data load
+      // and the moment this Realtime channel became active.
+      scheduleWorkspaceRefresh(userId);
+    }
     if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)&&workspaceChannel===channel){
       workspaceChannel=null;
       supabase.removeChannel(channel).catch(()=>{});
-      if(workspaceRetryCount<5&&state.user?.id===userId){
+      if(state.user?.id===userId){
         workspaceRetryCount++;
-        window.setTimeout(()=>{if(state.user?.id===userId&&!workspaceChannel)subscribeToWorkspaceData();},Math.min(15000,1000*2**workspaceRetryCount));
+        // Keep the coach/player link and planning live after transient network
+        // failures; retry with a capped backoff instead of silently giving up.
+        window.setTimeout(()=>{if(state.user?.id===userId&&!workspaceChannel)subscribeToWorkspaceData();},Math.min(30000,1000*2**Math.min(workspaceRetryCount,5)));
       }
     }
   });
