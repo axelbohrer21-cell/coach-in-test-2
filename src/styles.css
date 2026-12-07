@@ -5461,3 +5461,6 @@ body.camera-fullscreen-open{overflow:hidden}
  .planning-recap-action{display:none}
  .calendar-week>.calendar-day{padding:12px}
 }
+
+/* Coach self-service schedule controls */
+.planning-management-panel{border-color:rgba(151,225,112,.35);background:linear-gradient(120deg,rgba(24,70,69,.55),rgba(22,39,68,.8))}.planning-management-panel .section-heading{margin-bottom:12px}.planning-management-actions{margin-bottom:0}.availability-slot-card .list-actions{display:flex;gap:8px;flex-wrap:wrap}.availability-slot-card .list-actions .btn{min-height:38px;padding:8px 12px}.availability-slot-card .list-main{flex:1 1 120px}@media(max-width:600px){.planning-management-actions{display:grid;grid-template-columns:1fr}.planning-management-actions .btn{width:100%;min-height:46px}.availability-slot-card{align-items:flex-start}.availability-slot-card .list-actions{width:100%;padding-left:62px}.availability-slot-card .list-actions .btn{flex:1}}
