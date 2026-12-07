@@ -5581,3 +5581,15 @@ body.camera-fullscreen-open{overflow:hidden}
 .prepared-session-theme[open]>summary{border-bottom:1px solid rgba(151,190,210,.16)}
 .prepared-session-theme>.sessions-list{padding:10px}
 @media(max-width:600px){.prepared-sessions-panel{padding:13px;border-radius:15px}.prepared-sessions-heading h3{font-size:17px}.prepared-session-theme>summary{padding:11px 10px}}
+
+/* Player card: tier palette and mobile-readable centered stats */
+.player-game-card.fut-inspired-card.tier-bronze{--tier-main:#b96b35;--tier-light:#ffe0bd;border-color:#b96b35;background:linear-gradient(135deg,#3b1d0d 0%,#85502b 48%,#24150e 100%)}
+.player-game-card.fut-inspired-card.tier-silver{--tier-main:#c5d2e0;--tier-light:#f5f8ff;border-color:#c5d2e0;background:linear-gradient(135deg,#26364b 0%,#71849a 48%,#1b2b40 100%)}
+.player-game-card.fut-inspired-card.tier-gold{--tier-main:#e8b934;--tier-light:#fff0a6;border-color:#e8b934;background:linear-gradient(135deg,#493307 0%,#b58a25 48%,#302006 100%)}
+.player-game-card.fut-inspired-card.tier-platinum{--tier-main:#55d5ed;--tier-light:#d5fbff;border-color:#55d5ed;background:linear-gradient(135deg,#07394a 0%,#16879b 48%,#08283d 100%)}
+.fut-inspired-card .fut-card-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:8px 0}
+.fut-inspired-card .fut-stat{min-height:84px;grid-template-columns:1fr;justify-items:center;align-content:center;gap:7px;padding:12px 10px;border:1px solid color-mix(in srgb,var(--tier-light) 25%,transparent);border-radius:13px;background:rgba(3,12,24,.52);text-align:center}
+.fut-inspired-card .fut-stat span{font-size:12px;letter-spacing:1.5px;color:#dce8f7}
+.fut-inspired-card .fut-stat strong{font-size:28px;line-height:1.1;text-align:center;font-variant-numeric:tabular-nums}
+.fut-inspired-card .fut-stat i{grid-column:auto;width:100%;height:8px;margin-top:1px}
+@media(max-width:680px){.fut-inspired-card .fut-card-stat-grid{gap:10px}.fut-inspired-card .fut-stat{min-height:88px;padding:12px 8px}.fut-inspired-card .fut-stat span{font-size:11px}.fut-inspired-card .fut-stat strong{font-size:27px}}
