@@ -1,4 +1,4 @@
-const AXES = Object.freeze([["TEC","technical_score"],["TAC","tactical_score"],["PHY","physical_score"],["MEN","mental_score"]]);
+const AXES = Object.freeze([["TECHNIQUE","technical_score"],["TACTIQUE","tactical_score"],["PHYSIQUE","physical_score"],["MENTAL","mental_score"]]);
 const TIERS = Object.freeze([
   {id:"bronze",name:"Bronze",next:"Argent",min:0,max:55,mark:"I"},
   {id:"silver",name:"Argent",next:"Or",min:55,max:70,mark:"II"},
