@@ -674,7 +674,16 @@ function groupCalendarPage() {
 function sessionsPage(isCoach) {
   const sessions = [...(state.sessions || [])].sort((a,b) => String(b.session_date || '').localeCompare(String(a.session_date || '')) || String(b.session_time || '').localeCompare(String(a.session_time || '')));
   const favorites = sessions.filter(row => (state.favoriteSessionIds || []).includes(row.id));
-  const preparedSessions = sessions.filter(row => Boolean(String(row.exercise_1 || '').trim() || String(row.exercise_2 || '').trim() || String(row.return_to_match || '').trim() || String(row.player_visible_summary || '').trim()));
+  const todayKey = toLocalISO(new Date());
+  const preparedSessions = sessions.filter(row => {
+    const status = String(row.status || '').trim().toLocaleLowerCase('fr');
+    const cancelled = ['cancelled','canceled','annulée','annulee','annulé','annule'].includes(status);
+    if (cancelled) return false;
+    const hasContent = Boolean(String(row.exercise_1 || '').trim() || String(row.exercise_2 || '').trim() || String(row.return_to_match || '').trim() || String(row.player_visible_summary || '').trim());
+    const completed = ['completed','done','effectué','effectue','terminé','termine'].includes(status);
+    const alreadyHeld = Boolean(row.session_date && row.session_date < todayKey);
+    return hasContent || completed || alreadyHeld;
+  });
   const preparedThemes = [...new Set(preparedSessions.map(row => String(row.theme || 'Sans thème').trim() || 'Sans thème'))].sort((a,b)=>a.localeCompare(b,'fr'));
   const preparedMarkup = preparedThemes.map((theme,index) => { const rows=preparedSessions.filter(row=>(String(row.theme || 'Sans thème').trim() || 'Sans thème')===theme); return `<details class="prepared-session-theme" ${index===0?'open':''}><summary><span><b>${escapeHtml(theme)}</b><small>${rows.length} séance${rows.length>1?'s':''} · ouvrir le classement</small></span><em>${rows.length}</em><i>⌄</i></summary><div class="sessions-list">${rows.map(row=>sessionCard(row,isCoach)).join('')}</div></details>`; }).join('');
   const privateLibrary = (state.library || []).filter(item => item.category === 'particulier').sort((a,b)=>String(a.title||'').localeCompare(String(b.title||''),'fr'));
