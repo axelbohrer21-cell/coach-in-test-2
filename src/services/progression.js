@@ -35,11 +35,16 @@ export const progressionService = {
     }
 
 
-if (detailRows.length) await this.refreshAchievements(playerId, coachId);
-// Le suivi d'un défi avance aussi lorsqu'aucun critère n'est sélectionné :
-// l'absence du point ciblé sur une nouvelle journée peut constituer un progrès.
-const hadActiveChallenge = await this.updateActiveChallenge(playerId, coachId, detailRows);
-if (!hadActiveChallenge) await this.createNextChallenge(playerId, coachId);
+// L'enregistrement du bilan est prioritaire : les automatisations de progression
+// ne doivent jamais faire échouer un bilan déjà sauvegardé.
+try {
+  if (detailRows.length) await this.refreshAchievements(playerId, coachId);
+  // Le suivi d'un défi avance aussi lorsqu'aucun critère n'est sélectionné.
+  const hadActiveChallenge = await this.updateActiveChallenge(playerId, coachId, detailRows);
+  if (!hadActiveChallenge) await this.createNextChallenge(playerId, coachId);
+} catch (progressionError) {
+  console.error('Coach In · automatisation de progression après bilan', progressionError);
+}
 
 if (notifyPlayer) {
   const { error: notificationError } = await supabase.rpc(
