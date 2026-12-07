@@ -52,6 +52,8 @@ test('compteurs Coach A corrigés mercredi, vendredi et samedi', () => {
 test('jours fériés 2027 : lundi de Pâques corrigé au 29 mars, le 5 avril reste ouvré et le 8 mai reste autorisé', () => {
   assert.equal(isPublicHoliday('2027-03-29'), true);
   assert.equal(isPrivateLessonDateAllowed('2027-03-29'), false);
+  assert.equal(isPrivateLessonDateAllowed('2027-02-22',{allowSchoolHolidays:true}), true);
+  assert.equal(isPrivateLessonDateAllowed('2027-02-22'), false);
   assert.equal(isPublicHoliday('2027-04-05'), false);
   assert.equal(isPrivateLessonDateAllowed('2027-04-05'), true);
   assert.equal(isPrivateLessonDateAllowed('2027-05-06'), false); // Ascension
