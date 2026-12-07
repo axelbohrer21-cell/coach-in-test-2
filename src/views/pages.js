@@ -673,13 +673,13 @@ function sessionsPage(isCoach) {
   const sessions = [...(state.sessions || [])].sort((a,b) => String(b.session_date || '').localeCompare(String(a.session_date || '')) || String(b.session_time || '').localeCompare(String(a.session_time || '')));
   const favorites = sessions.filter(row => (state.favoriteSessionIds || []).includes(row.id));
   const preparedSessions = sessions;
-  const normalizePreparedTheme = value => String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+  const normalizePreparedTheme = value => String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
   const preparedCategories = [
     {label:'Coup droit', keys:['coupdroit']},
     {label:'Revers', keys:['revers']},
     {label:'Volée', keys:['volee']},
     {label:'Service', keys:['service']},
-    {label:'Déplacement', keys:['deplacement']},
+    {label:'Déplacement', keys:['deplacement','jeudejambesdeplacements','jeudejambesdeplacement']},
     {label:'Mental', keys:['mental']}
   ];
   const preparedGroups = preparedCategories.map(category => ({
@@ -688,7 +688,7 @@ function sessionsPage(isCoach) {
   }));
   const categorizedIds = new Set(preparedGroups.flatMap(group => group.rows.map(row => row.id)));
   const otherSessions = preparedSessions.filter(row => !categorizedIds.has(row.id));
-  const preparedMarkup = preparedGroups.map((group,index) => `<details class="prepared-session-theme" ${index===0?'open':''}><summary><span><b>${group.label}</b><small>${group.rows.length} séance${group.rows.length>1?'s':''} · ouvrir la rubrique</small></span><em>${group.rows.length}</em><i>⌄</i></summary><div class="sessions-list">${group.rows.map(row=>sessionCard(row,isCoach)).join('') || emptyState('Aucune séance dans cette rubrique','Les séances seront classées ici automatiquement selon leur thème.')}</div></details>`).join('') + `<details class="prepared-session-theme"><summary><span><b>Autres thèmes</b><small>${otherSessions.length} séance${otherSessions.length>1?'s':''} · autres contenus enregistrés</small></span><em>${otherSessions.length}</em><i>⌄</i></summary><div class="sessions-list">${otherSessions.map(row=>sessionCard(row,isCoach)).join('') || emptyState('Aucune autre séance','Les séances ne correspondant pas aux quatre thèmes principaux apparaîtront ici.')}</div></details>`;
+  const preparedMarkup = preparedGroups.map((group,index) => `<details class="prepared-session-theme" ${index===0?'open':''}><summary><span><b>${group.label}</b><small>${group.rows.length} séance${group.rows.length>1?'s':''} · ouvrir la rubrique</small></span><em>${group.rows.length}</em><i>⌄</i></summary><div class="sessions-list">${group.rows.map(row=>sessionCard(row,isCoach)).join('') || emptyState('Aucune séance dans cette rubrique','Les séances seront classées ici automatiquement selon leur thème.')}</div></details>`).join('') + `<details class="prepared-session-theme"><summary><span><b>Autres thèmes</b><small>${otherSessions.length} séance${otherSessions.length>1?'s':''} · autres contenus enregistrés</small></span><em>${otherSessions.length}</em><i>⌄</i></summary><div class="sessions-list">${otherSessions.map(row=>sessionCard(row,isCoach)).join('') || emptyState('Aucune autre séance','Les séances ne correspondant pas aux six thèmes principaux apparaîtront ici.')}</div></details>`;
   const privateLibrary = (state.library || []).filter(item => item.category === 'particulier').sort((a,b)=>String(a.title||'').localeCompare(String(b.title||''),'fr'));
   const themes = [...new Set(sessions.map(row=>String(row.theme||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
   const playerHistories = (state.players || []).map(player => ({player, rows:sessions.filter(row=>row.player_id===player.id)})).filter(item=>item.rows.length);
