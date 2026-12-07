@@ -276,6 +276,18 @@ export const dataService = {
     }
     return data;
   },
+  async createSessionSeries(payloads) {
+    if (!Array.isArray(payloads) || !payloads.length) throw new Error('Aucune séance à créer.');
+    const notes=String(payloads[0].coach_private_notes||'').trim();
+    const rows=payloads.map(({coach_private_notes,...row})=>row);
+    const {data,error}=await supabase.from('training_sessions').insert(rows).select();
+    if(error)throw error;
+    if(notes){
+      const {error:noteError}=await supabase.from('coach_session_notes').insert(data.map(row=>({session_id:row.id,coach_id:payloads[0].created_by,note:notes})));
+      if(noteError){await supabase.from('training_sessions').delete().in('id',data.map(row=>row.id)).eq('created_by',payloads[0].created_by);throw noteError;}
+    }
+    return data;
+  },
   async updateSession(id, changes, coachId) {
     const { coach_private_notes = '', ...sessionChanges } = changes;
     const { data, error } = await supabase.from('training_sessions').update(sessionChanges).eq('id', id).eq('created_by', coachId).select().single();
