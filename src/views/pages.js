@@ -488,6 +488,7 @@ function playerCoachPlanningPage() {
 function planningPage() {
   if(state.profile?.role!=='coach') return playerCoachPlanningPage();
   const coachId=state.user?.id||state.profile?.id;
+  const counterSlots=currentCoachCounterSlots();
   const clock = value => formatTime(value).replace(':','h');
   const start = new Date(); start.setHours(12,0,0,0); start.setDate(start.getDate() - ((start.getDay()+6)%7) + (state.planningWeekOffset||0)*7);
   const days = Array.from({length:7},(_,i)=>{
