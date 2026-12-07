@@ -10,6 +10,7 @@ import { notificationService } from './services/notifications.js';
 import { pushService, getPushFunctionError } from './services/push.js';
 import { calculateAgeCategory, toLocalISO } from './domain/tennis.js';
 import { getAvailableBookingOptions } from './domain/booking-availability.js';
+import { validateWeeklyAvailabilityChange, validateOneOffCoachBlock } from './domain/schedule-coherence.js';
 import { PLAYER_COLORS } from './domain/player-colors.js';
 import { normalizeVideoTimestampNotes, createVideoTimestampNote, formatVideoTimestamp } from './domain/video-notes.js';
 import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg } from './domain/video-annotations.js';
@@ -248,6 +249,20 @@ $('#page-actions').addEventListener('click', event => {
   if (!button) return;
   if (button.dataset.action === 'add-player') addPlayerDialog();
   if (button.dataset.action === 'invite-coach') inviteCoachDialog();
+});
+
+$('#page-content').addEventListener('submit',async event=>{
+ const form=event.target.closest('#unavailability-form');
+ if(!form)return;
+ event.preventDefault();
+ const values=Object.fromEntries(new FormData(form).entries());
+ try{
+  const check=validateOneOffCoachBlock({coachId:state.user.id,date:values.date,start_time:values.start_time,end_time:values.end_time,bookingRequests:state.bookingRequests||[],trainingSessions:state.sessions||[],groupSessions:state.groupSessions||[],unavailability:state.coachUnavailability||[]});
+  if(!check.valid)throw new Error(check.errors.join(' '));
+  const startsAt=new Date(values.date+'T'+values.start_time+':00'),endsAt=new Date(values.date+'T'+values.end_time+':00');
+  await dataService.createUnavailability({starts_at:startsAt.toISOString(),ends_at:endsAt.toISOString(),private_reason:String(values.private_reason||'').trim()});
+  await refreshAndRender();toast('Créneau bloqué. Aucun joueur ne pourra le réserver.');
+ }catch(error){toast(error.message||'Impossible de bloquer ce créneau.','error');}
 });
 
 $('#page-content').addEventListener('submit',event=>{
@@ -1798,7 +1813,7 @@ function availabilityDialog(row=null){
   const courts=['<option value="" '+(!row?.court_number?'selected':'')+'>Tous les terrains</option>',...[1,2,3,4].map(n=>'<option value="'+n+'" '+(Number(row?.court_number)===n?'selected':'')+'>Terrain '+n+'</option>')].join('');
   showDialog(`<div class="dialog-head"><div><p class="eyebrow">DISPONIBILITÉS</p><h2>${editing?'Modifier ma disponibilité':'Ajouter une plage réservable'}</h2></div><button class="btn icon-btn" data-close>✕</button></div><p class="muted">Ces horaires définissent quand les joueurs associés peuvent demander un cours particulier. Les cours collectifs gardent la priorité.</p><form id="availability-form" class="form-grid"><input type="hidden" name="availability_id" value="${editing?escapeHtml(row.id):''}"><label>Jour<select name="weekday" required><option value="" ${editing?'':'selected'} disabled>Choisir un jour</option>${options}</select></label><label>Terrain<select name="court_number">${courts}</select></label><label>Début<input type="time" name="start_time" min="08:00" max="21:30" step="1800" required value="${editing?String(row.start_time).slice(0,5):'08:00'}"></label><label>Fin<input type="time" name="end_time" min="08:30" max="22:00" step="1800" required value="${editing?String(row.end_time).slice(0,5):'16:00'}"></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button class="btn primary" type="submit">${editing?'Enregistrer les modifications':'Publier la disponibilité'}</button></div></form>`);
 }
-async function deleteAvailability(id){try{await dataService.deleteAvailability(id,state.user.id);toast('Disponibilité supprimée.');await refreshAndRender();}catch(e){toast(e.message||'Suppression impossible.','error');}}
+async function deleteAvailability(id){try{const check=validateWeeklyAvailabilityChange({coachId:state.user.id,editingId:id,existingAvailability:state.weeklyAvailability||[],bookingRequests:state.bookingRequests||[]});if(!check.valid)throw new Error(check.errors.join(' '));await dataService.deleteAvailability(id,state.user.id);toast('Disponibilité supprimée.');await refreshAndRender();}catch(e){toast(e.message||'Suppression impossible.','error');}}
 async function deleteUnavailability(id){try{await dataService.deleteUnavailability(id,state.user.id);toast('Créneau débloqué.');await refreshAndRender();}catch(e){toast(e.message||'Impossible de débloquer ce créneau.','error');}}
 
 function playerCardDialog(playerId){
@@ -1966,19 +1981,16 @@ $('#dialog-content').addEventListener('submit',async event=>{
     } else if(form.id==='availability-form'){
       const startMinutes=Number(values.start_time.slice(0,2))*60+Number(values.start_time.slice(3,5));
       const endMinutes=Number(values.end_time.slice(0,2))*60+Number(values.end_time.slice(3,5));
-      if(![1,2,3,4,5,6].includes(Number(values.weekday)))throw new Error('Choisis un jour du lundi au samedi.');
-      if(endMinutes<=startMinutes) throw new Error('L’heure de fin doit être après l’heure de début.');
-      if(startMinutes<480||endMinutes>1320||startMinutes%30!==0||endMinutes%30!==0)throw new Error('Les horaires doivent être compris entre 8 h et 22 h, par pas de 30 minutes.');
       const changes={weekday:Number(values.weekday),start_time:values.start_time,end_time:values.end_time,court_number:values.court_number?Number(values.court_number):null,active:true};
-      const overlaps=(state.weeklyAvailability||[]).some(row=>row.coach_id===state.user.id&&row.id!==values.availability_id&&row.active&&Number(row.weekday)===changes.weekday&&(!changes.court_number||!row.court_number||Number(row.court_number)===changes.court_number)&&values.start_time<String(row.end_time).slice(0,5)&&values.end_time>String(row.start_time).slice(0,5));
-      if(overlaps)throw new Error('Cette plage chevauche déjà une disponibilité publiée pour ce terrain.');
+      const check=validateWeeklyAvailabilityChange({coachId:state.user.id,candidate:changes,editingId:values.availability_id||null,existingAvailability:state.weeklyAvailability||[],bookingRequests:state.bookingRequests||[]});
+      if(!check.valid)throw new Error(check.errors.join(' '));
       if(values.availability_id){await dataService.updateAvailability(values.availability_id,state.user.id,changes);toast('Disponibilité modifiée. Les changements sont enregistrés pour ton compte.');}
       else {await dataService.createAvailability({coach_id:state.user.id,...changes});toast('Disponibilité ajoutée. Les joueurs associés pourront demander ces créneaux.');}
     } else if(form.id==='unavailability-form'){
-      if(!values.date||!values.start_time||!values.end_time||values.end_time<=values.start_time)throw new Error('Choisis une date et une plage horaire valide.');
+      const check=validateOneOffCoachBlock({coachId:state.user.id,date:values.date,start_time:values.start_time,end_time:values.end_time,bookingRequests:state.bookingRequests||[],trainingSessions:state.sessions||[],groupSessions:state.groupSessions||[],unavailability:state.coachUnavailability||[]});
+      if(!check.valid)throw new Error(check.errors.join(' '));
       const startsAt=new Date(values.date+'T'+values.start_time+':00');
       const endsAt=new Date(values.date+'T'+values.end_time+':00');
-      if(!Number.isFinite(startsAt.getTime())||!Number.isFinite(endsAt.getTime())||endsAt<=startsAt)throw new Error('La plage horaire est invalide.');
       await dataService.createUnavailability({starts_at:startsAt.toISOString(),ends_at:endsAt.toISOString(),private_reason:String(values.private_reason||'').trim()});
       toast('Créneau bloqué. Aucun joueur ne pourra le réserver.');
     } else if(form.id==='player-card-form'){
