@@ -1827,15 +1827,10 @@ async function deleteUnavailability(id){try{await dataService.deleteUnavailabili
 
 function playerCardDialog(playerId){
   const player=state.players.find(row=>row.id===playerId);if(!player)return;
-  const settings=state.playerCardSettings?.[playerId]||{};
-  const stats=settings.stats_override||{};
-  const selectedTier=player.player_card_tier??settings.tier??'';
-  const selectedOverall=player.player_card_rating??settings.overall_override??'';
-  const tiers=[['','Automatique'],['bronze','Bronze'],['silver','Argent'],['gold','Or'],['platinum','Platine']];
-  const tierOptions=tiers.map(([value,label])=>'<option value="'+value+'" '+(selectedTier===value?'selected':'')+'>'+label+'</option>').join('');
-  showDialog('<div class="dialog-head"><div><p class="eyebrow">CARTE ÉVOLUTIVE · COACH</p><h2>Personnaliser '+escapeHtml(player.first_name)+' '+escapeHtml(player.last_name)+'</h2></div><button class="btn icon-btn" data-close>✕</button></div><p class="muted">Le palier, la note globale et les statistiques enregistrés ici seront identiques dans le compte joueur, ton effectif et toutes les fiches qui affichent cette carte. Laisse un champ vide pour conserver le calcul automatique des bilans.</p><form id="player-card-form" class="form-grid"><input type="hidden" name="player_id" value="'+playerId+'"><label>Palier<select name="tier">'+tierOptions+'</select></label><label>Note globale OVR<input type="number" name="overall_override" min="0" max="100" step="1" value="'+selectedOverall+'" placeholder="Automatique"></label><label>Technique / 100<input type="number" name="tec" min="0" max="100" step="1" value="'+(stats.tec??'')+'" placeholder="Automatique"></label><label>Tactique / 100<input type="number" name="tac" min="0" max="100" step="1" value="'+(stats.tac??'')+'" placeholder="Automatique"></label><label>Physique / 100<input type="number" name="phy" min="0" max="100" step="1" value="'+(stats.phy??'')+'" placeholder="Automatique"></label><label>Mental / 100<input type="number" name="men" min="0" max="100" step="1" value="'+(stats.men??'')+'" placeholder="Automatique"></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button type="submit" class="btn primary">Enregistrer la carte</button></div></form>');
+  const reports=(state.evaluations||[]).filter(row=>row.player_id===playerId);
+  const card=playerGameCardMarkup(player,reports,state.sessions||[],state.achievements||{},state.playerCardSettings?.[playerId]||{});
+  showDialog(card+'<section class="panel player-card-rules"><div class="dialog-head"><div><p class="eyebrow">ÉVOLUTION AUTOMATIQUE</p><h2>Comment la carte progresse</h2></div><button class="btn icon-btn" data-close>✕</button></div><p>La note et le palier sont calculés automatiquement à partir des notes du dernier bilan enregistré. Chaque statistique sur 20 est convertie sur 100. La note globale est la moyenne des domaines renseignés.</p><div class="player-card-tier-rules"><div><b>Bronze</b><span>0 à 54</span></div><div><b>Argent</b><span>55 à 69</span></div><div><b>Or</b><span>70 à 84</span></div><div><b>Platine</b><span>85 à 100</span></div></div><p class="muted tiny">Dès qu’un nouveau bilan est enregistré, la note, les statistiques, la progression et l’apparence de la carte se mettent à jour. Les anciennes valeurs saisies manuellement ne bloquent plus cette évolution. Les domaines non notés restent affichés comme non renseignés.</p></section>');
 }
-
 function groupSeriesDialog(seriesId='',seriesIds=[],totalCourtCount=null){
   const ids=[...new Set((seriesIds.length?seriesIds:[seriesId]).filter(Boolean))];
   const series=state.groupSeries.find(x=>x.id===ids[0])||{};
