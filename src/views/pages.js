@@ -379,7 +379,7 @@ function playerCoachPlanningPage() {
     const childCollectiveDay=[3,6].includes(date.getDay());
     const publicHolidayBlocks=publicHoliday&&!childCollectiveDay;
     const hasHolidayStage=Boolean(schoolBreak&&GROUP_SEASON.holidayStage.weekdays.includes(date.getDay()));
-    const disabled=date.getDay()===0||(Boolean(schoolBreak)&&!hasHolidayStage)||publicHolidayBlocks;
+    const disabled=date.getDay()===0||publicHolidayBlocks;
     const reason=date.getDay()===0?'Dimanche':schoolBreak?('Vacances de '+schoolBreak.label):publicHoliday?(childCollectiveDay?'Jour férié · cours enfants maintenus':'Jour férié'):'';
     const rules=availability.filter(row=>Number(row.weekday)===weekday+1);
     const activeStatuses=['pending','accepted','confirmed'];
@@ -465,7 +465,7 @@ function playerCoachPlanningPage() {
       const capacityAvailable=supportsCourtCapacity
         ?Boolean(capacity)&&capacityKnown&&Number(capacity.available_courts)>0
         :supportsOtherCoachOccupancy&&!otherCoachAllCourtsBlocked;
-      const available=Boolean(rule&&!disabled&&!blockedByGroup&&!privateOccupied&&!playerAppointmentConflict&&!otherCoachUnknownBlock&&!blocked&&leadTimeOk&&isPrivateLessonDateAllowed(iso)&&capacityAvailable);
+      const available=Boolean(rule&&!disabled&&!blockedByGroup&&!privateOccupied&&!playerAppointmentConflict&&!otherCoachUnknownBlock&&!blocked&&leadTimeOk&&isPrivateLessonDateAllowed(iso,{allowSchoolHolidays:true})&&capacityAvailable);
       const allowedCourts=rule?.court_number?[Number(rule.court_number)]:[1,2,3,4];
       const freeCourtLabel=supportsCourtCapacity&&capacity&&capacityKnown?Number(capacity.available_courts)+' terrain(s) libre(s)':'';
       const addButton=available?'<button type="button" class="calendar-hour-slot" data-book-slot data-coach="'+escapeHtml(selected.id)+'" data-date="'+iso+'" data-time="'+time+'" data-court="'+escapeHtml(String(allowedCourts[0]))+'" data-courts="'+escapeHtml(allowedCourts.join(','))+'" data-max-duration="'+Math.max(0,toMinutes(rule.end_time)-slotStart)+'" aria-label="Demander un cours à '+clock(time)+'" title="Demander un cours particulier'+(freeCourtLabel?' · '+freeCourtLabel:'')+'"></button>':'';
@@ -498,7 +498,7 @@ function planningPage() {
     const childCollectiveDay=[3,6].includes(d.getDay());
     const publicHolidayBlocks=publicHoliday&&!childCollectiveDay;
     const hasHolidayStage=Boolean(schoolBreak&&GROUP_SEASON.holidayStage.weekdays.includes(d.getDay()));
-    const disabled=d.getDay()===0||(Boolean(schoolBreak)&&!hasHolidayStage)||publicHolidayBlocks;
+    const disabled=d.getDay()===0||publicHolidayBlocks;
     const reason=d.getDay()===0?'Dimanche':schoolBreak?('Vacances de '+schoolBreak.label):publicHoliday?(childCollectiveDay?'Jour férié · cours enfants maintenus':'Jour férié'):'';
     const events=[
       ...(state.sessions||[]).filter(s=>s.created_by===coachId&&s.session_date===iso&&!['annulée','annulee','cancelled'].includes(String(s.status||'').toLowerCase())).map(s=>({time:s.session_time||'08:00',kind:'session',id:s.id,playerId:s.player_id,title:playerName(s.player_id),detail:s.theme||'Cours particulier',duration:Number(s.duration_minutes||60),court:s.court_number})),
@@ -543,7 +543,7 @@ function planningPage() {
       const activeInSlot=inSlot.filter(event=>(event.kind!=='group'&&event.kind!=='stage')||event.status!=='cancelled');
       const privateOccupied=events.some(event=>(event.kind==='session'||event.kind==='booking'||event.kind==='blocked')&&timeToMinutes(event.time)<slotEnd&&timeToMinutes(event.time)+Math.max(30,Number(event.duration||60))>slotStart);
       const insideCoachAvailability=dayAvailability.some(row=>slotStart>=timeToMinutes(row.start_time)&&slotEnd<=timeToMinutes(row.end_time));
-      const addButton=insideCoachAvailability&&!disabled&&!blockedByGroup&&!privateOccupied&&!activeInSlot.length&&isPrivateLessonDateAllowed(iso)?'<button class="calendar-hour-slot" data-plan-slot data-slot-date="'+iso+'" data-slot-time="'+time+'" aria-label="Créer un cours particulier à '+clock(time)+'" title="Créer un cours particulier"></button>':'';
+      const addButton=insideCoachAvailability&&!disabled&&!blockedByGroup&&!privateOccupied&&!activeInSlot.length&&isPrivateLessonDateAllowed(iso,{allowSchoolHolidays:true})?'<button class="calendar-hour-slot" data-plan-slot data-slot-date="'+iso+'" data-slot-time="'+time+'" aria-label="Créer un cours particulier à '+clock(time)+'" title="Créer un cours particulier"></button>':'';
       const availabilityClass=insideCoachAvailability?'calendar-hour-row-available':'calendar-hour-row-unavailable';
       return '<div class="calendar-hour-row '+availabilityClass+' '+(blockedByGroup?'calendar-hour-row-group-occupied':'')+'"><span class="calendar-hour-label">'+clock(time)+'</span><div class="calendar-hour-content">'+groupFrame+addButton+'</div></div>';
     }).join('');
