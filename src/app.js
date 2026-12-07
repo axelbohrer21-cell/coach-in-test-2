@@ -1543,18 +1543,18 @@ function initializePlayerProfileTabs(){
   const sections=[...dialog.querySelectorAll('.sheet-section')];
   const groups=[
     {id:'profile',label:'Profil',match:['IDENTITÉ SPORTIVE','PROJET DU JOUEUR','COLLABORATION MULTI-COACHS']},
-    {id:'performance',label:'Performance',match:['BILAN DE PERFORMANCE','ANALYSE COUP PAR COUP','POINTS D’APPUI','AXES DE PROGRESSION','OBJECTIF PERSONNALISÉ']},
-    {id:'objectives',label:'Objectifs',match:['COACH IN INTELLIGENCE','PROGRAMME','CYCLE ADAPTATIF']},
-    {id:'success',label:'Réussites',match:['BADGES DE PROGRESSION','VUE D’ENSEMBLE']},
-    {id:'history',label:'Historique',match:['CHRONOLOGIE COMPLÈTE','JOURNAL SPORTIF','TRAVAIL SUR LE COURT','ESPACE CONFIDENTIEL']}
+    {id:'performance',label:'Bilan',match:['BILAN DE PERFORMANCE','ANALYSE COUP PAR COUP','POINTS D’APPUI','AXES DE PROGRESSION','OBJECTIF PERSONNALISÉ','JOURNAL SPORTIF','VUE D’ENSEMBLE']},
+    {id:'objectives',label:'Objectifs',match:['COACH IN INTELLIGENCE','PROGRAMMATION INTELLIGENTE','PROGRAMME','CYCLE ADAPTATIF']},
+    {id:'success',label:'Réussites',match:['BADGES DE PROGRESSION']},
+    {id:'history',label:'Historique',match:['CHRONOLOGIE COMPLÈTE','TRAVAIL SUR LE COURT','ESPACE CONFIDENTIEL']}
   ];
   sections.forEach(section=>{
     const label=(section.querySelector('.eyebrow')?.textContent||'').trim().toLocaleUpperCase('fr');
     let group=groups.find(item=>item.match.some(match=>label.includes(match)));
-    if(!group&&/BILAN|PERFORMANCE|OBSERVATION|ANALYSE COUP|POINTS D’APPUI|AXES DE PROGRESSION/.test(label))group=groups[1];
+    if(!group&&/BILAN|PERFORMANCE|OBSERVATION|ANALYSE COUP|POINTS D’APPUI|AXES DE PROGRESSION|JOURNAL SPORTIF/.test(label))group=groups[1];
     if(!group&&/OBJECTIF|PROGRAMMATION|INTELLIGENCE|CYCLE|PROJET/.test(label))group=groups[2];
     if(!group&&/BADGE|RÉUSSITE|FORCES/.test(label))group=groups[3];
-    if(!group&&/HISTORIQUE|CHRONOLOGIE|JOURNAL|TRAVAIL SUR LE COURT|CONFIDENTIEL/.test(label))group=groups[4];
+    if(!group&&/HISTORIQUE|CHRONOLOGIE|TRAVAIL SUR LE COURT|CONFIDENTIEL/.test(label))group=groups[4];
     if(!group&&/IDENTITÉ|COLLABORATION|INFORMATIONS|PROFIL/.test(label))group=groups[0];
     section.dataset.profileSection=group?.id||'profile';
   });
@@ -1563,11 +1563,11 @@ function initializePlayerProfileTabs(){
   const activate=id=>{
     dialog.querySelectorAll('[data-profile-section]').forEach(section=>{section.hidden=section.dataset.profileSection!==id;});
     dialog.querySelectorAll('[data-profile-tab]').forEach(button=>{const active=button.dataset.profileTab===id;button.classList.toggle('is-active',active);button.setAttribute('aria-selected',String(active));});
+    // La carte évolutive reste intacte : la navigation ne modifie que les sections du dossier.
   };
   activate('profile');
   dialog.querySelectorAll('[data-profile-tab]').forEach(button=>button.addEventListener('click',()=>activate(button.dataset.profileTab)));
 }
-
 const PLAYER_AVATAR_PRESETS=[["style:navy","Bleu marine"],["style:emerald","Vert profond"],["style:slate","Gris ardoise"],["style:burgundy","Bordeaux"],["style:teal","Bleu pétrole"],["style:graphite","Graphite"],["style:indigo","Indigo"],["style:bronze","Bronze"]];
 function playerAvatarMarkup(profile,className){
   const value=String(profile?.avatar_url||'');
