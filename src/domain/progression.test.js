@@ -157,3 +157,27 @@ test('carte joueur : les anciens réglages manuels ne bloquent plus le bilan',()
   assert.equal(card.overall,89);
   assert.equal(card.tier.id,'platinum');
 });
+
+
+test('carte joueur : moyenne les trois bilans les plus récents pour chaque statistique',()=>{
+  const card=resolvePlayerCard([
+    playerCardReport('2026-01-01T10:00:00Z',[4,4,4,4]),
+    playerCardReport('2026-02-01T10:00:00Z',[12,12,12,12]),
+    playerCardReport('2026-03-01T10:00:00Z',[18,18,18,18]),
+    playerCardReport('2026-04-01T10:00:00Z',[16,16,16,16])
+  ]);
+  assert.equal(card.reportCount,3);
+  assert.deepEqual(card.stats.map(x=>x.value),[77,77,77,77]);
+  assert.equal(card.overall,77);
+  assert.equal(card.tier.id,'gold');
+});
+test('carte joueur : moyenne les bilans disponibles sans inventer les notes manquantes',()=>{
+  const card=resolvePlayerCard([
+    playerCardReport('2026-01-01T10:00:00Z',[10,null,12,'']),
+    playerCardReport('2026-02-01T10:00:00Z',[14,8,null,null])
+  ]);
+  assert.equal(card.reportCount,2);
+  assert.deepEqual(card.stats.map(x=>x.value),[60,40,60,null]);
+  assert.equal(card.overall,53);
+  assert.equal(card.tier.id,'bronze');
+});
