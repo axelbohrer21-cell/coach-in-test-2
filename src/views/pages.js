@@ -54,7 +54,6 @@ function playerAccent(playerId) {
 
 export const pageMeta = {
   dashboard: ['Vue d’ensemble', 'Tableau de bord', 'Le résumé de ton activité tennis.'],
-  intelligence: ['Coach In Intelligence', 'Intelligence', 'Des observations fondées sur tes bilans, tes séances et les données de ton effectif.'],
   players: ['Effectif', 'Mes joueurs', 'Retrouve les profils et les informations de ton effectif.'],
   planning: ['Organisation', 'Planning des coachs', 'Consulte séparément les créneaux de chacun de tes coachs.'],
   'group-calendar': ['Saison 2026–2027', 'Cours collectifs', 'Calendrier annuel, objectifs de séances et programme pédagogique.'],
@@ -79,7 +78,6 @@ export function renderPage(page) {
   if (page === 'dashboard') return dashboard(isCoach);
   if (page === 'matches' && !isCoach) return playerMatchesPage();
   if (page === 'club') return clubLifePage(isCoach);
-  if (page === 'intelligence' && isCoach) return intelligencePage();
   if (page === 'players') return playersPage();
   if (page === 'planning') return planningPage();
   if (page === 'availability') return availabilityPage();
@@ -676,6 +674,9 @@ function groupCalendarPage() {
 function sessionsPage(isCoach) {
   const sessions = [...(state.sessions || [])].sort((a,b) => String(b.session_date || '').localeCompare(String(a.session_date || '')) || String(b.session_time || '').localeCompare(String(a.session_time || '')));
   const favorites = sessions.filter(row => (state.favoriteSessionIds || []).includes(row.id));
+  const preparedSessions = sessions.filter(row => Boolean(String(row.exercise_1 || '').trim() || String(row.exercise_2 || '').trim() || String(row.player_visible_summary || '').trim()));
+  const preparedThemes = [...new Set(preparedSessions.map(row => String(row.theme || 'Sans thème').trim() || 'Sans thème'))].sort((a,b)=>a.localeCompare(b,'fr'));
+  const preparedMarkup = preparedThemes.map((theme,index) => { const rows=preparedSessions.filter(row=>(String(row.theme || 'Sans thème').trim() || 'Sans thème')===theme); return `<details class="prepared-session-theme" ${index===0?'open':''}><summary><span><b>${escapeHtml(theme)}</b><small>${rows.length} séance${rows.length>1?'s':''} · ouvrir le classement</small></span><em>${rows.length}</em><i>⌄</i></summary><div class="sessions-list">${rows.map(row=>sessionCard(row,isCoach)).join('')}</div></details>`; }).join('');
   const privateLibrary = (state.library || []).filter(item => item.category === 'particulier').sort((a,b)=>String(a.title||'').localeCompare(String(b.title||''),'fr'));
   const themes = [...new Set(sessions.map(row=>String(row.theme||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
   const playerHistories = (state.players || []).map(player => ({player, rows:sessions.filter(row=>row.player_id===player.id)})).filter(item=>item.rows.length);
@@ -688,6 +689,7 @@ function sessionsPage(isCoach) {
     <div class="section-heading"><div><p class="eyebrow">CARNET DE TERRAIN</p><h2>${isCoach?'Toutes les séances':'Mon historique'}</h2><p class="tiny muted">${sessions.length} séance${sessions.length>1?'s':''} enregistrée${sessions.length>1?'s':''}</p></div>${isCoach?'<div class="toolbar"><button class="btn primary" data-action="generate-session">✦ Composer une séance</button><button class="btn subtle" data-action="new-session">＋ Saisie libre</button></div>':''}</div>
     ${isCoach?`<label class="session-search-wrap"><span>⌕</span><input id="session-search" type="search" placeholder="Rechercher un joueur, un thème…" autocomplete="off"><small>Recherche dans les noms et les contenus</small></label>`:''}
     ${isCoach?stats:''}
+    ${isCoach?`<section class="prepared-sessions-panel"><div class="prepared-sessions-heading"><div><p class="eyebrow">PRÊTES À UTILISER</p><h3>Mes séances préparées</h3><p>Retrouve tes entraînements classés par thématique. Ouvre une carte pour consulter les exercices et les objectifs.</p></div><span class="prepared-sessions-total">${preparedSessions.length}</span></div><div class="prepared-session-themes">${preparedMarkup || emptyState('Aucune séance préparée','Compose une séance puis enregistre-la pour la retrouver ici.')}</div></section>`:''}
     <div class="session-library-sections">
       ${isCoach?`<details class="session-hub-section"><summary><span class="session-hub-icon">★</span><span><b>Mes favoris</b><small>Les séances que tu souhaites retrouver rapidement</small></span><em>${favorites.length}</em><i>⌄</i></summary><div class="session-hub-content"><div class="sessions-list">${favorites.map(row=>sessionCard(row,isCoach)).join('')||emptyState('Aucun favori pour le moment','Utilise ☆ Favoris sur une carte pour enregistrer une séance.')}</div></div></details>`:''}
       ${isCoach?`<details class="session-hub-section"><summary><span class="session-hub-icon">▤</span><span><b>Ma bibliothèque</b><small>Contenus enregistrés pour les cours particuliers</small></span><em>${privateLibrary.length}</em><i>⌄</i></summary><div class="session-hub-content"><div class="session-library-list">${libraryCards||emptyState('Bibliothèque vide','Tes contenus personnels apparaîtront ici.')}</div><a class="session-library-link" href="#" data-go="library">Ouvrir la bibliothèque complète ↗</a></div></details>`:''}
