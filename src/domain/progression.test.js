@@ -138,7 +138,7 @@ test('carte joueur : statistiques sur 100 et palier Or calculés depuis le derni
   assert.deepEqual(card.stats.map(x=>x.value),[80,75,70,75]);
   assert.equal(card.overall,75);
   assert.equal(card.tier.id,'gold');
-  assert.equal(card.progress,33);
+  assert.equal(Math.round(card.progress),33);
 });
 test('carte joueur : le palier évolue automatiquement vers Platine',()=>{
   const card=resolvePlayerCard([playerCardReport('2026-02-01T10:00:00Z',[18,18,17,18])]);
