@@ -2052,7 +2052,19 @@ $('#dialog-content').addEventListener('submit',async event=>{
       if(conflict)throw new Error('Ce créneau chevauche déjà '+conflict+'. Choisis un autre horaire.');
       const payload={...values,player_id:values.player_id,created_by:state.user.id,duration_minutes:Number(values.duration_minutes),court_number:Number(values.court_number),status:'Prévue'};
       if(values.id){await dataService.updateSession(values.id,payload,state.user.id);toast('Séance modifiée.');}
-      else{await dataService.createSession(payload);toast('Séance enregistrée.');}
+      else if(values.repeat_session==='yes'){
+        const dates=buildPrivateSessionOccurrences({startDate:values.session_date,endDate:values.repeat_until||GROUP_SEASON.end,frequency:values.repeat_frequency||'weekly'});
+        if(dates.length>80)throw new Error('La répétition dépasse 80 séances. Raccourcis la période.');
+        const validDates=dates.filter(date=>isPrivateLessonDateAllowed(date));
+        const skippedRules=dates.length-validDates.length;
+        const available=validDates.filter(date=>!findScheduleConflict({session_date:date,session_time:values.session_time,duration_minutes:Number(values.duration_minutes)}));
+        const skippedConflicts=validDates.length-available.length;
+        if(!available.length)throw new Error('Aucune date disponible dans cette répétition : tous les créneaux sont exclus par les règles du calendrier ou déjà occupés.');
+        const recurrenceId=crypto.randomUUID();
+        await dataService.createSessionSeries(available.map(date=>({...payload,session_date:date,recurrence_group_id:recurrenceId})));
+        const skipped=skippedRules+skippedConflicts;
+        toast(available.length+' séance(s) créée(s)'+(skipped?' · '+skipped+' date(s) ignorée(s) (indisponibilité ou conflit)':'')+'.');
+      }else{await dataService.createSession(payload);toast('Séance enregistrée.');}
     } else if(form.id==='evaluation-form'){
       const keys=['technical_score','tactical_score','physical_score','mental_score'];
       const scores=Object.fromEntries(keys.map(k=>[k,values[k]===''?null:Number(values[k])]));
