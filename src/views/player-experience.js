@@ -12,8 +12,7 @@ const formatStamp = value => value ? new Date(value).toLocaleString('fr-FR',{wee
 const initials = profile => [profile?.first_name?.[0],profile?.last_name?.[0]].filter(Boolean).join('').toUpperCase() || 'CI';
 
 export function playerGameCardMarkup(profile={},reports=state.evaluations||[],sessions=state.sessions||[],achievements=state.achievements||[],settings={},options={}) {
-  const cardSettings={...settings,tier:profile.player_card_tier??settings.tier,overall_override:profile.player_card_rating??settings.overall_override};
-  const card=resolvePlayerCard(reports,cardSettings);
+  const card=resolvePlayerCard(reports);
   const stats=card.stats.map(item=>'<div class="fut-stat"><span>'+item.label+'</span><strong>'+(item.value===null?'—':item.value)+'</strong><i><b style="width:'+(item.value===null?0:item.value)+'%"></b></i></div>').join('');
   const photo=String(profile.avatar_url||'');
   const portrait=photo.startsWith('https://')?'<img src="'+safe(photo)+'" alt="Portrait du joueur">':'<div class="fut-card-photo-placeholder"><strong>'+safe(initials(profile))+'</strong><span>PHOTO JOUEUR</span><small>Portrait à ajouter</small></div>';
