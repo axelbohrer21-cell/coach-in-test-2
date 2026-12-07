@@ -5667,3 +5667,71 @@ body.camera-fullscreen-open{overflow:hidden}
   border:3px solid #8af3ff!important;
   box-shadow:0 0 0 2px #0a6d83,0 0 28px #20d9ed88,inset 0 0 24px #a5f8ff30!important;
 }
+
+
+/* FIX DEFINITIF — la fiche ouverte ne doit jamais forcer le thème argent.
+   Le sélecteur reprend la spécificité du vieux thème argent et passe après lui. */
+#dialog-content:has(.player-game-card) .player-game-card.tier-bronze{
+ --tier-main:#d47a3d!important;--tier-light:#ffe2c2!important;
+ background:radial-gradient(ellipse at 16% 0%,rgba(255,215,180,.20),transparent 42%),linear-gradient(135deg,#291307 0%,#713916 25%,#a65a2a 48%,#4a2410 72%,#1d0d06 100%)!important;
+ border:2px solid #e6a16b!important;
+ box-shadow:inset 0 0 0 5px rgba(49,22,8,.78),inset 0 1px 0 #ffe2c2,0 14px 35px #0008!important;
+}
+#dialog-content:has(.player-game-card) .player-game-card.tier-silver{
+ --tier-main:#c5d2e0!important;--tier-light:#f5f8ff!important;
+ background:radial-gradient(ellipse at 16% 0%,rgba(255,255,255,.25),transparent 42%),linear-gradient(135deg,#17263a 0%,#52657c 32%,#aab8c8 50%,#52657c 72%,#1b2a3d 100%)!important;
+ border:2px solid #d9e3ef!important;
+ box-shadow:inset 0 0 0 5px rgba(25,39,56,.68),inset 0 1px 0 #fff,0 14px 35px #0008!important;
+}
+#dialog-content:has(.player-game-card) .player-game-card.tier-gold{
+ --tier-main:#f0b928!important;--tier-light:#fff0a3!important;
+ background:radial-gradient(ellipse at 16% 0%,rgba(255,231,150,.22),transparent 42%),linear-gradient(135deg,#382403 0%,#8c6109 28%,#d4a62b 50%,#77500a 72%,#261903 100%)!important;
+ border:2px solid #ffe08a!important;
+ box-shadow:inset 0 0 0 5px rgba(55,35,3,.7),inset 0 1px 0 #fff0a3,0 14px 35px #0008!important;
+}
+#dialog-content:has(.player-game-card) .player-game-card.tier-platinum{
+ --tier-main:#16c7df!important;--tier-light:#d9fbff!important;
+ background:radial-gradient(ellipse at 16% 0%,rgba(150,247,255,.22),transparent 42%),linear-gradient(135deg,#03283d 0%,#07556e 28%,#0b91a8 50%,#07516c 72%,#03182f 100%)!important;
+ border:3px solid #8af3ff!important;
+ box-shadow:inset 0 0 0 5px rgba(3,40,61,.78),inset 0 1px 0 #d9fbff,0 0 26px #20d9ed66,0 14px 35px #0008!important;
+}
+
+/* Les sous-cartes suivent aussi le palier au lieu de rester gris argent. */
+#dialog-content:has(.player-game-card) .player-game-card.tier-bronze .fut-card-tierline,
+#dialog-content:has(.player-game-card) .player-game-card.tier-bronze .fut-stat{
+ background:linear-gradient(145deg,rgba(132,69,29,.92),rgba(43,20,9,.96))!important;
+ border-color:rgba(255,226,194,.48)!important;
+}
+#dialog-content:has(.player-game-card) .player-game-card.tier-silver .fut-card-tierline,
+#dialog-content:has(.player-game-card) .player-game-card.tier-silver .fut-stat{
+ background:linear-gradient(145deg,rgba(103,122,145,.92),rgba(27,42,61,.96))!important;
+ border-color:rgba(245,248,255,.42)!important;
+}
+#dialog-content:has(.player-game-card) .player-game-card.tier-gold .fut-card-tierline,
+#dialog-content:has(.player-game-card) .player-game-card.tier-gold .fut-stat{
+ background:linear-gradient(145deg,rgba(157,111,14,.92),rgba(49,32,4,.96))!important;
+ border-color:rgba(255,240,163,.48)!important;
+}
+#dialog-content:has(.player-game-card) .player-game-card.tier-platinum .fut-card-tierline,
+#dialog-content:has(.player-game-card) .player-game-card.tier-platinum .fut-stat{
+ background:linear-gradient(145deg,rgba(8,117,143,.92),rgba(3,37,59,.96))!important;
+ border-color:rgba(217,251,255,.48)!important;
+}
+#dialog-content:has(.player-game-card) .player-game-card.tier-bronze .game-tier-emblem{
+ background:linear-gradient(145deg,#ffe2c2,#d47a3d 58%,#87451d)!important;color:#3b1b0c!important;border-color:#ffe2c2!important;
+}
+#dialog-content:has(.player-game-card) .player-game-card.tier-gold .game-tier-emblem{
+ background:linear-gradient(145deg,#fff5c8,#e4b52f 58%,#8a610b)!important;color:#3b2a04!important;border-color:#fff0a3!important;
+}
+#dialog-content:has(.player-game-card) .player-game-card.tier-platinum .game-tier-emblem{
+ background:linear-gradient(145deg,#d9fbff,#29c5dc 55%,#08728e)!important;color:#032d43!important;border-color:#d9fbff!important;
+}
+#dialog-content:has(.player-game-card) .player-game-card.tier-bronze .fut-card-average-note{
+ color:#ffe2c2!important;border-color:#d47a3d!important;background:#291307cc!important;
+}
+#dialog-content:has(.player-game-card) .player-game-card.tier-gold .fut-card-average-note{
+ color:#fff0a3!important;border-color:#d4a62b!important;background:#382403cc!important;
+}
+#dialog-content:has(.player-game-card) .player-game-card.tier-platinum .fut-card-average-note{
+ color:#d9fbff!important;border-color:#16a9c5!important;background:#03283dcc!important;
+}
