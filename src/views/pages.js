@@ -61,7 +61,6 @@ export const pageMeta = {
   physical: ['Préparation athlétique', 'Préparation physique', 'Des séances physiques de 60 minutes adaptées aux exigences du tennis et aux effectifs de 4 à 10 joueurs.'],
   videos: ['Analyse technique', 'Analyse vidéo', 'Importe une séquence et obtiens des repères locaux à vérifier sur le terrain.'],
   reports: ['Progression', 'Évaluations', 'Observe les compétences travaillées et les progrès.'],
-  library: ['Bibliothèque', 'Mes séances', 'Retrouve tes exercices et tes contenus pédagogiques.'],
   bookings: ['Réservations', 'Demandes de cours', 'Consulte les demandes et les cours réservés.'],
   notifications: ['Actualités', 'Notifications', 'Retrouve les informations liées à ton activité.'],
   coaches: ['Administration', 'Gestion des coachs', 'Consulte les comptes coachs et leur statut.'],
@@ -87,7 +86,6 @@ export function renderPage(page) {
   if (page === 'physical' && isCoach) return physicalTrainingPage();
   if (page === 'videos') return videoAnalysisPage(isCoach);
   if (page === 'reports') return reportsPage(isCoach);
-  if (page === 'library') return libraryPage();
   if (page === 'bookings') return bookingsPage(isCoach);
   if (page === 'notifications') return notificationsPage(isCoach);
   return emptyState('Page inconnue');
@@ -701,7 +699,7 @@ function sessionsPage(isCoach) {
     ${isCoach?`<section class="prepared-sessions-panel"><div class="prepared-sessions-heading"><div><p class="eyebrow">PRÊTES À UTILISER</p><h3>Mes séances préparées</h3><p>Retrouve tes entraînements classés par thématique. Ouvre une carte pour consulter les exercices et les objectifs.</p></div><span class="prepared-sessions-total">${preparedSessions.length}</span></div><div class="prepared-session-themes">${preparedMarkup || emptyState('Aucune séance préparée','Compose une séance puis enregistre-la pour la retrouver ici.')}</div></section>`:''}
     <div class="session-library-sections">
       ${isCoach?`<details class="session-hub-section"><summary><span class="session-hub-icon">★</span><span><b>Mes favoris</b><small>Les séances que tu souhaites retrouver rapidement</small></span><em>${favorites.length}</em><i>⌄</i></summary><div class="session-hub-content"><div class="sessions-list">${favorites.map(row=>sessionCard(row,isCoach)).join('')||emptyState('Aucun favori pour le moment','Utilise ☆ Favoris sur une carte pour enregistrer une séance.')}</div></div></details>`:''}
-      ${isCoach?`<details class="session-hub-section"><summary><span class="session-hub-icon">▤</span><span><b>Ma bibliothèque</b><small>Contenus enregistrés pour les cours particuliers</small></span><em>${privateLibrary.length}</em><i>⌄</i></summary><div class="session-hub-content"><div class="session-library-list">${libraryCards||emptyState('Bibliothèque vide','Tes contenus personnels apparaîtront ici.')}</div><a class="session-library-link" href="#" data-go="library">Ouvrir la bibliothèque complète ↗</a></div></details>`:''}
+      ${isCoach?`<details class="session-hub-section"><summary><span class="session-hub-icon">▤</span><span><b>Ma bibliothèque</b><small>Contenus enregistrés pour les cours particuliers</small></span><em>${privateLibrary.length}</em><i>⌄</i></summary><div class="session-hub-content"><div class="session-library-list">${libraryCards||emptyState('Bibliothèque vide','Tes contenus personnels apparaîtront ici.')}</div></div></details>`:''}
       ${isCoach?`<details class="session-hub-section"><summary><span class="session-hub-icon">♙</span><span><b>Historique par joueur</b><small>Retrouver le parcours individuel de chaque joueur</small></span><em>${playerHistories.length}</em><i>⌄</i></summary><div class="session-hub-content">${playerHistories.map(({player,rows})=>`<details class="session-player-history"><summary><span><b>${escapeHtml([player.first_name,player.last_name].filter(Boolean).join(' '))}</b><small>${rows.length} séance${rows.length>1?'s':''} · ${rows[0]?.theme?escapeHtml(rows[0].theme):'Historique'}</small></span><i>⌄</i></summary><div class="sessions-list">${rows.map(row=>sessionCard(row,isCoach)).join('')}</div><a class="session-player-profile-link" href="#" data-player-sheet="${escapeHtml(player.id)}">Ouvrir la fiche joueur ↗</a></details>`).join('')||emptyState('Aucun historique disponible','Les joueurs apparaîtront après leur première séance.')}</div></details>`:''}
       <details class="session-hub-section" open><summary><span class="session-hub-icon">◷</span><span><b>${isCoach?'Toutes mes séances':'Mon historique complet'}</b><small>Retrouver, consulter et dupliquer tes entraînements</small></span><em>${sessions.length}</em><i>⌄</i></summary><div class="session-hub-content"><div class="sessions-list" id="sessions-list">${sessions.map(row=>sessionCard(row,isCoach)).join('')||emptyState('Aucune séance enregistrée','Les séances apparaîtront ici après leur création.')}</div></div></details>
     </div>
