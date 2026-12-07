@@ -5613,3 +5613,17 @@ body.camera-fullscreen-open{overflow:hidden}
 
 /* Le contrôle photo ne doit plus masquer l'emblème du palier */
 .fut-card-photo-edit{top:auto;right:12px;bottom:66px}
+
+
+/* Identité de palier explicite : le Platine doit être visiblement bleu-cyan,
+   jamais confondu avec l'Argent. Sélecteurs renforcés contre les styles legacy. */
+.player-game-card.fut-inspired-card.tier-bronze{--tier-main:#d47a3d!important;--tier-light:#ffe0bd!important;background:linear-gradient(135deg,#291307 0%,#8d4a20 42%,#c47a3b 56%,#3b1b0c 100%)!important;border:2px solid #e6a16b!important}
+.player-game-card.fut-inspired-card.tier-silver{--tier-main:#c5d2e0!important;--tier-light:#f5f8ff!important;background:linear-gradient(135deg,#1d2c40 0%,#71849a 48%,#26374b 100%)!important;border:2px solid #d9e3ef!important}
+.player-game-card.fut-inspired-card.tier-gold{--tier-main:#f0b928!important;--tier-light:#fff0a3!important;background:linear-gradient(135deg,#382403 0%,#a8750b 38%,#f0c84d 56%,#593a06 100%)!important;border:2px solid #ffe08a!important}
+.player-game-card.fut-inspired-card.tier-platinum{--tier-main:#16c7df!important;--tier-light:#d9fbff!important;background:linear-gradient(135deg,#032c43 0%,#056b85 28%,#13b6c8 52%,#07516c 76%,#031d37 100%)!important;border:3px solid #8af3ff!important;box-shadow:0 0 0 2px #0a6d83,0 0 28px #20d9ed88,inset 0 0 24px #a5f8ff30!important}
+.player-game-card.fut-inspired-card.tier-platinum .fut-card-tierline{background:linear-gradient(100deg,#087d99dd,#04344dcc)!important;border-color:#8af3ff!important}
+.player-game-card.fut-inspired-card.tier-platinum .game-tier-emblem{background:linear-gradient(145deg,#d9fbff,#29c5dc 55%,#08728e)!important;color:#032d43!important;border-color:#d9fbff!important;box-shadow:0 0 15px #48e6f4aa}
+.player-game-card.fut-inspired-card.tier-platinum .fut-card-crest{background:linear-gradient(145deg,#0b8da8,#032c43)!important;border-color:#a6f7ff!important}
+.player-game-card.fut-inspired-card.tier-platinum .fut-card-overall{border-color:#a6f7ff!important}
+.player-game-card.fut-inspired-card.tier-platinum .fut-card-overall strong,.player-game-card.fut-inspired-card.tier-platinum .fut-card-tierline strong{color:#d9fbff!important}
+.fut-card-average-note{padding:7px 10px;border:1px solid color-mix(in srgb,var(--tier-light) 35%,transparent);border-radius:8px;background:rgba(2,12,24,.42);color:var(--tier-light);font-size:9px;font-weight:900;letter-spacing:1.1px;text-align:center}
