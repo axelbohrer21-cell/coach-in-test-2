@@ -2081,8 +2081,18 @@ $('#dialog-content').addEventListener('submit',async event=>{
       }).filter(Boolean);
       if(selected.length && form.dataset.criteriaConfirmed!=='true') throw new Error('Valide ta sélection de critères avant d’enregistrer le bilan.');
       if(!hasEvaluationContent(scores,selected)) throw new Error('Renseigne au moins une note ou sélectionne un critère observé.');
-      await progressionService.saveEvaluation({playerId:values.player_id,coachId:state.user.id,scores,selectedCriteria:selected,sessionId:null});
-      toast('Bilan enregistré. Les réussites et le défi actif ont été actualisés.');
+      const savedEvaluation=await progressionService.saveEvaluation({playerId:values.player_id,coachId:state.user.id,scores,selectedCriteria:selected,sessionId:null,notifyPlayer:false});
+      toast('Bilan enregistré sur la fiche du joueur.');
+      const returnToPlayerSheet=form.dataset.returnToPlayerSheet||values.player_id;
+      closeDialog();
+      try{
+        await refreshAndRender();
+        if(returnToPlayerSheet)playerSheetDialog(returnToPlayerSheet);
+      }catch(refreshError){
+        console.error('Coach In · actualisation après enregistrement du bilan',refreshError);
+        toast('Le bilan est bien enregistré. Actualise la page pour voir la fiche à jour.','error');
+      }
+      return;
     } else if(form.id==='library-form'){
       if(values.illustration_url && !/^https:\/\//i.test(values.illustration_url)) throw new Error('L’illustration doit utiliser une adresse HTTPS.');
       const payload={
