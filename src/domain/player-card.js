@@ -5,26 +5,43 @@ const TIERS = Object.freeze([
   {id:"gold",name:"Or",next:"Platine",min:70,max:85,mark:"III"},
   {id:"platinum",name:"Platine",next:null,min:85,max:100,mark:"IV"}
 ]);
-function validScore(value,max=20){if(value===null||value===undefined||value==="")return null;const n=Number(value);return Number.isFinite(n)&&n>=0&&n<=max?n:null;}
-function reportAverage(report){const values=AXES.map(([,key])=>validScore(report?.[key])).filter(v=>v!==null);if(values.length)return values.reduce((a,b)=>a+b,0)/values.length;return validScore(report?.score);}
-export function resolvePlayerCard(reports=[],settings={}){
-  const latest=[...(reports||[])].sort((a,b)=>String(b.evaluated_at||b.created_at||"").localeCompare(String(a.evaluated_at||a.created_at||"")))[0]||null;
-  const average=latest?reportAverage(latest):null;
-  const localAutomatic=average===null?null:Math.round(average*5);
-  const hasSharedMetrics=Object.prototype.hasOwnProperty.call(settings,"automatic_overall")||Object.prototype.hasOwnProperty.call(settings,"automatic_tier")||Object.prototype.hasOwnProperty.call(settings,"automatic_stats");
-  const sharedAutomatic=validScore(settings.automatic_overall,100);
-  const automatic=hasSharedMetrics?(sharedAutomatic===null?null:Math.round(sharedAutomatic)):localAutomatic;
-  const manualOverall=validScore(settings.overall_override,100);
-  const overall=manualOverall===null?automatic:Math.round(manualOverall);
-  const manualTier=TIERS.find(t=>t.id===settings.tier);
-  const sharedTier=TIERS.find(t=>t.id===settings.automatic_tier);
-  const tierFromOverall=overall===null||overall<55?TIERS[0]:overall<70?TIERS[1]:overall<85?TIERS[2]:TIERS[3];
-  const automaticTier=manualOverall!==null?tierFromOverall:(sharedTier||tierFromOverall);
-  const tier=manualTier||automaticTier;
-  const overrides=settings.stats_override&&typeof settings.stats_override==="object"?settings.stats_override:{};
-  const sharedStats=settings.automatic_stats&&typeof settings.automatic_stats==="object"?settings.automatic_stats:{};
-  const stats=AXES.map(([label,key])=>{const manual=validScore(overrides[label.toLowerCase()],100);const shared=validScore(sharedStats[label.toLowerCase()],100);const local=validScore(latest?.[key]);const automaticValue=shared===null?(hasSharedMetrics?null:(local===null?null:Math.round(local*5))):Math.round(shared);return {label,value:manual===null?automaticValue:Math.round(manual)};});
-  const progress=tier.next?Math.max(0,Math.min(100,((overall??tier.min)-tier.min)/(tier.max-tier.min)*100)):100;
-  return {overall,tier,stats,progress,isTierManual:Boolean(manualTier),isOverallManual:manualOverall!==null};
+
+function validScore(value,max=20){
+  if(value===null||value===undefined||value==="")return null;
+  const n=Number(value);
+  return Number.isFinite(n)&&n>=0&&n<=max?n:null;
 }
-export const PLAYER_CARD_TIERS=TIERS.map(({id,name})=>({id,name}));
+function reportTimestamp(report){
+  const value=report?.evaluated_at||report?.created_at||report?.observation_date||report?.session_date||"";
+  const stamp=Date.parse(value);
+  return Number.isFinite(stamp)?stamp:0;
+}
+function latestReport(reports=[]){
+  return [...(reports||[])].filter(Boolean).sort((a,b)=>reportTimestamp(b)-reportTimestamp(a))[0]||null;
+}
+function tierForOverall(overall){
+  if(overall<55)return TIERS[0];
+  if(overall<70)return TIERS[1];
+  if(overall<85)return TIERS[2];
+  return TIERS[3];
+}
+
+/**
+ * La carte est strictement pilotée par le dernier bilan enregistré.
+ * Les anciens réglages manuels sont volontairement ignorés : ils ne doivent
+ * plus figer une note, un palier ou une statistique après un nouveau bilan.
+ * Une donnée absente reste absente et n'est jamais transformée en zéro.
+ */
+export function resolvePlayerCard(reports=[]){
+  const latest=latestReport(reports);
+  const values=AXES.map(([label,key])=>{
+    const score=validScore(latest?.[key]);
+    return {label,value:score===null?null:Math.round(score*5)};
+  });
+  const available=values.map(item=>item.value).filter(value=>value!==null);
+  const overall=available.length?Math.round(available.reduce((sum,value)=>sum+value,0)/available.length):null;
+  const tier=overall===null?TIERS[0]:tierForOverall(overall);
+  const progress=overall===null?0:tier.next?Math.max(0,Math.min(100,(overall-tier.min)/(tier.max-tier.min)*100)):100;
+  return {overall,tier,stats:values,progress,latestReport:latest};
+}
+export const PLAYER_CARD_TIERS=TIERS.map(({id,name,min,max})=>({id,name,min,max}));
