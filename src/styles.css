@@ -5610,3 +5610,6 @@ body.camera-fullscreen-open{overflow:hidden}
 .player-card-tier-rules>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px;border:1px solid var(--line);border-radius:11px;background:#0a1a2e}
 .player-card-tier-rules b{font-size:12px}.player-card-tier-rules span{color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
 @media(max-width:420px){.fut-card-stat-grid{gap:9px}.fut-stat{padding:10px 6px}.fut-stat span{font-size:9px;letter-spacing:.35px}}
+
+/* Le contrôle photo ne doit plus masquer l'emblème du palier */
+.fut-card-photo-edit{top:auto;right:12px;bottom:66px}
