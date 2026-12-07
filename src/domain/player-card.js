@@ -5,19 +5,17 @@ const TIERS = Object.freeze([
   {id:"gold",name:"Or",next:"Platine",min:70,max:85,mark:"III"},
   {id:"platinum",name:"Platine",next:null,min:85,max:100,mark:"IV"}
 ]);
-
-function validScore(value,max=20){
+const validScore=value=>{
   if(value===null||value===undefined||value==="")return null;
   const n=Number(value);
-  return Number.isFinite(n)&&n>=0&&n<=max?n:null;
-}
+  return Number.isFinite(n)&&n>=0&&n<=20?n:null;
+};
 function reportTimestamp(report){
-  const value=report?.evaluated_at||report?.created_at||report?.observation_date||report?.session_date||"";
-  const stamp=Date.parse(value);
-  return Number.isFinite(stamp)?stamp:0;
-}
-function latestReport(reports=[]){
-  return [...(reports||[])].filter(Boolean).sort((a,b)=>reportTimestamp(b)-reportTimestamp(a))[0]||null;
+  for(const key of ["evaluated_at","created_at","observation_date","session_date"]){
+    const stamp=Date.parse(report?.[key]||"");
+    if(Number.isFinite(stamp)&&stamp>0)return stamp;
+  }
+  return 0;
 }
 function tierForOverall(overall){
   if(overall<55)return TIERS[0];
@@ -27,21 +25,21 @@ function tierForOverall(overall){
 }
 
 /**
- * La carte est strictement pilotée par le dernier bilan enregistré.
- * Les anciens réglages manuels sont volontairement ignorés : ils ne doivent
- * plus figer une note, un palier ou une statistique après un nouveau bilan.
- * Une donnée absente reste absente et n'est jamais transformée en zéro.
+ * Carte calculée sur les trois bilans les plus récents.
+ * Chaque axe est la moyenne des notes renseignées sur cette fenêtre.
+ * Les champs absents ne sont jamais transformés en zéro.
  */
 export function resolvePlayerCard(reports=[]){
-  const latest=latestReport(reports);
-  const values=AXES.map(([label,key])=>{
-    const score=validScore(latest?.[key]);
-    return {label,value:score===null?null:Math.round(score*5)};
+  const recent=[...(reports||[])].filter(Boolean).sort((a,b)=>reportTimestamp(b)-reportTimestamp(a)).slice(0,3);
+  const stats=AXES.map(([label,key])=>{
+    const scores=recent.map(report=>validScore(report?.[key])).filter(value=>value!==null);
+    const average=scores.length?scores.reduce((sum,value)=>sum+value,0)/scores.length:null;
+    return {label,value:average===null?null:Math.round(average*5),sourceCount:scores.length};
   });
-  const available=values.map(item=>item.value).filter(value=>value!==null);
+  const available=stats.map(item=>item.value).filter(value=>value!==null);
   const overall=available.length?Math.round(available.reduce((sum,value)=>sum+value,0)/available.length):null;
   const tier=overall===null?TIERS[0]:tierForOverall(overall);
   const progress=overall===null?0:tier.next?Math.max(0,Math.min(100,(overall-tier.min)/(tier.max-tier.min)*100)):100;
-  return {overall,tier,stats:values,progress,latestReport:latest};
+  return {overall,tier,stats,progress,recentReports:recent,reportCount:recent.length,windowSize:3};
 }
 export const PLAYER_CARD_TIERS=TIERS.map(({id,name,min,max})=>({id,name,min,max}));
