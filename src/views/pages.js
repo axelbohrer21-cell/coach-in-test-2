@@ -331,7 +331,7 @@ function playersPage() {
     const sharedCard=playerGameCardMarkup(p,playerReports,sessions,achievements,state.playerCardSettings?.[p.id]||{});
     return `<article class="player-card player-roster-card" data-player-search="${escapeHtml(`${p.first_name || ''} ${p.last_name || ''} ${p.email || ''}`.toLocaleLowerCase('fr'))}" data-player-type="${escapeHtml(p.player_type || 'Loisir')}" data-player-card-edit="${p.id}" role="button" tabindex="0" aria-label="Modifier la fiche de ${escapeHtml(name)}" style="--player-accent:${color}">
       ${sharedCard}
-      <div class="player-roster-actions"><button class="btn primary" data-player-sheet="${p.id}">Ouvrir la fiche <span>↗</span></button><button class="btn subtle" data-edit-player-card="${p.id}">Modifier la carte</button><button class="btn icon-btn" data-edit-player="${p.id}" aria-label="Modifier le joueur">⋯</button><button class="btn subtle" data-share-player="${p.id}">Partager</button></div>
+      <div class="player-roster-actions"><button class="btn primary" data-player-sheet="${p.id}">Voir la fiche complète <span>↗</span></button><button class="btn subtle" data-add-evaluation="${p.id}">＋ Ajouter un bilan</button><button class="btn subtle" data-edit-player-card="${p.id}">Modifier la carte</button><button class="btn icon-btn" data-edit-player="${p.id}" aria-label="Modifier le joueur">⋯</button><button class="btn subtle" data-share-player="${p.id}">Partager</button></div>
     </article>`;
   }).join('');
   return `<section class="player-roster-page">
