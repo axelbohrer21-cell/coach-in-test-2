@@ -1828,7 +1828,9 @@ async function deleteUnavailability(id){try{await dataService.deleteUnavailabili
 function playerCardDialog(playerId){
   const player=state.players.find(row=>row.id===playerId);if(!player)return;
   const reports=(state.evaluations||[]).filter(row=>row.player_id===playerId);
-  const card=playerGameCardMarkup(player,reports,state.sessions||[],state.achievements||{},state.playerCardSettings?.[playerId]||{});
+  const playerSessions=(state.sessions||[]).filter(row=>row.player_id===playerId);
+  const playerAchievements=(state.achievements||[]).filter(row=>row.player_id===playerId);
+  const card=playerGameCardMarkup(player,reports,playerSessions,playerAchievements,state.playerCardSettings?.[playerId]||{});
   showDialog(card+'<section class="panel player-card-rules"><div class="dialog-head"><div><p class="eyebrow">ÉVOLUTION AUTOMATIQUE</p><h2>Comment la carte progresse</h2></div><button class="btn icon-btn" data-close>✕</button></div><p>La note et le palier sont calculés automatiquement à partir des notes du dernier bilan enregistré. Chaque statistique sur 20 est convertie sur 100. La note globale est la moyenne des domaines renseignés.</p><div class="player-card-tier-rules"><div><b>Bronze</b><span>0 à 54</span></div><div><b>Argent</b><span>55 à 69</span></div><div><b>Or</b><span>70 à 84</span></div><div><b>Platine</b><span>85 à 100</span></div></div><p class="muted tiny">Dès qu’un nouveau bilan est enregistré, la note, les statistiques, la progression et l’apparence de la carte se mettent à jour. Les anciennes valeurs saisies manuellement ne bloquent plus cette évolution. Les domaines non notés restent affichés comme non renseignés.</p></section>');
 }
 function groupSeriesDialog(seriesId='',seriesIds=[],totalCourtCount=null){
