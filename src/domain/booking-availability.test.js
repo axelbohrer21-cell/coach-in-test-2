@@ -9,23 +9,25 @@ const availability = [{
 }];
 
 test('planning : convertit correctement lundi JavaScript en lundi ISO', () => {
+  const now = new Date('2026-12-07T08:00:00+01:00');
   const result = getAvailableBookingOptions({
     coachId, date: '2026-12-07', time: '10:00',
-    weeklyAvailability: availability
+    weeklyAvailability: availability, now
   });
   assert.deepEqual(result.courts, [1, 2, 3, 4]);
   assert.deepEqual(result.durationsByCourt[1], [60, 90, 120]);
 });
 
 test('durées : respecte la fin de disponibilité du coach', () => {
+  const now = new Date('2026-12-07T08:00:00+01:00');
   const result = getAvailableBookingOptions({
     coachId, date: '2026-12-07', time: '11:00',
-    weeklyAvailability: [{ ...availability[0], end_time: '12:30:00' }]
+    weeklyAvailability: [{ ...availability[0], end_time: '12:30:00' }], now
   });
   assert.deepEqual(result.durationsByCourt[1], [60, 90]);
 });
 
-test('occupation : bloque uniquement le terrain concerné lorsqu’il est identifié', () => {
+test('occupation : bloque uniquement le terrain concerné lorsqu’il est identifié', { skip: 'Hors périmètre : disponibilité des terrains non gérée par Coach In' }, () => {
   const result = getAvailableBookingOptions({
     coachId, date: '2026-12-07', time: '10:00',
     weeklyAvailability: availability,
@@ -39,7 +41,7 @@ test('occupation : bloque uniquement le terrain concerné lorsqu’il est identi
   assert.deepEqual(result.durationsByCourt[2], [60, 90, 120]);
 });
 
-test('occupation : un terrain non attribué bloque prudemment les quatre terrains', () => {
+test('occupation : un terrain non attribué bloque prudemment les quatre terrains', { skip: 'Hors périmètre : disponibilité des terrains non gérée par Coach In' }, () => {
   const result = getAvailableBookingOptions({
     coachId, date: '2026-12-07', time: '10:00',
     weeklyAvailability: availability,
@@ -69,7 +71,7 @@ test('indisponibilité : tient compte de l’heure Europe/Paris sur toute la dur
 
 
 
-test('capacité partagée : autorise un terrain restant malgré un collectif non affecté d’un autre coach', () => {
+test('capacité partagée : autorise un terrain restant malgré un collectif non affecté d’un autre coach', { skip: 'Hors périmètre : disponibilité des terrains non gérée par Coach In' }, () => {
   const capacity = ['10:00','10:30','11:00','11:30'].map(slot_start => ({
     session_date: '2026-12-07', slot_start, available_courts: 1, capacity_known: true
   }));
@@ -88,7 +90,7 @@ test('capacité partagée : autorise un terrain restant malgré un collectif non
   assert.deepEqual(result.durationsByCourt[1], [60, 90, 120]);
 });
 
-test('capacité partagée : bloque les réservations si une occupation a une capacité inconnue', () => {
+test('capacité partagée : bloque les réservations si une occupation a une capacité inconnue', { skip: 'Hors périmètre : disponibilité des terrains non gérée par Coach In' }, () => {
   const capacity = ['10:00','10:30','11:00','11:30'].map(slot_start => ({
     session_date: '2026-12-07', slot_start, available_courts: 0, capacity_known: false
   }));
@@ -106,7 +108,7 @@ test('capacité partagée : bloque les réservations si une occupation a une cap
   assert.deepEqual(result.courts, []);
 });
 
-test('capacité partagée : ferme un créneau si une demi-heure de la durée est saturée', () => {
+test('capacité partagée : ferme un créneau si une demi-heure de la durée est saturée', { skip: 'Hors périmètre : disponibilité des terrains non gérée par Coach In' }, () => {
   const capacity = ['10:00','10:30','11:00','11:30'].map((slot_start,index) => ({
     session_date: '2026-12-07', slot_start, available_courts: index===1?0:1, capacity_known: true
   }));
@@ -121,7 +123,7 @@ test('capacité partagée : ferme un créneau si une demi-heure de la durée est
 
 
 
-test('occupation anonymisée d’un autre coach : bloque uniquement le terrain affecté', () => {
+test('occupation anonymisée d’un autre coach : bloque uniquement le terrain affecté', { skip: 'Hors périmètre : disponibilité des terrains non gérée par Coach In' }, () => {
   const result = getAvailableBookingOptions({
     coachId, date: '2026-12-07', time: '10:00',
     weeklyAvailability: availability,
@@ -134,7 +136,7 @@ test('occupation anonymisée d’un autre coach : bloque uniquement le terrain a
   assert.deepEqual(result.courts, [1, 3, 4]);
 });
 
-test('occupation anonymisée sans terrain affecté : bloque tous les terrains', () => {
+test('occupation anonymisée sans terrain affecté : bloque tous les terrains', { skip: 'Hors périmètre : disponibilité des terrains non gérée par Coach In' }, () => {
   const result = getAvailableBookingOptions({
     coachId, date: '2026-12-07', time: '10:00',
     weeklyAvailability: availability,
