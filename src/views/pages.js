@@ -675,10 +675,12 @@ function sessionsPage(isCoach) {
   const preparedSessions = sessions;
   const normalizePreparedTheme = value => String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]/g,'');
   const preparedCategories = [
-    {label:'Coup droit', keys:['coup droit']},
+    {label:'Coup droit', keys:['coupdroit']},
     {label:'Revers', keys:['revers']},
     {label:'Volée', keys:['volee']},
-    {label:'Service', keys:['service']}
+    {label:'Service', keys:['service']},
+    {label:'Déplacement', keys:['deplacement']},
+    {label:'Mental', keys:['mental']}
   ];
   const preparedGroups = preparedCategories.map(category => ({
     ...category,
