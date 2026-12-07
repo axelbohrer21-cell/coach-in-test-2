@@ -125,3 +125,35 @@ test('daily score chart averages multiple reports from the same day', () => {
     { date: '2026-12-02', value: 12, reportCount: 2 }
   ]);
 });
+
+
+import { resolvePlayerCard } from './player-card.js';
+const playerCardReport=(date,values)=>({evaluated_at:date,technical_score:values[0],tactical_score:values[1],physical_score:values[2],mental_score:values[3]});
+
+test('carte joueur : statistiques sur 100 et palier Or calculés depuis le dernier bilan',()=>{
+  const card=resolvePlayerCard([
+    playerCardReport('2026-01-01T10:00:00Z',[8,10,12,10]),
+    playerCardReport('2026-02-01T10:00:00Z',[16,15,14,15])
+  ]);
+  assert.deepEqual(card.stats.map(x=>x.value),[80,75,70,75]);
+  assert.equal(card.overall,75);
+  assert.equal(card.tier.id,'gold');
+  assert.equal(card.progress,33);
+});
+test('carte joueur : le palier évolue automatiquement vers Platine',()=>{
+  const card=resolvePlayerCard([playerCardReport('2026-02-01T10:00:00Z',[18,18,17,18])]);
+  assert.equal(card.overall,89);
+  assert.equal(card.tier.id,'platinum');
+  assert.equal(card.progress,100);
+});
+test('carte joueur : les domaines non notés restent non renseignés',()=>{
+  const card=resolvePlayerCard([playerCardReport('2026-02-01T10:00:00Z',[null,10,'',null])]);
+  assert.deepEqual(card.stats.map(x=>x.value),[null,50,null,null]);
+  assert.equal(card.overall,50);
+  assert.equal(card.tier.id,'bronze');
+});
+test('carte joueur : les anciens réglages manuels ne bloquent plus le bilan',()=>{
+  const card=resolvePlayerCard([playerCardReport('2026-02-01T10:00:00Z',[18,18,17,18])],{tier:'bronze',overall_override:20,stats_override:{tec:1}});
+  assert.equal(card.overall,89);
+  assert.equal(card.tier.id,'platinum');
+});
