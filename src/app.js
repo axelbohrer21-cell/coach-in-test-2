@@ -172,11 +172,11 @@ function render(page) {
   const isCoach = state.profile?.role === 'coach';
   const isAdmin = state.profile?.is_admin === true || state.profile?.role === 'admin';
   const navItems = isCoach ? [...coachNav, ...(isAdmin ? adminNav : [])] : isAdmin ? [['coaches','Gestion des coachs','♙']] : playerNav;
-  if (!navItems.some(item => item[0] === page)) page = 'dashboard';
+  if (!navItems.some(item => item[0] === page) && !(isCoach && page === 'availability')) page = 'dashboard';
   state.currentPage = page;
   subscribeToNotifications();
   const unreadNotifications = (state.notifications || []).filter(item => !item.read_at).length;
-  $('#navigation').innerHTML = navItems.map(([key,label,icon]) => `<button type="button" class="nav-item ${key===page?'active':''}" data-page="${key}" aria-current="${key===page?'page':'false'}"><span>${icon}</span>${label}${key==='notifications'&&unreadNotifications?`<span class="nav-count" aria-label="${unreadNotifications} notifications non lues">${unreadNotifications>99?'99+':unreadNotifications}</span>`:''}</button>`).join('');
+  $('#navigation').innerHTML = navItems.map(([key,label,icon]) => `<button type="button" class="nav-item ${key===(page==='availability'?'planning':page)?'active':''}" data-page="${key}" aria-current="${key===page?'page':'false'}"><span>${icon}</span>${label}${key==='notifications'&&unreadNotifications?`<span class="nav-count" aria-label="${unreadNotifications} notifications non lues">${unreadNotifications>99?'99+':unreadNotifications}</span>`:''}</button>`).join('');
   const [kicker,title,description] = pageMeta[page];
   $('#page-kicker').textContent=kicker; $('#page-title').textContent=title; $('#page-description').textContent=description;
   const isPlayer = !isCoach && !isAdmin;
@@ -475,6 +475,8 @@ $('#page-content').addEventListener('click', async event=>{
   const shareVideo=event.target.closest('[data-share-video]'); if(shareVideo) return toggleVideoShare(shareVideo.dataset.shareVideo,shareVideo.dataset.shared==='true');
   if(action==='new-session') return sessionDialog();
   if(action==='add-availability') return availabilityDialog();
+  if(action==='manage-availability') return render('availability');
+  if(action==='back-to-planning') return render('planning');
   if(action==='invite-coach') return inviteCoachDialog();
   if(action==='new-group-session') return groupSessionDialog();
   const editGroup=event.target.closest('[data-edit-group]'); if(editGroup) return groupSessionDialog(editGroup.dataset.editGroup);
@@ -514,6 +516,7 @@ $('#page-content').addEventListener('click', async event=>{
     if(!wasSelected){calendarEvent.classList.add('is-selected');calendarEvent.setAttribute('aria-pressed','true');}
     return;
   }
+  const editAvailability=event.target.closest('[data-edit-availability]'); if(editAvailability) return availabilityDialog((state.weeklyAvailability||[]).find(row=>row.id===editAvailability.dataset.editAvailability));
   const removeAvailability=event.target.closest('[data-delete-availability]'); if(removeAvailability) return deleteAvailability(removeAvailability.dataset.deleteAvailability);
   const coachState=event.target.closest('[data-coach-state]'); if(coachState) return setCoachState(coachState.dataset.coachState,coachState.dataset.coachId);
   const generateSeries=event.target.closest('[data-generate-series]'); if(generateSeries) return generateGroupSeries(generateSeries.dataset.generateSeries);
@@ -1789,8 +1792,11 @@ async function inviteCoachDialog(){
 }
 async function setCoachState(action,id){try{const {error}=await supabase.functions.invoke('manage-coaches',{body:{action,coach_id:id}});if(error)throw error;toast(action==='archive'?'Compte coach suspendu.':'Compte coach réactivé.');await refreshAndRender();}catch(e){toast(e.message||'Action impossible.','error');}}
 
-function availabilityDialog(){
-  showDialog(`<div class="dialog-head"><div><p class="eyebrow">DISPONIBILITÉS</p><h2>Ajouter une plage réservable</h2></div><button class="btn icon-btn" data-close>✕</button></div><p class="muted">Les joueurs associés pourront demander un cours uniquement dans ces horaires.</p><form id="availability-form" class="form-grid"><label>Jour<select name="weekday" required><option value="" selected disabled>Choisir un jour</option><option value="1">Lundi</option><option value="2">Mardi</option><option value="3">Mercredi</option><option value="4">Jeudi</option><option value="5">Vendredi</option><option value="6">Samedi</option></select></label><label>Terrain<select name="court_number"><option value="">Tous les terrains</option><option value="1">Terrain 1</option><option value="2">Terrain 2</option><option value="3">Terrain 3</option><option value="4">Terrain 4</option></select></label><label>Début<input type="time" name="start_time" required value="08:00"></label><label>Fin<input type="time" name="end_time" required value="16:00"></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button class="btn primary">Publier la disponibilité</button></div></form>`);
+function availabilityDialog(row=null){
+  const editing=Boolean(row?.id);
+  const options=[['1','Lundi'],['2','Mardi'],['3','Mercredi'],['4','Jeudi'],['5','Vendredi'],['6','Samedi']].map(([value,label])=>'<option value="'+value+'" '+(Number(row?.weekday)===Number(value)?'selected':'')+'>'+label+'</option>').join('');
+  const courts=['<option value="" '+(!row?.court_number?'selected':'')+'>Tous les terrains</option>',...[1,2,3,4].map(n=>'<option value="'+n+'" '+(Number(row?.court_number)===n?'selected':'')+'>Terrain '+n+'</option>')].join('');
+  showDialog(`<div class="dialog-head"><div><p class="eyebrow">DISPONIBILITÉS</p><h2>${editing?'Modifier ma disponibilité':'Ajouter une plage réservable'}</h2></div><button class="btn icon-btn" data-close>✕</button></div><p class="muted">Ces horaires définissent quand les joueurs associés peuvent demander un cours particulier. Les cours collectifs gardent la priorité.</p><form id="availability-form" class="form-grid"><input type="hidden" name="availability_id" value="${editing?escapeHtml(row.id):''}"><label>Jour<select name="weekday" required><option value="" ${editing?'':'selected'} disabled>Choisir un jour</option>${options}</select></label><label>Terrain<select name="court_number">${courts}</select></label><label>Début<input type="time" name="start_time" min="08:00" max="21:30" step="1800" required value="${editing?String(row.start_time).slice(0,5):'08:00'}"></label><label>Fin<input type="time" name="end_time" min="08:30" max="22:00" step="1800" required value="${editing?String(row.end_time).slice(0,5):'16:00'}"></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button class="btn primary" type="submit">${editing?'Enregistrer les modifications':'Publier la disponibilité'}</button></div></form>`);
 }
 async function deleteAvailability(id){try{await dataService.deleteAvailability(id,state.user.id);toast('Disponibilité supprimée.');await refreshAndRender();}catch(e){toast(e.message||'Suppression impossible.','error');}}
 async function deleteUnavailability(id){try{await dataService.deleteUnavailability(id,state.user.id);toast('Créneau débloqué.');await refreshAndRender();}catch(e){toast(e.message||'Impossible de débloquer ce créneau.','error');}}
@@ -1958,9 +1964,16 @@ $('#dialog-content').addEventListener('submit',async event=>{
     } else if(form.id==='invite-coach-form'){
       const {error}=await supabase.functions.invoke('manage-coaches',{body:{action:'invite',email:values.email,first_name:values.first_name,last_name:values.last_name}});if(error)throw error;toast('Invitation envoyée au coach.');
     } else if(form.id==='availability-form'){
-      if(values.end_time<=values.start_time) throw new Error('L’heure de fin doit être après l’heure de début.');
-      await dataService.createAvailability({coach_id:state.user.id,weekday:Number(values.weekday),start_time:values.start_time,end_time:values.end_time,court_number:values.court_number?Number(values.court_number):null,active:true});
-      toast('Disponibilité ajoutée. Les joueurs associés pourront demander ces créneaux.');
+      const startMinutes=Number(values.start_time.slice(0,2))*60+Number(values.start_time.slice(3,5));
+      const endMinutes=Number(values.end_time.slice(0,2))*60+Number(values.end_time.slice(3,5));
+      if(![1,2,3,4,5,6].includes(Number(values.weekday)))throw new Error('Choisis un jour du lundi au samedi.');
+      if(endMinutes<=startMinutes) throw new Error('L’heure de fin doit être après l’heure de début.');
+      if(startMinutes<480||endMinutes>1320||startMinutes%30!==0||endMinutes%30!==0)throw new Error('Les horaires doivent être compris entre 8 h et 22 h, par pas de 30 minutes.');
+      const changes={weekday:Number(values.weekday),start_time:values.start_time,end_time:values.end_time,court_number:values.court_number?Number(values.court_number):null,active:true};
+      const overlaps=(state.weeklyAvailability||[]).some(row=>row.coach_id===state.user.id&&row.id!==values.availability_id&&row.active&&Number(row.weekday)===changes.weekday&&(!changes.court_number||!row.court_number||Number(row.court_number)===changes.court_number)&&values.start_time<String(row.end_time).slice(0,5)&&values.end_time>String(row.start_time).slice(0,5));
+      if(overlaps)throw new Error('Cette plage chevauche déjà une disponibilité publiée pour ce terrain.');
+      if(values.availability_id){await dataService.updateAvailability(values.availability_id,state.user.id,changes);toast('Disponibilité modifiée. Les changements sont enregistrés pour ton compte.');}
+      else {await dataService.createAvailability({coach_id:state.user.id,...changes});toast('Disponibilité ajoutée. Les joueurs associés pourront demander ces créneaux.');}
     } else if(form.id==='unavailability-form'){
       if(!values.date||!values.start_time||!values.end_time||values.end_time<=values.start_time)throw new Error('Choisis une date et une plage horaire valide.');
       const startsAt=new Date(values.date+'T'+values.start_time+':00');
