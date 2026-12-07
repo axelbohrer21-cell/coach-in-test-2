@@ -362,6 +362,7 @@ export const dataService = {
     if(error){if(attachmentPath)await supabase.storage.from('coach-in-attachments').remove([attachmentPath]);throw error;}return data;
   },
   async createAvailability(payload) { const {data,error}=await supabase.from('coach_weekly_availability').insert(payload).select().single(); if(error)throw error; return data; },
+  async updateAvailability(id,coachId,changes) { const {data,error}=await supabase.from('coach_weekly_availability').update(changes).eq('id',id).eq('coach_id',coachId).select().single(); if(error)throw error; if(!data)throw new Error('Ce créneau est introuvable ou ne t’appartient pas.'); return data; },
   async deleteAvailability(id,coachId) { const {error}=await supabase.from('coach_weekly_availability').delete().eq('id',id).eq('coach_id',coachId); if(error)throw error; },
   async createUnavailability(payload) { const {data,error}=await supabase.from('coach_unavailability').insert({...payload,coach_id:state.user.id}).select().single(); if(error)throw error; return data; },
   async deleteUnavailability(id,coachId) { const {error}=await supabase.from('coach_unavailability').delete().eq('id',id).eq('coach_id',coachId); if(error)throw error; },
