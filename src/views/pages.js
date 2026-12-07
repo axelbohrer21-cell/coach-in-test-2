@@ -673,15 +673,16 @@ function sessionsPage(isCoach) {
   const sessions = [...(state.sessions || [])].sort((a,b) => String(b.session_date || '').localeCompare(String(a.session_date || '')) || String(b.session_time || '').localeCompare(String(a.session_time || '')));
   const favorites = sessions.filter(row => (state.favoriteSessionIds || []).includes(row.id));
   const preparedSessions = sessions;
+  const normalizePreparedTheme = value => String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]/g,'');
   const preparedCategories = [
-    {label:'Coup droit', match:/coup\s*droit|forehand|\bcd\b/i},
-    {label:'Revers', match:/revers|backhand|\brv\b/i},
-    {label:'Volée', match:/vol[eé]e|volley/i},
-    {label:'Service', match:/service|servir|\b1re\s*balle\b|\b2e\s*balle\b/i}
+    {label:'Coup droit', keys:['coup droit']},
+    {label:'Revers', keys:['revers']},
+    {label:'Volée', keys:['volee']},
+    {label:'Service', keys:['service']}
   ];
   const preparedGroups = preparedCategories.map(category => ({
     ...category,
-    rows: preparedSessions.filter(row => category.match.test([row.theme,row.subtheme,row.title,row.player_visible_summary].filter(Boolean).join(' ')))
+    rows: preparedSessions.filter(row => category.keys.includes(normalizePreparedTheme(row.theme)))
   }));
   const categorizedIds = new Set(preparedGroups.flatMap(group => group.rows.map(row => row.id)));
   const otherSessions = preparedSessions.filter(row => !categorizedIds.has(row.id));
