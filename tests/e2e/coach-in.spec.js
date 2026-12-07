@@ -12,18 +12,24 @@ const supabaseStub = `(() => {
     archived_at: null
   };
 
+  window.__e2eAvailabilityRow = { id: 'availability-a', coach_id: 'coach-a', weekday: 1, start_time: '08:00:00', end_time: '12:00:00', court_number: 1, active: true };
+  window.__e2eDbCalls = [];
   const query = (table) => {
     let builder;
     builder = new Proxy({}, {
       get(_target, property) {
         if (property === 'single') {
-          return async () => ({ data: table === 'profiles' ? profile : null, error: null });
+          return async () => ({ data: table === 'profiles' ? profile : table === 'coach_weekly_availability' ? window.__e2eAvailabilityRow : null, error: null });
         }
         if (property === 'maybeSingle') {
           return async () => ({ data: null, error: null });
         }
         if (property === 'then') {
-          return (resolve, reject) => Promise.resolve({ data: [], error: null }).then(resolve, reject);
+          const rows = table === 'coach_weekly_availability' && role === 'coach' ? [window.__e2eAvailabilityRow] : [];
+          return (resolve, reject) => Promise.resolve({ data: rows, error: null }).then(resolve, reject);
+        }
+        if (['insert', 'update', 'delete'].includes(property)) {
+          return (payload) => { window.__e2eDbCalls.push({ table, operation: property, payload }); if (property === 'update' && table === 'coach_weekly_availability') window.__e2eAvailabilityRow = { ...window.__e2eAvailabilityRow, ...payload }; return builder; };
         }
         return () => builder;
       }
@@ -209,4 +215,37 @@ test('une durée non autorisée est bloquée avant tout appel réseau', async ({
 
   expect(result.error).toBeTruthy();
   expect(result.calls).toBe(0);
+});
+
+
+test('coach peut gérer ses disponibilités depuis Planning et modifier un créneau sur mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await boot(page, 'coach');
+  await signIn(page);
+  await page.locator('#navigation [data-page="planning"]').click();
+  await expect(page.locator('#page-content [data-action="manage-availability"]')).toBeVisible();
+  await expect(page.locator('#page-content [data-action="add-availability"]')).toBeVisible();
+  await page.locator('#page-content [data-action="manage-availability"]').click();
+  await expect(page.locator('#page-title')).toHaveText('Mes disponibilités');
+  await expect(page.locator('#page-content')).toContainText('Lundi');
+  await expect(page.locator('#page-content')).toContainText('08:00 – 12:00');
+  await page.locator('#page-content [data-edit-availability="availability-a"]').click();
+  await expect(page.locator('#dialog-content h2')).toHaveText('Modifier ma disponibilité');
+  await expect(page.locator('#dialog-content [name="weekday"]')).toHaveValue('1');
+  await page.locator('#dialog-content [name="end_time"]').fill('13:30');
+  await page.locator('#dialog-content [type="submit"]').click();
+  await expect(page.locator('#page-content')).toContainText('08:00 – 13:30');
+  const update = await page.evaluate(() => window.__e2eDbCalls.find(call => call.table === 'coach_weekly_availability' && call.operation === 'update'));
+  expect(update.payload.end_time).toBe('13:30');
+  expect(update.payload.weekday).toBe(1);
+  await page.locator('#page-content [data-action="add-availability"]').click();
+  await page.locator('#dialog-content [name="weekday"]').selectOption('2');
+  await page.locator('#dialog-content [name="start_time"]').fill('14:00');
+  await page.locator('#dialog-content [name="end_time"]').fill('16:00');
+  await page.locator('#dialog-content [type="submit"]').click();
+  const insert = await page.evaluate(() => window.__e2eDbCalls.find(call => call.table === 'coach_weekly_availability' && call.operation === 'insert'));
+  expect(insert.payload.weekday).toBe(2);
+  expect(insert.payload.start_time).toBe('14:00');
+  await page.locator('#page-content [data-action="back-to-planning"]').click();
+  await expect(page.locator('#page-content [data-action="manage-availability"]')).toBeVisible();
 });
