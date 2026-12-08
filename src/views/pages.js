@@ -972,8 +972,9 @@ function bookingsPage(isCoach) {
     const status=String(b.status||'').toLowerCase();
     const accepted=['accepted','confirmed'].includes(status);
     const pending=status==='pending';
+    const cancelled=status.includes('cancel')||status.includes('annul');
     const closed=!accepted&&!pending;
-    const label=pending?'En attente':accepted?'Confirmée':status==='rejected'?'Refusée':'Annulée';
+    const label=pending?'En attente':accepted?'Confirmée':cancelled?'Annulée':'Refusée';
     const coach=(state.playerCoaches||[]).find(row=>row.id===b.coach_id);
     const coachName=coach?[coach.first_name,coach.last_name].filter(Boolean).join(' '):'Ton coach';
     return '<article class="player-booking-card '+(pending?'is-pending':accepted?'is-confirmed':cancelled?'is-cancelled':'is-closed')+'"><div class="player-booking-date"><strong>'+formatDate(b.session_date,{day:'2-digit'})+'</strong><span>'+formatDate(b.session_date,{month:'short'})+'</span></div><div class="player-booking-main"><div class="player-booking-title"><strong>'+escapeHtml(coachName)+'</strong><span class="player-booking-status">'+label+'</span></div><div class="player-booking-meta"><span>◷ '+formatTime(b.start_time)+'</span><span>◴ '+(Number(b.duration_minutes)||60)+' min</span><span>▣ Terrain '+escapeHtml(String(b.court_number||'—'))+'</span></div></div>'+(!closed?(canCancelBookingInParis(b.session_date,b.start_time)?'<button class="btn danger" data-cancel-booking="'+b.id+'">Annuler</button>':'<button class="btn subtle" disabled title="Annulation impossible moins de 24 heures avant le cours">Annulation fermée (&lt; 24 h)</button>'):'')+'</article>';
