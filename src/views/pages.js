@@ -933,7 +933,8 @@ function bookingsPage(isCoach) {
     const accepted=['accepted','confirmed'].includes(status);
     const cancelled=status.includes('cancel')||status.includes('annul');
     const statusLabel=status==='pending'?'En attente':accepted?'Confirmée':cancelled?'Annulée':'Refusée';
-    const statusClass=status==='pending'?'is-pending':accepted?'is-confirmed':cancelled?'is-cancelled':'is-closed';
+    const rejected=status==='rejected';
+    const statusClass=status==='pending'?'is-pending':accepted?'is-confirmed':cancelled?'is-cancelled':rejected?'is-rejected':'is-closed';
     const date=new Date((b.session_date||'')+'T12:00:00');
     const day=Number.isNaN(date.getTime())?'—':date.toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit'});
     const month=Number.isNaN(date.getTime())?'':date.toLocaleDateString('fr-FR',{month:'short'});
@@ -962,7 +963,7 @@ function bookingsPage(isCoach) {
     const cancelled=status.includes('cancel')||status.includes('annul');
     const closed=!accepted&&!pending;
     const label=pending?'En attente':accepted?'Confirmée':cancelled?'Annulée':'Refusée';
-    return `<article class="player-booking-card ${pending?'is-pending':accepted?'is-confirmed':cancelled?'is-cancelled':'is-closed'}">
+    return `<article class="player-booking-card ${pending?'is-pending':accepted?'is-confirmed':cancelled?'is-cancelled':status==='rejected'?'is-rejected':'is-closed'}">
       <div class="player-booking-date"><strong>${formatDate(b.session_date,{day:'2-digit'})}</strong><span>${formatDate(b.session_date,{month:'short'})}</span></div>
       <div class="player-booking-main"><div class="player-booking-title"><strong>Cours particulier</strong><span class="player-booking-status">${label}</span></div>
         <div class="player-booking-meta"><span>◷ ${formatTime(b.start_time)}</span><span>◴ ${Number(b.duration_minutes)||60} min</span></div>
@@ -979,7 +980,7 @@ function bookingsPage(isCoach) {
     const label=pending?'En attente':accepted?'Confirmée':cancelled?'Annulée':'Refusée';
     const coach=(state.playerCoaches||[]).find(row=>row.id===b.coach_id);
     const coachName=coach?[coach.first_name,coach.last_name].filter(Boolean).join(' '):'Ton coach';
-    return '<article class="player-booking-card '+(pending?'is-pending':accepted?'is-confirmed':cancelled?'is-cancelled':'is-closed')+'"><div class="player-booking-date"><strong>'+formatDate(b.session_date,{day:'2-digit'})+'</strong><span>'+formatDate(b.session_date,{month:'short'})+'</span></div><div class="player-booking-main"><div class="player-booking-title"><strong>'+escapeHtml(coachName)+'</strong><span class="player-booking-status">'+label+'</span></div><div class="player-booking-meta"><span>◷ '+formatTime(b.start_time)+'</span><span>◴ '+(Number(b.duration_minutes)||60)+' min</span><span>▣ Terrain '+escapeHtml(String(b.court_number||'—'))+'</span></div></div>'+(!closed?(canCancelBookingInParis(b.session_date,b.start_time)?'<button class="btn danger" data-cancel-booking="'+b.id+'">Annuler</button>':'<button class="btn subtle" disabled title="Annulation impossible moins de 24 heures avant le cours">Annulation fermée (&lt; 24 h)</button>'):'')+'</article>';
+    return '<article class="player-booking-card '+(pending?'is-pending':accepted?'is-confirmed':cancelled?'is-cancelled':status==='rejected'?'is-rejected':'is-closed')+'"><div class="player-booking-date"><strong>'+formatDate(b.session_date,{day:'2-digit'})+'</strong><span>'+formatDate(b.session_date,{month:'short'})+'</span></div><div class="player-booking-main"><div class="player-booking-title"><strong>'+escapeHtml(coachName)+'</strong><span class="player-booking-status">'+label+'</span></div><div class="player-booking-meta"><span>◷ '+formatTime(b.start_time)+'</span><span>◴ '+(Number(b.duration_minutes)||60)+' min</span><span>▣ Terrain '+escapeHtml(String(b.court_number||'—'))+'</span></div></div>'+(!closed?(canCancelBookingInParis(b.session_date,b.start_time)?'<button class="btn danger" data-cancel-booking="'+b.id+'">Annuler</button>':'<button class="btn subtle" disabled title="Annulation impossible moins de 24 heures avant le cours">Annulation fermée (&lt; 24 h)</button>'):'')+'</article>';
   }).join('');
   const rows=isCoach?coachRows:(playerRows||emptyState('Aucune réservation','Les demandes et cours particuliers apparaîtront ici.'));
   
