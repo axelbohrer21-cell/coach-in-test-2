@@ -1499,7 +1499,7 @@ function sessionReviewDialog(sessionId){
   const successTarget=targetMatch?.[1]||'Objectif à préciser avec le coach';
   showDialog('<div class="dialog-head"><div><p class="eyebrow">BOUCLE DE PROGRESSION</p><h2>Bilan de séance</h2><p class="muted">'+escapeHtml(player?[player.first_name,player.last_name].filter(Boolean).join(' '):'Joueur')+' · '+escapeHtml(session.theme||'Séance')+'</p></div><button class="btn icon-btn" data-close>✕</button></div>'+
     '<form id="session-review-form" class="form-grid"><input type="hidden" name="session_id" value="'+escapeHtml(session.id)+'">'+
-    '<div class="span-2 session-builder-tip"><strong>Objectif travaillé</strong><p>'+escapeHtml(session.theme||'Objectif à préciser')+'</p><strong>Critère de réussite prévu</strong><p>'+escapeHtml(successTarget)+'</p><small>Compare les tentatives réelles au critère prévu. Le bilan reste privé dans ton espace coach.</small></div>'+
+    '<div class="span-2 session-builder-tip"><strong>Objectif travaillé</strong><p>'+escapeHtml(session.theme||'Objectif à préciser')+'</p><strong>Critère de réussite prévu</strong><p>'+escapeHtml(successTarget)+'</p><small>Compare les tentatives réelles au critère prévu. Le compte rendu de cette séance sera partagé dans la rubrique Séances du joueur. Les notes privées du coach restent privées.</small></div>'+
     '<label>Réussites<input name="successes" type="number" min="0" max="50" required value="'+(review.successes??'')+'" placeholder="Ex. 7"></label>'+
     '<label>Tentatives<input name="attempts" type="number" min="1" max="50" required value="'+(review.attempts??10)+'"></label>'+
     '<label class="span-2">Ma perception de la séance<select name="coach_rating" required>'+Array.from({length:10},(_,i)=>i+1).map(n=>'<option value="'+n+'" '+(Number(review.coach_rating||6)===n?'selected':'')+'>'+n+'/10</option>').join('')+'</select></label>'+
@@ -2024,7 +2024,13 @@ $('#dialog-content').addEventListener('submit',async event=>{
       if(!Number.isInteger(rating)||rating<1||rating>10)throw new Error('Choisis une note entre 1 et 10.');
       const targetMatch=String(session.exercise_2||'').match(/(?:Critère de réussite|RÉUSSITE)\\s*[·:]\\s*([^\\n]+)/i);const review={objective:session.theme||'Séance',success_criterion:targetMatch?.[1]||'',successes,attempts,coach_rating:rating,observation:String(values.observation||'').trim(),next_adjustment:String(values.next_adjustment||'').trim(),reviewed_at:new Date().toISOString()};
       await dataService.saveSessionReview(session.id,state.user.id,review);
-      toast('Bilan enregistré. La prochaine séance sera adaptée à ces résultats.');
+      const reviewLines=['Bilan de séance : '+successes+'/'+attempts+' réussites · Appréciation du coach : '+rating+'/10',review.observation?'Observations : '+review.observation:'',review.next_adjustment?'Prochaine étape : '+review.next_adjustment:''].filter(Boolean).join('\n');
+      const marker='BILAN DE SÉANCE PARTAGÉ';
+      const baseSummary=String(session.player_visible_summary||'').split('\n\n'+marker)[0].trim();
+      const playerVisibleSummary=[baseSummary,marker,reviewLines].filter(Boolean).join('\n\n');
+      const {error:shareError}=await supabase.from('training_sessions').update({player_visible_summary:playerVisibleSummary}).eq('id',session.id).eq('created_by',state.user.id);
+      if(shareError)throw shareError;
+      toast('Bilan enregistré et partagé dans les séances du joueur. La prochaine séance sera adaptée à ces résultats.');
     } else if(form.id==='notification-preferences-form'){
       const preferences=Object.fromEntries(['booking_requests','booking_decisions','booking_changes','reminders_24h','messages','progress','session_changes'].map(key=>[key,form.elements[key].checked]));
       state.notificationPreferences=await notificationService.savePreferences(state.user.id,preferences);
