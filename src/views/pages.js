@@ -930,60 +930,20 @@ function bookingsPage(isCoach) {
       ${!closed?(canCancelBookingInParis(b.session_date,b.start_time)?`<button class="btn danger" data-cancel-booking="${b.id}">Annuler</button>`:`<button class="btn subtle" disabled title="Annulation impossible moins de 24 heures avant le cours">Annulation fermée (&lt; 24 h)</button>`):''}
     </article>`;
   }).join('');
-  const rows=isCoach?coachRows:orderedBookings.length?coachRows:emptyState('Aucune réservation','Les demandes et cours particuliers apparaîtront ici.');
+  const playerRows=orderedBookings.map(b=>{
+    const status=String(b.status||'').toLowerCase();
+    const accepted=['accepted','confirmed'].includes(status);
+    const pending=status==='pending';
+    const closed=!accepted&&!pending;
+    const label=pending?'En attente':accepted?'Confirmée':status==='rejected'?'Refusée':'Annulée';
+    const coach=(state.playerCoaches||[]).find(row=>row.id===b.coach_id);
+    const coachName=coach?[coach.first_name,coach.last_name].filter(Boolean).join(' '):'Ton coach';
+    return '<article class="player-booking-card '+(pending?'is-pending':accepted?'is-confirmed':'is-closed')+'"><div class="player-booking-date"><strong>'+formatDate(b.session_date,{day:'2-digit'})+'</strong><span>'+formatDate(b.session_date,{month:'short'})+'</span></div><div class="player-booking-main"><div class="player-booking-title"><strong>'+escapeHtml(coachName)+'</strong><span class="player-booking-status">'+label+'</span></div><div class="player-booking-meta"><span>◷ '+formatTime(b.start_time)+'</span><span>◴ '+(Number(b.duration_minutes)||60)+' min</span><span>▣ Terrain '+escapeHtml(String(b.court_number||'—'))+'</span></div></div>'+(!closed?(canCancelBookingInParis(b.session_date,b.start_time)?'<button class="btn danger" data-cancel-booking="'+b.id+'">Annuler</button>':'<button class="btn subtle" disabled title="Annulation impossible moins de 24 heures avant le cours">Annulation fermée (&lt; 24 h)</button>'):'')+'</article>';
+  }).join('');
+  const rows=isCoach?coachRows:(playerRows||emptyState('Aucune réservation','Les demandes et cours particuliers apparaîtront ici.'));
   
-  const coachCalendar = !isCoach ? (state.playerCoaches||[]).map(coach=>{
-    const offset=Number(state.planningWeekOffset||0);
-    const weekStart=new Date();weekStart.setHours(12,0,0,0);weekStart.setDate(weekStart.getDate()-((weekStart.getDay()+6)%7)+offset*7);
-    const now=new Date();
-    const today=toLocalISO(now);
-    const availability=(state.weeklyAvailability||[]).filter(row=>row.coach_id===coach.id&&row.active);
-    const dayNames=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
-    const days=Array.from({length:7},(_,index)=>{
-      const date=new Date(weekStart);date.setDate(weekStart.getDate()+index);
-      const iso=toLocalISO(date),weekday=(date.getDay()+6)%7;
-      const rules=availability.filter(row=>Number(row.weekday)===weekday+1);
-      const slots=Array.from({length:28},(_,slotIndex)=>{
-        const minute=480+slotIndex*30,endMinute=minute+30;
-        const time=String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
-        const toMin=v=>{const [h,m]=String(v||'00:00').slice(0,5).split(':').map(Number);return h*60+m;};
-        const isCancelledStatus=value=>['cancelled','canceled','rejected','annulé','annule','annulée','annulee','refusé','refuse'].includes(String(value||'').trim().toLowerCase());
-        const bookings=(state.bookingRequests||[]).filter(row=>row.coach_id===coach.id&&row.session_date===iso&&['pending','accepted','confirmed'].includes(String(row.status).toLowerCase()));
-        const sessions=(state.sessions||[]).filter(row=>row.created_by===coach.id&&row.session_date===iso&&!isCancelledStatus(row.status));
-        const groups=(state.groupSessions||[]).filter(row=>row.coach_id===coach.id&&row.session_date===iso&&!isCancelledStatus(row.status));
-        const shared=(state.sharedCourtOccupancy||[]).filter(row=>row.coach_id===coach.id&&row.session_date===iso&&!isCancelledStatus(row.status));
-        const sharedBusy=shared.map(row=>{
-          const isGroup=row.source_kind==='group_session';
-          const start=toMin(row.start_time),actualEnd=toMin(row.end_time);
-          return {start,end:actualEnd,title:isGroup?'Cours collectif':'Cours particulier',kind:isGroup?'group':'busy'};
-        });
-        const fallbackBusy=[...bookings.map(row=>({start:toMin(row.start_time||row.session_time),end:toMin(row.start_time||row.session_time)+Number(row.duration_minutes||60),title:row.status==='pending'?'Demande en attente':'Cours réservé',kind:'busy'})),...sessions.map(row=>({start:toMin(row.session_time),end:toMin(row.session_time)+Number(row.duration_minutes||60),title:'Cours particulier',kind:'busy'})),...groups.map(row=>({start:toMin(row.start_time),end:toMin(row.end_time),title:'Cours collectif',kind:'group'}))];
-        const absences=(state.playerUnavailability||[]).filter(row=>row.coach_id===coach.id).map(row=>{
-          const start=parisDateTimeParts(row.starts_at),end=parisDateTimeParts(row.ends_at);
-          if(!start.date||!end.date||end.date<iso||start.date>iso)return null;
-          const startMinute=start.date<iso?0:toMin(start.time);
-          const endMinute=end.date>iso?1440:toMin(end.time);
-          return {start:startMinute,end:endMinute,title:'Créneau bloqué par le coach',kind:'blocked'};
-        }).filter(row=>row&&row.end>row.start);
-        const busy=[...(shared.length?sharedBusy:fallbackBusy),...absences];
-        const event=busy.find(row=>row.start<endMinute&&row.end>minute);
-        const blockedByEvent=busy.some(row=>row.start<minute+60&&row.end>minute);
-        const bookingRule=rules.find(rule=>minute>=toMin(rule.start_time)&&minute+60<=toMin(rule.end_time));
-        const slotStart=new Date(`${iso}T${time}:00`);
-        const past=iso<today||slotStart.getTime()-now.getTime()<30*60*1000;
-        const available=Boolean(bookingRule)&&!blockedByEvent&&!past;
-        const allowedCourts=bookingRule?.court_number?[Number(bookingRule.court_number)]:[1,2,3,4];
-        const maxDuration=bookingRule?toMin(bookingRule.end_time)-minute:0;
-        const content=event?'<div class="calendar-event '+(event.kind==='group'?'group-event':event.kind==='blocked'?'blocked-event':'player-event')+'"><div class="calendar-event-main"><b>'+time.replace(':','h')+'</b><strong>'+escapeHtml(event.title)+'</strong></div></div>':available?'<button class="calendar-hour-slot" data-book-slot data-coach="'+coach.id+'" data-date="'+iso+'" data-time="'+time+'" data-court="'+allowedCourts[0]+'" data-courts="'+allowedCourts.join(',')+'" data-max-duration="'+maxDuration+'" aria-label="Réserver '+time+'"></button>':'';
-        return '<div class="calendar-hour-row"><span class="calendar-hour-label">'+time.replace(':','h')+'</span><div class="calendar-hour-content">'+content+'</div></div>';
-      }).join('');
-      return '<div class="calendar-day '+(iso===today?'calendar-day-today':'')+'"><div class="calendar-day-head"><strong>'+dayNames[index]+'</strong><span>'+date.getDate()+'</span><small>'+date.toLocaleDateString('fr-FR',{month:'short'})+'</small></div><div class="calendar-hours">'+slots+'</div></div>';
-    }).join('');
-    const label=formatDate(weekStart,{day:'2-digit',month:'short'})+' – '+formatDate(new Date(weekStart.getTime()+6*86400000),{day:'2-digit',month:'short',year:'numeric'});
-    const initials=[coach.first_name,coach.last_name].filter(Boolean).map(value=>String(value).trim()[0]||'').join('').slice(0,2).toUpperCase();
-    return '<section class="panel player-booking-coach-panel"><div class="player-booking-coach-head"><div class="player-booking-coach-identity"><div class="player-booking-coach-avatar">'+escapeHtml(initials||'CI')+'</div><div><p class="eyebrow">DISPONIBILITÉS DU COACH</p><h2>'+escapeHtml(coach.first_name)+' '+escapeHtml(coach.last_name)+'</h2><span class="player-booking-coach-subtitle">Planning personnel · créneaux de 30 minutes</span></div></div><span class="player-booking-live"><i></i> Réservation ouverte</span></div><div class="player-booking-weekbar"><div><p class="eyebrow">SEMAINE SÉLECTIONNÉE</p><strong>'+label+'</strong></div><div class="toolbar planning-week-controls"><button class="btn subtle" data-week="-1" aria-label="Semaine précédente">←</button><button class="btn subtle" data-week="0">Aujourd’hui</button><button class="btn subtle" data-week="1" aria-label="Semaine suivante">→</button></div></div><div class="player-booking-guide"><span class="player-booking-guide-icon">✦</span><p><strong>Choisis un créneau disponible</strong><small>Appuie sur une case verte pour demander un cours. Le coach devra confirmer ta demande.</small></p></div><div class="planning-legend player-booking-legend"><span><i class="legend-completed"></i>Disponible</span><span><i class="legend-private"></i>Occupé</span><span><i class="legend-adults"></i>Cours collectif</span><span><i class="legend-blocked"></i>Indisponible</span></div><div class="calendar-week player-booking-calendar">'+days+'</div></section>';
-  }).join('') : '';
-  const playerHero=!isCoach?`<section class="player-booking-hero"><div class="player-booking-hero-copy"><p class="eyebrow">COACH IN · RÉSERVATIONS</p><h2>Le prochain rendez-vous<br><span>se joue ici.</span></h2><p>Consulte les disponibilités de tes coachs et réserve le créneau qui te convient.</p><div class="player-booking-hero-points"><span>✓ Créneaux actualisés</span><span>✓ Confirmation par ton coach</span></div></div><div class="player-booking-hero-art" aria-hidden="true"><div class="booking-orbit booking-orbit-one"></div><div class="booking-orbit booking-orbit-two"></div><div class="booking-ball">＋</div><span class="booking-hero-caption">À TOI DE JOUER</span></div></section>`:'';
+  const coachCalendar = '';
+  const playerHero=!isCoach?`<section class="player-booking-hero"><div class="player-booking-hero-copy"><p class="eyebrow">COACH IN · RÉSERVATIONS</p><h2>Le prochain rendez-vous<br><span>se joue ici.</span></h2><p>Choisis un créneau directement dans le planning du coach. Les horaires occupés et les cours collectifs ne sont pas réservables.</p><div class="player-booking-hero-points"><span>✓ Créneaux réellement disponibles</span><span>✓ Confirmation par ton coach</span></div><button type="button" class="btn primary" data-go="planning">Voir les plannings et réserver</button></div><div class="player-booking-hero-art" aria-hidden="true"><div class="booking-orbit booking-orbit-one"></div><div class="booking-orbit booking-orbit-two"></div><div class="booking-ball">＋</div><span class="booking-hero-caption">À TOI DE JOUER</span></div></section>`:'';
   return `${playerHero}${coachCalendar}<section class="panel ${isCoach?'coach-bookings-panel':'player-bookings-panel'}"><div class="section-heading"><div><p class="eyebrow">${isCoach?'ESPACE COACH':'TON AGENDA'}</p><h2>${isCoach?'Demandes de réservation':'Mes réservations'}</h2>${isCoach?'<p class="tiny muted">Retrouve les demandes et décide rapidement des créneaux à valider.</p>':'<p class="tiny muted">Retrouve ici le suivi de tes demandes et de tes cours confirmés.</p>'}</div>${!isCoach?'<button class="btn primary" data-action="request-booking">＋ Demander un cours</button>':''}</div>${rows}${!isCoach?'<p class="tiny muted player-booking-footnote">Une demande reste en attente jusqu’à la décision du coach. L’annulation par le joueur est possible jusqu’à 24 h avant le cours.</p>':''}</section>`;
 }
 
