@@ -5826,3 +5826,8 @@ body.camera-fullscreen-open{overflow:hidden}
 .player-booking-card.is-confirmed .player-booking-status,.coach-booking-card.is-confirmed .coach-booking-status{background:rgba(82,207,145,.16)!important;color:#91efb9!important}
 .player-booking-card.is-pending,.coach-booking-card.is-pending{border-color:rgba(241,183,91,.42)!important;background:linear-gradient(110deg,rgba(117,78,25,.24),rgba(8,24,43,.72))!important}
 @media(max-width:420px){.player-session-accordion>summary{grid-template-columns:60px minmax(0,1fr) auto;gap:7px;padding:8px}.player-session-accordion-open{font-size:8px}}
+
+
+/* Réservations refusées : rouge distinct, identique aux annulations */
+.player-booking-card.is-rejected,.coach-booking-card.is-rejected,.player-booking-card.is-closed,.coach-booking-card.is-closed{border-color:rgba(244,105,117,.58)!important;background:linear-gradient(110deg,rgba(132,38,53,.34),rgba(8,24,43,.76))!important}
+.player-booking-card.is-rejected .player-booking-status,.coach-booking-card.is-rejected .coach-booking-status,.player-booking-card.is-closed .player-booking-status,.coach-booking-card.is-closed .coach-booking-status,.coach-booking-status.is-rejected,.coach-booking-status.is-closed{background:rgba(244,105,117,.2)!important;color:#ff9da7!important;border:1px solid rgba(244,105,117,.35)!important}
