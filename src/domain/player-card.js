@@ -51,7 +51,7 @@ function averageReportStats(reports) {
  * - Les surcharges manuelles ne remplacent que les champs qu'elles renseignent.
  * - Sans métriques globales, le repli historique calcule la moyenne des trois bilans récents.
  */
-export function resolvePlayerCard(reports = [], settings = {}) {
+export function resolvePlayerCard(reports = [], settings = {}, profile = {}) {
   const recent = [...(reports || [])]
     .filter(Boolean)
     .sort((a, b) => reportTimestamp(b) - reportTimestamp(a))
@@ -83,12 +83,14 @@ export function resolvePlayerCard(reports = [], settings = {}) {
       : { ...item, value: manualValue, sourceCount: 1, isManual: true };
   });
 
-  const fallbackValues = stats.map(item => item.value).filter(value => value !== null);
-  const fallbackOverall = fallbackValues.length
-    ? Math.round(fallbackValues.reduce((sum, value) => sum + value, 0) / fallbackValues.length)
+  const automaticValues = fallbackStats.map(item => item.value).filter(value => value !== null);
+  const fallbackOverall = automaticValues.length
+    ? Math.round(automaticValues.reduce((sum, value) => sum + value, 0) / automaticValues.length)
     : null;
 
-  const manualOverall = validCardScore(settings.overall_override);
+  // Le palier et l'OVR manuels sont canoniquement stockés sur le profil joueur.
+  // Les anciennes colonnes de player_card_settings sont volontairement ignorées.
+  const manualOverall = validCardScore(profile.player_card_rating);
   const automaticOverall = automaticOverallPresent
     ? (settings.automatic_overall === null ? null : validCardScore(settings.automatic_overall))
     : null;
@@ -98,7 +100,7 @@ export function resolvePlayerCard(reports = [], settings = {}) {
       ? automaticOverall
       : fallbackOverall;
 
-  const manualTier = TIER_BY_ID.get(settings.tier) || null;
+  const manualTier = TIER_BY_ID.get(profile.player_card_tier) || null;
   const tier = manualTier
     || (manualOverall !== null ? tierForOverall(manualOverall) : null)
     || automaticTier
