@@ -5784,3 +5784,45 @@ body.camera-fullscreen-open{overflow:hidden}
 .player-session-history-panel .session-linked-evaluations{margin:12px 0;padding:14px;border:1px solid rgba(133,210,177,.2);border-radius:14px;background:rgba(133,210,177,.055)}
 .player-session-history-panel .session-linked-evaluations p{margin:7px 0 0}
 @media(max-width:600px){.player-session-report-card .session-report-scores{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Parcours joueur : séances compactes et progression reliée aux bilans de chaque séance */
+.player-session-compact-list{display:grid;gap:7px}
+.player-session-accordion{overflow:hidden;border:1px solid rgba(133,164,195,.15);border-radius:13px;background:rgba(8,24,43,.38)}
+.player-session-accordion>summary{display:grid;grid-template-columns:70px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:54px;padding:9px 11px;cursor:pointer;list-style:none}
+.player-session-accordion>summary::-webkit-details-marker{display:none}
+.player-session-accordion-date{color:#9db4ca;font-size:10px;font-weight:800;font-variant-numeric:tabular-nums}
+.player-session-accordion-main{display:grid;gap:3px;min-width:0}
+.player-session-accordion-main strong{overflow:hidden;color:#eef5ff;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.player-session-accordion-main small{color:#8fa9c1;font-size:9px}
+.player-session-accordion-open{color:#83dccc;font-size:9px;font-weight:800;white-space:nowrap}
+.player-session-accordion[open]>summary{border-bottom:1px solid rgba(133,164,195,.12);background:rgba(113,223,208,.045)}
+.player-session-accordion>.session-card{margin:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.player-session-accordion>.session-card .session-card-top{display:none}
+.player-session-accordion>.session-card .session-card-details{margin:0 10px 8px}
+.player-session-progress-chart{margin-top:14px}
+.player-session-progress-summary{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:8px 0}
+.player-session-progress-summary strong{font-size:25px;font-weight:900;color:#8ce5d2;font-variant-numeric:tabular-nums}
+.player-session-progress-summary span{font-size:10px;color:#a8bed2}
+.player-session-progress-summary small{flex-basis:100%;font-size:10px;color:#8fa9c1}
+.player-session-progress-svg{display:block;width:100%;max-height:150px;overflow:visible}
+.player-session-progress-svg>line{stroke:rgba(150,177,202,.2);stroke-width:1;stroke-dasharray:3 4}
+.player-session-progress-svg>text{fill:#7892aa;font-size:8px}
+.player-session-progress-line{fill:none;stroke:#71dfd0;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.player-session-progress-dot{fill:#71dfd0;stroke:#eaf8ff;stroke-width:1.5}
+.player-session-progress-labels{display:flex;justify-content:space-between;gap:4px;overflow:hidden;color:#8fa9c1;font-size:8px}
+.player-progression-details{margin-top:12px;border:1px solid rgba(133,164,195,.15);border-radius:14px;background:rgba(8,24,43,.28)}
+.player-progression-details>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;cursor:pointer;list-style:none}
+.player-progression-details>summary::-webkit-details-marker{display:none}
+.player-progression-details>summary span{display:grid;gap:3px}
+.player-progression-details>summary b{font-size:12px;color:#edf5ff}
+.player-progression-details>summary small{font-size:9px;color:#8fa9c1}
+.player-progression-details>summary i{color:#83dccc;font-style:normal}
+.player-progression-details-content{padding:0 8px 8px}
+.player-progression-details-content>.stats-grid{margin-top:8px}
+.player-booking-card.is-cancelled,.coach-booking-card.is-cancelled{border-color:rgba(244,105,117,.5)!important;background:linear-gradient(110deg,rgba(132,38,53,.28),rgba(8,24,43,.72))!important}
+.player-booking-card.is-cancelled .player-booking-status,.coach-booking-card.is-cancelled .coach-booking-status,.coach-booking-status.is-cancelled{background:rgba(244,105,117,.17)!important;color:#ff9da7!important}
+.player-booking-card.is-confirmed,.coach-booking-card.is-confirmed{border-color:rgba(82,207,145,.4)!important;background:linear-gradient(110deg,rgba(35,119,82,.2),rgba(8,24,43,.72))!important}
+.player-booking-card.is-confirmed .player-booking-status,.coach-booking-card.is-confirmed .coach-booking-status{background:rgba(82,207,145,.16)!important;color:#91efb9!important}
+.player-booking-card.is-pending,.coach-booking-card.is-pending{border-color:rgba(241,183,91,.42)!important;background:linear-gradient(110deg,rgba(117,78,25,.24),rgba(8,24,43,.72))!important}
+@media(max-width:420px){.player-session-accordion>summary{grid-template-columns:60px minmax(0,1fr) auto;gap:7px;padding:8px}.player-session-accordion-open{font-size:8px}}
