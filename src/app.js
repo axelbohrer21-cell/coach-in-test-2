@@ -897,6 +897,49 @@ $('#page-content').addEventListener('submit',async event=>{
   try{state.notificationPreferences=await notificationService.savePreferences(state.user.id,preferences);toast('Préférences de notifications enregistrées.');await refreshAndRender();render('notifications');}
   catch(error){toast(error.message||'Impossible d’enregistrer les préférences.','error');}
 });
+$('#page-content').addEventListener('submit',async event=>{
+  const form=event.target;
+  if(form?.id!=='message-form')return;
+  event.preventDefault();
+  event.stopPropagation();
+  if(form.dataset.sending==='true')return;
+  const sendButton=form.querySelector('button[type="submit"],button:not([type])');
+  const body=String(form.elements.body?.value||'').trim();
+  const file=form.elements.attachment?.files?.[0]||null;
+  if(!body&&!file){toast('Écris un message ou ajoute une pièce jointe.','error');return;}
+  form.dataset.sending='true';
+  if(sendButton){sendButton.disabled=true;sendButton.textContent='Envoi…';}
+  try{
+    const isCoach=state.profile.role==='coach';
+    const coachId=isCoach?state.user.id:form.elements.coach_id?.value;
+    const playerId=isCoach?form.elements.player_id?.value:state.user.id;
+    if(!coachId||!playerId)throw new Error('La conversation est incomplète. Ferme-la puis rouvre-la.');
+    await dataService.sendMessage({coachId,playerId,senderId:state.user.id,body,file});
+    const recipientTable=isCoach?'player_notifications':'coach_notifications';
+    const notificationPayload=isCoach
+      ?{player_id:playerId,title:'Nouveau message de ton coach',body:body||'Ton coach t’a envoyé une pièce jointe.',notification_type:'message',target_path:'messages',coach_id:coachId}
+      :{coach_id:coachId,title:'Nouveau message d’un joueur',body:body||'Un joueur t’a envoyé une pièce jointe.',notification_type:'message',target_path:'messages',player_id:playerId};
+    try{
+      const {error}=await supabase.from(recipientTable).insert(notificationPayload);
+      if(error)throw error;
+    }catch(notificationError){
+      console.error('Coach In · notification du nouveau message',notificationError);
+      toast('Message envoyé, mais la notification n’a pas pu être créée.','warning');
+    }
+    form.elements.body.value='';
+    if(form.elements.attachment)form.elements.attachment.value='';
+    const fileLabel=form.querySelector('[data-message-file-name]');if(fileLabel)fileLabel.textContent='Photo, vidéo ou document';
+    state.messages=await dataService.loadMessagesForCurrentUser();
+    if(state.currentPage==='messages')render('messages');
+    toast('Message envoyé.');
+  }catch(error){
+    console.error('Coach In · envoi du message',error);
+    toast(error.message||'Impossible d’envoyer le message.','error');
+  }finally{
+    if(form.isConnected){form.dataset.sending='false';if(sendButton){sendButton.disabled=false;sendButton.textContent='Envoyer';}}
+  }
+});
+
 $('#page-content').addEventListener('input',event=>{
   if(event.target.id==='session-search')filterSessionCards();
   if(event.target.id==='player-search'){state.filters.search=event.target.value;filterPlayerCards();}
