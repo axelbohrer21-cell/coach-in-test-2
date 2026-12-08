@@ -5762,3 +5762,13 @@ body.camera-fullscreen-open{overflow:hidden}
 .notification-bookings[open] .notification-bookings-chevron{transform:rotate(180deg)}
 .notification-booking-content{padding:14px}
 @media(max-width:520px){.notification-bookings>.notification-bookings-toggle{padding:11px 12px}.notification-bookings-toggle-meta{gap:6px}.notification-bookings-count{display:none}.notification-booking-content{padding:10px}}
+
+
+/* Coach In · topbar title layout: keep page titles readable beside actions */
+.topbar{align-items:center;gap:clamp(16px,3vw,32px)}
+.topbar-heading{flex:1 1 auto;min-width:260px}
+.topbar-heading h1{max-width:100%;white-space:nowrap;line-height:1.12}
+.topbar-heading #page-description{max-width:620px;line-height:1.5}
+.topbar-controls{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex:0 0 auto;min-width:max-content}
+#page-actions{display:flex;align-items:center;gap:10px}
+@media(max-width:760px){.topbar{align-items:flex-start;flex-wrap:wrap;gap:12px}.topbar-heading{flex:1 1 100%;min-width:0}.topbar-heading h1{white-space:normal;overflow-wrap:normal}.topbar-controls{width:100%;justify-content:flex-start;flex-wrap:wrap;min-width:0}}
