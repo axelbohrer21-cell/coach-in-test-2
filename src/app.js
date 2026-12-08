@@ -1182,8 +1182,18 @@ async function retryVideoAnalysis(analysisId){
   }
 }
 async function toggleVideoShare(id,current){
-  try{const {error}=await supabase.from('coach_video_analyses').update({shared_with_player:!current,updated_at:new Date().toISOString()}).eq('id',id).eq('coach_id',state.user.id);if(error)throw error;await dataService.loadCoachWorkspace(state.user.id);render('videos');toast(!current?'Analyse partagée avec le joueur.':'Partage retiré.');}
-  catch(error){toast(error.message||'Impossible de modifier le partage.','error');}
+  try{
+    const analysis=(state.videoAnalyses||[]).find(row=>row.id===id);
+    if(!analysis||analysis.coach_id!==state.user.id)throw new Error('Cette analyse ne fait pas partie de ton espace coach.');
+    if(!current&&analysis.status!=='completed')throw new Error('Termine l’analyse avant de la transférer au joueur.');
+    const {error}=await supabase.from('coach_video_analyses')
+      .update({shared_with_player:!current,updated_at:new Date().toISOString()})
+      .eq('id',id).eq('coach_id',state.user.id).eq('player_id',analysis.player_id);
+    if(error)throw error;
+    await dataService.loadCoachWorkspace(state.user.id);
+    render('videos');
+    toast(!current?'Analyse transférée dans la rubrique « Mes analyses vidéo » du joueur.':'Accès du joueur à cette analyse retiré.');
+  }catch(error){toast(error.message||'Impossible de transférer cette analyse.','error');}
 }
 async function deleteVideoAnalysis(id){
   const row=(state.videoAnalyses||[]).find(item=>item.id===id);
