@@ -5746,3 +5746,19 @@ body.camera-fullscreen-open{overflow:hidden}
 .booking-notification-item .notification-item-actions .btn{min-height:36px;padding:7px 10px;font-size:12px}
 .notification-bookings .notification-section-heading{margin-bottom:14px}
 @media(max-width:520px){.booking-notification-item{align-items:flex-start}.booking-notification-item .notification-item-actions{width:100%;justify-content:flex-start;padding-left:42px}.booking-notification-item .notification-item-actions .btn{flex:1}}
+
+/* Rubrique Réservations compacte et repliable dans le centre de notifications */
+.notification-bookings{padding:0!important;overflow:hidden}
+.notification-bookings>.notification-bookings-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;cursor:pointer;list-style:none;min-height:62px}
+.notification-bookings>.notification-bookings-toggle::-webkit-details-marker{display:none}
+.notification-bookings-toggle-copy{display:grid;gap:3px;min-width:0}
+.notification-bookings-toggle-copy strong{font-size:15px;color:var(--text)}
+.notification-bookings-toggle-copy small,.notification-bookings-count{font-size:11px;color:var(--muted)}
+.notification-bookings-toggle-meta{display:flex;align-items:center;gap:9px;flex-shrink:0}
+.notification-bookings-toggle .notification-total-pill{padding:5px 9px;gap:5px}
+.notification-bookings-toggle .notification-total-pill strong{font-size:14px}
+.notification-bookings-chevron{font-size:19px;color:var(--muted);transition:transform .18s ease}
+.notification-bookings[open]>.notification-bookings-toggle{border-bottom:1px solid var(--line)}
+.notification-bookings[open] .notification-bookings-chevron{transform:rotate(180deg)}
+.notification-booking-content{padding:14px}
+@media(max-width:520px){.notification-bookings>.notification-bookings-toggle{padding:11px 12px}.notification-bookings-toggle-meta{gap:6px}.notification-bookings-count{display:none}.notification-booking-content{padding:10px}}
