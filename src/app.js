@@ -2505,6 +2505,7 @@ function subscribeToNotifications(){
  const channel=supabase.channel('coach-in-notifications-'+state.user.id+'-'+Date.now())
   .on('postgres_changes',{event:'INSERT',schema:'public',table,filter:field+'=eq.'+state.user.id},()=>{
    refreshNotificationsOnly().catch(error=>toast(error.message||'Actualisation des notifications impossible.','error'));
+   if(!isCoach)scheduleWorkspaceRefresh(state.user.id);
   })
   .on('postgres_changes',{event:'UPDATE',schema:'public',table,filter:field+'=eq.'+state.user.id},()=>{
    refreshNotificationsOnly().catch(error=>toast(error.message||'Actualisation des notifications impossible.','error'));
