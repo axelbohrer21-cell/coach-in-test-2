@@ -5831,3 +5831,35 @@ body.camera-fullscreen-open{overflow:hidden}
 /* Réservations refusées : rouge distinct, identique aux annulations */
 .player-booking-card.is-rejected,.coach-booking-card.is-rejected,.player-booking-card.is-closed,.coach-booking-card.is-closed{border-color:rgba(244,105,117,.58)!important;background:linear-gradient(110deg,rgba(132,38,53,.34),rgba(8,24,43,.76))!important}
 .player-booking-card.is-rejected .player-booking-status,.coach-booking-card.is-rejected .coach-booking-status,.player-booking-card.is-closed .player-booking-status,.coach-booking-card.is-closed .coach-booking-status,.coach-booking-status.is-rejected,.coach-booking-status.is-closed{background:rgba(244,105,117,.2)!important;color:#ff9da7!important;border:1px solid rgba(244,105,117,.35)!important}
+
+
+/* Player sessions: progression first, then independently expandable sessions and linked reports */
+.player-progression-top{display:grid;gap:12px;margin:0 0 18px}
+.player-progression-top>.player-session-progress-chart{margin-top:0}
+.player-session-top-stats{margin:0}
+.player-session-history-panel{margin-top:18px}
+.player-session-accordion-content{display:grid;gap:10px;padding:10px}
+.player-session-accordion-content>.session-card{margin:0;border:1px solid rgba(133,164,195,.13);border-radius:12px;background:rgba(8,24,43,.2);box-shadow:none}
+.player-session-accordion-content>.session-card .session-card-top{display:none}
+.player-session-accordion-content>.session-card .session-card-details{margin:0;padding:0;border:0}
+.player-session-accordion-content>.session-card .session-card-details>summary{padding:9px 10px;border:1px solid rgba(133,164,195,.16);border-radius:10px;background:rgba(255,255,255,.025)}
+.player-session-bilan{overflow:hidden;border:1px solid rgba(113,223,208,.24);border-radius:12px;background:linear-gradient(135deg,rgba(17,54,62,.42),rgba(8,24,43,.6))}
+.player-session-bilan>summary{display:flex;align-items:center;gap:10px;padding:12px;color:#a8f0df;font-size:12px;font-weight:800;cursor:pointer;list-style:none}
+.player-session-bilan>summary::-webkit-details-marker{display:none}
+.player-session-bilan>summary span{flex:1}
+.player-session-bilan>summary b{padding:4px 8px;border-radius:20px;background:rgba(113,223,208,.12);font-size:10px}
+.player-session-bilan>summary i{font-style:normal;font-size:17px;transition:transform .18s}
+.player-session-bilan[open]>summary{border-bottom:1px solid rgba(113,223,208,.15)}
+.player-session-bilan[open]>summary i{transform:rotate(180deg)}
+.player-session-bilan-content{display:grid;gap:12px;padding:12px}
+.player-session-bilan-card{display:grid;gap:10px;padding:13px;border:1px solid rgba(133,164,195,.15);border-radius:12px;background:rgba(5,18,34,.45)}
+.player-session-bilan-meta{display:flex;flex-wrap:wrap;align-items:center;gap:7px;color:var(--muted);font-size:10px}
+.player-session-bilan-meta strong{color:#eef5ff;font-size:12px}
+.player-session-bilan-score{color:#8ce5d2;font-size:19px;font-weight:900}
+.player-session-bilan-card .session-report-scores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.player-session-bilan-card .session-report-scores>span{display:grid;gap:4px;padding:8px;border-radius:9px;background:rgba(255,255,255,.045);font-size:10px}
+.player-session-bilan-card .session-report-scores strong{font-size:13px}
+.player-session-bilan-radar{max-width:430px;margin:0 auto;width:100%}
+.player-session-bilan-radar .radar-wrap{width:100%}
+.player-session-no-bilan{padding:11px;border:1px dashed rgba(133,164,195,.22);border-radius:10px;color:var(--muted);font-size:11px}
+@media(max-width:600px){.player-session-bilan-card .session-report-scores{grid-template-columns:repeat(2,minmax(0,1fr))}.player-session-bilan-content{padding:9px}.player-session-bilan-card{padding:10px}}
