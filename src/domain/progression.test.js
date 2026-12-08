@@ -134,7 +134,11 @@ test('carte joueur : statistiques sur 100 et palier Or calculés depuis le derni
   const card=resolvePlayerCard([
     playerCardReport('2026-01-01T10:00:00Z',[8,10,12,10]),
     playerCardReport('2026-02-01T10:00:00Z',[16,15,14,15])
-  ]);
+  ], {
+    automatic_overall:75,
+    automatic_tier:'gold',
+    automatic_stats:{tec:80,tac:75,phy:70,men:75}
+  });
   assert.deepEqual(card.stats.map(x=>x.value),[80,75,70,75]);
   assert.equal(card.overall,75);
   assert.equal(card.tier.id,'gold');

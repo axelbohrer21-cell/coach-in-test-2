@@ -135,7 +135,8 @@ test('un coach ne reçoit que la navigation coach', async ({ page }) => {
 
   await expect(page.locator('#navigation')).toContainText('Cours collectifs');
   await expect(page.locator('#navigation')).toContainText('Analyse vidéo');
-  await expect(page.locator('#navigation')).toContainText('Réservations');
+  await expect(page.locator('#navigation')).toContainText('Planning');
+  await expect(page.locator('#navigation')).not.toContainText('Réservations');
   await expect(page.locator('#navigation')).not.toContainText('Journal de match');
 });
 
