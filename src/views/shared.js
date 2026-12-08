@@ -21,7 +21,7 @@ export function sessionCard(session, isCoach) {
   const coachName = [session.coach_first_name, session.coach_last_name].filter(Boolean).join(' ') || linkedCoach?.email || '';
   const duration = Number(session.duration_minutes || 60);
   const theme = session.theme || 'Séance individuelle';
-  const linkedEvaluations = isCoach ? (state.evaluations || []).filter(row => row.session_id === session.id) : [];
+  const linkedEvaluations = (state.evaluations || []).filter(row => row.session_id === session.id);
   const searchText = [name, theme, status, session.exercise_1, session.exercise_2].filter(Boolean).join(' ');
   const canReview = isCoach && String(session.session_date || '') <= new Date().toISOString().slice(0, 10);
   const reviewAction = canReview ? `<button class="btn subtle session-review-button" data-review-session="${escapeHtml(session.id)}">${session.progress_review ? 'Ajuster le suivi' : 'Ajustement manuel'}</button>` : '';
