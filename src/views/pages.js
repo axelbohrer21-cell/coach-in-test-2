@@ -693,7 +693,7 @@ function playerSessionProgressChart(sessions) {
 function playerSessionBilanMarkup(session) {
   const reports = (state.evaluations || []).filter(report => report.session_id === session.id)
     .sort((a,b)=>String(b.evaluated_at||b.created_at||'').localeCompare(String(a.evaluated_at||a.created_at||'')));
-  if (!reports.length) return '<div class="player-session-no-bilan">Aucun bilan n’a encore été associé à cette séance.</div>';
+  if (!reports.length) return '<details class="player-session-bilan"><summary><span>Voir le bilan de cette séance</span><b>0 bilan</b><i>⌄</i></summary><div class="player-session-bilan-content"><div class="player-session-no-bilan">Aucun bilan n’a encore été associé à cette séance. Il apparaîtra ici dès que le coach l’aura enregistré.</div></div></details>';
   const reportCards = reports.map((report,index) => {
     const score = report.score===null||report.score===undefined||report.score==='' ? 'Note globale non renseignée' : Number(report.score).toLocaleString('fr-FR',{maximumFractionDigits:1})+'/20';
     const coach = [report.coach_first_name,report.coach_last_name].filter(Boolean).join(' ') || [...(state.playerCoaches||[]),...(state.playerCoachHistory||[])].find(row=>row.id===(report.coach_id||report.created_by))?.first_name || 'Coach';
