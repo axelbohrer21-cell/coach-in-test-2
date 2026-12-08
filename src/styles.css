@@ -5735,3 +5735,14 @@ body.camera-fullscreen-open{overflow:hidden}
 #dialog-content:has(.player-game-card) .player-game-card.tier-platinum .fut-card-average-note{
  color:#d9fbff!important;border-color:#16a9c5!important;background:#03283dcc!important;
 }
+
+/* Centre de notifications : réservations intégrées à la boîte de réception */
+.notification-bookings{margin:18px 0 22px;padding:16px;border:1px solid var(--line);border-radius:16px;background:rgba(7,22,39,.42)}
+.notification-booking-groups{display:grid;gap:14px}
+.notification-booking-group h4{margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.booking-notification-item{align-items:center}
+.booking-notification-item .notification-item-content p{margin:5px 0}
+.booking-notification-item .notification-item-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.booking-notification-item .notification-item-actions .btn{min-height:36px;padding:7px 10px;font-size:12px}
+.notification-bookings .notification-section-heading{margin-bottom:14px}
+@media(max-width:520px){.booking-notification-item{align-items:flex-start}.booking-notification-item .notification-item-actions{width:100%;justify-content:flex-start;padding-left:42px}.booking-notification-item .notification-item-actions .btn{flex:1}}
