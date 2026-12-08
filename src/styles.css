@@ -4551,7 +4551,7 @@ body.camera-fullscreen-open{overflow:hidden}
 
 
 /* Boîte de réception : compteurs et états de lecture */
-.nav-count{display:inline-grid;place-items:center;min-width:21px;height:21px;margin-left:auto;padding:0 6px;border-radius:999px;background:linear-gradient(135deg,#ff8b70,#ef536e);color:#fff;font-size:10px;font-weight:950;line-height:1;box-shadow:0 3px 10px rgba(239,83,110,.25);font-variant-numeric:tabular-nums}
+.nav-count{display:inline-grid;place-items:center;min-width:27px;height:27px;margin-left:auto;padding:0 7px;border:1px solid rgba(255,255,255,.42);border-radius:999px;background:linear-gradient(145deg,#ff9a76 0%,#f34d6d 58%,#d93662 100%);color:#fff;font-size:13px;font-weight:950;line-height:1;letter-spacing:-.25px;text-shadow:0 1px 2px rgba(80,15,28,.35);box-shadow:0 0 0 2px rgba(243,77,109,.13),0 4px 13px rgba(239,83,110,.38);font-variant-numeric:tabular-nums}
 .notification-inbox{overflow:hidden}
 .notification-inbox-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:15px;border-bottom:1px solid rgba(126,157,190,.18)}
 .notification-inbox-heading h2{margin:3px 0 5px;font-size:22px;letter-spacing:-.025em}
@@ -5870,3 +5870,37 @@ body.camera-fullscreen-open{overflow:hidden}
 .message-pending-label{padding:3px 7px;border:1px solid rgba(255,189,105,.35);border-radius:99px;background:rgba(255,189,105,.1);color:#ffc979;font-size:9px;font-weight:850;text-transform:uppercase;letter-spacing:.3px}
 .message-conversation-band:has(.message-unread-count),.message-conversation-band:has(.message-pending-label){border-color:color-mix(in srgb,var(--player-message-color,#2b7894) 60%,#ffbd69);background:linear-gradient(100deg,rgba(255,189,105,.09),rgba(8,24,43,.62))}
 @media(max-width:560px){.notification-total-pill{gap:7px;padding:8px 10px}.notification-total-pill strong{font-size:29px}.notification-total-pill span{font-size:9px}.notification-summary-card strong{font-size:24px}}
+
+
+/* Statuts cohérents et groupes de réservations ouvrables */
+.notification-booking-collapsible>summary,.coach-booking-collapsible>summary,.player-booking-collapsible>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none}
+.notification-booking-collapsible>summary::-webkit-details-marker,.coach-booking-collapsible>summary::-webkit-details-marker,.player-booking-collapsible>summary::-webkit-details-marker{display:none}
+.notification-booking-collapsible>summary>span:first-child{display:grid;gap:3px}
+.notification-booking-collapsible>summary strong{font-size:13px;color:#eaf3ff}
+.notification-booking-collapsible>summary small{font-size:10px;color:var(--muted)}
+.notification-booking-collapsible>summary>b,.coach-booking-collapsible .coach-booking-group-head>span,.player-booking-collapsible .player-booking-group-head>span{display:grid;place-items:center;min-width:28px;height:28px;padding:0 8px;border-radius:9px;background:rgba(104,218,156,.16);color:#8ce5a9;font-size:12px;font-weight:900}
+.notification-booking-collapsible[open]>summary,.coach-booking-collapsible[open]>summary,.player-booking-collapsible[open]>summary{margin-bottom:12px}
+.notification-booking-item.is-booking-confirmed{border-color:rgba(104,218,156,.32);background:linear-gradient(100deg,rgba(40,130,79,.16),rgba(14,34,56,.62))}
+.notification-booking-item.is-booking-pending{border-color:rgba(255,189,105,.34);background:linear-gradient(100deg,rgba(145,99,30,.16),rgba(14,34,56,.62))}
+.notification-booking-item.is-booking-cancelled{border-color:rgba(255,112,121,.32);background:linear-gradient(100deg,rgba(145,45,57,.16),rgba(14,34,56,.62))}
+.coach-booking-status.is-pending,.player-booking-status{background:rgba(255,189,105,.14);color:#ffd18a}
+.coach-booking-status.is-confirmed{background:rgba(104,218,156,.16);color:#8ce5a9}
+.coach-booking-status.is-cancelled,.coach-booking-status.is-rejected{background:rgba(255,112,121,.16);color:#ff929b}
+.coach-booking-card.is-confirmed{border-color:rgba(104,218,156,.36);background:linear-gradient(110deg,rgba(40,130,79,.15),rgba(8,24,43,.72))}
+.coach-booking-card.is-cancelled,.coach-booking-card.is-rejected{border-color:rgba(255,112,121,.35);background:linear-gradient(110deg,rgba(145,45,57,.16),rgba(8,24,43,.72))}
+.player-booking-card.is-confirmed{border-color:rgba(104,218,156,.36);background:linear-gradient(110deg,rgba(40,130,79,.15),rgba(8,24,43,.72))}
+.player-booking-card.is-cancelled,.player-booking-card.is-rejected{border-color:rgba(255,112,121,.35);background:linear-gradient(110deg,rgba(145,45,57,.16),rgba(8,24,43,.72))}
+.player-booking-group{display:grid;gap:10px;margin:14px 0}
+.player-booking-group-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px;border:1px solid rgba(133,164,195,.18);border-radius:13px;background:rgba(8,24,43,.45)}
+.player-booking-group-head h3{margin:0;color:#eaf3ff;font-size:14px}
+.player-booking-group-head p{margin:3px 0 0;color:var(--muted);font-size:10px}
+.player-booking-group.is-pending .player-booking-group-head>span{background:rgba(255,189,105,.16);color:#ffd18a}
+.player-booking-group.is-history .player-booking-group-head>span{background:rgba(255,112,121,.16);color:#ff929b}
+.player-booking-list{display:grid;gap:10px}
+.player-booking-collapsible[open]>.player-booking-list{padding-top:2px}
+@media(max-width:560px){.nav-count{min-width:26px;height:26px;font-size:13px}}
+
+.notification-booking-item.is-booking-cancelled .coach-booking-status{background:rgba(255,112,121,.16);color:#ff929b}
+.player-booking-card.is-confirmed .player-booking-status{background:rgba(104,218,156,.16);color:#8ce5a9}
+.player-booking-card.is-pending .player-booking-status{background:rgba(255,189,105,.14);color:#ffd18a}
+.player-booking-card.is-cancelled .player-booking-status,.player-booking-card.is-rejected .player-booking-status{background:rgba(255,112,121,.16);color:#ff929b}
