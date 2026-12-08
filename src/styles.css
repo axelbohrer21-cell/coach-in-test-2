@@ -5772,3 +5772,15 @@ body.camera-fullscreen-open{overflow:hidden}
 .topbar-controls{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex:0 0 auto;min-width:max-content}
 #page-actions{display:flex;align-items:center;gap:10px}
 @media(max-width:760px){.topbar{align-items:flex-start;flex-wrap:wrap;gap:12px}.topbar-heading{flex:1 1 100%;min-width:0}.topbar-heading h1{white-space:normal;overflow-wrap:normal}.topbar-controls{width:100%;justify-content:flex-start;flex-wrap:wrap;min-width:0}}
+
+
+/* Coach In · player sessions with integrated progress reports */
+.player-session-history-panel{display:grid;gap:18px;margin-top:22px}
+.player-session-history-panel>.section-heading{align-items:flex-start}
+.player-session-report-card{padding:18px;border:1px solid rgba(133,210,177,.2);background:linear-gradient(145deg,rgba(18,39,48,.82),rgba(17,25,42,.92))}
+.player-session-report-card .session-report-scores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.player-session-report-card .session-report-scores>span{display:grid;gap:5px;padding:10px;border-radius:12px;background:rgba(255,255,255,.045);font-size:12px}
+.player-session-report-card .session-report-scores strong{font-size:15px}
+.player-session-history-panel .session-linked-evaluations{margin:12px 0;padding:14px;border:1px solid rgba(133,210,177,.2);border-radius:14px;background:rgba(133,210,177,.055)}
+.player-session-history-panel .session-linked-evaluations p{margin:7px 0 0}
+@media(max-width:600px){.player-session-report-card .session-report-scores{grid-template-columns:repeat(2,minmax(0,1fr))}}
