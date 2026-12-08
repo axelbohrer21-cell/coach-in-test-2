@@ -1167,12 +1167,20 @@ function messagesPage(isCoach) {
  if(!partners.length)return '<section class="panel"><p class="muted">'+(isCoach?'Associe un joueur à ton effectif pour démarrer une conversation.':'Aucun coach associé à ton compte pour le moment.')+'</p></section>';
  const partner=partners.find(p=>p.id===partnerId);
  if(isCoach&&!partner){
-  const ordered=[...partners].sort((left,right)=>String(messagesFor(right).at(-1)?.created_at||'').localeCompare(String(messagesFor(left).at(-1)?.created_at||'')));
+  // Priorité aux conversations avec un message entrant non lu, puis à celles qui attendent une réponse.
+  // Les autres conversations restent dans la même liste, triées par date décroissante.
+  const conversationPriority=person=>{
+   const last=messagesFor(person).at(-1);
+   if(unreadFor(person)>0)return 0;
+   if(last&&last.sender_id!==state.user.id)return 1;
+   return 2;
+  };
+  const ordered=[...partners].sort((left,right)=>conversationPriority(left)-conversationPriority(right)||String(messagesFor(right).at(-1)?.created_at||'').localeCompare(String(messagesFor(left).at(-1)?.created_at||'')));
   const bands=ordered.map(person=>{
-   const rows=messagesFor(person),last=rows.at(-1),unread=unreadFor(person),color=/^#[0-9a-f]{6}$/i.test(person.player_color||'')?person.player_color:'#2b7894';
+   const rows=messagesFor(person),last=rows.at(-1),unread=unreadFor(person),awaitingReply=!!last&&last.sender_id!==state.user.id,color=/^#[0-9a-f]{6}$/i.test(person.player_color||'')?person.player_color:'#2b7894';
    const preview=last?(last.body||(last.attachment_name?'📎 '+last.attachment_name:'Pièce jointe')):'Aucun message pour le moment · Démarrer une discussion';
    const when=last?new Date(last.created_at).toLocaleString('fr-FR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'';
-   return '<button type="button" class="message-conversation-band" style="--player-message-color:'+escapeHtml(color)+'" data-message-open="'+escapeHtml(person.id)+'"><span class="message-conversation-avatar">'+escapeHtml((person.first_name||person.email||'?').slice(0,1).toUpperCase())+'</span><span class="message-conversation-copy"><strong>'+escapeHtml(displayName(person))+'</strong><span>'+escapeHtml(preview)+'</span></span><span class="message-conversation-meta">'+(when?'<small>'+escapeHtml(when)+'</small>':'')+(unread?'<b class="message-unread-count">'+unread+'</b>':'')+'<small>'+rows.length+' message(s)</small></span><span class="message-band-chevron">›</span></button>';
+   return '<button type="button" class="message-conversation-band" style="--player-message-color:'+escapeHtml(color)+'" data-message-open="'+escapeHtml(person.id)+'"><span class="message-conversation-avatar">'+escapeHtml((person.first_name||person.email||'?').slice(0,1).toUpperCase())+'</span><span class="message-conversation-copy"><strong>'+escapeHtml(displayName(person))+'</strong><span>'+escapeHtml(preview)+'</span></span><span class="message-conversation-meta">'+(when?'<small>'+escapeHtml(when)+'</small>':'')+(unread?'<b class="message-unread-count">'+unread+' non lu'+(unread>1?'s':'')+'</b>':'')+(awaitingReply?'<b class="message-pending-label">En attente</b>':'')+'<small>'+rows.length+' message(s)</small></span><span class="message-band-chevron">›</span></button>';
   }).join('');
   return '<section class="panel coach-messaging-panel"><div class="section-heading"><div><p class="eyebrow">MESSAGERIE PRIVÉE</p><h2>Discussions avec mes joueurs</h2></div><span class="tag">'+partners.length+' joueur(s)</span></div><div class="message-conversation-list">'+bands+'</div></section>';
  }
