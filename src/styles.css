@@ -5904,3 +5904,10 @@ body.camera-fullscreen-open{overflow:hidden}
 .player-booking-card.is-confirmed .player-booking-status{background:rgba(104,218,156,.16);color:#8ce5a9}
 .player-booking-card.is-pending .player-booking-status{background:rgba(255,189,105,.14);color:#ffd18a}
 .player-booking-card.is-cancelled .player-booking-status,.player-booking-card.is-rejected .player-booking-status{background:rgba(255,112,121,.16);color:#ff929b}
+
+
+/* Planning partagé : une réservation d'un autre joueur devient immédiatement identifiable comme créneau pris, sans révéler son identité. */
+.player-booking-calendar .calendar-event.booking-calendar-event.booking-other{border-left:3px solid #e6a23c!important;cursor:default;pointer-events:none}
+.player-booking-calendar .calendar-event.booking-calendar-event.booking-other.booking-pending{background:linear-gradient(100deg,rgba(170,112,30,.24),rgba(8,24,43,.86))!important;color:#ffdda0!important}
+.player-booking-calendar .calendar-event.booking-calendar-event.booking-other.booking-accepted,.player-booking-calendar .calendar-event.booking-calendar-event.booking-other.booking-confirmed{border-left-color:#52cf91!important;background:linear-gradient(100deg,rgba(35,128,82,.24),rgba(8,24,43,.86))!important;color:#a6f0bf!important}
+.player-booking-calendar .calendar-event.booking-calendar-event.booking-other .calendar-event-main strong{font-weight:900;letter-spacing:.01em}

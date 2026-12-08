@@ -75,6 +75,9 @@ let workspaceRefreshQueued = false;
 let workspaceRetryCount = 0;
 let lastWorkspaceRefreshAt = 0;
 let scheduleRefreshPromise = null;
+let scheduleRefreshTimer = null;
+let scheduleRetryTimer = null;
+let scheduleRetryCount = 0;
 let notificationChannel = null;
 let notificationRefreshPromise = null;
 let messageRefreshPromise = null;
@@ -155,6 +158,7 @@ async function loadWorkspace() {
     else if (!isAdmin) await dataService.loadPlayerWorkspace();
     if (isAdmin) await dataService.loadAdminWorkspace();
     if (!isAdmin) subscribeToWorkspaceData();
+    if (state.profile.role==='player') subscribeToPlayerSchedule();
     showApp();
     showFirstConnectionPermissions();
     const roleLabel = state.profile.role === 'coach' && isAdmin ? 'Coach · Administrateur' : state.profile.role === 'admin' ? 'Administrateur' : state.profile.role === 'coach' ? 'Coach' : 'Joueur';
@@ -2356,6 +2360,9 @@ function stopRealtimeChannels(){
   if(workspaceRefreshTimer){window.clearTimeout(workspaceRefreshTimer);workspaceRefreshTimer=null;}
   workspaceRefreshPromise=null;workspaceRefreshQueued=false;workspaceRetryCount=0;
   scheduleRefreshPromise=null;
+  if(scheduleRefreshTimer){window.clearTimeout(scheduleRefreshTimer);scheduleRefreshTimer=null;}
+  if(scheduleRetryTimer){window.clearTimeout(scheduleRetryTimer);scheduleRetryTimer=null;}
+  scheduleRetryCount=0;
   if(notificationChannel){const channel=notificationChannel;notificationChannel=null;supabase.removeChannel(channel).catch(()=>{});}
   messageRetryCount=0;notificationRetryCount=0;
 }
@@ -2430,8 +2437,7 @@ function subscribeToWorkspaceData(){
       ['profiles'],['coach_players','player_id=eq.'+userId],['training_sessions','player_id=eq.'+userId],
       ['evaluations','player_id=eq.'+userId],['evaluation_criteria'],['player_challenges','player_id=eq.'+userId],
       ['player_achievements','player_id=eq.'+userId],['player_profile_details','player_id=eq.'+userId],
-      ['booking_requests','player_id=eq.'+userId],['shared_court_occupancy'],
-      ['coach_weekly_availability'],['coach_unavailability'],['player_card_settings','player_id=eq.'+userId]
+      ['player_card_settings','player_id=eq.'+userId]
     ].forEach(([table,filter])=>watch(table,filter));
   }
   workspaceChannel=channel;
@@ -2526,31 +2532,40 @@ function subscribeToNotifications(){
 }
 
 function subscribeToPlayerSchedule(){
- if(scheduleChannel||!state.user||!state.profile||state.profile.role==='coach'||state.profile.is_admin===true)return;
+ if(scheduleChannel||!state.user||!state.profile||state.profile.role!=='player')return;
  const userId=state.user.id;
  const refresh=()=>{
-  if(scheduleRefreshPromise)return;
-  scheduleRefreshPromise=(async()=>{
-   try{
-    await dataService.loadPlayerWorkspace();
-    if(state.user?.id===userId&&state.profile?.role!=='coach')render(state.currentPage||'planning');
-   }catch(error){toast(error.message||'Actualisation du planning des coachs impossible.','error');}
-   finally{scheduleRefreshPromise=null;}
-  })();
+  if(scheduleRefreshTimer)window.clearTimeout(scheduleRefreshTimer);
+  scheduleRefreshTimer=window.setTimeout(()=>{
+   scheduleRefreshTimer=null;
+   if(scheduleRefreshPromise)return;
+   scheduleRefreshPromise=(async()=>{
+    try{
+     await dataService.refreshPlayerSchedule();
+     if(state.user?.id===userId&&state.profile?.role==='player')render(state.currentPage||'planning');
+    }catch(error){console.error('Coach In · synchronisation du planning partagé',error);toast(error.message||'Actualisation du planning des coachs impossible.','error');}
+    finally{scheduleRefreshPromise=null;}
+   })();
+  },90);
  };
  const channel=supabase.channel('coach-in-player-schedule-'+userId)
   .on('postgres_changes',{event:'*',schema:'public',table:'shared_court_occupancy'},refresh)
   .on('postgres_changes',{event:'*',schema:'public',table:'booking_requests',filter:'player_id=eq.'+userId},refresh)
   .on('postgres_changes',{event:'*',schema:'public',table:'coach_weekly_availability'},refresh)
   .on('postgres_changes',{event:'*',schema:'public',table:'coach_unavailability'},refresh)
-  .on('postgres_changes',{event:'*',schema:'public',table:'training_sessions',filter:'player_id=eq.'+userId},refresh)
-  .on('postgres_changes',{event:'*',schema:'public',table:'evaluations',filter:'player_id=eq.'+userId},refresh)
   .on('postgres_changes',{event:'*',schema:'public',table:'coach_players',filter:'player_id=eq.'+userId},refresh);
  scheduleChannel=channel;
  channel.subscribe(status=>{
-  if(['CHANNEL_ERROR','TIMED_OUT'].includes(status)&&scheduleChannel===channel){
+  if(status==='SUBSCRIBED'){scheduleRetryCount=0;refresh();}
+  if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)&&scheduleChannel===channel){
    scheduleChannel=null;
    supabase.removeChannel(channel).catch(()=>{});
+   if(scheduleRetryTimer)window.clearTimeout(scheduleRetryTimer);
+   scheduleRetryCount++;
+   scheduleRetryTimer=window.setTimeout(()=>{
+    scheduleRetryTimer=null;
+    if(state.user?.id===userId&&!scheduleChannel)subscribeToPlayerSchedule();
+   },Math.min(30000,1000*2**Math.min(scheduleRetryCount,5)));
   }
  });
 }
