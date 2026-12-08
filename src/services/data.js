@@ -197,6 +197,31 @@ export const dataService = {
     Object.assign(state, { clubCourtCapacity:clubCourtCapacityResult.rows, supportsCourtCapacity:clubCourtCapacityResult.supported, coachUnavailability, playerCardSettings:Object.fromEntries(playerCardSettings.map(row=>[row.player_id,row])), physicalPrograms, players:hydratedPlayers, sessions, favoriteSessionIds, evaluations, groupSessions, groupSeries, groupCourseCancellations, bookingRequests, library, customSessionExercises, sessionObjectives:loadedSessionObjectives.map(row=>({...row,id:row.objective_id,db_id:row.id})), notifications, notificationPreferences, criteria, evaluationCriteria, challenges, achievements, coachInvitations, coachPlayerShares, weeklyAvailability, messages:hydratedMessages, videoAnalyses, videoCorrectionFollowups, clubEvents, playerProfileDetailsById });
   },
 
+  async refreshPlayerSchedule() {
+    const coachIds=(state.playerCoaches||[]).map(row=>row.id).filter(Boolean);
+    const [requests,sharedCourtOccupancy,clubCourtCapacityResult,weeklyAvailabilityResult,unavailabilityResult]=await Promise.all([
+      unwrap(supabase.from('booking_requests').select('*').order('session_date').order('start_time')),
+      loadSharedCourtOccupancy(coachIds),
+      coachIds.length?loadClubCourtCapacity():Promise.resolve({rows:[],supported:false}),
+      coachIds.length?unwrap(supabase.from('coach_weekly_availability').select('*').in('coach_id',coachIds).eq('active',true).order('weekday').order('start_time')):Promise.resolve([]),
+      coachIds.length?supabase.rpc('get_player_coach_unavailability',{p_coach_ids:coachIds}):Promise.resolve({data:[],error:null})
+    ]);
+    if(unavailabilityResult.error)throw unavailabilityResult.error;
+    const otherCoachOccupancyResult=coachIds.length&&!clubCourtCapacityResult.supported
+      ?await loadPlayerOtherCoachOccupancy()
+      :{rows:[],supported:false};
+    Object.assign(state,{
+      bookingRequests:requests,
+      sharedCourtOccupancy,
+      clubCourtCapacity:clubCourtCapacityResult.rows,
+      supportsCourtCapacity:clubCourtCapacityResult.supported,
+      weeklyAvailability:weeklyAvailabilityResult,
+      playerUnavailability:unavailabilityResult.data||[],
+      playerOtherCoachOccupancy:otherCoachOccupancyResult.rows,
+      supportsOtherCoachOccupancy:otherCoachOccupancyResult.supported
+    });
+  },
+
   async loadPlayerWorkspace() {
     const [sessions, evaluations, requests, notifications, notificationPreferences, challenges, achievements, coachLinks, videoRows] = await Promise.all([
       unwrap(supabase.from('player_sessions').select('*').order('session_date', { ascending: false })),
