@@ -669,6 +669,26 @@ function groupCalendarPage() {
 `;
 }
 
+
+function playerSessionProgressChart(sessions) {
+  const sectors = ['technical_score','tactical_score','physical_score','mental_score'];
+  const points = [...(sessions || [])].map(session => {
+    const reports = (state.evaluations || []).filter(report => report.session_id === session.id);
+    const scores = reports.flatMap(report => sectors.map(key => report[key])
+      .filter(value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))).map(Number));
+    return scores.length ? { session, score: scores.reduce((sum,value)=>sum+value,0)/scores.length, reportCount: reports.length } : null;
+  }).filter(Boolean).sort((a,b) => String(a.session.session_date||'').localeCompare(String(b.session.session_date||'')) || String(a.session.session_time||'').localeCompare(String(b.session.session_time||'')));
+  if (!points.length) return '<section class="panel player-session-progress-chart"><div class="section-heading"><div><p class="eyebrow">PROGRESSION LIÉE AUX SÉANCES</p><h3>Ma courbe de progression</h3></div><span class="tag">Sur 20</span></div><p class="chart-empty">La courbe apparaîtra dès qu’un bilan noté sur 20 sera associé à une séance. Chaque point correspondra à une séance réellement évaluée.</p></section>';
+  const xFor = index => points.length === 1 ? 160 : 18 + index * 284 / (points.length - 1);
+  const yFor = value => 94 - Math.max(0,Math.min(20,value)) * 4.1;
+  const polyline = points.length > 1 ? '<polyline class="player-session-progress-line" points="' + points.map((point,index)=>xFor(index)+','+yFor(point.score)).join(' ') + '"/>' : '';
+  const dots = points.map((point,index) => '<circle class="player-session-progress-dot" cx="' + xFor(index) + '" cy="' + yFor(point.score) + '" r="4.5"><title>Séance ' + (index+1) + ' · ' + escapeHtml(point.session.theme||'Tennis') + ' · ' + point.score.toFixed(1).replace('.',',') + '/20 · ' + formatDate(point.session.session_date) + ' · ' + point.reportCount + ' bilan(s)</title></circle>').join('');
+  const labels = points.map(point => '<span>' + formatDate(point.session.session_date,{day:'2-digit',month:'short'}) + '</span>').join('');
+  const first = points[0].score, latest = points[points.length-1].score, delta = latest-first;
+  const deltaLabel = points.length < 2 ? 'Premier point de mesure' : (delta>0?'+':'') + delta.toFixed(1).replace('.',',') + ' pts depuis la première séance évaluée';
+  return '<section class="panel player-session-progress-chart"><div class="section-heading"><div><p class="eyebrow">PROGRESSION LIÉE AUX SÉANCES</p><h3>Ma courbe de progression</h3><p class="tiny muted">Un point par séance avec bilan noté, dans l’ordre chronologique.</p></div><span class="tag">' + points.length + ' séance(s) évaluée(s)</span></div><div class="player-session-progress-summary"><strong>' + latest.toFixed(1).replace('.',',') + '/20</strong><span>Dernière moyenne</span><small>' + deltaLabel + '</small></div><svg class="player-session-progress-svg" viewBox="0 0 320 112" role="img" aria-label="Évolution de la moyenne des notes par séance"><line x1="14" y1="12" x2="306" y2="12"/><line x1="14" y1="53" x2="306" y2="53"/><line x1="14" y1="94" x2="306" y2="94"/><text x="2" y="15">20</text><text x="2" y="56">10</text><text x="7" y="97">0</text>' + polyline + dots + '</svg><div class="player-session-progress-labels">' + labels + '</div><p class="tiny muted">Moyenne des notes Technique, Tactique, Physique et Mental disponibles dans les bilans rattachés à chaque séance. Les notes manquantes ne sont pas estimées.</p></section>';
+}
+
 function sessionsPage(isCoach) {
   const sessions = [...(state.sessions || [])].sort((a,b) => String(b.session_date || '').localeCompare(String(a.session_date || '')) || String(b.session_time || '').localeCompare(String(a.session_time || '')));
   const favorites = sessions.filter(row => (state.favoriteSessionIds || []).includes(row.id));
@@ -703,7 +723,7 @@ function sessionsPage(isCoach) {
   const linkedEvaluationIds=new Set(sessions.flatMap(session=>playerEvaluations.filter(report=>report.session_id===session.id).map(report=>report.id)));
   const standaloneEvaluations=playerEvaluations.filter(report=>!report.session_id||!sessions.some(session=>session.id===report.session_id));
   const playerSessionMarkup=sessions.length
-    ?'<div class="sessions-list">'+sessions.map(row=>sessionCard(row,false)).join('')+'</div>'
+    ?'<div class="sessions-list player-session-compact-list">'+sessions.map(row=>'<details class="player-session-accordion"><summary><span class="player-session-accordion-date">'+formatDate(row.session_date,{day:'2-digit',month:'short'})+' · '+formatTime(row.session_time)+'</span><span class="player-session-accordion-main"><strong>'+escapeHtml(row.theme||'Séance de tennis')+'</strong><small>'+(Number(row.duration_minutes)||60)+' min · '+escapeHtml(row.status||'Enregistrée')+'</small></span><span class="player-session-accordion-open">Détails ⌄</span></summary>'+sessionCard(row,false)+'</details>').join('')+'</div>'
     :emptyState('Aucune séance enregistrée','Les séances ajoutées par tes coachs apparaîtront ici avec leur bilan lorsqu’il est associé.');
   const standaloneReportMarkup=standaloneEvaluations.length
     ?'<section class="player-session-reports"><div class="section-heading"><div><p class="eyebrow">BILANS COMPLÉMENTAIRES</p><h3>Bilans non rattachés à une séance</h3><p class="tiny muted">Ils restent visibles ici même si aucun lien direct avec une séance n’a été enregistré.</p></div><span class="tag">'+standaloneEvaluations.length+'</span></div><div class="sessions-list">'+standaloneEvaluations.map(report=>{
@@ -719,7 +739,7 @@ function sessionsPage(isCoach) {
     <div class="section-heading"><div><p class="eyebrow">CARNET DE TERRAIN</p><h2>${isCoach?'Toutes les séances':'Mes séances et bilans'}</h2><p class="tiny muted">${sessions.length} séance${sessions.length>1?'s':''} · ${playerEvaluations.length} bilan${playerEvaluations.length>1?'s':''}</p></div>${isCoach?'<div class="toolbar"><button class="btn primary" data-action="generate-session">✦ Composer une séance</button><button class="btn subtle" data-action="new-session">＋ Saisie libre</button></div>':''}</div>
     ${isCoach?`<label class="session-search-wrap"><span>⌕</span><input id="session-search" type="search" placeholder="Rechercher un joueur, un thème…" autocomplete="off"><small>Recherche dans les noms et les contenus</small></label>`:''}
     ${isCoach?stats:''}
-    ${!isCoach?`<section class="player-session-history-panel"><div class="section-heading"><div><p class="eyebrow">MON PARCOURS TENNIS</p><h3>Séances réalisées et bilans associés</h3><p class="tiny muted">Chaque séance affiche son bilan lorsqu’il est relié. Les bilans sans séance liée restent accessibles juste après.</p></div><span class="tag">${sessions.length} séances</span></div>${playerSessionMarkup}${standaloneReportMarkup}</section>`:''}
+    ${!isCoach?`<section class="player-session-history-panel"><div class="section-heading"><div><p class="eyebrow">MON PARCOURS TENNIS</p><h3>Mes séances</h3><p class="tiny muted">Appuie sur une séance pour ouvrir son contenu et le bilan associé.</p></div><span class="tag">${sessions.length} séances</span></div>${playerSessionMarkup}${standaloneReportMarkup}</section>${playerSessionProgressChart(sessions)}<details class="player-progression-details"><summary><span><b>Voir tous mes indicateurs de progression</b><small>Défis, réussites, thèmes et historique complet</small></span><i>⌄</i></summary><div class="player-progression-details-content">${playerProgressPage()}</div></details>`:'' }
     ${isCoach?`<section class="prepared-sessions-panel"><div class="prepared-sessions-heading"><div><p class="eyebrow">SÉANCES ENREGISTRÉES</p><h3>Mes séances enregistrées</h3><p>Les séances sont classées automatiquement en Coup droit, Revers, Volée ou Service selon leur thème. Les autres restent accessibles dans « Autres thèmes ».</p></div><span class="prepared-sessions-total">${preparedSessions.length}</span></div><div class="prepared-session-themes">${preparedMarkup || emptyState('Aucune séance préparée','Compose une séance puis enregistre-la pour la retrouver ici.')}</div></section>`:''}
     <div class="session-library-sections">
       ${isCoach?`<details class="session-hub-section"><summary><span class="session-hub-icon">★</span><span><b>Mes favoris</b><small>Les séances que tu souhaites retrouver rapidement</small></span><em>${favorites.length}</em><i>⌄</i></summary><div class="session-hub-content"><div class="sessions-list">${favorites.map(row=>sessionCard(row,isCoach)).join('')||emptyState('Aucun favori pour le moment','Utilise ☆ Favoris sur une carte pour enregistrer une séance.')}</div></div></details>`:''}
@@ -910,8 +930,10 @@ function bookingsPage(isCoach) {
   const otherBookings=orderedBookings.filter(b=>!['pending','accepted','confirmed'].includes(String(b.status).toLowerCase()));
   const coachBookingCard=b=>{
     const status=String(b.status||'').toLowerCase();
-    const statusLabel=status==='pending'?'En attente':(['accepted','confirmed'].includes(status)?'Acceptée':'Refusée / annulée');
-    const statusClass=status==='pending'?'is-pending':(['accepted','confirmed'].includes(status)?'is-confirmed':'is-closed');
+    const accepted=['accepted','confirmed'].includes(status);
+    const cancelled=status.includes('cancel')||status.includes('annul');
+    const statusLabel=status==='pending'?'En attente':accepted?'Confirmée':cancelled?'Annulée':'Refusée';
+    const statusClass=status==='pending'?'is-pending':accepted?'is-confirmed':cancelled?'is-cancelled':'is-closed';
     const date=new Date((b.session_date||'')+'T12:00:00');
     const day=Number.isNaN(date.getTime())?'—':date.toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit'});
     const month=Number.isNaN(date.getTime())?'':date.toLocaleDateString('fr-FR',{month:'short'});
@@ -937,9 +959,10 @@ function bookingsPage(isCoach) {
     const status=String(b.status||'').toLowerCase();
     const accepted=['accepted','confirmed'].includes(status);
     const pending=status==='pending';
+    const cancelled=status.includes('cancel')||status.includes('annul');
     const closed=!accepted&&!pending;
-    const label=pending?'En attente':accepted?'Confirmée':status==='rejected'?'Refusée':'Annulée';
-    return `<article class="player-booking-card ${pending?'is-pending':accepted?'is-confirmed':'is-closed'}">
+    const label=pending?'En attente':accepted?'Confirmée':cancelled?'Annulée':'Refusée';
+    return `<article class="player-booking-card ${pending?'is-pending':accepted?'is-confirmed':cancelled?'is-cancelled':'is-closed'}">
       <div class="player-booking-date"><strong>${formatDate(b.session_date,{day:'2-digit'})}</strong><span>${formatDate(b.session_date,{month:'short'})}</span></div>
       <div class="player-booking-main"><div class="player-booking-title"><strong>Cours particulier</strong><span class="player-booking-status">${label}</span></div>
         <div class="player-booking-meta"><span>◷ ${formatTime(b.start_time)}</span><span>◴ ${Number(b.duration_minutes)||60} min</span></div>
@@ -951,11 +974,12 @@ function bookingsPage(isCoach) {
     const status=String(b.status||'').toLowerCase();
     const accepted=['accepted','confirmed'].includes(status);
     const pending=status==='pending';
+    const cancelled=status.includes('cancel')||status.includes('annul');
     const closed=!accepted&&!pending;
-    const label=pending?'En attente':accepted?'Confirmée':status==='rejected'?'Refusée':'Annulée';
+    const label=pending?'En attente':accepted?'Confirmée':cancelled?'Annulée':'Refusée';
     const coach=(state.playerCoaches||[]).find(row=>row.id===b.coach_id);
     const coachName=coach?[coach.first_name,coach.last_name].filter(Boolean).join(' '):'Ton coach';
-    return '<article class="player-booking-card '+(pending?'is-pending':accepted?'is-confirmed':'is-closed')+'"><div class="player-booking-date"><strong>'+formatDate(b.session_date,{day:'2-digit'})+'</strong><span>'+formatDate(b.session_date,{month:'short'})+'</span></div><div class="player-booking-main"><div class="player-booking-title"><strong>'+escapeHtml(coachName)+'</strong><span class="player-booking-status">'+label+'</span></div><div class="player-booking-meta"><span>◷ '+formatTime(b.start_time)+'</span><span>◴ '+(Number(b.duration_minutes)||60)+' min</span><span>▣ Terrain '+escapeHtml(String(b.court_number||'—'))+'</span></div></div>'+(!closed?(canCancelBookingInParis(b.session_date,b.start_time)?'<button class="btn danger" data-cancel-booking="'+b.id+'">Annuler</button>':'<button class="btn subtle" disabled title="Annulation impossible moins de 24 heures avant le cours">Annulation fermée (&lt; 24 h)</button>'):'')+'</article>';
+    return '<article class="player-booking-card '+(pending?'is-pending':accepted?'is-confirmed':cancelled?'is-cancelled':'is-closed')+'"><div class="player-booking-date"><strong>'+formatDate(b.session_date,{day:'2-digit'})+'</strong><span>'+formatDate(b.session_date,{month:'short'})+'</span></div><div class="player-booking-main"><div class="player-booking-title"><strong>'+escapeHtml(coachName)+'</strong><span class="player-booking-status">'+label+'</span></div><div class="player-booking-meta"><span>◷ '+formatTime(b.start_time)+'</span><span>◴ '+(Number(b.duration_minutes)||60)+' min</span><span>▣ Terrain '+escapeHtml(String(b.court_number||'—'))+'</span></div></div>'+(!closed?(canCancelBookingInParis(b.session_date,b.start_time)?'<button class="btn danger" data-cancel-booking="'+b.id+'">Annuler</button>':'<button class="btn subtle" disabled title="Annulation impossible moins de 24 heures avant le cours">Annulation fermée (&lt; 24 h)</button>'):'')+'</article>';
   }).join('');
   const rows=isCoach?coachRows:(playerRows||emptyState('Aucune réservation','Les demandes et cours particuliers apparaîtront ici.'));
   

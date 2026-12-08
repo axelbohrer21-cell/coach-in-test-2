@@ -85,7 +85,7 @@ let videoCameraRecorder = null;
 let videoCameraChunks = [];
 const coachNav = [ ['dashboard','Vue d’ensemble','⌂'], ['players','Joueurs','♙'], ['planning','Planning','▦'], ['group-calendar','Cours collectifs','◷'], ['sessions','Séances','◎'], ['physical','Prépa physique','↗'], ['videos','Analyse vidéo','▣'], ['notifications','Notifications','♧'], ['messages','Messages','✉'], ['club','Vie du club','♧'] ];
 const adminNav = [ ['coaches','Gestion des coachs','♙'] ];
-const playerNav = [ ['dashboard','Accueil','⌂'], ['planning','Planning des coachs','▦'], ['sessions','Séances','◎'], ['videos','Vidéos','▣'], ['reports','Progression','↗'], ['club','Mon club','♧'], ['bookings','Réservations','◷'], ['notifications','Notifications','♢'], ['messages','Messages','✉'] ];
+const playerNav = [ ['dashboard','Accueil','⌂'], ['planning','Planning des coachs','▦'], ['sessions','Séances','◎'], ['videos','Vidéos','▣'], ['bookings','Réservations','◷'], ['notifications','Notifications','♢'], ['messages','Messages','✉'], ['club','Mon club','♧'] ];
 
 function showAuth(message='') {
   $('#auth-view').classList.remove('hidden'); $('#app-view').classList.add('hidden');
@@ -172,6 +172,7 @@ async function loadWorkspace() {
 function render(page) {
   if(page!=='videos') stopVideoCamera();
   const isCoach = state.profile?.role === 'coach';
+  if(!isCoach&&page==='reports')page='sessions';
   if(isCoach&&page==='bookings')page='notifications';
   const isAdmin = state.profile?.is_admin === true || state.profile?.role === 'admin';
   const navItems = isCoach ? [...coachNav, ...(isAdmin ? adminNav : [])] : isAdmin ? [['coaches','Gestion des coachs','♙']] : playerNav;
