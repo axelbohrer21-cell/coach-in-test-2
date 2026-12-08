@@ -2525,6 +2525,8 @@ function subscribeToPlayerSchedule(){
   .on('postgres_changes',{event:'*',schema:'public',table:'booking_requests',filter:'player_id=eq.'+userId},refresh)
   .on('postgres_changes',{event:'*',schema:'public',table:'coach_weekly_availability'},refresh)
   .on('postgres_changes',{event:'*',schema:'public',table:'coach_unavailability'},refresh)
+  .on('postgres_changes',{event:'*',schema:'public',table:'training_sessions',filter:'player_id=eq.'+userId},refresh)
+  .on('postgres_changes',{event:'*',schema:'public',table:'evaluations',filter:'player_id=eq.'+userId},refresh)
   .on('postgres_changes',{event:'*',schema:'public',table:'coach_players',filter:'player_id=eq.'+userId},refresh);
  scheduleChannel=channel;
  channel.subscribe(status=>{
