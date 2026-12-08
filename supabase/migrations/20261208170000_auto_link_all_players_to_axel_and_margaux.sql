@@ -42,7 +42,7 @@ begin
 
   insert into public.coach_players (coach_id, player_id)
   select coach_id, new.id
-  from unnest(v_coach_ids) as coach_id
+  from unnest(v_coach_ids) as linked(coach_id)
   on conflict do nothing;
 
   return new;
