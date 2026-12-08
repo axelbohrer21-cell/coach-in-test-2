@@ -4583,9 +4583,9 @@ body.camera-fullscreen-open{overflow:hidden}
 .nav-count{min-width:23px;height:23px;padding:0 7px;margin-left:auto;border:1px solid rgba(255,255,255,.2);border-radius:8px;background:#f06d78;color:#fff;font-size:11px;font-weight:900;box-shadow:0 2px 8px rgba(240,109,120,.2)}
 .notification-simple-head{display:flex;align-items:center;justify-content:space-between;gap:14px}
 .notification-simple-head h2{margin:0;font-size:21px;letter-spacing:-.4px}
-.notification-total-pill{display:flex;align-items:center;gap:7px;padding:7px 11px;border:1px solid rgba(255,143,126,.26);border-radius:12px;background:rgba(240,109,120,.10);color:#ffc0b5}
-.notification-total-pill strong{font-size:22px;line-height:1;font-variant-numeric:tabular-nums}
-.notification-total-pill span{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px}
+.notification-total-pill{display:flex;align-items:center;gap:9px;padding:9px 13px;border:1px solid rgba(255,143,126,.38);border-radius:14px;background:linear-gradient(135deg,rgba(240,109,120,.2),rgba(240,109,120,.08));color:#ffc0b5;box-shadow:0 5px 18px rgba(240,109,120,.12)}
+.notification-total-pill strong{font-size:32px;line-height:1;font-weight:950;font-variant-numeric:tabular-nums;text-shadow:0 2px 12px rgba(240,109,120,.22)}
+.notification-total-pill span{font-size:10px;font-weight:850;text-transform:uppercase;letter-spacing:.55px}
 .notification-simple-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:16px 0 10px;padding-bottom:10px;border-bottom:1px solid rgba(126,157,190,.16);color:var(--muted);font-size:11px}
 .notification-clear,.notification-all-read{border:0;background:none;color:#7edcf0;font-size:11px;font-weight:850}
 .notification-inbox-list{display:grid;gap:6px}
@@ -5249,7 +5249,7 @@ body.camera-fullscreen-open{overflow:hidden}
 /* Centre de notifications : hiérarchie visuelle et repères de conservation */
 .notification-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:17px 0 20px}
 .notification-summary-card{display:grid;gap:4px;padding:12px;border:1px solid rgba(126,157,190,.18);border-radius:13px;background:rgba(8,24,43,.55)}
-.notification-summary-card strong{font-size:20px;line-height:1.1;color:#eaf4ff;font-variant-numeric:tabular-nums}
+.notification-summary-card strong{font-size:27px;line-height:1;color:#f4f8ff;font-weight:900;letter-spacing:-.7px;font-variant-numeric:tabular-nums;text-shadow:0 2px 12px rgba(126,220,240,.12)}
 .notification-summary-card span{font-size:10px;color:var(--muted);font-weight:700}
 .notification-section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 9px}
 .notification-section-heading h3{margin:0 0 3px;font-size:14px}
@@ -5863,3 +5863,10 @@ body.camera-fullscreen-open{overflow:hidden}
 .player-session-bilan-radar .radar-wrap{width:100%}
 .player-session-no-bilan{padding:11px;border:1px dashed rgba(133,164,195,.22);border-radius:10px;color:var(--muted);font-size:11px}
 @media(max-width:600px){.player-session-bilan-card .session-report-scores{grid-template-columns:repeat(2,minmax(0,1fr))}.player-session-bilan-content{padding:9px}.player-session-bilan-card{padding:10px}}
+
+
+/* Priorité visuelle des conversations à traiter */
+.message-unread-count{min-width:24px;min-height:22px;padding:3px 8px;display:inline-flex;align-items:center;justify-content:center;border-radius:99px;background:#ffbd69;color:#2b1b08;font-size:10px;font-weight:900;box-shadow:0 2px 10px rgba(255,189,105,.18)}
+.message-pending-label{padding:3px 7px;border:1px solid rgba(255,189,105,.35);border-radius:99px;background:rgba(255,189,105,.1);color:#ffc979;font-size:9px;font-weight:850;text-transform:uppercase;letter-spacing:.3px}
+.message-conversation-band:has(.message-unread-count),.message-conversation-band:has(.message-pending-label){border-color:color-mix(in srgb,var(--player-message-color,#2b7894) 60%,#ffbd69);background:linear-gradient(100deg,rgba(255,189,105,.09),rgba(8,24,43,.62))}
+@media(max-width:560px){.notification-total-pill{gap:7px;padding:8px 10px}.notification-total-pill strong{font-size:29px}.notification-total-pill span{font-size:9px}.notification-summary-card strong{font-size:24px}}
