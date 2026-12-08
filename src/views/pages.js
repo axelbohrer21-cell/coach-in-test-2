@@ -930,8 +930,10 @@ function bookingsPage(isCoach) {
   const otherBookings=orderedBookings.filter(b=>!['pending','accepted','confirmed'].includes(String(b.status).toLowerCase()));
   const coachBookingCard=b=>{
     const status=String(b.status||'').toLowerCase();
-    const statusLabel=status==='pending'?'En attente':(['accepted','confirmed'].includes(status)?'Acceptée':'Refusée / annulée');
-    const statusClass=status==='pending'?'is-pending':(['accepted','confirmed'].includes(status)?'is-confirmed':cancelled?'is-cancelled':'is-closed');
+    const accepted=['accepted','confirmed'].includes(status);
+    const cancelled=status.includes('cancel')||status.includes('annul');
+    const statusLabel=status==='pending'?'En attente':accepted?'Confirmée':cancelled?'Annulée':'Refusée';
+    const statusClass=status==='pending'?'is-pending':accepted?'is-confirmed':cancelled?'is-cancelled':'is-closed';
     const date=new Date((b.session_date||'')+'T12:00:00');
     const day=Number.isNaN(date.getTime())?'—':date.toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit'});
     const month=Number.isNaN(date.getTime())?'':date.toLocaleDateString('fr-FR',{month:'short'});
