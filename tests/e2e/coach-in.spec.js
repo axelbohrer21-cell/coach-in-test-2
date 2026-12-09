@@ -316,7 +316,7 @@ test('les vacances, les jours fériés et les dimanches sont bloqués dans le ca
   expect(result.rpcCalls).toBe(0);
 });
 
-test('le 8 mai reste réservable malgré le jour férié', async ({ page }) => {
+test('le 8 mai est bloqué pour les réservations malgré les disponibilités du coach', async ({ page }) => {
   await boot(page, 'player');
   await signIn(page);
 
@@ -331,15 +331,20 @@ test('le 8 mai reste réservable malgré le jour férié', async ({ page }) => {
       coachId: 'coach-b', date: '2027-05-08', time: '10:00',
       weeklyAvailability, now: new Date('2027-05-01T08:00:00+02:00')
     }).courts;
-    const id = await bookingService.request({
-      coachId: 'coach-b', date: '2027-05-08', time: '10:00',
-      duration: 60, court: 1
-    });
-    return { courts, id, rpcCalls: window.__e2eRpcCalls };
+    let bookingError = null;
+    try {
+      await bookingService.request({
+        coachId: 'coach-b', date: '2027-05-08', time: '10:00',
+        duration: 60, court: 1
+      });
+    } catch (error) {
+      bookingError = error.message;
+    }
+    return { courts, bookingError, rpcCalls: window.__e2eRpcCalls };
   });
 
-  expect(result.courts).toEqual([1, 2, 3, 4]);
-  expect(result.id).toBe('e2e-booking-id');
-  expect(result.rpcCalls).toHaveLength(1);
+  expect(result.courts).toEqual([]);
+  expect(result.bookingError).toContain('jours fériés');
+  expect(result.rpcCalls).toHaveLength(0);
 });
 
