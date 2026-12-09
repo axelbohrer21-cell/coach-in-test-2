@@ -8,19 +8,28 @@ const vapidPublicKey = "BDWLCIv7_fXVqXO17_-ZVjNDU8aT4uPt12cjGQOuJOKwTenM26Dh1nHM
 const vapidSubject = "mailto:Axel.bohrer21@gmail.com";
 const supabase = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "https://coach-in-test-2-coaching-axel1.vercel.app",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Max-Age": "86400",
-  "Vary": "Origin",
-  "X-Content-Type-Options": "nosniff",
-  "Cache-Control": "no-store"
-};
+const ALLOWED_ORIGINS = new Set([
+  "https://coach-in-test-2.vercel.app",
+  "https://coach-in-test-2-coaching-axel1.vercel.app",
+  "https://coach-in-test-2-git-main-coaching-axel1.vercel.app",
+]);
 
-function jsonResponse(body: unknown, init: ResponseInit = {}) {
+function corsHeadersForOrigin(origin: string | null) {
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Max-Age": "86400",
+    "Vary": "Origin",
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-store",
+  };
+  if (origin && ALLOWED_ORIGINS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  return headers;
+}
+
+function jsonResponse(body: unknown, init: ResponseInit = {}, req?: Request) {
   const headers = new Headers(init.headers);
-  for (const [key, value] of Object.entries(corsHeaders)) headers.set(key, value);
+  for (const [key, value] of Object.entries(corsHeadersForOrigin(req?.headers.get("Origin") || null))) headers.set(key, value);
   headers.set("Content-Type", "application/json");
   return new Response(JSON.stringify(body), { ...init, headers });
 }
@@ -35,25 +44,26 @@ async function configurePush() {
 }
 
 async function sendTestPush(req: Request) {
+  const respond = (body: unknown, init: ResponseInit = {}) => jsonResponse(body, init, req);
   const authorization = req.headers.get("Authorization") || "";
   const token = authorization.replace(/^Bearer\s+/i, "");
-  if (!token) return jsonResponse({ error: "Authentication required" }, { status: 401 });
+  if (!token) return respond({ error: "Authentication required" }, { status: 401 });
   const { data: authData, error: authError } = await supabase.auth.getUser(token);
-  if (authError || !authData.user) return jsonResponse({ error: "Invalid session" }, { status: 401 });
+  if (authError || !authData.user) return respond({ error: "Invalid session" }, { status: 401 });
 
   const { data: subscriptions, error } = await supabase
     .from("push_subscriptions")
     .select("id, subscription")
     .eq("user_id", authData.user.id);
-  if (error) return jsonResponse({ error: error.message }, { status: 500 });
+  if (error) return respond({ error: error.message }, { status: 500 });
   if (!subscriptions?.length) {
-    return jsonResponse({ ok: true, delivered: 0, subscriptions: 0, status: "no_subscriptions" });
+    return respond({ ok: true, delivered: 0, subscriptions: 0, status: "no_subscriptions" });
   }
 
   try {
     await configurePush();
   } catch (error) {
-    return jsonResponse({ error: String((error as Error)?.message || error) }, { status: 503 });
+    return respond({ error: String((error as Error)?.message || error) }, { status: 503 });
   }
 
   let delivered = 0;
@@ -78,7 +88,7 @@ async function sendTestPush(req: Request) {
     }
   }));
 
-  return jsonResponse({
+  return respond({
     ok: failures.length === 0,
     delivered,
     subscriptions: subscriptions.length,
@@ -88,14 +98,15 @@ async function sendTestPush(req: Request) {
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { status: 200, headers: corsHeaders });
-  if (req.method !== "POST") return new Response("Method not allowed", { status: 405, headers: corsHeaders });
+  const respond = (body: unknown, init: ResponseInit = {}) => jsonResponse(body, init, req);
+  if (req.method === "OPTIONS") return new Response("ok", { status: 200, headers: corsHeadersForOrigin(req.headers.get("Origin")) });
+  if (req.method !== "POST") return new Response("Method not allowed", { status: 405, headers: corsHeadersForOrigin(req.headers.get("Origin")) });
 
   let payload: any;
   try {
     payload = await req.json();
   } catch {
-    return jsonResponse({ error: "Invalid JSON" }, { status: 400 });
+    return respond({ error: "Invalid JSON" }, { status: 400 });
   }
 
   // The settings-page test is authenticated with the current user's JWT.
@@ -103,20 +114,20 @@ Deno.serve(async (req: Request) => {
   if (payload?.test === true) return await sendTestPush(req);
 
   const internalSecret = req.headers.get("x-coach-internal-secret") || "";
-  if (!internalSecret) return jsonResponse({ error: "Unauthorized" }, { status: 401 });
+  if (!internalSecret) return respond({ error: "Unauthorized" }, { status: 401 });
   const { data: authorized, error: authorizationError } = await supabase.rpc(
     "verify_push_webhook_secret",
     { p_candidate: internalSecret },
   );
   if (authorizationError || authorized !== true) {
     console.error("Coach In push webhook authentication failed", authorizationError?.message || "invalid secret");
-    return jsonResponse({ error: "Unauthorized" }, { status: 401 });
+    return respond({ error: "Unauthorized" }, { status: 401 });
   }
 
   const table = payload?.table;
   const notificationId = typeof payload?.notificationId === "string" ? payload.notificationId : payload?.record?.id;
   if (!allowedTables.has(table) || typeof notificationId !== "string" || !uuidPattern.test(notificationId)) {
-    return jsonResponse({ error: "Invalid notification event" }, { status: 400 });
+    return respond({ error: "Invalid notification event" }, { status: 400 });
   }
 
   // Never trust the recipient, message, or destination supplied by the HTTP caller.
@@ -127,9 +138,9 @@ Deno.serve(async (req: Request) => {
     .eq("notification_id", notificationId)
     .maybeSingle();
 
-  if (deliveryError) return jsonResponse({ error: deliveryError.message }, { status: 500 });
+  if (deliveryError) return respond({ error: deliveryError.message }, { status: 500 });
   if (!delivery || delivery.notification_table !== table || delivery.status !== "queued") {
-    return jsonResponse({ ok: true, skipped: "notification is not queued for this table" });
+    return respond({ ok: true, skipped: "notification is not queued for this table" });
   }
 
   const selectedFields = table === "coach_notifications"
@@ -141,27 +152,27 @@ Deno.serve(async (req: Request) => {
     .eq("id", notificationId)
     .maybeSingle();
 
-  if (notificationError) return jsonResponse({ error: notificationError.message }, { status: 500 });
+  if (notificationError) return respond({ error: notificationError.message }, { status: 500 });
   if (!notification) {
     await supabase.from("push_delivery_log")
       .update({ status: "failed", last_error: "Notification row not found", updated_at: new Date().toISOString() })
       .eq("notification_id", notificationId)
       .eq("notification_table", table)
       .eq("status", "queued");
-    return jsonResponse({ error: "Notification not found" }, { status: 404 });
+    return respond({ error: "Notification not found" }, { status: 404 });
   }
 
   const recipientId = table === "coach_notifications"
     ? (notification as any).coach_id
     : (notification as any).player_id;
   if (typeof recipientId !== "string" || !recipientId) {
-    return jsonResponse({ error: "Persisted notification has no recipient" }, { status: 400 });
+    return respond({ error: "Persisted notification has no recipient" }, { status: 400 });
   }
 
   try {
     await configurePush();
   } catch (error) {
-    return jsonResponse({ error: String((error as Error)?.message || error) }, { status: 503 });
+    return respond({ error: String((error as Error)?.message || error) }, { status: 503 });
   }
 
   // Atomic claim: only one invocation can process this notification at a time.
@@ -174,8 +185,8 @@ Deno.serve(async (req: Request) => {
     .select("notification_id")
     .maybeSingle();
 
-  if (claimError) return jsonResponse({ error: claimError.message }, { status: 500 });
-  if (!claim) return jsonResponse({ ok: true, skipped: "already processed" });
+  if (claimError) return respond({ error: claimError.message }, { status: 500 });
+  if (!claim) return respond({ ok: true, skipped: "already processed" });
 
   const { data: subscriptions, error: subError } = await supabase
     .from("push_subscriptions")
@@ -188,7 +199,7 @@ Deno.serve(async (req: Request) => {
       last_error: subError.message,
       updated_at: new Date().toISOString()
     }).eq("notification_id", notificationId).eq("notification_table", table);
-    return jsonResponse({ error: subError.message }, { status: 500 });
+    return respond({ error: subError.message }, { status: 500 });
   }
 
   if (!subscriptions?.length) {
@@ -198,7 +209,7 @@ Deno.serve(async (req: Request) => {
       last_error: null,
       updated_at: new Date().toISOString()
     }).eq("notification_id", notificationId).eq("notification_table", table);
-    return jsonResponse({ ok: true, delivered: 0, subscriptions: 0, status: "no_subscriptions" });
+    return respond({ ok: true, delivered: 0, subscriptions: 0, status: "no_subscriptions" });
   }
 
   const { data: receipts, error: receiptError } = await supabase
@@ -213,7 +224,7 @@ Deno.serve(async (req: Request) => {
       last_error: receiptError.message,
       updated_at: new Date().toISOString()
     }).eq("notification_id", notificationId).eq("notification_table", table);
-    return jsonResponse({ error: receiptError.message }, { status: 500 });
+    return respond({ error: receiptError.message }, { status: 500 });
   }
 
   const receiptBySubscription = new Map((receipts || []).map((row: any) => [row.subscription_id, row]));
@@ -281,6 +292,6 @@ Deno.serve(async (req: Request) => {
     updated_at: new Date().toISOString()
   }).eq("notification_id", notificationId).eq("notification_table", table);
 
-  if (finalError) return jsonResponse({ error: finalError.message, delivered }, { status: 500 });
-  return jsonResponse({ ok: true, delivered, subscriptions: subscriptions.length, status: finalStatus });
+  if (finalError) return respond({ error: finalError.message, delivered }, { status: 500 });
+  return respond({ ok: true, delivered, subscriptions: subscriptions.length, status: finalStatus });
 });
