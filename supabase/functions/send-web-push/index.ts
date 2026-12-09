@@ -15,8 +15,7 @@ const corsHeaders = {
   "Access-Control-Max-Age": "86400",
   "Vary": "Origin",
   "X-Content-Type-Options": "nosniff",
-  "Cache-Control": "no-store",
-  "Access-Control-Max-Age": "86400"
+  "Cache-Control": "no-store"
 };
 
 function jsonResponse(body: unknown, init: ResponseInit = {}) {
