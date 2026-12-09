@@ -193,7 +193,7 @@ test('délai : exige 30 minutes exactement, en heure Europe/Paris', () => {
   assert.deepEqual(getAvailableBookingOptions({ ...base, time: '08:30' }).courts, [1, 2, 3, 4]);
 });
 
-test('créneau : refuse une date invalide ou un départ hors demi-heure', () => {
+test('créneau : refuse une date invalide, les départs hors demi-heure et les secondes non nulles', () => {
   assert.deepEqual(getAvailableBookingOptions({
     coachId, date: '2026-02-31', time: '10:00', weeklyAvailability: availability
   }).courts, []);
