@@ -2,7 +2,13 @@
 
 Cette livraison est un projet web statique modulaire, prévu pour être versionné sur GitHub et hébergé sur Vercel. Elle ne nécessite pas d'étape de compilation : les modules JavaScript natifs sont chargés par le navigateur.
 
-> **État opérationnel au 19/11/2026.** Coach In est déployé sur Vercel en production depuis la branche `main`. Supabase production et préproduction sont connectés. Les migrations applicatives sont appliquées sur les deux bases. Le catalogue validé de 328 critères est maintenant initialisé séparément pour chaque coach actif. Les fonctions `manage-coaches` et `analyze-tennis-video` sont actives sur les deux projets. Les rappels 24 h sont planifiés par `pg_cron`. La préproduction Vercel utilise la branche `qa/preproduction-vercel-2026-11-19` et la base de test.
+> **État opérationnel vérifié le 09/12/2026.** La production Coach In est déployée sur Vercel depuis `main`, commit `8e0e36e` (`READY`). Le dernier workflow automatisé de `main` est réussi. La base Supabase de production est active et possède 42 tables publiques protégées par RLS. La base de test est active, mais son schéma et certaines données de planning divergent de la production : ne pas considérer les deux bases comme synchronisées.
+>
+> **Séparation des environnements :** les variables Vercel de Production pointent vers Supabase Production ; les variables Preview/Development sont configurées pour Supabase Test. Le chargement runtime ne bascule pas silencieusement vers une autre base. Les previews sont protégées par l'authentification Vercel.
+>
+> **Audit du 09/12/2026 :** la base de test présente 8 colonnes manquantes ou différentes, 10 déclencheurs de moins et des différences dans les fonctions et politiques de sécurité par rapport à la production. Le planning collectif futur d'Axel diffère également. Ces écarts doivent être corrigés et vérifiés en préproduction avant toute évolution de production. Aucun changement de schéma ni de données Supabase Production n'est effectué par cette branche.
+>
+> Les sections historiques ci-dessous documentent les étapes précédentes du projet ; en cas de contradiction, cet état opérationnel daté et les migrations versionnées font foi.
 
 ## Structure
 
@@ -55,9 +61,10 @@ Pour tester l'interface localement, ouvre le dossier avec un serveur statique lo
 
 ## Déploiement GitHub / Vercel
 
-- La branche `main` est reliée au projet Vercel `coach-in-test-2` et déclenche le déploiement de production après chaque commit.
-- Les branches `qa/**` déclenchent la campagne GitHub Actions (tests Node 20/22 et vérification syntaxique).
-- La branche `qa/preproduction-vercel-2026-11-19` utilise la configuration publique du projet Supabase de test ; son déploiement Vercel est une Preview, jamais une mise en production.
+- La branche `main` est reliée au projet Vercel `coach-in-test-2` et déclenche le déploiement de production.
+- Les branches `qa/**` sont autorisées à créer des déploiements Preview ; les autres branches restent désactivées par défaut.
+- Les variables Vercel Preview/Development pointent vers le projet Supabase de test ; les variables Production restent distinctes. Les previews sont protégées par Vercel Authentication.
+- La création d'une Preview ne met jamais à jour le domaine de production. Toute fusion dans `main` reste une mise en production et nécessite une validation explicite.
 - Les migrations SQL sont versionnées dans `supabase/migrations/`. Toujours vérifier le projet cible et sauvegarder avant toute nouvelle migration.
 
 ## Configuration Supabase
