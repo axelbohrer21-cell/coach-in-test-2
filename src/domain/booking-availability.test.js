@@ -398,7 +398,8 @@ test('chevauchement : une séance qui commence 30 minutes avant la fin bloque la
     }],
     now: new Date('2026-12-01T08:00:00+01:00')
   });
-  assert.deepEqual(result.courts, []);
+  assert.deepEqual(result.courts, [2, 3, 4]);
+  assert.equal(result.durationsByCourt[1], undefined);
 });
 
 test('créneau : refuse les heures hors journée et les formats ambigus', () => {
