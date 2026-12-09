@@ -177,6 +177,14 @@ from public.profiles p
 where p.role='player' and p.archived_at is null and p.primary_coach_id is not null
 on conflict(coach_id,player_id) do nothing;
 
+-- Preserve every existing private thread that already contains messages,
+-- including the secondary coach conversations created before this change.
+insert into public.coach_player_conversations(coach_id,player_id)
+select distinct m.coach_id,m.player_id
+from public.coach_player_messages m
+join public.coach_players cp on cp.coach_id=m.coach_id and cp.player_id=m.player_id
+on conflict(coach_id,player_id) do nothing;
+
 -- A conversation is private to the coach/player pair after the player has
 -- selected that coach. Both linked coaches remain available in the selector.
 drop policy if exists messages_thread_read on public.coach_player_messages;
