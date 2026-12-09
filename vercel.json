@@ -5,6 +5,7 @@
   "git": {
     "deploymentEnabled": {
       "**": false,
+      "qa/**": true,
       "main": true
     }
   },
