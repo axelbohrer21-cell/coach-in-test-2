@@ -13,6 +13,8 @@ Cette livraison est un projet web statique modulaire, prévu pour être versionn
 > **Historique des migrations :** les migrations appliquées par l'outil Supabase en Test ont reçu des identifiants générés côté base, différents des horodatages des fichiers du dépôt. Ne pas lancer `supabase db push` sur les environnements existants avant une réconciliation contrôlée de l'historique des migrations. Aucune modification n'a été faite sur Supabase Production.
 >
 > Les sections historiques ci-dessous documentent les étapes précédentes du projet ; en cas de contradiction, cet état opérationnel daté et les migrations versionnées font foi.
+>
+> Journal détaillé de l'intervention : [`docs/preproduction-reconciliation-2026-12-09.md`](docs/preproduction-reconciliation-2026-12-09.md).
 
 ## Structure
 
