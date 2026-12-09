@@ -281,3 +281,65 @@ test('coach peut gérer ses disponibilités depuis Planning et modifier un crén
   await page.locator('#page-content [data-action="back-to-planning"]').click({ force: true });
   await expect(page.locator('#page-content [data-action="manage-availability"]')).toBeVisible();
 });
+
+test('les vacances, les jours fériés et les dimanches sont bloqués dans le calendrier et avant la RPC', async ({ page }) => {
+  await boot(page, 'player');
+  await signIn(page);
+
+  const result = await page.evaluate(async () => {
+    const { bookingService } = await import('/src/services/booking.js');
+    const { getAvailableBookingOptions } = await import('/src/domain/booking-availability.js');
+    const weeklyAvailability = [{
+      coach_id: 'coach-b', weekday: 1, start_time: '08:00:00',
+      end_time: '12:00:00', court_number: null, active: true
+    }];
+    const dates = ['2026-12-21', '2027-05-17', '2027-05-09'];
+    const calendarResults = dates.map(date => getAvailableBookingOptions({
+      coachId: 'coach-b', date, time: '10:00', weeklyAvailability,
+      now: new Date('2026-12-01T08:00:00+01:00')
+    }).courts);
+    const errors = [];
+    for (const date of dates) {
+      try {
+        await bookingService.request({
+          coachId: 'coach-b', date, time: '10:00', duration: 60, court: 1
+        });
+      } catch (error) {
+        errors.push(error.message);
+      }
+    }
+    return { calendarResults, errors, rpcCalls: window.__e2eRpcCalls.length };
+  });
+
+  expect(result.calendarResults).toEqual([[], [], []]);
+  expect(result.errors).toHaveLength(3);
+  expect(result.rpcCalls).toBe(0);
+});
+
+test('le 8 mai reste réservable malgré le jour férié', async ({ page }) => {
+  await boot(page, 'player');
+  await signIn(page);
+
+  const result = await page.evaluate(async () => {
+    const { bookingService } = await import('/src/services/booking.js');
+    const { getAvailableBookingOptions } = await import('/src/domain/booking-availability.js');
+    const weeklyAvailability = [{
+      coach_id: 'coach-b', weekday: 6, start_time: '08:00:00',
+      end_time: '12:00:00', court_number: null, active: true
+    }];
+    const courts = getAvailableBookingOptions({
+      coachId: 'coach-b', date: '2027-05-08', time: '10:00',
+      weeklyAvailability, now: new Date('2027-05-01T08:00:00+02:00')
+    }).courts;
+    const id = await bookingService.request({
+      coachId: 'coach-b', date: '2027-05-08', time: '10:00',
+      duration: 60, court: 1
+    });
+    return { courts, id, rpcCalls: window.__e2eRpcCalls };
+  });
+
+  expect(result.courts).toEqual([1, 2, 3, 4]);
+  expect(result.id).toBe('e2e-booking-id');
+  expect(result.rpcCalls).toHaveLength(1);
+});
+

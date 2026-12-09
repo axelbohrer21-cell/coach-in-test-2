@@ -1,4 +1,4 @@
-import { getAvailableBookingOptions, canCancelBookingInParis } from './booking-availability.js';
+import { getAvailableBookingOptions, canCancelBookingInParis, isBookingStartAllowedInParis } from './booking-availability.js';
 /** Règles métier pures : testables sans navigateur ni Supabase. */
 export const EVALUATION_SECTORS = Object.freeze([
   { key: 'technical_score', label: 'Technique' },
@@ -68,8 +68,7 @@ export function validateBooking({ date, time, duration, court, now = new Date() 
   if (!/^([01]\d|2[0-3]):(00|30)$/.test(time || '')) throw new Error('Choisis un créneau à l’heure pile ou à la demi-heure.');
   if (![60, 90, 120].includes(Number(duration))) throw new Error('Durée autorisée : 1 h, 1 h 30 ou 2 h.');
   if (![1, 2, 3, 4].includes(Number(court))) throw new Error('Choisis un court disponible.');
-  const start = new Date(`${date}T${time}:00`);
-  if (Number.isNaN(start.getTime()) || start.getTime() - now.getTime() < 30 * 60 * 1000) {
+  if (!isBookingStartAllowedInParis(date, time, now, 30)) {
     throw new Error('La réservation doit être effectuée au moins 30 minutes avant le début du cours.');
   }
   return true;

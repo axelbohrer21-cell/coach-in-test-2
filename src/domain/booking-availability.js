@@ -1,6 +1,12 @@
+import { isPrivateLessonDateAllowed } from './group-calendar.js';
+
 const DEFAULT_DURATIONS = Object.freeze([60, 90, 120]);
 const DEFAULT_COURTS = Object.freeze([1, 2, 3, 4]);
 const ACTIVE_OCCUPANCY_STATUSES = new Set(['scheduled', 'pending', 'accepted', 'confirmed', 'completed']);
+
+function isValidBookingTime(value) {
+  return /^([01][0-9]|2[0-3]):(00|30)(?::00(?:[.]0+)?)?$/.test(String(value || ''));
+}
 
 function timeToMinutes(value) {
   const match = String(value || '').slice(0, 5).match(/^([01]\d|2[0-3]):([0-5]\d)$/);
@@ -71,7 +77,8 @@ export function getAvailableBookingOptions({
 } = {}) {
   const empty = { courts: [], durationsByCourt: {}, maxDurationByCourt: {} };
   const start = timeToMinutes(time);
-  if (!coachId || !validISODate(date) || start === null || start % 30 !== 0) return empty;
+  if (!coachId || !validISODate(date) || !isValidBookingTime(time) || start === null || start % 30 !== 0) return empty;
+  if (!isPrivateLessonDateAllowed(date)) return empty;
 
   const weekday = isoWeekday(date);
   const rules = (weeklyAvailability || []).filter(rule =>
@@ -82,8 +89,7 @@ export function getAvailableBookingOptions({
   if (!rules.length) return empty;
 
   const slotStartScalar = wallClockScalar(date, start);
-  const nowParisScalar = parisTimestampScalar(now);
-  if (nowParisScalar === null || slotStartScalar < nowParisScalar + Number(minLeadMinutes) * 60_000) return empty;
+  if (!isBookingStartAllowedInParis(date, time, now, minLeadMinutes)) return empty;
   const parisAbsences = (unavailability || [])
     .filter(row => row.coach_id === coachId)
     .map(row => ({
@@ -196,6 +202,17 @@ function parisLocalDateTimeToEpoch(dateISO, minutes) {
     guess += correction;
   }
   return null;
+}
+
+
+/** Checks the 30-minute lead time against real instants in the club timezone. */
+export function isBookingStartAllowedInParis(date, time, now = new Date(), minLeadMinutes = 30) {
+  if (!validISODate(date) || !isValidBookingTime(time)) return false;
+  const start = timeToMinutes(time);
+  const startEpoch = start === null ? null : parisLocalDateTimeToEpoch(date, start);
+  const nowEpoch = new Date(now).getTime();
+  return startEpoch !== null && Number.isFinite(nowEpoch)
+    && startEpoch >= nowEpoch + Number(minLeadMinutes) * 60_000;
 }
 
 /** Cancellation is allowed at exactly 24 real hours before the Europe/Paris local start. */

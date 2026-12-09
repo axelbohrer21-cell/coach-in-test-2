@@ -6,7 +6,7 @@ import { isPrivateLessonDateAllowed } from '../domain/group-calendar.js';
 export const bookingService = {
   async request({ coachId, date, time, duration, court }) {
     validateBooking({ date, time, duration, court });
-    if (!isPrivateLessonDateAllowed(date,{allowSchoolHolidays:true})) throw new Error('Les cours particuliers sont suspendus pendant les vacances scolaires et les jours fériés (sauf le 8 mai).');
+    if (!isPrivateLessonDateAllowed(date)) throw new Error('Les cours particuliers ne sont pas disponibles le dimanche, pendant les vacances scolaires ou les jours fériés (sauf le 8 mai).');
     const { data, error } = await supabase.rpc('request_private_booking', {
       p_coach_id: coachId,
       p_session_date: date,
