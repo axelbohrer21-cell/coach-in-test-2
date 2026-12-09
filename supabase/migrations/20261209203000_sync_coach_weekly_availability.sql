@@ -10,11 +10,11 @@ declare
   v_axel_id uuid;
   v_margaux_id uuid;
 begin
-  select count(*), min(id) into v_axel_count, v_axel_id
+  select count(*), (array_agg(id))[1] into v_axel_count, v_axel_id
   from public.profiles
   where role = 'coach' and first_name = 'Axel';
 
-  select count(*), min(id) into v_margaux_count, v_margaux_id
+  select count(*), (array_agg(id))[1] into v_margaux_count, v_margaux_id
   from public.profiles
   where role = 'coach' and first_name = 'Margaux';
 
