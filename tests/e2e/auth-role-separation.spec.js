@@ -103,4 +103,5 @@ test('player self-signup requires choosing a primary coach and saves that prefer
   await page.locator('#signup-primary-coach').selectOption('margaux');
   await page.locator('#auth-submit').click();
   await expect(page.locator('#auth-error')).toContainText('Compte joueur créé');
+  await expect.poll(() => page.evaluate(() => window.__lastSignUp?.options?.data?.primary_coach)).toBe('margaux');
 });
