@@ -5,7 +5,7 @@ const DEFAULT_COURTS = Object.freeze([1, 2, 3, 4]);
 const ACTIVE_OCCUPANCY_STATUSES = new Set(['scheduled', 'pending', 'accepted', 'confirmed', 'completed']);
 
 function isValidBookingTime(value) {
-  return /^([01]\\d|2[0-3]):(00|30)(?::00(?:\\.0+)?)?$/.test(String(value || ''));
+  return /^([01][0-9]|2[0-3]):(00|30)(?::00(?:[.]0+)?)?$/.test(String(value || ''));
 }
 
 function timeToMinutes(value) {
