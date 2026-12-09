@@ -28,6 +28,15 @@
         <div id="signup-fields" class="hidden">
           <label>Prénom<input name="first_name" autocomplete="given-name"></label>
           <label>Nom<input name="last_name" autocomplete="family-name"></label>
+          <div id="player-coach-choice" class="hidden">
+            <label for="signup-primary-coach">Choisis ton coach principal</label>
+            <select id="signup-primary-coach" name="primary_coach" class="select-input">
+              <option value="">Sélectionne ton coach</option>
+              <option value="axel">Axel</option>
+              <option value="margaux">Margaux</option>
+            </select>
+            <p class="tiny muted">Sa messagerie sera affichée en premier. Tu pourras ensuite discuter avec l’autre coach depuis Messages.</p>
+          </div>
         </div>
         <label>Adresse e-mail<input name="email" type="email" required autocomplete="email"></label>
         <label>Mot de passe<input name="password" type="password" required minlength="8" autocomplete="current-password"></label>

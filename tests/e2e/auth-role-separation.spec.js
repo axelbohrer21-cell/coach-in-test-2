@@ -26,6 +26,10 @@ test.beforeEach(async ({ page }) => {
                   return { data: { subscription: { unsubscribe() {} } } };
                 },
                 getSession: async () => ({ data: { session: null }, error: null }),
+                signUp: async (args) => {
+                  window.__lastSignUp = args;
+                  return { data: { user: { user_metadata: args.options?.data || {} }, session: null }, error: null };
+                },
                 signInWithPassword: async () => ({
                   data: null,
                   error: { message: 'Identifiants invalides' }
@@ -78,4 +82,26 @@ test('invalid credentials are reported without opening an authenticated workspac
 
   await expect(page.locator('#auth-error')).toHaveText('Identifiants invalides');
   await expect(page.locator('#app-view')).toBeHidden();
+});
+
+test('player self-signup requires choosing a primary coach and saves that preference', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#auth-toggle').click();
+
+  await expect(page.locator('#auth-title')).toHaveText('Créer mon compte joueur');
+  await expect(page.locator('#player-coach-choice')).toBeVisible();
+  await expect(page.locator('#signup-primary-coach option')).toHaveCount(3);
+
+  await page.locator('input[name="first_name"]').fill('Camille');
+  await page.locator('input[name="last_name"]').fill('Test');
+  await page.locator('input[name="email"]').fill('camille@example.test');
+  await page.locator('input[name="password"]').fill('motdepasse-test');
+
+  await page.locator('#auth-submit').click();
+  await expect(page.locator('#auth-error')).toHaveText('Choisis Axel ou Margaux comme coach principal pour continuer.');
+
+  await page.locator('#signup-primary-coach').selectOption('margaux');
+  await page.locator('#auth-submit').click();
+  await expect(page.locator('#auth-error')).toContainText('Compte joueur créé');
+  await expect.poll(() => page.evaluate(() => window.__lastSignUp?.options?.data?.primary_coach)).toBe('margaux');
 });

@@ -5911,3 +5911,12 @@ body.camera-fullscreen-open{overflow:hidden}
 .player-booking-calendar .calendar-event.booking-calendar-event.booking-other.booking-pending{background:linear-gradient(100deg,rgba(170,112,30,.24),rgba(8,24,43,.86))!important;color:#ffdda0!important}
 .player-booking-calendar .calendar-event.booking-calendar-event.booking-other.booking-accepted,.player-booking-calendar .calendar-event.booking-calendar-event.booking-other.booking-confirmed{border-left-color:#52cf91!important;background:linear-gradient(100deg,rgba(35,128,82,.24),rgba(8,24,43,.86))!important;color:#a6f0bf!important}
 .player-booking-calendar .calendar-event.booking-calendar-event.booking-other .calendar-event-main strong{font-weight:900;letter-spacing:.01em}
+
+
+/* Choix du coach principal à l'inscription et sélecteur de conversation joueur */
+#player-coach-choice{display:grid;gap:8px;padding:13px;border:1px solid rgba(126,158,184,.24);border-radius:14px;background:rgba(12,34,55,.62)}
+#player-coach-choice label{display:grid;gap:7px;color:#d9e7f7;font-size:12px;font-weight:800}
+#player-coach-choice p{margin:0}
+.message-partner-picker{display:grid;gap:6px;max-width:320px;color:var(--muted);font-size:11px;font-weight:800}
+.message-partner-picker .select-input{width:100%;min-width:190px}
+@media(max-width:600px){.message-partner-picker{max-width:100%;width:100%}.message-full-header .message-partner-picker .select-input{min-width:0}}
