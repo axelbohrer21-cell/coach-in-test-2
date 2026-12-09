@@ -44,6 +44,29 @@ La table `player_card_settings` existait déjà dans le Test avec une ancienne d
 - supprimé l'ancienne politique de lecture `player_card_settings_select_self_or_linked_coach`, remplacée par les politiques actuelles du fichier source ;
 - supprimé l'ancienne surcharge RPC `save_player_card_settings(uuid,text,integer,jsonb)`, après installation de la signature `smallint`.
 
+### SQL des correctifs spécifiques
+
+`repair_player_card_settings_legacy_columns` :
+
+```sql
+alter table public.player_card_settings
+  alter column overall_override type smallint using overall_override::smallint;
+alter table public.player_card_settings
+  add column if not exists updated_by uuid references public.profiles(id);
+alter table public.player_card_settings
+  alter column updated_by set not null;
+drop policy if exists player_card_settings_select_self_or_linked_coach
+  on public.player_card_settings;
+```
+
+`remove_legacy_integer_player_card_rpc` :
+
+```sql
+drop function if exists public.save_player_card_settings(uuid,text,integer,jsonb);
+```
+
+`align_remaining_coach_role_and_booking_triggers` a créé/remplacé les fonctions `protect_profile_role()`, `link_player_to_coach_after_booking_acceptance()` et `purge_expired_coach_in_notifications()`, a remplacé le trigger de protection du rôle et a créé le trigger de liaison après acceptation d'une réservation. La fonction de purge est présente mais aucun job cron n'a été planifié en Test.
+
 ### Déclencheurs de rôle et de réservation
 
 Le correctif a remplacé l'ancien déclencheur `profiles_role_immutable` par `protect_profile_role_trigger`, ajouté le déclencheur `link_player_to_coach_after_booking_acceptance_trigger`, et ajouté la fonction de purge des notifications expirées. Le comportement est aligné sur les fonctions présentes en Production.
