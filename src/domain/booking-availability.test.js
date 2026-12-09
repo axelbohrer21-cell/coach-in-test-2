@@ -31,6 +31,7 @@ test('occupation : bloque uniquement le terrain concerné lorsqu’il est identi
   const result = getAvailableBookingOptions({
     coachId, date: '2026-12-07', time: '10:00',
     weeklyAvailability: availability,
+    now: new Date('2026-12-01T08:00:00+01:00'),
     occupancy: [{
       coach_id: 'coach-b', session_date: '2026-12-07',
       start_time: '11:00:00', end_time: '12:00:00',
@@ -45,6 +46,7 @@ test('occupation : un terrain non attribué bloque prudemment les quatre terrain
   const result = getAvailableBookingOptions({
     coachId, date: '2026-12-07', time: '10:00',
     weeklyAvailability: availability,
+    now: new Date('2026-12-01T08:00:00+01:00'),
     occupancy: [{
       coach_id: 'coach-b', session_date: '2026-12-07',
       start_time: '10:30:00', end_time: '12:00:00',
@@ -59,6 +61,7 @@ test('indisponibilité : tient compte de l’heure Europe/Paris sur toute la dur
   const result = getAvailableBookingOptions({
     coachId, date: '2026-12-07', time: '10:00',
     weeklyAvailability: availability,
+    now: new Date('2026-12-01T08:00:00+01:00'),
     unavailability: [{
       coach_id: coachId,
       starts_at: '2026-12-07T10:30:00+01:00',
@@ -78,6 +81,7 @@ test('capacité partagée : autorise un terrain restant malgré un collectif non
   const result = getAvailableBookingOptions({
     coachId, date: '2026-12-07', time: '10:00',
     weeklyAvailability: availability,
+    now: new Date('2026-12-01T08:00:00+01:00'),
     occupancy: [{
       coach_id: 'coach-b', session_date: '2026-12-07',
       start_time: '10:00:00', end_time: '12:00:00',
@@ -97,6 +101,7 @@ test('capacité partagée : bloque les réservations si une occupation a une cap
   const result = getAvailableBookingOptions({
     coachId, date: '2026-12-07', time: '10:00',
     weeklyAvailability: availability,
+    now: new Date('2026-12-01T08:00:00+01:00'),
     occupancy: [{
       coach_id: 'coach-b', session_date: '2026-12-07',
       start_time: '10:00:00', end_time: '12:00:00',
@@ -115,6 +120,7 @@ test('capacité partagée : ferme un créneau si une demi-heure de la durée est
   const result = getAvailableBookingOptions({
     coachId, date: '2026-12-07', time: '10:00',
     weeklyAvailability: availability,
+    now: new Date('2026-12-01T08:00:00+01:00'),
     clubCourtCapacity: capacity,
     capacitySupported: true
   });
@@ -127,6 +133,7 @@ test('occupation anonymisée d’un autre coach : bloque uniquement le terrain a
   const result = getAvailableBookingOptions({
     coachId, date: '2026-12-07', time: '10:00',
     weeklyAvailability: availability,
+    now: new Date('2026-12-01T08:00:00+01:00'),
     occupancy: [{
       coach_id: null, session_date: '2026-12-07',
       start_time: '10:00:00', end_time: '11:00:00',
@@ -140,6 +147,7 @@ test('occupation anonymisée sans terrain affecté : bloque tous les terrains', 
   const result = getAvailableBookingOptions({
     coachId, date: '2026-12-07', time: '10:00',
     weeklyAvailability: availability,
+    now: new Date('2026-12-01T08:00:00+01:00'),
     occupancy: [{
       coach_id: null, session_date: '2026-12-07',
       start_time: '10:00:00', end_time: '11:00:00',
