@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getAvailableBookingOptions, canCancelBookingInParis } from './booking-availability.js';
+import { getAvailableBookingOptions, canCancelBookingInParis, isBookingStartAllowedInParis } from './booking-availability.js';
 
 const coachId = 'coach-a';
 const availability = [{
@@ -237,6 +237,18 @@ test('réservation : les jours fériés sont bloqués, sauf le 8 mai', () => {
     weeklyAvailability: saturdayAvailability, now
   });
   assert.deepEqual(may8.courts, [1, 2, 3, 4]);
+});
+
+
+test('délai de réservation : utilise le fuseau Europe/Paris, pas celui de l’appareil', () => {
+  const now = new Date('2026-12-07T08:00:00Z'); // 09:00 à Paris
+  assert.equal(isBookingStartAllowedInParis('2026-12-07','09:30',now),true);
+  assert.equal(isBookingStartAllowedInParis('2026-12-07','09:29',now),false);
+});
+
+test('délai de réservation : ne se trompe pas lors du passage à l’heure d’été', () => {
+  const now = new Date('2027-03-28T00:45:00Z'); // 01:45 à Paris, avant le saut à 03:00
+  assert.equal(isBookingStartAllowedInParis('2027-03-28','03:00',now),false);
 });
 
 test('annulation : applique le délai de 24 heures en heure Europe/Paris', () => {
