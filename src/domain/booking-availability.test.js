@@ -331,3 +331,89 @@ test('disponibilités réelles Margaux mercredi : seule la pause 12h30–13h30 e
   assert.deepEqual(getAvailableBookingOptions({...base,time:'13:30'}).courts,[]);
   assert.deepEqual(getAvailableBookingOptions({...base,time:'21:00'}).durationsByCourt[1],[60]);
 });
+
+
+test('disponibilités : ignore les règles inactives, celles d’un autre coach et celles d’un autre jour', () => {
+  const result = getAvailableBookingOptions({
+    coachId, date: '2026-12-07', time: '10:00',
+    weeklyAvailability: [
+      { ...availability[0], active: false },
+      { ...availability[0], coach_id: 'coach-b' },
+      { ...availability[0], weekday: 2 }
+    ],
+    now: new Date('2026-12-01T08:00:00+01:00')
+  });
+  assert.deepEqual(result, { courts: [], durationsByCourt: {}, maxDurationByCourt: {} });
+});
+
+test('réservation joueur : une demande annulée ne bloque plus le créneau', () => {
+  const result = getAvailableBookingOptions({
+    coachId, date: '2026-12-07', time: '10:00',
+    weeklyAvailability: availability,
+    playerBookings: [{
+      coach_id: 'coach-b', session_date: '2026-12-07',
+      start_time: '10:00:00', duration_minutes: 120, status: 'cancelled'
+    }],
+    now: new Date('2026-12-01T08:00:00+01:00')
+  });
+  assert.deepEqual(result.durationsByCourt[1], [60, 90, 120]);
+});
+
+test('occupation : une séance collective annulée ne bloque plus les terrains', () => {
+  const result = getAvailableBookingOptions({
+    coachId, date: '2026-12-07', time: '10:00',
+    weeklyAvailability: availability,
+    occupancy: [{
+      coach_id: coachId, session_date: '2026-12-07',
+      start_time: '10:00:00', end_time: '12:00:00',
+      court_number: 1, source_kind: 'group_session', status: 'cancelled'
+    }],
+    now: new Date('2026-12-01T08:00:00+01:00')
+  });
+  assert.deepEqual(result.durationsByCourt[1], [60, 90, 120]);
+});
+
+test('chevauchement : une séance qui commence exactement à la fin ne bloque pas la durée adjacente', () => {
+  const result = getAvailableBookingOptions({
+    coachId, date: '2026-12-07', time: '10:00',
+    weeklyAvailability: availability,
+    occupancy: [{
+      coach_id: 'coach-b', session_date: '2026-12-07',
+      start_time: '11:00:00', end_time: '12:00:00',
+      court_number: 1, status: 'scheduled'
+    }],
+    now: new Date('2026-12-01T08:00:00+01:00')
+  });
+  assert.deepEqual(result.durationsByCourt[1], [60]);
+});
+
+test('chevauchement : une séance qui commence 30 minutes avant la fin bloque la durée supérieure', () => {
+  const result = getAvailableBookingOptions({
+    coachId, date: '2026-12-07', time: '10:00',
+    weeklyAvailability: availability,
+    occupancy: [{
+      coach_id: 'coach-b', session_date: '2026-12-07',
+      start_time: '10:30:00', end_time: '11:30:00',
+      court_number: 1, status: 'scheduled'
+    }],
+    now: new Date('2026-12-01T08:00:00+01:00')
+  });
+  assert.deepEqual(result.courts, [2, 3, 4]);
+  assert.equal(result.durationsByCourt[1], undefined);
+});
+
+test('créneau : refuse les heures hors journée et les formats ambigus', () => {
+  for (const time of ['24:00', '10:60', '10:00:01', '9:30', '']) {
+    assert.deepEqual(getAvailableBookingOptions({
+      coachId, date: '2026-12-07', time,
+      weeklyAvailability: availability,
+      now: new Date('2026-12-01T08:00:00+01:00')
+    }).courts, [], `heure rejetée : ${time}`);
+  }
+});
+
+test('délai : valide le seuil réel de 30 minutes après le saut à l’heure d’été', () => {
+  const now = new Date('2027-03-28T00:45:00Z'); // 01:45 à Paris ; 03:15 après le saut
+  assert.equal(isBookingStartAllowedInParis('2027-03-28', '03:30', now), true);
+  assert.equal(isBookingStartAllowedInParis('2027-03-28', '03:00', now), false);
+});
