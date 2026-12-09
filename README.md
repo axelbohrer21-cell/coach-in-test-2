@@ -67,7 +67,7 @@ Pour tester l'interface localement, ouvre le dossier avec un serveur statique lo
 
 ## Déploiement GitHub / Vercel
 
-- La branche `main` est reliée au projet Vercel `coach-in-test-2` et déclenche le déploiement de production.
+- La branche `main` reste la branche de production du projet Vercel `coach-in-test-2`, mais son déploiement Git automatique est désactivé : une mise en production doit être déclenchée manuellement après validation explicite.
 - Les branches `qa/**` sont autorisées à créer des déploiements Preview ; les autres branches restent désactivées par défaut.
 - Les variables Vercel Preview/Development pointent vers le projet Supabase de test ; les variables Production restent distinctes. Les previews sont protégées par Vercel Authentication.
 - La création d'une Preview ne met jamais à jour le domaine de production. Toute fusion dans `main` reste une mise en production et nécessite une validation explicite.
