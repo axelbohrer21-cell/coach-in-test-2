@@ -193,8 +193,11 @@ export const dataService = {
     ]);
     const playerProfileDetailsById = Object.fromEntries(profileDetailsRows.map(row=>[row.player_id,row]));
     const hydratedPlayers=await Promise.all(visiblePlayers.map(hydratePlayerCardPhoto));
+    const conversationRows=await unwrap(supabase.from('coach_player_conversations').select('player_id').eq('coach_id',userId));
+    const messagePlayerIds=new Set([...conversationRows.map(row=>row.player_id),...messages.map(row=>row.player_id)]);
+    const messagePartners=hydratedPlayers.filter(player=>messagePlayerIds.has(player.id));
     const physicalPrograms = await unwrap(supabase.from('coach_physical_programs').select('*').eq('coach_id',userId).order('created_at',{ascending:false}));
-    Object.assign(state, { clubCourtCapacity:clubCourtCapacityResult.rows, supportsCourtCapacity:clubCourtCapacityResult.supported, coachUnavailability, playerCardSettings:Object.fromEntries(playerCardSettings.map(row=>[row.player_id,row])), physicalPrograms, players:hydratedPlayers, sessions, favoriteSessionIds, evaluations, groupSessions, groupSeries, groupCourseCancellations, bookingRequests, library, customSessionExercises, sessionObjectives:loadedSessionObjectives.map(row=>({...row,id:row.objective_id,db_id:row.id})), notifications, notificationPreferences, criteria, evaluationCriteria, challenges, achievements, coachInvitations, coachPlayerShares, weeklyAvailability, messages:hydratedMessages, videoAnalyses, videoCorrectionFollowups, clubEvents, playerProfileDetailsById });
+    Object.assign(state, { clubCourtCapacity:clubCourtCapacityResult.rows, supportsCourtCapacity:clubCourtCapacityResult.supported, coachUnavailability, playerCardSettings:Object.fromEntries(playerCardSettings.map(row=>[row.player_id,row])), physicalPrograms, players:hydratedPlayers, messagePartners, sessions, favoriteSessionIds, evaluations, groupSessions, groupSeries, groupCourseCancellations, bookingRequests, library, customSessionExercises, sessionObjectives:loadedSessionObjectives.map(row=>({...row,id:row.objective_id,db_id:row.id})), notifications, notificationPreferences, criteria, evaluationCriteria, challenges, achievements, coachInvitations, coachPlayerShares, weeklyAvailability, messages:hydratedMessages, videoAnalyses, videoCorrectionFollowups, clubEvents, playerProfileDetailsById });
   },
 
   async refreshPlayerSchedule() {
@@ -387,6 +390,10 @@ export const dataService = {
       .eq(field, state.user.id).order('created_at');
     if (error) throw error;
     return hydrateMessages(data || []);
+  },
+  async activateCoachConversation(coachId) {
+    const {error}=await supabase.rpc('activate_coach_player_conversation',{p_coach_id:coachId});
+    if(error)throw error;
   },
   async markMessageRead(messageId) {
     const {error}=await supabase.rpc('mark_coach_in_message_read',{p_message_id:messageId}); if(error)throw error;
