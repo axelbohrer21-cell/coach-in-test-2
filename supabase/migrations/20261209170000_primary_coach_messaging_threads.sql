@@ -21,7 +21,6 @@ revoke all on public.coach_player_conversations from anon, authenticated;
 grant select on public.coach_player_conversations to authenticated;
 
 drop policy if exists coach_player_conversations_participant_read on public.coach_player_conversations;
-drop policy if exists coach_player_conversations_participant_read on public.coach_player_conversations;
 create policy coach_player_conversations_participant_read
 on public.coach_player_conversations for select to authenticated
 using (
@@ -220,7 +219,6 @@ using (
     select 1 from public.coach_player_conversations cpc
     where cpc.coach_id=(storage.foldername(name))[1]::uuid
       and cpc.player_id=(storage.foldername(name))[2]::uuid
-      and exists(select 1 from public.coach_players cp where cp.coach_id=cpc.coach_id and cp.player_id=cpc.player_id)
       and exists(select 1 from public.coach_players cp where cp.coach_id=cpc.coach_id and cp.player_id=cpc.player_id)
       and ((select auth.uid())=cpc.coach_id or (select auth.uid())=cpc.player_id)
   )
