@@ -1159,7 +1159,9 @@ function videoAnalysisPage(isCoach){
 
 function messagesPage(isCoach) {
  const partners=isCoach?(state.players||[]):(state.playerCoaches||[]);
- const partnerId=state.messagePartnerId&&partners.some(p=>p.id===state.messagePartnerId)?state.messagePartnerId:(isCoach?'':(partners[0]?.id||''));
+ const primaryCoachKey=String(state.user?.user_metadata?.primary_coach||'').trim().toLowerCase();
+ const primaryCoach=partners.find(p=>String(p.first_name||'').trim().toLowerCase()===primaryCoachKey)||partners[0]||null;
+ const partnerId=state.messagePartnerId&&partners.some(p=>p.id===state.messagePartnerId)?state.messagePartnerId:(isCoach?'':(primaryCoach?.id||''));
  const allMessages=state.messages||[];
  const messagesFor=partner=>(allMessages.filter(m=>isCoach?m.player_id===partner.id:m.coach_id===partner.id).sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||''))));
  const unreadFor=partner=>allMessages.filter(m=>(isCoach?m.player_id===partner.id:m.coach_id===partner.id)&&m.sender_id!==state.user.id&&!m.read_at).length;
@@ -1199,7 +1201,7 @@ function messagesPage(isCoach) {
  const coachField=isCoach?'':'<input type="hidden" name="coach_id" value="'+partner.id+'">';
  const playerField=isCoach?'<input type="hidden" name="player_id" value="'+partner.id+'">':'';
  const compose='<form id="message-form" class="message-compose message-compose-full">'+coachField+playerField+'<textarea name="body" rows="2" placeholder="Écrire un message…"></textarea><div class="message-compose-bottom"><label class="message-plus-button" title="Ajouter une photo ou une vidéo">＋<input type="file" name="attachment" accept="image/jpeg,image/png,image/webp,image/heic,video/mp4,video/quicktime,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt"></label><small class="tiny muted" data-message-file-name>Photo, vidéo ou document</small><button class="btn primary">Envoyer</button></div></form>';
- const header=isCoach?'<button type="button" class="btn subtle" data-message-close>← Toutes les discussions</button>':'<span class="tag">Conversation privée</span>';
+ const header=isCoach?'<button type="button" class="btn subtle" data-message-close>← Toutes les discussions</button>':'<label class="message-partner-picker">Discuter avec <select id="message-partner" class="select-input">'+partners.map(person=>'<option value="'+escapeHtml(person.id)+'" '+(person.id===partnerId?'selected':'')+'>'+escapeHtml([person.first_name,person.last_name].filter(Boolean).join(' ')||'Coach')+(person.id===primaryCoach?.id?' · Coach principal':'')+'</option>').join('')+'</select></label>';
  return '<section class="panel message-full-page" style="--player-message-color:'+escapeHtml(color)+'"><header class="message-full-header">'+header+'<div class="message-full-person"><span class="message-conversation-avatar">'+escapeHtml((partner.first_name||partner.email||'?').slice(0,1).toUpperCase())+'</span><div><p class="eyebrow">CONVERSATION PRIVÉE</p><h2>'+escapeHtml(displayName(partner))+'</h2></div></div></header><div class="message-thread message-thread-full">'+(renderBubbles(rows)||'<p class="muted message-empty-thread">Aucun message pour le moment. Envoie le premier message.</p>')+'</div>'+compose+'</section>';
 }
 
