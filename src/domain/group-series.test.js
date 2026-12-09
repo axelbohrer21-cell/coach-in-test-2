@@ -33,9 +33,9 @@ test('séries Coach B : mardi enfants et samedi adultes peuvent générer leurs 
  const saturday=buildSeriesOccurrences({
   id:'b-sat-adults',coach_id:'coach-b',title:'Adultes samedi',audience:'adultes',weekday:6,
   start_time:'09:30',end_time:'11:00',court_count:3,target_sessions:28,
-  season_start:'2027-05-08',season_end:'2027-05-08'
+  season_start:'2027-05-15',season_end:'2027-05-15'
  },{coachType:'coach_b'});
- assert.deepEqual(saturday.map(row=>row.session_date),['2027-05-08']);
+ assert.deepEqual(saturday.map(row=>row.session_date),['2027-05-15']);
 });
 
 test('un compteur est indépendant par créneau et exclut les annulations', () => {

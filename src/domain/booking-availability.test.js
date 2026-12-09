@@ -220,7 +220,7 @@ test('réservation : les vacances scolaires Zone B sont bloquées avant affichag
   assert.deepEqual(result.courts, []);
 });
 
-test('réservation : les jours fériés sont bloqués, sauf le 8 mai', () => {
+test('réservation : tous les jours fériés sont bloqués', () => {
   const now = new Date('2027-05-01T08:00:00+02:00');
   const holiday = getAvailableBookingOptions({
     coachId, date: '2027-05-17', time: '10:00',
@@ -236,7 +236,7 @@ test('réservation : les jours fériés sont bloqués, sauf le 8 mai', () => {
     coachId, date: '2027-05-08', time: '10:00',
     weeklyAvailability: saturdayAvailability, now
   });
-  assert.deepEqual(may8.courts, [1, 2, 3, 4]);
+  assert.deepEqual(may8.courts, []);
 });
 
 
