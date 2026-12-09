@@ -6,7 +6,7 @@
     "deploymentEnabled": {
       "**": false,
       "qa/**": true,
-      "main": true
+      "main": false
     }
   },
   "headers": [
