@@ -117,7 +117,7 @@ export function isPublicHoliday(dateISO, holidays = PUBLIC_HOLIDAYS_2026_2027) {
 
 export function isPrivateLessonDateAllowed(dateISO, options = {}) {
   const { holidays = ZONE_B_HOLIDAYS_2026_2027, publicHolidays = PUBLIC_HOLIDAYS_2026_2027, allowSchoolHolidays = false } = options;
-  return parseISO(dateISO).getUTCDay() !== 0 && (allowSchoolHolidays || !isSchoolHoliday(dateISO, holidays)) && (!isPublicHoliday(dateISO, publicHolidays) || dateISO === '2027-05-08');
+  return parseISO(dateISO).getUTCDay() !== 0 && (allowSchoolHolidays || !isSchoolHoliday(dateISO, holidays)) && !isPublicHoliday(dateISO, publicHolidays);
 }
 export function isWithinTeachingWindow(dateISO, startTime, endTime, audience = 'enfants', coachType = null) {
   const day = parseISO(dateISO).getUTCDay();
@@ -148,7 +148,7 @@ export function isTeachingDate(dateISO, audience, options = {}) {
   const firstHolidaySaturday = audience === 'enfants' && day === 6
     && holidays.some(period => firstSaturdayOfHoliday(period) === dateISO);
   if (isSchoolHoliday(dateISO, holidays) && !firstHolidaySaturday) return false;
-  if (audience === 'adultes' && isPublicHoliday(dateISO, publicHolidays) && dateISO !== '2027-05-08') return false;
+  if (isPublicHoliday(dateISO, publicHolidays) && (audience === 'adultes' || dateISO === '2027-05-08')) return false;
   return true;
 }
 
