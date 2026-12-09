@@ -14,7 +14,8 @@ test('planning Coach B : 14 créneaux distincts, mardi enfants et samedi adultes
   assert.equal(isWithinTeachingWindow('2026-09-15','17:30','19:00','enfants','coach_b'),true);
   assert.equal(isWithinTeachingWindow('2026-09-15','17:30','18:30','enfants','coach_b'),false);
   assert.equal(isWithinTeachingWindow('2026-09-16','12:30','13:30','enfants','coach_b'),false);
-  assert.equal(isTeachingDate('2027-05-08','adultes',{coachType:'coach_b'}),true);
+  assert.equal(isTeachingDate('2027-05-08','adultes',{coachType:'coach_b'}),false);
+  assert.equal(isTeachingDate('2027-05-08','enfants',{coachType:'coach_b'}),false);
   assert.deepEqual(generateTeachingDates({
     start:'2026-12-08',end:'2026-12-15',audience:'enfants',weekday:2,coachType:'coach_b'
   }),['2026-12-08','2026-12-15']);
@@ -49,7 +50,7 @@ test('compteurs Coach A corrigés mercredi, vendredi et samedi', () => {
   ]);
 });
 
-test('jours fériés 2027 : lundi de Pâques corrigé au 29 mars, le 5 avril reste ouvré et le 8 mai reste autorisé', () => {
+test('jours fériés 2027 : lundi de Pâques corrigé au 29 mars, le 5 avril reste ouvré et le 8 mai est bloqué', () => {
   assert.equal(isPublicHoliday('2027-03-29'), true);
   assert.equal(isPrivateLessonDateAllowed('2027-03-29'), false);
   assert.equal(isPrivateLessonDateAllowed('2027-02-22',{allowSchoolHolidays:true}), true);
@@ -57,16 +58,16 @@ test('jours fériés 2027 : lundi de Pâques corrigé au 29 mars, le 5 avril res
   assert.equal(isPublicHoliday('2027-04-05'), false);
   assert.equal(isPrivateLessonDateAllowed('2027-04-05'), true);
   assert.equal(isPrivateLessonDateAllowed('2027-05-06'), false); // Ascension
-  assert.equal(isPrivateLessonDateAllowed('2027-05-08'), true); // Exception validée
+  assert.equal(isPrivateLessonDateAllowed('2027-05-08'), false); // Jour férié
 });
 
 test('cours enfants : mercredi et samedi, hors vacances Zone B', () => {
   const wednesdays = generateTeachingDates({ audience:'enfants', weekday:3 });
   const saturdays = generateTeachingDates({ audience:'enfants', weekday:6 });
   assert.equal(wednesdays.length,32);
-  assert.equal(saturdays.length,32);
+  assert.equal(saturdays.length,31);
   assert.equal(wednesdays.includes('2026-11-11'),true); // jour férié autorisé aux enfants
-  assert.equal(saturdays.includes('2027-05-08'),true);
+  assert.equal(saturdays.includes('2027-05-08'),false);
   assert.equal(saturdays.includes('2027-04-17'),true); // premier samedi des vacances de printemps
   assert.equal(saturdays.includes('2027-04-24'),false); // autres samedis des vacances exclus
   assert.equal(saturdays.includes('2026-10-17'),true); // premier samedi de la Toussaint
@@ -239,7 +240,7 @@ test('programme pédagogique : les semaines de vacances sont sautées après les
 test('calendrier Zone B : lundi de Pâques 2027 et jours de reprise', () => {
   assert.equal(isPrivateLessonDateAllowed('2027-03-29'), false);
   assert.equal(isPrivateLessonDateAllowed('2027-04-05'), true);
-  assert.equal(isPrivateLessonDateAllowed('2027-05-08'), true);
+  assert.equal(isPrivateLessonDateAllowed('2027-05-08'), false);
   assert.equal(isSchoolHoliday('2027-01-03'), true);
   assert.equal(isSchoolHoliday('2027-01-04'), false);
   assert.equal(isSchoolHoliday('2027-03-07'), true);
