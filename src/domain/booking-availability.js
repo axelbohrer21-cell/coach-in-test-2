@@ -89,8 +89,7 @@ export function getAvailableBookingOptions({
   if (!rules.length) return empty;
 
   const slotStartScalar = wallClockScalar(date, start);
-  const nowParisScalar = parisTimestampScalar(now);
-  if (nowParisScalar === null || slotStartScalar < nowParisScalar + Number(minLeadMinutes) * 60_000) return empty;
+  if (!isBookingStartAllowedInParis(date, time, now, minLeadMinutes)) return empty;
   const parisAbsences = (unavailability || [])
     .filter(row => row.coach_id === coachId)
     .map(row => ({
@@ -203,6 +202,17 @@ function parisLocalDateTimeToEpoch(dateISO, minutes) {
     guess += correction;
   }
   return null;
+}
+
+
+/** Checks the 30-minute lead time against real instants in the club timezone. */
+export function isBookingStartAllowedInParis(date, time, now = new Date(), minLeadMinutes = 30) {
+  if (!validISODate(date) || !isValidBookingTime(time)) return false;
+  const start = timeToMinutes(time);
+  const startEpoch = start === null ? null : parisLocalDateTimeToEpoch(date, start);
+  const nowEpoch = new Date(now).getTime();
+  return startEpoch !== null && Number.isFinite(nowEpoch)
+    && startEpoch >= nowEpoch + Number(minLeadMinutes) * 60_000;
 }
 
 /** Cancellation is allowed at exactly 24 real hours before the Europe/Paris local start. */
