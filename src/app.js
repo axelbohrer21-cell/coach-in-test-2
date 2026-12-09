@@ -970,8 +970,12 @@ $('#page-content').addEventListener('click',event=>{
   const conversation=event.target.closest('[data-message-open]');
   if(conversation){event.preventDefault();event.stopPropagation();state.messagePartnerId=conversation.dataset.messageOpen;render('messages');return;}
 });
-$('#page-content').addEventListener('change',event=>{
-  if(event.target.id==='message-partner'){state.messagePartnerId=event.target.value;render('messages');}
+$('#page-content').addEventListener('change',async event=>{
+  if(event.target.id==='message-partner'){
+    const coachId=event.target.value;
+    try{await dataService.activateCoachConversation(coachId);state.messagePartnerId=coachId;render('messages');}
+    catch(error){toast(error.message||'Impossible d’ouvrir cette conversation.','error');render('messages');}
+  }
   if(event.target.id==='player-type-filter'){state.filters.playerType=event.target.value;filterPlayerCards();}
   if(['library-category','library-theme','library-level'].includes(event.target.id))filterLibrary();
 });
@@ -2443,6 +2447,7 @@ function subscribeToWorkspaceData(){
       ['player_achievements','coach_id=eq.'+userId],['player_profile_details'],['booking_requests','coach_id=eq.'+userId],
       ['group_sessions','coach_id=eq.'+userId],['group_course_series','coach_id=eq.'+userId],
       ['group_course_cancellations','coach_id=eq.'+userId],['shared_court_occupancy','coach_id=eq.'+userId],
+      ['coach_player_conversations','coach_id=eq.'+userId],
       ['coach_weekly_availability','coach_id=eq.'+userId],['coach_unavailability','coach_id=eq.'+userId],['player_card_settings']
     ].forEach(([table,filter])=>watch(table,filter));
   }else{

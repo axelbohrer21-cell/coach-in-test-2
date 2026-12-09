@@ -1158,7 +1158,7 @@ function videoAnalysisPage(isCoach){
 }
 
 function messagesPage(isCoach) {
- const partners=isCoach?(state.players||[]):(state.playerCoaches||[]);
+ const partners=isCoach?(state.messagePartners||[]):(state.playerCoaches||[]);
  const primaryCoachKey=String(state.user?.user_metadata?.primary_coach||'').trim().toLowerCase();
  const primaryCoach=partners.find(p=>String(p.first_name||'').trim().toLowerCase()===primaryCoachKey)||partners[0]||null;
  const partnerId=state.messagePartnerId&&partners.some(p=>p.id===state.messagePartnerId)?state.messagePartnerId:(isCoach?'':(primaryCoach?.id||''));
