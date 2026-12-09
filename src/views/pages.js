@@ -1160,7 +1160,7 @@ function videoAnalysisPage(isCoach){
 function messagesPage(isCoach) {
  const partners=isCoach?(state.messagePartners||[]):(state.playerCoaches||[]);
  const primaryCoachKey=String(state.user?.user_metadata?.primary_coach||'').trim().toLowerCase();
- const primaryCoach=partners.find(p=>String(p.first_name||'').trim().toLowerCase()===primaryCoachKey)||partners[0]||null;
+ const primaryCoach=partners.find(p=>p.id===state.profile?.primary_coach_id)||partners.find(p=>String(p.first_name||'').trim().toLowerCase()===primaryCoachKey)||null;
  const partnerId=state.messagePartnerId&&partners.some(p=>p.id===state.messagePartnerId)?state.messagePartnerId:(isCoach?'':(primaryCoach?.id||''));
  const allMessages=state.messages||[];
  const messagesFor=partner=>(allMessages.filter(m=>isCoach?m.player_id===partner.id:m.coach_id===partner.id).sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||''))));
@@ -1196,6 +1196,10 @@ function messagesPage(isCoach) {
    return '<button type="button" class="message-conversation-band" style="--player-message-color:'+escapeHtml(color)+'" data-message-open="'+escapeHtml(person.id)+'"><span class="message-conversation-avatar">'+escapeHtml((person.first_name||person.email||'?').slice(0,1).toUpperCase())+'</span><span class="message-conversation-copy"><strong>'+escapeHtml(displayName(person))+'</strong><span>'+escapeHtml(preview)+'</span></span><span class="message-conversation-meta">'+(when?'<small>'+escapeHtml(when)+'</small>':'')+(unread?'<b class="message-unread-count">'+unread+' non lu'+(unread>1?'s':'')+'</b>':'')+(awaitingReply?'<b class="message-pending-label">En attente</b>':'')+'<small>'+rows.length+' message(s)</small></span><span class="message-band-chevron">›</span></button>';
   }).join('');
   return '<section class="panel coach-messaging-panel"><div class="section-heading"><div><p class="eyebrow">MESSAGERIE PRIVÉE</p><h2>Discussions avec mes joueurs</h2></div><span class="tag">'+partners.length+' joueur(s)</span></div><div class="message-conversation-list">'+bands+'</div></section>';
+ }
+ if(!isCoach&&!partner){
+  const options=partners.map(person=>'<option value="'+escapeHtml(person.id)+'">'+escapeHtml([person.first_name,person.last_name].filter(Boolean).join(' ')||'Coach')+'</option>').join('');
+  return '<section class="panel message-full-page"><div class="message-full-header"><div><p class="eyebrow">PREMIÈRE CONVERSATION</p><h2>Choisis ton coach</h2><p class="muted">Le coach choisi sera ton interlocuteur principal dans Messages. Tu pourras ensuite ouvrir une conversation avec l’autre coach.</p></div></div><label class="message-partner-picker">Discuter avec <select id="message-partner" class="select-input"><option value="" selected>Choisir Axel ou Margaux</option>'+options+'</select></label></section>';
  }
  const rows=messagesFor(partner),color=/^#[0-9a-f]{6}$/i.test(partner?.player_color||'')?partner.player_color:'#2b7894';
  const coachField=isCoach?'':'<input type="hidden" name="coach_id" value="'+partner.id+'">';
