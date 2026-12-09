@@ -21,6 +21,7 @@ revoke all on public.coach_player_conversations from anon, authenticated;
 grant select on public.coach_player_conversations to authenticated;
 
 drop policy if exists coach_player_conversations_participant_read on public.coach_player_conversations;
+drop policy if exists coach_player_conversations_participant_read on public.coach_player_conversations;
 create policy coach_player_conversations_participant_read
 on public.coach_player_conversations for select to authenticated
 using (
