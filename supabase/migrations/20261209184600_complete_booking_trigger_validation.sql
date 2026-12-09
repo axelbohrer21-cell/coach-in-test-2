@@ -3,6 +3,26 @@
 -- INSERT/UPDATE to authenticated clients. This trigger also protects trusted
 -- database write paths from creating bookings that violate core rules.
 
+-- Keep the May 8 public-holiday exception recurring every year. Sundays and
+-- Zone B school holidays remain blocked even when they fall on May 8.
+create or replace function public.is_private_lesson_date_allowed(p_date date)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $function$
+  select extract(isodow from p_date)::integer <> 7
+    and not public.is_zone_b_school_holiday(p_date)
+    and (
+      (extract(month from p_date)::integer = 5 and extract(day from p_date)::integer = 8)
+      or p_date not in (
+        date '2026-11-01', date '2026-11-11', date '2026-12-25',
+        date '2027-01-01', date '2027-03-29', date '2027-05-01',
+        date '2027-05-06', date '2027-05-17'
+      )
+    );
+$function$;
+
 create or replace function private.assert_private_booking_date_available()
 returns trigger
 language plpgsql
