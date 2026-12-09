@@ -4,6 +4,10 @@ const DEFAULT_DURATIONS = Object.freeze([60, 90, 120]);
 const DEFAULT_COURTS = Object.freeze([1, 2, 3, 4]);
 const ACTIVE_OCCUPANCY_STATUSES = new Set(['scheduled', 'pending', 'accepted', 'confirmed', 'completed']);
 
+function isValidBookingTime(value) {
+  return /^([01]\\d|2[0-3]):(00|30)(?::00(?:\\.0+)?)?$/.test(String(value || ''));
+}
+
 function timeToMinutes(value) {
   const match = String(value || '').slice(0, 5).match(/^([01]\d|2[0-3]):([0-5]\d)$/);
   return match ? Number(match[1]) * 60 + Number(match[2]) : null;
@@ -73,7 +77,7 @@ export function getAvailableBookingOptions({
 } = {}) {
   const empty = { courts: [], durationsByCourt: {}, maxDurationByCourt: {} };
   const start = timeToMinutes(time);
-  if (!coachId || !validISODate(date) || start === null || start % 30 !== 0) return empty;
+  if (!coachId || !validISODate(date) || !isValidBookingTime(time) || start === null || start % 30 !== 0) return empty;
   if (!isPrivateLessonDateAllowed(date)) return empty;
 
   const weekday = isoWeekday(date);
