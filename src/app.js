@@ -206,10 +206,15 @@ function render(page) {
 
 $('#auth-toggle').addEventListener('click', () => {
   signupMode=!signupMode;
-  $('#auth-title').textContent=signupMode?'Créer mon compte joueur':'Connexion';
-  $('#auth-submit').textContent=signupMode?'Créer mon compte':'Se connecter';
+  const coachSignup=Boolean(coachInviteToken || stableInviteMatch);
+  $('#auth-title').textContent=signupMode?(coachSignup?'Créer mon compte coach':'Créer mon compte joueur'):'Connexion';
+  $('#auth-submit').textContent=signupMode?(coachSignup?'Créer mon compte coach':'Créer mon compte joueur'):'Se connecter';
   $('#auth-toggle').textContent=signupMode?'J’ai déjà un compte':'Créer un compte joueur';
   $('#signup-fields').classList.toggle('hidden',!signupMode);
+  $('#player-coach-choice').classList.toggle('hidden',!signupMode||coachSignup);
+  $('#auth-note').textContent=signupMode
+    ?(coachSignup?'Invitation Coach In : le code est renouvelé automatiquement tous les 14 jours. Chaque code ne peut être utilisé qu’une seule fois.':'Choisis ton coach principal. Sa messagerie sera ouverte par défaut, et tu pourras aussi contacter l’autre coach.')
+    :'L’inscription crée un compte joueur. Pour devenir coach, il faut un lien de parrainage personnel envoyé par un coach actif.';
   $('#auth-error').classList.add('hidden');
 });
 
@@ -219,10 +224,18 @@ $('#auth-form').addEventListener('submit', async event => {
   const button=$('#auth-submit'); button.disabled=true;
   try {
     if (signupMode) {
-      if (!coachInviteToken) throw new Error(coachInviteError || 'Un lien de parrainage coach valide est nécessaire pour créer ce compte.');
-      const result=await authService.signUp({email:String(form.get('email')).trim().toLowerCase(),password:form.get('password'),firstName:form.get('first_name'),lastName:form.get('last_name'),inviteToken:coachInviteToken});
-      if (!result.session) showAuth('Compte créé. Vérifie ta boîte mail pour confirmer ton adresse avant de te connecter.');
-      else await loadWorkspace();
+      if (coachInviteToken || stableInviteMatch) {
+        if (!coachInviteToken) throw new Error(coachInviteError || 'Le lien de parrainage coach est invalide ou expiré.');
+        const result=await authService.signUp({email:String(form.get('email')).trim().toLowerCase(),password:form.get('password'),firstName:form.get('first_name'),lastName:form.get('last_name'),inviteToken:coachInviteToken});
+        if (!result.session) showAuth('Compte coach créé. Vérifie ta boîte mail pour confirmer ton adresse avant de te connecter.');
+        else await loadWorkspace();
+      } else {
+        const primaryCoach=String(form.get('primary_coach')||'').trim().toLowerCase();
+        if (!['axel','margaux'].includes(primaryCoach)) throw new Error('Choisis Axel ou Margaux comme coach principal pour continuer.');
+        const result=await authService.signUp({email:String(form.get('email')).trim().toLowerCase(),password:form.get('password'),firstName:form.get('first_name'),lastName:form.get('last_name'),primaryCoach});
+        if (!result.session) showAuth('Compte joueur créé. Vérifie ta boîte mail pour confirmer ton adresse avant de te connecter.');
+        else await loadWorkspace();
+      }
     } else {
       await authService.signIn(String(form.get('email')).trim().toLowerCase(),form.get('password'));
       await loadWorkspace();
