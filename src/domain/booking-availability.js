@@ -1,3 +1,5 @@
+import { isPrivateLessonDateAllowed } from './group-calendar.js';
+
 const DEFAULT_DURATIONS = Object.freeze([60, 90, 120]);
 const DEFAULT_COURTS = Object.freeze([1, 2, 3, 4]);
 const ACTIVE_OCCUPANCY_STATUSES = new Set(['scheduled', 'pending', 'accepted', 'confirmed', 'completed']);
@@ -72,6 +74,7 @@ export function getAvailableBookingOptions({
   const empty = { courts: [], durationsByCourt: {}, maxDurationByCourt: {} };
   const start = timeToMinutes(time);
   if (!coachId || !validISODate(date) || start === null || start % 30 !== 0) return empty;
+  if (!isPrivateLessonDateAllowed(date)) return empty;
 
   const weekday = isoWeekday(date);
   const rules = (weeklyAvailability || []).filter(rule =>
