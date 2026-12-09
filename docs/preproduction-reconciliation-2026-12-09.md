@@ -81,7 +81,7 @@ Les historiques `supabase_migrations.schema_migrations` des environnements ne so
 
 ## Sécurité de déploiement
 
-- `main` reste la branche de production.
+- `main` reste la branche de production, mais le déploiement Git automatique de `main` est désactivé ; une mise en production doit être déclenchée manuellement après validation explicite.
 - `qa/**` peut créer une Preview Vercel protégée.
 - Les variables Preview/Development sont distinctes des variables Production.
 - Cette intervention n'a effectué aucun déploiement Production et aucune écriture sur Supabase Production.
