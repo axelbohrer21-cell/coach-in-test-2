@@ -1,17 +1,26 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
 
-const cors = {
-  "Access-Control-Allow-Origin": "https://coach-in-test-2-coaching-axel1.vercel.app",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Max-Age": "86400",
-  "Vary": "Origin",
-  "X-Content-Type-Options": "nosniff",
-  "Cache-Control": "no-store",
-};
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+const ALLOWED_ORIGINS = new Set([
+  "https://coach-in-test-2.vercel.app",
+  "https://coach-in-test-2-coaching-axel1.vercel.app",
+  "https://coach-in-test-2-git-main-coaching-axel1.vercel.app",
+]);
+
+function corsHeadersForOrigin(origin: string | null) {
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Max-Age": "86400",
+    "Vary": "Origin",
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-store",
+  };
+  if (origin && ALLOWED_ORIGINS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  return headers;
+}
+const json = (body: unknown, status = 200, origin: string | null = null) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeadersForOrigin(origin), "Content-Type": "application/json" } });
 
 const cleanText = (value: unknown, max = 700): string =>
   typeof value === "string" ? value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, max) : "";
@@ -222,42 +231,43 @@ function buildLocalReport(pose: any, theme: string, objective: string, strokeCon
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return json({ error: "Méthode non autorisée." }, 405);
+  const respond = (body: unknown, status = 200) => json(body, status, req.headers.get("Origin"));
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeadersForOrigin(req.headers.get("Origin")) });
+  if (req.method !== "POST") return respond({ error: "Méthode non autorisée." }, 405);
 
   const authHeader = req.headers.get("Authorization");
   const url = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  if (!authHeader || !url || !anonKey) return json({ error: "Authentification indisponible." }, 401);
+  if (!authHeader || !url || !anonKey) return respond({ error: "Authentification indisponible." }, 401);
   const supabase = createClient(url, anonKey, {
     global: { headers: { Authorization: authHeader } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data: { user }, error: userError } = await supabase.auth.getUser();
-  if (userError || !user) return json({ error: "Session invalide. Reconnecte-toi." }, 401);
+  if (userError || !user) return respond({ error: "Session invalide. Reconnecte-toi." }, 401);
 
   let payload: any;
-  try { payload = await req.json(); } catch { return json({ error: "Requête invalide." }, 400); }
+  try { payload = await req.json(); } catch { return respond({ error: "Requête invalide." }, 400); }
   const analysisId = String(payload?.analysis_id || "");
-  if (!/^[0-9a-f-]{36}$/i.test(analysisId)) return json({ error: "Identifiant d’analyse invalide." }, 400);
+  if (!/^[0-9a-f-]{36}$/i.test(analysisId)) return respond({ error: "Identifiant d’analyse invalide." }, 400);
   const pose = normalizePose(payload?.pose_analysis);
   const serializedPoseLength = JSON.stringify(pose).length;
   const { data: analysis, error: readError } = await supabase
     .from("coach_video_analyses")
     .select("id,coach_id,player_id,title,stroke_type,status,analysis_result")
     .eq("id", analysisId).eq("coach_id", user.id).single();
-  if (readError || !analysis) return json({ error: "Analyse introuvable ou accès refusé." }, 404);
+  if (readError || !analysis) return respond({ error: "Analyse introuvable ou accès refusé." }, 404);
   if (!pose.available || pose.frames.length < 3) {
     const message=pose.reason || "Détection corporelle insuffisante : aucune analyse technique fiable ne peut être produite.";
     await supabase.from("coach_video_analyses").update({status:"failed",analysis_error:message.slice(0,500),updated_at:new Date().toISOString()}).eq("id",analysisId).eq("coach_id",user.id);
-    return json({ error: message }, 422);
+    return respond({ error: message }, 422);
   }
-  if (serializedPoseLength > 7_000_000) return json({ error: "Les repères calculés sont trop volumineux. Essaie une vidéo plus courte." }, 413);
+  if (serializedPoseLength > 7_000_000) return respond({ error: "Les repères calculés sont trop volumineux. Essaie une vidéo plus courte." }, 413);
 
   const { error: markError } = await supabase.from("coach_video_analyses")
     .update({ status:"processing", analysis_error:null, updated_at:new Date().toISOString() })
     .eq("id", analysisId).eq("coach_id", user.id);
-  if (markError) return json({ error: "Impossible de démarrer l’analyse." }, 500);
+  if (markError) return respond({ error: "Impossible de démarrer l’analyse." }, 500);
 
   try {
     const report = buildLocalReport(pose, cleanText(payload?.theme,100), cleanText(payload?.objective,300), {stroke_type:payload?.stroke_type,handedness:payload?.handedness,camera_view:payload?.camera_view,criterion_id:payload?.criterion_id,criterion_label:payload?.criterion_label,subtheme:payload?.subtheme});
@@ -277,12 +287,12 @@ Deno.serve(async (req: Request) => {
       analyzed_at:new Date().toISOString(), updated_at:new Date().toISOString(),
     }).eq("id",analysisId).eq("coach_id",user.id);
     if (saveError) throw new Error("Analyse calculée mais impossible à enregistrer.");
-    return json({ success:true, analysis:finalReport });
+    return respond({ success:true, analysis:finalReport });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Erreur pendant l’analyse locale.";
     await supabase.from("coach_video_analyses").update({
       status:"failed", analysis_error:message.slice(0,500), updated_at:new Date().toISOString(),
     }).eq("id",analysisId).eq("coach_id",user.id);
-    return json({ error:message },500);
+    return respond({ error:message },500);
   }
 });
