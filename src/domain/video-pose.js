@@ -1,10 +1,7 @@
-const MEDIAPIPE_CDN_CANDIDATES=[
-  {name:'jsDelivr officiel',bundle:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs',wasm:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm'},
-  {name:'unpkg',bundle:'https://unpkg.com/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs',wasm:'https://unpkg.com/@mediapipe/tasks-vision@0.10.22/wasm'},
-  // Reconditionnement ESM indépendant : utile lorsque Safari bloque les bundles .mjs des CDN précédents.
-  {name:'esm.sh',bundle:'https://esm.sh/@mediapipe/tasks-vision@0.10.22?bundle',wasm:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm'}
-];
-const MODEL_URL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+// Le moteur, le runtime WASM et le modèle sont servis par le domaine Coach In.
+const MEDIAPIPE_RUNTIME_URL='/vendor/mediapipe/vision_bundle.mjs';
+const MEDIAPIPE_WASM_URL='/vendor/mediapipe/wasm';
+const MODEL_URL='/vendor/mediapipe/pose_landmarker_lite.task';
 const MIN_SAMPLES=10,MAX_SAMPLES=120,SAMPLES_PER_SECOND=10,MAX_OVERLAYS=8,MAX_ANALYSIS_WINDOW_SECONDS=15;
 const DEFAULT_RUNTIME_TIMEOUT_MS=20000,DEFAULT_MODEL_TIMEOUT_MS=45000,DEFAULT_SEEK_TIMEOUT_MS=12000;
 function withTimeout(promise,timeoutMs,message){
@@ -98,18 +95,18 @@ export function summarizeFrameMetrics(frames){
   return metrics;
 }
 async function loadMediaPipeRuntime(timeoutMs=DEFAULT_RUNTIME_TIMEOUT_MS){
-  const failures=[];
-  for(const candidate of MEDIAPIPE_CDN_CANDIDATES){
-    try{
-      const mp=await withTimeout(import(/* @vite-ignore */ candidate.bundle),timeoutMs,'Le chargement du moteur vidéo prend trop de temps sur Safari. Vérifie la connexion puis réessaie.');
-      if(!mp?.FilesetResolver||!mp?.PoseLandmarker)throw new Error('API MediaPipe incomplète.');
-      const vision=await withTimeout(mp.FilesetResolver.forVisionTasks(candidate.wasm),timeoutMs,'Le chargement des composants vidéo prend trop de temps sur Safari. Réessaie avec une meilleure connexion.');
-      return {mp,vision,source:candidate.name};
-    }catch(error){
-      failures.push(candidate.name+': '+(error?.message||'chargement impossible'));
-    }
-  }
-  throw new Error('Le moteur MediaPipe ne peut pas être chargé sur cet iPhone. Vérifie la connexion puis réessaie. '+failures.join(' · '));
+  const mp=await withTimeout(
+    import(/* @vite-ignore */ MEDIAPIPE_RUNTIME_URL),
+    timeoutMs,
+    'Le moteur vidéo local ne répond pas. Actualise Coach In puis réessaie.'
+  );
+  if(!mp?.FilesetResolver||!mp?.PoseLandmarker)throw new Error('Le moteur vidéo local est incomplet. Actualise Coach In puis réessaie.');
+  const vision=await withTimeout(
+    mp.FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_URL),
+    timeoutMs,
+    'Le runtime WASM local ne répond pas. Actualise Coach In puis réessaie.'
+  );
+  return {mp,vision,source:'Coach In · local'};
 }
 const CONNECTIONS=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[27,31],[28,30],[28,32],[15,17],[15,19],[16,18],[16,20]];
 export const calculateAngle2D=(a,b,c)=>{if(!a||!b||!c||[a,b,c].some(p=>(p.visibility??1)<.35))return null;const u=[a.x-b.x,a.y-b.y],v=[c.x-b.x,c.y-b.y],d=Math.hypot(...u)*Math.hypot(...v);if(!d)return null;return Math.round(Math.acos(Math.max(-1,Math.min(1,(u[0]*v[0]+u[1]*v[1])/d)))*180/Math.PI);};
