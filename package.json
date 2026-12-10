@@ -12,6 +12,6 @@
     "@playwright/test": "^1.56.1"
   },
   "dependencies": {
-    "@mediapipe/tasks-vision": "0.10.22"
+    "@mediapipe/tasks-vision": "0.10.21"
   }
 }
