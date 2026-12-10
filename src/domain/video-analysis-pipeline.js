@@ -6,6 +6,7 @@
 import { normalizeVideoPose } from './video-pose-normalization.js';
 import { buildLocalReport } from './video-report.js';
 import { segmentTennisPhases } from './video-segmentation.js';
+import { buildFocusedTechnicalAnalysis } from './video-technique-focus.js';
 
 export function buildLocalVideoAnalysis(poseInput, context = {}) {
   const strokeType = String(context.strokeType || 'general');
@@ -19,9 +20,13 @@ export function buildLocalVideoAnalysis(poseInput, context = {}) {
     subtheme: context.subtheme || ''
   });
   const segmentation = segmentTennisPhases(pose.frames, { strokeType });
+  const technicalFocus = buildFocusedTechnicalAnalysis(pose.frames, {
+    strokeType, criterionLabel: context.criterionLabel || '', subtheme: context.subtheme || ''
+  });
   return {
     ...report,
     video_segmentation: segmentation,
+    technical_focus: technicalFocus,
     local_pipeline: {
       version: 1,
       method: 'normalisation locale → rapport pédagogique → segmentation indicative',
