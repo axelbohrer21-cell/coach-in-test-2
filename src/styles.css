@@ -5951,3 +5951,5 @@ body.camera-fullscreen-open{overflow:hidden}
 .video-focus-metrics article strong{font-size:.78rem}
 .video-focus-metrics article>span{font-size:1.15rem;font-weight:800;color:var(--accent,#ff4f8b)}
 .video-focus-metrics article small{font-size:.7rem;color:var(--muted,#667085)}
+
+.video-annotation-legend .legend-focus{display:inline-block;width:10px;height:10px;border:2px solid #ff4f8b;border-radius:50%;box-sizing:border-box;vertical-align:middle;margin-right:5px}
