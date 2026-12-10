@@ -158,11 +158,11 @@ function drawOverlay(canvas,video,landmarks,previous=null,timestamp=0,angles={},
     ctx.strokeStyle='#ff4f8b';ctx.lineWidth=Math.max(3,canvas.width/210);ctx.stroke();
     ctx.fillStyle='#ff4f8b';ctx.font='bold 13px system-ui';ctx.fillText(label+' '+value+'°',p2.x+8,p2.y-10);
   };
-  if(focus?.stroke_type==='serve'||/coude|bras|lancer/i.test(focus?.criterion_label||'')){
+  if(['serve','smash','forehand','backhand','slice','volley'].includes(focus?.stroke_type)||/coude|bras|lancer/i.test(focus?.criterion_label||'')){
     drawAngle(11,13,15,angles.left_elbow,'Coude G');
     drawAngle(12,14,16,angles.right_elbow,'Coude D');
   }
-  if(/flexion|jambes|appuis|position basse/i.test(focus?.criterion_label||'')||focus?.stroke_type==='footwork'||focus?.stroke_type==='return'){
+  if(/flexion|jambes|appuis|position basse/i.test(focus?.criterion_label||'')||['serve','smash','footwork','return'].includes(focus?.stroke_type)){
     drawAngle(23,25,27,angles.left_knee,'Genou G');
     drawAngle(24,26,28,angles.right_knee,'Genou D');
   }
