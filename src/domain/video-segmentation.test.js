@@ -29,15 +29,19 @@ test('uses the service phase vocabulary when the selected stroke is service',()=
   assert.equal(result.segments[0].label,'Préparation et lancer');
 });
 
-test('returns a clear unavailable result when there are too few frames',()=>{
+test('returns a clear unavailable result with very low confidence when there are too few frames',()=>{
   const result=segmentTennisPhases(sampleFrames({count:4}));
   assert.equal(result.available,false);
   assert.match(result.reason,/cinq échantillons/);
+  assert.equal(result.confidence,'très faible');
+  assert.deepEqual(result.segments,[]);
 });
 
 test('does not claim high confidence from sparse or poorly visible frames',()=>{
   const result=segmentTennisPhases(sampleFrames({count:8,visibility:.3}));
   assert.equal(result.confidence,'très faible');
+  assert.equal(result.available,false);
+  assert.deepEqual(result.segments,[]);
 });
 
 test('keeps output deterministic and sorted by source timestamps',()=>{
