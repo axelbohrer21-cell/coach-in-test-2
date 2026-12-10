@@ -2,8 +2,12 @@
 
 - Module de rapport : `src/domain/video-report.js`.
 - Module de normalisation : `src/domain/video-pose-normalization.js`.
+- Orchestrateur local : `src/domain/video-analysis-pipeline.js`.
+- Adaptateur de persistance préparatoire : `src/services/video-analysis.js`.
+- Tests dédiés dans les fichiers `*.test.js) correspondants.
 - `normalizeVideoPose()` reprend le contrat de normalisation de l'Edge historique : limites d'images et de repères, champs autorisés, valeurs numériques finies, bornes de visibilité, tri des horodatages, validation des overlays, métriques, calibration et résumé.
-- La normalisation et la construction du rapport sont pures et exécutables localement, sans Supabase, Deno, DOM ou appel réseau.
+- La normalisation, la construction du rapport et la segmentation sont pures et exécutables localement, sans Supabase, Deno, DOM ou appel réseau.
+- L'adaptateur accepte le mécanisme de sauvegarde existant par injection : il réutilise donc le contrôle optimiste `updated_at` déjà présent dans `patchVideoAnalysisResult()`, au lieu d'introduire une écriture Supabase parallèle.
 - La fonction Edge historique et le parcours de production restent inchangés.
 
 ## Tests ajoutés
@@ -16,6 +20,8 @@
 - Contrat de confiance et règles pédagogiques du rapport.
 - Construction de rapports à partir des quatre fixtures synthétiques (coup droit, service, joueur immobile, faible visibilité).
 - Test de frontière de visibilité à 0,45, aligné sur l’implémentation Edge historique (`visibility > 0.45`).
+- Orchestration de bout en bout, absence de phases fabriquées pour un joueur immobile, pose indisponible et absence de mutation des données d'entrée.
+- Adaptateur de sauvegarde : conservation de `local_request`, refus des poses insuffisantes et utilisation obligatoire du mécanisme de sauvegarde sécurisé injecté.
 
 ## État de la parité
 
@@ -25,6 +31,12 @@ La parité de sortie sur des rapports réels n’est toutefois pas certifiée : 
 
 Aucune fixture réelle n'a été créée car aucune donnée historique anonymisée n'a été fournie dans cette branche. Ne pas inventer des exemples présentés comme historiques.
 
+## Préparation de la persistance locale
+
+L'adaptateur `saveLocalVideoAnalysis()` prépare la construction du rapport sur l'appareil puis transmet le résultat à une fonction de sauvegarde injectée. Il ne crée pas de client Supabase, ne modifie pas les règles RLS et n'effectue aucun appel réseau par lui-même. Lors du branchement applicatif, l'appelant devra lui fournir `patchVideoAnalysisResult()` afin de conserver le contrôle optimiste et le filtrage par coach propriétaire.
+
+L'adaptateur n'est pas encore appelé par `src/app.js`. Le parcours actuel continue donc d'utiliser la fonction Edge. Le transfert des données de pose à l'Edge n'est pas encore supprimé.
+
 ## Sécurité du déploiement
 
 Cette branche reste isolée. `src/app.js` continue d'appeler `analyze-tennis-video`. Aucun changement de production, de Supabase ou de déploiement n'est effectué.
@@ -33,4 +45,5 @@ Cette branche reste isolée. `src/app.js` continue d'appeler `analyze-tennis-vid
 
 1. Fournir des exemples anonymisés de pose/report issus de l'historique pour comparer les sorties exactes champ par champ.
 2. Vérifier les parcours iPhone Safari sur appareil réel et navigateur coach/joueur.
-3. Ne basculer le parcours qu'après parité démontrée et validation manuelle.
+3. Brancher l'adaptateur derrière un mode local désactivé par défaut, puis tester le flux complet en prévisualisation isolée.
+4. Ne basculer le parcours qu'après parité démontrée et validation manuelle.
