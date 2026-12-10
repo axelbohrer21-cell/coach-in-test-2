@@ -53,10 +53,14 @@ export function buildFocusedTechnicalAnalysis(frames,context={}){
  const focus=resolveVideoTechniqueFocus(context);
  const source=Array.isArray(frames)?frames:[];
  const observations=focus.metric_keys.map(key=>{
-  const values=source.map(frame=>frame?.frame_metrics?.[key]).filter(isFiniteNumber);
+  let values=source.map(frame=>frame?.frame_metrics?.[key]).filter(isFiniteNumber);
+  if(key==='body_center_path_image_ratio'){
+   const centers=source.map(frame=>frame?.frame_metrics).filter(metric=>isFiniteNumber(metric?.body_center_x)&&isFiniteNumber(metric?.body_center_y));
+   values=centers.slice(1).map((point,index)=>Math.hypot(point.body_center_x-centers[index].body_center_x,point.body_center_y-centers[index].body_center_y));
+  }
   if(values.length<3)return {key,label:LABELS[key]||key,status:'not_observable',valid_samples:values.length,unit:key.includes('ratio')?'ratio image':'°',message:'Pas assez d’images exploitables pour mesurer ce repère.'};
   const sorted=[...values].sort((a,b)=>a-b);
-  return {key,label:LABELS[key]||key,status:'measured',unit:key.includes('ratio')?'ratio image':'°',mean:Number((values.reduce((sum,value)=>sum+value,0)/values.length).toFixed(1)),min:Number(sorted[0].toFixed(1)),max:Number(sorted[sorted.length-1].toFixed(1)),valid_samples:values.length,message:'Mesure descriptive sur les images visibles ; à interpréter avec la vidéo et l’angle de caméra.'};
+  return {key,label:LABELS[key]||key,status:'measured',unit:key.includes('ratio')?'ratio image':'°',mean:Number((values.reduce((sum,value)=>sum+value,0)/values.length).toFixed(3)),min:Number(sorted[0].toFixed(3)),max:Number(sorted[sorted.length-1].toFixed(3)),valid_samples:values.length,message:key==='body_center_path_image_ratio'?'Déplacement apparent entre images du centre du bassin, pas une vitesse réelle.':'Mesure descriptive sur les images visibles ; à interpréter avec la vidéo et l’angle de caméra.'};
  });
  const measured=observations.filter(item=>item.status==='measured');
  return {
