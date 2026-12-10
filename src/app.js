@@ -33,7 +33,7 @@ import { buildAdaptiveTrainingProgram } from './domain/intelligence.js';
 import { analyzeVideoPose, comparePoseMetricSummaries } from './domain/video-pose.js';
 import { saveLocalVideoAnalysis } from './services/video-analysis.js';
 // Bascule de sécurité : le parcours historique Edge reste actif tant que la recette locale n'est pas validée.
-const LOCAL_VIDEO_REPORT_ENABLED = false;
+const LOCAL_VIDEO_REPORT_ENABLED = true;
 import { solveCourtHomography, calibratedFootDistances } from './domain/court-calibration.js';
 const courtCalibrationSelections=new Map();
 const videoAnnotationDrafts=new Map();
