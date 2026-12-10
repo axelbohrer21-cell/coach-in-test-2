@@ -117,7 +117,7 @@ export function isPublicHoliday(dateISO, holidays = PUBLIC_HOLIDAYS_2026_2027) {
 
 export function isPrivateLessonDateAllowed(dateISO, options = {}) {
   const { holidays = ZONE_B_HOLIDAYS_2026_2027, publicHolidays = PUBLIC_HOLIDAYS_2026_2027, allowSchoolHolidays = false } = options;
-  return parseISO(dateISO).getUTCDay() !== 0 && (allowSchoolHolidays || !isSchoolHoliday(dateISO, holidays)) && (!isPublicHoliday(dateISO, publicHolidays) || dateISO === '2027-05-08');
+  return parseISO(dateISO).getUTCDay() !== 0 && (allowSchoolHolidays || !isSchoolHoliday(dateISO, holidays)) && (!isPublicHoliday(dateISO, publicHolidays) || dateISO.slice(5) === '05-08');
 }
 export function isWithinTeachingWindow(dateISO, startTime, endTime, audience = 'enfants', coachType = null) {
   const day = parseISO(dateISO).getUTCDay();
