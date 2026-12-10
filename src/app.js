@@ -874,6 +874,8 @@ $('#page-content').addEventListener('submit',async event=>{
 
   const videoForm=event.target.closest('#video-analysis-form');
   if(videoForm){event.preventDefault();await submitVideoAnalysis(videoForm);return;}
+  const phaseReviewForm=event.target.closest('.video-phase-review-form');
+  if(phaseReviewForm){event.preventDefault();await saveVideoPhaseReview(phaseReviewForm);return;}
   const reviewForm=event.target.closest('#video-review-form');
   if(reviewForm){event.preventDefault();await saveVideoReview(reviewForm);return;}
   const timestampNoteForm=event.target.closest('.video-timestamp-note-form');
@@ -968,6 +970,8 @@ $('#page-content').addEventListener('input',event=>{
   if(['library-search','library-category','library-theme','library-level'].includes(event.target.id))filterLibrary();
 });
 $('#page-content').addEventListener('click',event=>{
+  const phaseSeek=event.target.closest('[data-video-phase-seek]');
+  if(phaseSeek){const player=$('[data-video-player="'+phaseSeek.dataset.videoPhaseSeek+'"]');if(player){player.currentTime=Math.max(0,Number(phaseSeek.dataset.phaseTime)||0);player.play().catch(()=>{});}return;}
   const closeConversation=event.target.closest('[data-message-close]');
   if(closeConversation){event.preventDefault();event.stopPropagation();state.messagePartnerId='';render('messages');return;}
   const conversation=event.target.closest('[data-message-open]');
@@ -1278,6 +1282,28 @@ async function saveVideoChecklist(form){
     }));
     await dataService.loadCoachWorkspace(state.user.id);render('videos');toast('Grille technique enregistrée.');
   }catch(error){toast(error.message||'Impossible d’enregistrer la grille technique.','error');}
+}
+
+async function saveVideoPhaseReview(form){
+  const analysisId=form.elements.analysis_id.value;
+  const analysis=(state.videoAnalyses||[]).find(row=>row.id===analysisId);
+  if(!analysis||analysis.coach_id!==state.user.id||state.profile?.role!=='coach'){toast('Seul le coach associé peut valider cette frise.','error');return;}
+  const proposed=analysis.analysis_result?.video_segmentation?.segments;
+  if(!Array.isArray(proposed)||!proposed.length){toast('Aucune phase proposée à vérifier.','error');return;}
+  const segments=[];
+  for(let index=0;index<proposed.length;index++){
+    const source=proposed[index],label=String(form.elements['label_'+index]?.value||'').trim().slice(0,60);
+    const start=Number(form.elements['start_'+index]?.value),end=Number(form.elements['end_'+index]?.value);
+    const status=form.elements['status_'+index]?.value==='validated'?'validated':'to_review';
+    if(!label||!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<=start||end>(Number(analysis.duration_seconds)||600)){toast('Vérifie le nom et les bornes temporelles de chaque phase. La fin doit être après le début.','error');return;}
+    segments.push({...source,label,start_seconds:Number(start.toFixed(2)),end_seconds:Number(end.toFixed(2)),duration_seconds:Number((end-start).toFixed(2)),status,reviewed_at:new Date().toISOString()});
+  }
+  segments.sort((a,b)=>a.start_seconds-b.start_seconds);
+  for(let index=1;index<segments.length;index++){if(segments[index].start_seconds<segments[index-1].end_seconds){toast('Les phases ne peuvent pas se chevaucher. Corrige les bornes temporelles.','error');return;}}
+  try{
+    await patchVideoAnalysisResult(analysisId,current=>({...current,video_segmentation:{...(current.video_segmentation||{}),coach_review:{segments,reviewed_at:new Date().toISOString(),reviewed_by:state.user.id}}}));
+    await dataService.loadCoachWorkspace(state.user.id);render('videos');toast('Frise enregistrée. Seules les phases validées seront visibles au joueur après partage.');
+  }catch(error){toast(error.message||'Impossible d’enregistrer la frise.','error');}
 }
 
 async function saveVideoReview(form){
