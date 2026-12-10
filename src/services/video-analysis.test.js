@@ -15,52 +15,36 @@ function poseFromFixture(fixture) {
   };
 }
 
-function fakeSupabase({ failOnUpdate = 0 } = {}) {
-  const updates = [];
-  let call = 0;
-  const table = {
-    update(payload) {
-      updates.push(payload);
-      call += 1;
-      const result = call === failOnUpdate ? { error: new Error('simulated') } : { error: null };
-      const query = { eq() { return query; }, then(resolve, reject) { return Promise.resolve(result).then(resolve, reject); } };
-      return query;
-    }
-  };
-  return { client: { from(name) { assert.equal(name, 'coach_video_analyses'); return table; } }, updates };
-}
-
-test('persists le rapport local en conservant la demande initiale', async () => {
-  const { client, updates } = fakeSupabase();
+test('persists le rapport local via le mécanisme de sauvegarde sécurisé injecté', async () => {
+  let savedPatch, savedColumns;
   const previousResult = { local_request: { theme: 'Service', criterion_id: 'serve-1' } };
   const report = await saveLocalVideoAnalysis({
-    supabase: client, analysisId: 'analysis-1', coachId: 'coach-1',
-    previousResult, poseAnalysis: poseFromFixture(syntheticVideoFixtures.serve),
+    patchAnalysis: async (patch, columns) => {
+      savedPatch = patch;
+      savedColumns = columns;
+      const merged = patch(previousResult);
+      assert.deepEqual(merged.local_request, previousResult.local_request);
+    },
+    poseAnalysis: poseFromFixture(syntheticVideoFixtures.serve),
     context: { strokeType: 'serve', theme: 'Service', criterionId: 'serve-1' }
   });
-  assert.equal(updates.length, 2);
-  assert.equal(updates[0].status, 'processing');
-  assert.equal(updates[1].status, 'completed');
-  assert.deepEqual(report.local_request, previousResult.local_request);
-  assert.equal(updates[1].analysis_result.video_segmentation.stroke_type, 'serve');
-  assert.equal(updates[1].model_name, 'MediaPipe Pose Landmarker Lite · local');
+  assert.equal(savedColumns.status, 'completed');
+  assert.equal(savedColumns.model_name, 'MediaPipe Pose Landmarker Lite · local');
+  assert.equal(report.video_segmentation.stroke_type, 'serve');
+  assert.equal(typeof savedPatch, 'function');
 });
 
-test('refuse une pose insuffisante sans changer le statut en traitement', async () => {
-  const { client, updates } = fakeSupabase();
+test('refuse une pose insuffisante sans appeler la sauvegarde', async () => {
+  let called = false;
   await assert.rejects(() => saveLocalVideoAnalysis({
-    supabase: client, analysisId: 'analysis-2', coachId: 'coach-1',
+    patchAnalysis: async () => { called = true; },
     poseAnalysis: { available: false, reason: 'Aucun corps détecté.' }
   }), /Aucun corps détecté/);
-  assert.equal(updates.length, 0);
+  assert.equal(called, false);
 });
 
-test('marque en échec une sauvegarde finale refusée', async () => {
-  const { client, updates } = fakeSupabase({ failOnUpdate: 2 });
+test('refuse un mécanisme de sauvegarde absent', async () => {
   await assert.rejects(() => saveLocalVideoAnalysis({
-    supabase: client, analysisId: 'analysis-3', coachId: 'coach-1',
     poseAnalysis: poseFromFixture(syntheticVideoFixtures.forehand)
-  }), /impossible à enregistrer/);
-  assert.equal(updates.length, 3);
-  assert.equal(updates[2].status, 'failed');
+  }), /sauvegarde du bilan/);
 });
