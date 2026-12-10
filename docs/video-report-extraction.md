@@ -1,27 +1,33 @@
 # Rapport vidéo local — extraction de compatibilité
 
-- Module ajouté : `src/domain/video-report.js`.
-- La fonction `buildLocalReport()` reprend la logique de construction du rapport Edge historique. Cette extraction seule ne prouve pas une parité d'exécution.
-- Le module ne dépend ni du DOM, ni de Supabase, ni de Deno. Il peut être exécuté dans le navigateur.
-- Les helpers de nettoyage et de validation numérique sont locaux au module.
-- Les tests couvrent le contrat de sortie, les seuils de confiance, la qualité de capture, les exercices associés aux critères, l'absence de correction sans preuve suffisante et le bornage des métadonnées.
+- Module de rapport : `src/domain/video-report.js`.
+- Module de normalisation : `src/domain/video-pose-normalization.js`.
+- `normalizeVideoPose()` reprend le contrat de normalisation de l'Edge historique : limites d'images et de repères, champs autorisés, valeurs numériques finies, bornes de visibilité, tri des horodatages, validation des overlays, métriques, calibration et résumé.
+- La normalisation et la construction du rapport sont pures et exécutables localement, sans Supabase, Deno, DOM ou appel réseau.
+- La fonction Edge historique et le parcours de production restent inchangés.
 
-## Correction de segmentation
+## Tests ajoutés
 
-Les retours précoces de `segmentTennisPhases()` renvoient désormais aussi `confidence: "très faible"`, un état indisponible explicite et une liste de segments vide. Cela évite qu'un résultat incomplet expose une confiance indéfinie.
+- Structure de sortie et valeurs par défaut.
+- Frames invalides, limites de frames/landmarks et tri temporel.
+- Nettoyage et bornage des valeurs.
+- Validation des overlays JPEG et sélection du meilleur overlay.
+- Conservation des métriques et de la calibration.
+- Contrat de confiance et règles pédagogiques du rapport.
 
 ## État de la parité
 
-La parité n'est pas encore certifiée. La normalisation Edge (`normalizePose`) intervient avant la construction du rapport et doit être couverte par un adaptateur local et des tests de non-régression. Aucun jeu de fixtures historiques anonymisées n'est encore intégré. Les tests synthétiques ne remplacent pas cette comparaison.
+La copie de la normalisation est alignée sur le code Edge actuellement présent dans `main`, mais la parité complète du rapport doit encore être certifiée sur des fixtures historiques anonymisées. Les tests synthétiques vérifient le contrat et les cas limites ; ils ne constituent pas une preuve sur les données réelles.
+
+Aucune fixture réelle n'a été créée car aucune donnée historique anonymisée n'a été fournie dans cette branche. Ne pas inventer des exemples présentés comme historiques.
 
 ## Sécurité du déploiement
 
-Cette branche reste isolée. `src/app.js` continue d'appeler `analyze-tennis-video`. Aucun changement de production, de Supabase ou de déploiement n'est effectué dans cette étape.
+Cette branche reste isolée. `src/app.js` continue d'appeler `analyze-tennis-video`. Aucun changement de production, de Supabase ou de déploiement n'est effectué.
 
 ## Validation restante
 
-1. Reproduire localement la normalisation des données avec un contrat identique à l'Edge.
-2. Ajouter des fixtures anonymisées capturées avant/après normalisation.
-3. Comparer les sorties Edge et locales champ par champ, en documentant les différences de sérialisation tolérées.
-4. Exécuter les tests Node 20/22 et les tests navigateur.
-5. Ne basculer le parcours qu'après parité démontrée et validation manuelle coach/joueur.
+1. Fournir des exemples anonymisés de pose/report issus de l'historique pour comparer les sorties exactes.
+2. Comparer les rapports Edge et locaux champ par champ avec une règle explicite pour les champs temporels générés.
+3. Vérifier les parcours iPhone Safari et navigateur coach/joueur.
+4. Ne basculer le parcours qu'après parité démontrée et validation manuelle.
