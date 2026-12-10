@@ -113,3 +113,24 @@ test('pose sampling rejects windows shorter than one second and invalid duration
   assert.equal(calculatePoseSampleCount(.99),0);
   assert.equal(calculatePoseSampleCount(Number.NaN),0);
 });
+
+import { waitForVideoSeek } from './video-pose.js';
+
+test('waitForVideoSeek resolves when Safari dispatches seeked',async()=>{
+  const video=new EventTarget();
+  let currentTime=0;
+  Object.defineProperty(video,'readyState',{value:1});
+  Object.defineProperty(video,'currentTime',{get:()=>currentTime,set:value=>{
+    currentTime=value;
+    queueMicrotask(()=>video.dispatchEvent(new Event('seeked')));
+  }});
+  await waitForVideoSeek(video,2,100);
+  assert.equal(currentTime,2);
+});
+
+test('waitForVideoSeek rejects with a clear error when Safari never dispatches seeked',async()=>{
+  const video=new EventTarget();
+  Object.defineProperty(video,'readyState',{value:1});
+  Object.defineProperty(video,'currentTime',{get:()=>0,set:()=>{}});
+  await assert.rejects(waitForVideoSeek(video,2,5),/Safari ne répond pas/);
+});
