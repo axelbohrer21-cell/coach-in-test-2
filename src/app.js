@@ -783,9 +783,12 @@ $('#page-content').addEventListener('change',async event=>{
     }
     if(hint)hint.textContent=file.name+' · '+(file.size/1048576).toFixed(1)+' Mo · fichier sélectionné';
     if(form){
+      // Invalide toute durée précédente : chaque fichier doit avoir ses propres métadonnées.
+      delete form.dataset.videoDuration;
       const submit=form.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
       const startInput=form.elements.analysis_start_seconds,endInput=form.elements.analysis_end_seconds;
       getVideoDuration(file).then(duration=>{
+        form.dataset.videoDuration=String(duration);
         if(endInput){endInput.max=String(duration);endInput.value=String(Math.min(12,duration));}
         if(startInput)startInput.max=String(Math.max(0,duration-1));
         const segmentHint=form.querySelector('.video-segment-window .tiny');
@@ -1178,7 +1181,11 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
   button.disabled=true;button.textContent='Préparation de la vidéo…';
   let analysisId=null,videoPath=null,uploaded=false,recordCreated=false;
   try{
-    const duration=await getVideoDuration(file);
+    // La sélection du fichier a déjà chargé ses métadonnées pour initialiser la fenêtre.
+    // Réutilise cette durée au lieu de relire le même fichier dans un second élément vidéo
+    // (comportement qui peut rester en attente sur Safari/iOS avec certains médias Photos).
+    const cachedDuration=Number(form.dataset.videoDuration);
+    const duration=Number.isFinite(cachedDuration)&&cachedDuration>0?cachedDuration:await getVideoDuration(file);
     const analysisStart=Number(form.elements.analysis_start_seconds?.value??0);
     const analysisEnd=Number(form.elements.analysis_end_seconds?.value??Math.min(12,duration));
     if(!Number.isFinite(analysisStart)||!Number.isFinite(analysisEnd)||analysisStart<0||analysisEnd>duration||analysisEnd-analysisStart<1||analysisEnd-analysisStart>15){
