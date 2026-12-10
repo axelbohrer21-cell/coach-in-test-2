@@ -145,12 +145,24 @@ Avant toute migration : sauvegarde de la base, environnement de préproduction, 
 
 ### Protection de la branche main
 
-- Aucun ruleset de dépôt n'est visible via l'API GitHub.
-- La lecture de la protection de branche classique est refusée par les permissions de l'intégration GitHub (HTTP 403). L'état exact des règles de protection de `main` reste donc non vérifié ; ne pas conclure que la branche est protégée.
-- Les contrôles CI existent, mais leur caractère obligatoire avant fusion n'est pas confirmé.
+- La lecture de la branche `main` indique explicitement `protected=false` et `required_status_checks.enforcement_level=off`, avec aucun contexte obligatoire.
+- Aucun ruleset de dépôt n'est visible. La lecture détaillée de la protection classique renvoie HTTP 403 et l'intégration ne propose pas d'action d'écriture pour configurer cette protection.
+- Conclusion : `main` n'est actuellement pas protégée et les tests CI ne sont pas imposés avant fusion. Cette correction de configuration reste bloquée par les droits disponibles ; aucun contournement n'est tenté.
 
 ### Périmètre et précautions
 
 - La protection Supabase contre les mots de passe compromis est explicitement exclue de cette revue, conformément à la demande.
 - Aucun déploiement Edge Function en production, aucune modification de données et aucune suppression de fonction n'ont été effectués pendant cette revue.
 - Les relations coach-joueur, les suivis séparés, les plannings d'Axel et Margaux et les cours collectifs n'ont pas été modifiés.
+
+
+### Contrôle complémentaire Supabase — sécurité et performance
+
+- Les deux projets remontent cinq tables avec RLS activé et sans policies : `coach_referral_invites`, `coach_referral_links`, `coach_referrals`, `push_delivery_log` et `push_delivery_receipts`.
+- La vérification SQL des privilèges confirme que ces tables ne sont accordées qu'à `postgres` et `service_role`. Aucun droit n'est accordé à `anon` ou `authenticated` ; l'alerte du linter est donc informative dans l'état actuel, et non une exposition client.
+- Le conseiller performance signale 21 index inutilisés en production. Ils ne sont pas supprimés : leur usage peut être ponctuel ou saisonnier, et une suppression aveugle risquerait de dégrader les requêtes.
+- Vercel ne remonte aucune erreur runtime sur l'application principale dans les dernières 24 heures.
+
+### État du contrôle navigateur
+
+- La pull request #110 déclenche la campagne QA complète. Les jobs de tests de domaine Node 20 et Node 22 sont réussis ; le job Playwright Chromium/WebKit iPhone est encore en cours au moment de cette mise à jour.
