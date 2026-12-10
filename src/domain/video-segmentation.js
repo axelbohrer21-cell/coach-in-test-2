@@ -21,6 +21,17 @@ const PROTOCOLS = {
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 const visible = point => point && finite(point.x) && finite(point.y) && (point.visibility ?? 1) >= .4;
 
+function unavailable(reason, strokeType = 'general') {
+  return {
+    available: false,
+    reason,
+    stroke_type: strokeType,
+    confidence: 'très faible',
+    warning: 'Découpage indisponible : les repères corporels sont insuffisants. Aucune phase technique ne doit être déduite.',
+    segments: [],
+    motion: [],
+  };
+}
 function centerOf(landmarks, indices) {
   const points = indices.map(index => landmarks?.[index]).filter(visible);
   if (!points.length) return null;
@@ -59,14 +70,14 @@ function smooth(values) {
  */
 export function segmentTennisPhases(frames, { strokeType='general', minVisibility=.45 } = {}) {
   if (!Array.isArray(frames) || frames.length < 5) {
-    return { available:false, reason:'Au moins cinq échantillons corporels sont nécessaires.', segments:[], motion:[] };
+    return unavailable('Au moins cinq échantillons corporels sont nécessaires.', strokeType);
   }
   const ordered=frames.filter(frame=>finite(frame?.timestamp)&&Array.isArray(frame?.landmarks)).sort((a,b)=>a.timestamp-b.timestamp);
-  if (ordered.length < 5) return { available:false, reason:'Pas assez d’échantillons corporels valides.', segments:[], motion:[] };
+  if (ordered.length < 5) return unavailable('Pas assez d’échantillons corporels valides.', strokeType);
   const raw=ordered.map((frame,index)=>index===0?null:frameEnergy(ordered[index-1],frame));
   const motion=smooth(raw);
   const usable=motion.filter(finite);
-  if (usable.length < 4) return { available:false, reason:'Les repères visibles ne permettent pas de suivre le mouvement.', segments:[], motion:[] };
+  if (usable.length < 4) return unavailable('Les repères visibles ne permettent pas de suivre le mouvement.', strokeType);
   const baseline=median(usable);
   const peak=Math.max(...usable);
   const peakIndex=motion.indexOf(peak);
@@ -83,7 +94,6 @@ export function segmentTennisPhases(frames, { strokeType='general', minVisibilit
   const deceleration=ordered[Math.max(peakIndex,decelerationIndex)]?.timestamp??end;
   const labels=PROTOCOLS[strokeType]||PROTOCOLS.general;
   const boundaries=[start,onset,peakTime,deceleration,end].map(value=>Math.max(start,Math.min(end,value)));
-  // Évite les phases nulles lorsque les instants détectés sont trop proches.
   const ranges=[
     [boundaries[0],boundaries[1]],
     [boundaries[1],boundaries[2]],
