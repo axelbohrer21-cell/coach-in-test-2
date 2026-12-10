@@ -48,5 +48,7 @@
       "source": "/invitation/:linkId",
       "destination": "/"
     }
-  ]
+  ],
+  "buildCommand": "npm run build",
+  "outputDirectory": "."
 }
