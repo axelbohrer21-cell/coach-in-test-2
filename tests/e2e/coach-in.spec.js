@@ -355,7 +355,7 @@ test('la frise vidéo affiche les propositions au coach et uniquement les phases
     state.videoAnalyses = [{
       id: 'video-phase-e2e', coach_id: 'coach-a', player_id: 'player-a',
       title: 'Test frise phases', stroke_type: 'forehand', status: 'completed',
-      created_at: '2026-12-10T10:00:00.000Z', duration_seconds: 4, shared_with_player: false,
+      created_at: '2026-12-10T10:00:00.000Z', duration_seconds: 4, video_url: 'data:video/mp4;base64,AAAA', shared_with_player: false,
       analysis_result: {
         summary: 'Bilan de test',
         video_segmentation: {
@@ -380,6 +380,13 @@ test('la frise vidéo affiche les propositions au coach et uniquement les phases
   await expect(page.locator('.video-phase-chip')).toHaveCount(3);
   await expect(page.locator('.video-phase-chip').first()).toContainText('Préparation corrigée');
   await expect(page.locator('.video-phase-chip').first()).toContainText('0.20 s – 0.90 s');
+  await page.evaluate(() => {
+    const video = document.querySelector('[data-video-player="video-phase-e2e"]');
+    Object.defineProperty(video, 'currentTime', { configurable: true, get: () => video.__e2eCurrentTime || 0, set: value => { video.__e2eCurrentTime = value; } });
+    video.play = async () => {};
+  });
+  await page.locator('.video-phase-chip').first().click();
+  await expect.poll(() => page.locator('[data-video-player="video-phase-e2e"]').evaluate(video => video.currentTime)).toBe(0.2);
 
   await page.evaluate(async () => {
     const { state } = await import('/src/core/state.js');
