@@ -4,7 +4,7 @@
  * de compatibilité avant tout basculement du parcours de production.
  */
 const cleanText = (value, max = 700) =>
-  typeof value === "string" ? value.replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g, "").trim().slice(0, max) : "";
+  typeof value === "string" ? value.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "").trim().slice(0, max) : "";
 const finite = value => typeof value === "number" && Number.isFinite(value) ? value : null;
 
 function angleStats(frames, key) {
@@ -61,7 +61,7 @@ function buildLocalReport(pose, theme, objective, strokeContext = {}) {
     total:finite(value?.total), valid_samples:finite(value?.valid_samples) ?? 0,
     note:value?.note || "Mesure descriptive 2D dépendante du cadrage ; à interpréter avec la vidéo.",
   })).filter((item)=>item.valid_samples>=4 || (item.key==="body_center_path_image_ratio"&&item.valid_samples>=4));
-  const strengths[] = [];
+  const strengths = [];
   if (frames.length) strengths.push("Repères corporels détectés sur " + frames.length + " images échantillonnées ; " + visible.length + " présentent une visibilité suffisante pour les mesures.");
   if (meanVisibility >= 0.7) strengths.push("La silhouette est globalement bien détectée sur la séquence. Cela décrit la qualité de détection, pas la qualité du geste.");
   const corrections = [];
