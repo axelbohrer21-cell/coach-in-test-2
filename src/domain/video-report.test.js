@@ -89,8 +89,6 @@ test('builds a report from normalized synthetic forehand frames without inventin
 });
 
 test('keeps low-visibility and stationary synthetic cases cautious in the report',()=>{
-  const { normalizeVideoPose } = await import('./video-pose-normalization.js');
-  const { syntheticVideoFixtures } = await import('./video-analysis-synthetic-fixtures.js');
   const low=normalizeVideoPose({available:true,frames:syntheticVideoFixtures.lowVisibility.frames,summary:{samples_requested:30,mean_visibility:.25}});
   const lowReport=buildLocalReport(low,'Coup droit','Observation',{stroke_type:'forehand'});
   assert.equal(lowReport.confidence,'faible');
