@@ -73,3 +73,52 @@ test('preserves metrics and calibration objects without mutating input',()=>{
   assert.deepEqual(result.calibration,calibration);
   assert.equal(input.frames[0].timestamp,0);
 });
+
+
+test('handles null, primitives and malformed frame collections without throwing',()=>{
+  for (const input of [null,undefined,0,'invalid',{}, {available:true,frames:null}, {available:true,frames:'not-an-array'}]) {
+    const result=normalizeVideoPose(input);
+    assert.equal(result.available,false);
+    assert.deepEqual(result.frames,[]);
+    assert.equal(result.summary.frames_detected,0);
+  }
+  const result=normalizeVideoPose({available:true,frames:[null,undefined,42,'bad',{landmarks:'bad'},frame(1)]});
+  assert.equal(result.available,true);
+  assert.equal(result.frames.length,1);
+  assert.equal(result.frames[0].timestamp,1);
+});
+
+test('sanitizes non-finite frame values and clamps negative or excessive timestamps and visibility',()=>{
+  const malformed=frame(Infinity,NaN,{
+    timestamp:NaN,
+    landmarks:[{x:Infinity,y:NaN,z:-Infinity,visibility:Infinity},...landmarks.slice(1,33)],
+    foot_spacing_image_ratio:NaN
+  });
+  const result=normalizeVideoPose({available:true,frames:[malformed]});
+  assert.equal(result.frames[0].timestamp,0);
+  assert.equal(result.frames[0].visibility,0);
+  assert.deepEqual(result.frames[0].landmarks[0],{x:0,y:0,z:0,visibility:0});
+  assert.equal(result.frames[0].foot_spacing_image_ratio,0);
+});
+
+test('keeps coverage bounded when requested sample metadata is negative or non-finite',()=>{
+  const negative=normalizeVideoPose({available:true,frames:[frame(0)],summary:{samples_requested:-20}});
+  assert.equal(negative.summary.samples_requested,1);
+  assert.equal(negative.summary.detection_coverage,1);
+  const nonFinite=normalizeVideoPose({available:true,frames:[frame(0)],summary:{samples_requested:Infinity}});
+  assert.equal(nonFinite.summary.samples_requested,1);
+  assert.equal(nonFinite.summary.detection_coverage,1);
+});
+
+test('rejects malformed, oversized and non-JPEG overlays without losing valid pose frames',()=>{
+  const valid='data:image/jpeg;base64,AAAA';
+  const result=normalizeVideoPose({
+    available:true,
+    overlay_data_url:'data:image/jpeg;base64,'+'A'.repeat(1_200_001),
+    frames:[frame(0,.8,{overlay_data_url:'data:image/png;base64,AAAA'}),frame(1,.9,{overlay_data_url:valid})]
+  });
+  assert.equal(result.available,true);
+  assert.equal(result.overlay_data_url,valid);
+  assert.equal(result.frames[0].overlay_data_url,null);
+  assert.equal(result.frames[1].overlay_data_url,valid);
+});
