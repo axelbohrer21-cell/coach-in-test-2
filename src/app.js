@@ -1203,7 +1203,7 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
     if(insertError)throw insertError;
     recordCreated=true;
     button.textContent='Détection locale sur le téléphone…';
-    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:analysisStart,endSeconds:analysisEnd});
+    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:analysisStart,endSeconds:analysisEnd,onProgress:progress=>{if(button.isConnected&&progress?.message)button.textContent=progress.message;}});
     if(Number.isFinite(Number(poseAnalysis.duration_seconds))&&Number(poseAnalysis.duration_seconds)>0){
       await supabase.from('coach_video_analyses').update({duration_seconds:Number(poseAnalysis.duration_seconds.toFixed(2))}).eq('id',analysisId).eq('coach_id',state.user.id);
     }
