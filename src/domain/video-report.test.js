@@ -67,3 +67,38 @@ test('sanitizes and bounds coach-selected context in report metadata',()=>{
   assert.equal(report.local_analysis.criterion_id.length,100);
   assert.equal(report.local_analysis.objective.length,300);
 });
+
+
+test('matches the historical Edge visibility boundary: exactly 0.45 is not usable',()=>{
+  const report=buildLocalReport(poseFixture({frames:12,visibility:0.45,samples:12}),'Coup droit','Régularité', {stroke_type:'forehand'});
+  assert.equal(report.local_analysis.frames_with_usable_visibility,0);
+  assert.equal(report.local_analysis.angle_statistics.left_knee,null);
+});
+
+test('builds a report from normalized synthetic forehand frames without inventing a diagnosis',()=>{
+  const { normalizeVideoPose } = await import('./video-pose-normalization.js');
+  const { syntheticVideoFixtures } = await import('./video-analysis-synthetic-fixtures.js');
+  const fixture=syntheticVideoFixtures.forehand;
+  const pose=normalizeVideoPose({available:true,frames:fixture.frames,summary:{samples_requested:30,mean_visibility:.9}});
+  const report=buildLocalReport(pose,'Coup droit','Régularité coup droit',{stroke_type:'forehand',criterion_label:'Régularité coup droit'});
+  assert.equal(report.confidence,'élevée');
+  assert.equal(report.pose_analysis.frames.length,30);
+  assert.equal(report.coach_checklist.every(item=>item.status==='to_review'&&item.automation==='manual'),true);
+  assert.equal(report.corrections.every(item=>item.coach_confirmation_required===true),true);
+  assert.match(report.confidence_scope,/pas la justesse/);
+});
+
+test('keeps low-visibility and stationary synthetic cases cautious in the report',()=>{
+  const { normalizeVideoPose } = await import('./video-pose-normalization.js');
+  const { syntheticVideoFixtures } = await import('./video-analysis-synthetic-fixtures.js');
+  const low=normalizeVideoPose({available:true,frames:syntheticVideoFixtures.lowVisibility.frames,summary:{samples_requested:30,mean_visibility:.25}});
+  const lowReport=buildLocalReport(low,'Coup droit','Observation',{stroke_type:'forehand'});
+  assert.equal(lowReport.confidence,'faible');
+  assert.equal(lowReport.local_analysis.frames_with_usable_visibility,0);
+  assert.equal(lowReport.corrections.some(item=>item.priority==='Priorité 1 · Qualité de la prise de vue'),true);
+  const still=normalizeVideoPose({available:true,frames:syntheticVideoFixtures.stationary.frames,summary:{samples_requested:30,mean_visibility:.9}});
+  const stillReport=buildLocalReport(still,'Général','Observation',{stroke_type:'general'});
+  assert.equal(stillReport.confidence,'élevée');
+  assert.equal(stillReport.phases.length,3);
+  assert.match(stillReport.limitations.join(' '),/ne sont pas automatiquement identifiées/);
+});
