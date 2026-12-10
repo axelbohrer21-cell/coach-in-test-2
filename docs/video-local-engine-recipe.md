@@ -195,3 +195,15 @@ La page d’analyse affiche désormais une frise à partir de `analysis_result.v
 - le découpage d'origine est conservé comme proposition, sans être écrasé par la revue du coach.
 
 Limites : la frise n'apparaît que lorsqu'un résultat de segmentation existe. Elle ne transforme pas le découpage 2D en détection certifiée des phases biomécaniques ou du contact balle-raquette. La bascule du rapport local reste désactivée (`LOCAL_VIDEO_REPORT_ENABLED = false`) et aucune activation en production n'est prévue dans cette étape.
+
+
+### Vérification renforcée de la frise (étape suivante)
+
+Le flux de validation de phase a été extrait dans `src/domain/video-phase-review.js` afin d'être testable sans interface ni Supabase. Les tests couvrent :
+- correction des libellés et des bornes sans modifier les propositions automatiques ;
+- refus des libellés vides, bornes négatives, durées nulles et dépassements de la durée vidéo ;
+- refus des chevauchements et acceptation des phases adjacentes ;
+- réaffichage des corrections du coach après rechargement ;
+- visibilité joueur limitée aux phases validées et uniquement après partage.
+
+La frise coach réutilise désormais les temps corrigés lors de son réaffichage ; le clic sur une phase doit donc viser le temps corrigé, et non le temps initial proposé. Cette étape reste couverte par les tests métier automatisés ; une recette manuelle sur un appareil iPhone réel reste à effectuer.
