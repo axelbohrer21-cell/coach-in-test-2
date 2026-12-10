@@ -1,4 +1,4 @@
-const CACHE_NAME = "coach-in-shell-v26";
+const CACHE_NAME = "coach-in-shell-v27";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -49,7 +49,7 @@ self.addEventListener("fetch", event => {
   event.respondWith(
     fetch(request)
       .then(response => {
-        if (response.ok && (url.pathname.endsWith(".js") || url.pathname.endsWith(".css") || url.pathname.endsWith(".svg") || url.pathname.endsWith(".webmanifest"))) {
+        if (response.ok && (url.pathname.endsWith(".js") || url.pathname.endsWith(".css") || url.pathname.endsWith(".svg") || url.pathname.endsWith(".webmanifest") || url.pathname.endsWith(".mjs") || url.pathname.endsWith(".wasm") || url.pathname.endsWith(".task"))) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
         }
