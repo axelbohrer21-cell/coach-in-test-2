@@ -80,6 +80,8 @@ export function segmentTennisPhases(frames, { strokeType='general', minVisibilit
   if (usable.length < 4) return unavailable('Les repères visibles ne permettent pas de suivre le mouvement.', strokeType);
   const baseline=median(usable);
   const peak=Math.max(...usable);
+  // Ne pas inventer des phases lorsque le mouvement détecté est nul ou négligeable.
+  if (peak < .0025) return unavailable('Aucun mouvement corporel suffisamment net n’a été détecté.', strokeType);
   const peakIndex=motion.indexOf(peak);
   const threshold=Math.max(.0025,baseline*1.8,peak*.16);
   let onsetIndex=motion.findIndex((value,index)=>index>0&&finite(value)&&value>=threshold);
