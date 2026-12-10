@@ -16,7 +16,7 @@ function formatAngle(value) { return value === null ? "non mesurable" : Math.rou
 
 function buildLocalReport(pose, theme, objective, strokeContext = {}) {
   const frames = pose.frames || [];
-  const visible = frames.filter((frame) => frame.visibility >= 0.45);
+  const visible = frames.filter((frame) => frame.visibility > 0.45);
   const meanVisibility = pose.summary?.mean_visibility ?? 0;
   const requestedSamples = Math.max(frames.length, Math.floor(finite(pose.summary?.samples_requested) ?? frames.length));
   const detectionCoverage = requestedSamples > 0 ? frames.length / requestedSamples : 0;
