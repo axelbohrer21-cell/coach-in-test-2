@@ -7,6 +7,8 @@ const normalize=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD'
 
 const PROFILES={
   forehand:{label:'Coup droit',metrics:['shoulder_tilt_deg','pelvis_tilt_deg','trunk_lean_from_vertical_deg','left_elbow_interior_angle_deg','right_elbow_interior_angle_deg','stance_width_to_body_height_ratio'],landmarks:[11,12,13,14,15,16,23,24,25,26,27,28]},
+  slice:{label:'Revers slicé',metrics:['shoulder_tilt_deg','pelvis_tilt_deg','trunk_lean_from_vertical_deg','left_elbow_interior_angle_deg','right_elbow_interior_angle_deg','stance_width_to_body_height_ratio'],landmarks:[11,12,13,14,15,16,23,24,25,26,27,28]},
+  smash:{label:'Smash',metrics:['shoulder_tilt_deg','trunk_lean_from_vertical_deg','left_elbow_interior_angle_deg','right_elbow_interior_angle_deg','left_knee_flexion_proxy_deg','right_knee_flexion_proxy_deg'],landmarks:[11,12,13,14,15,16,23,24,25,26,27,28]},
   backhand:{label:'Revers',metrics:['shoulder_tilt_deg','pelvis_tilt_deg','trunk_lean_from_vertical_deg','left_elbow_interior_angle_deg','right_elbow_interior_angle_deg','stance_width_to_body_height_ratio'],landmarks:[11,12,13,14,15,16,23,24,25,26,27,28]},
   serve:{label:'Service',metrics:['shoulder_tilt_deg','trunk_lean_from_vertical_deg','left_elbow_interior_angle_deg','right_elbow_interior_angle_deg','left_knee_flexion_proxy_deg','right_knee_flexion_proxy_deg'],landmarks:[11,12,13,14,15,16,23,24,25,26,27,28]},
   volley:{label:'Volée',metrics:['shoulder_tilt_deg','trunk_lean_from_vertical_deg','left_elbow_interior_angle_deg','right_elbow_interior_angle_deg','stance_width_to_body_height_ratio'],landmarks:[11,12,13,14,15,16,23,24,25,26,27,28]},
