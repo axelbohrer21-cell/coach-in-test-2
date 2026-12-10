@@ -50,3 +50,38 @@ test('keeps output deterministic and sorted by source timestamps',()=>{
   assert.equal(result.motion[0].timestamp,0);
   assert.equal(result.motion.at(-1).timestamp,2.9);
 });
+
+
+test('returns unavailable for null, malformed and incomplete frame arrays',()=>{
+  for (const frames of [null,undefined,'bad',[],[null,1,{},...sampleFrames({count:3})]]) {
+    const result=segmentTennisPhases(frames);
+    assert.equal(result.available,false);
+    assert.deepEqual(result.segments,[]);
+    assert.equal(result.confidence,'très faible');
+  }
+});
+
+test('ignores invalid timestamps and remains deterministic with duplicate timestamps',()=>{
+  const frames=sampleFrames().map((frame,index)=>({...frame,timestamp:index===4?NaN:index===5?0.5:frame.timestamp}));
+  const result=segmentTennisPhases(frames);
+  assert.equal(result.available,true);
+  assert.equal(result.motion.every(item=>Number.isFinite(item.timestamp)),true);
+  assert.equal(result.segments.every(segment=>segment.end_seconds>=segment.start_seconds),true);
+});
+
+test('does not fabricate phases when all timestamps collapse to one instant',()=>{
+  const frames=sampleFrames().map(frame=>({...frame,timestamp:1}));
+  const result=segmentTennisPhases(frames);
+  assert.equal(result.available,false);
+  assert.deepEqual(result.segments,[]);
+});
+
+test('does not create phases when all relevant landmarks are missing or invisible',()=>{
+  const frames=sampleFrames().map(frame=>({
+    ...frame,
+    landmarks:frame.landmarks.map(point=>({...point,visibility:0}))
+  }));
+  const result=segmentTennisPhases(frames);
+  assert.equal(result.available,false);
+  assert.deepEqual(result.segments,[]);
+});
