@@ -1,3 +1,5 @@
+import { resolveVideoTechniqueFocus } from './video-technique-focus.js';
+
 // Le moteur, le runtime WASM et le modèle sont servis par le domaine Coach In.
 const MEDIAPIPE_RUNTIME_URL='/vendor/mediapipe/vision_bundle.mjs';
 const MEDIAPIPE_WASM_URL='/vendor/mediapipe/wasm';
@@ -124,7 +126,7 @@ function drawArrow(ctx,x1,y1,x2,y2,color,width=4){
   ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
   ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-head*Math.cos(angle-Math.PI/6),y2-head*Math.sin(angle-Math.PI/6));ctx.lineTo(x2-head*Math.cos(angle+Math.PI/6),y2-head*Math.sin(angle+Math.PI/6));ctx.closePath();ctx.fill();
 }
-function drawOverlay(canvas,video,landmarks,previous=null,timestamp=0,angles={}){
+function drawOverlay(canvas,video,landmarks,previous=null,timestamp=0,angles={},focus=null){
   const max=480,sourceWidth=video.videoWidth||video.width,sourceHeight=video.videoHeight||video.height,scale=Math.min(1,max/Math.max(sourceWidth,sourceHeight));
   canvas.width=Math.round(sourceWidth*scale);canvas.height=Math.round(sourceHeight*scale);
   const ctx=canvas.getContext('2d');ctx.drawImage(video,0,0,canvas.width,canvas.height);
@@ -136,14 +138,48 @@ function drawOverlay(canvas,video,landmarks,previous=null,timestamp=0,angles={})
   [[27,31],[28,32]].forEach(([ankle,toe])=>{if(landmarks[ankle].visibility>.35&&landmarks[toe].visibility>.35){const a=px(landmarks[ankle]),b=px(landmarks[toe]);drawArrow(ctx,a.x,a.y,b.x,b.y,'#39c9ff',Math.max(2,canvas.width/300));}});
   // Flèches orange : déplacement observé des chevilles entre deux images échantillonnées.
   if(previous){[[27,27],[28,28]].forEach(([oldIndex,newIndex])=>{const a=previous[oldIndex],b=landmarks[newIndex];if(a.visibility>.45&&b.visibility>.45){const start=px(a),end=px(b);if(Math.hypot(end.x-start.x,end.y-start.y)>canvas.width*.012)drawArrow(ctx,start.x,start.y,end.x,end.y,'#ff9b42',Math.max(3,canvas.width/240));}});}
+  // Mise en évidence limitée au geste et au critère choisis par le coach.
+  const focusIds=new Set(focus?.highlighted_landmarks||[]);
+  focusIds.forEach(index=>{
+    const point=landmarks[index];
+    if(point&&point.visibility>.45){
+      const p=px(point),radius=Math.max(7,canvas.width/65);
+      ctx.beginPath();ctx.arc(p.x,p.y,radius,0,Math.PI*2);
+      ctx.strokeStyle='#ff4f8b';ctx.lineWidth=Math.max(3,canvas.width/190);ctx.stroke();
+      ctx.fillStyle='rgba(255,79,139,.16)';ctx.fill();
+    }
+  });
+  const drawAngle=(a,b,c,value,label)=>{
+    if(!value||[a,b,c].some(index=>!landmarks[index]||landmarks[index].visibility<.5))return;
+    const p1=px(landmarks[a]),p2=px(landmarks[b]),p3=px(landmarks[c]);
+    const start=Math.atan2(p1.y-p2.y,p1.x-p2.x),end=Math.atan2(p3.y-p2.y,p3.x-p2.x);
+    let delta=end-start;while(delta>Math.PI)delta-=Math.PI*2;while(delta< -Math.PI)delta+=Math.PI*2;
+    ctx.beginPath();ctx.arc(p2.x,p2.y,Math.max(14,canvas.width/34),start,start+delta,delta<0);
+    ctx.strokeStyle='#ff4f8b';ctx.lineWidth=Math.max(3,canvas.width/210);ctx.stroke();
+    ctx.fillStyle='#ff4f8b';ctx.font='bold 13px system-ui';ctx.fillText(label+' '+value+'°',p2.x+8,p2.y-10);
+  };
+  if(focus?.stroke_type==='serve'||/coude|bras|lancer/i.test(focus?.criterion_label||'')){
+    drawAngle(11,13,15,angles.left_elbow,'Coude G');
+    drawAngle(12,14,16,angles.right_elbow,'Coude D');
+  }
+  if(/flexion|jambes|appuis|position basse/i.test(focus?.criterion_label||'')||focus?.stroke_type==='footwork'||focus?.stroke_type==='return'){
+    drawAngle(23,25,27,angles.left_knee,'Genou G');
+    drawAngle(24,26,28,angles.right_knee,'Genou D');
+  }
+  if(focus?.stroke_type==='forehand'||focus?.stroke_type==='backhand'||focus?.stroke_type==='volley'){
+    const left=px(landmarks[11]),leftHip=px(landmarks[23]),right=px(landmarks[12]),rightHip=px(landmarks[24]);
+    if(landmarks[11].visibility>.5&&landmarks[23].visibility>.5)drawArrow(ctx,left.x,left.y,leftHip.x,leftHip.y,'#ff4f8b',Math.max(2,canvas.width/300));
+    if(landmarks[12].visibility>.5&&landmarks[24].visibility>.5)drawArrow(ctx,right.x,right.y,rightHip.x,rightHip.y,'#ff4f8b',Math.max(2,canvas.width/300));
+  }
   const labels=[['bras-tronc G',angles.left_arm_torso],['bras-tronc D',angles.right_arm_torso],['coude G',angles.left_elbow],['coude D',angles.right_elbow],['écartement jambes',angles.leg_spread]];
   ctx.fillStyle='rgba(4,15,28,.86)';ctx.fillRect(8,8,Math.min(canvas.width-16,Math.max(230,canvas.width*.43)),Math.min(canvas.height-16,26+labels.length*17));
   ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.fillText('Coach In · '+timestamp.toFixed(2)+' s',16,25);
   ctx.font='11px system-ui';labels.forEach((item,index)=>{ctx.fillStyle=index<2?'#a9f1ff':'#fff';ctx.fillText(item[0]+ ' : '+(item[1]===null||item[1]===undefined?'—':item[1]+'°'),16,43+index*15);});
   return canvas.toDataURL('image/jpeg',.42);
 }
-export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,onProgress=null,runtimeTimeoutMs=DEFAULT_RUNTIME_TIMEOUT_MS,modelTimeoutMs=DEFAULT_MODEL_TIMEOUT_MS,seekTimeoutMs=DEFAULT_SEEK_TIMEOUT_MS}={}){
+export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,onProgress=null,strokeType='general',criterionLabel='',subtheme='',runtimeTimeoutMs=DEFAULT_RUNTIME_TIMEOUT_MS,modelTimeoutMs=DEFAULT_MODEL_TIMEOUT_MS,seekTimeoutMs=DEFAULT_SEEK_TIMEOUT_MS}={}){
   let landmarker,video,objectUrl,analysisCanvas;
+  const technicalFocus=resolveVideoTechniqueFocus({strokeType,criterionLabel,subtheme});
   try{
     reportProgress(onProgress,'engine',2,'Chargement du moteur d’analyse…');
     const {mp,vision,source:runtimeSource}=await loadMediaPipeRuntime(runtimeTimeoutMs);
@@ -201,7 +237,7 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,onPr
       const jointAngles={left_knee:leftKnee,right_knee:rightKnee,left_elbow:leftElbow,right_elbow:rightElbow,left_hip:leftHip,right_hip:rightHip,left_arm_torso:leftArmTorso,right_arm_torso:rightArmTorso,leg_spread:legSpread};
       const frameMetrics=calculateFrameMetrics(landmarks);
       const previous=frames.length?frames[frames.length-1].landmarks:null;
-      const frameOverlay=OVERLAY_SAMPLE_INDICES.has(i)&&visible>.35?drawOverlay(canvas,analysisCanvas,landmarks,previous,seconds,jointAngles):null;
+      const frameOverlay=OVERLAY_SAMPLE_INDICES.has(i)&&visible>.35?drawOverlay(canvas,analysisCanvas,landmarks,previous,seconds,jointAngles,technicalFocus):null;
       frames.push({timestamp:Number(seconds.toFixed(2)),visibility:Number(visible.toFixed(2)),landmarks,joint_angles:jointAngles,frame_metrics:frameMetrics,foot_spacing_image_ratio:footSpacing,overlay_data_url:frameOverlay});
       if(frameOverlay&&visible>bestVisibility&&visible>.48){bestVisibility=visible;overlay=frameOverlay;}
       // Laisse Safari rafraîchir l’interface et libérer le thread principal régulièrement.
