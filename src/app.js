@@ -1215,8 +1215,12 @@ async function uploadVideoWithProgress(file,path,contentType,onProgress){
 
 async function submitVideoAnalysis(form,{fromCamera=false}={}){
   const button=form.querySelector('button[type=submit]'),file=form.elements.video.files?.[0];
-  const playerId=form.elements.player_id.value,title=String(form.elements.title.value||'').trim().replace(/\\s+/g,' '),stroke=form.elements.stroke_type.value,handedness=form.elements.handedness?.value||'right',cameraView=form.elements.camera_view?.value||'unknown',theme=String(form.elements.video_theme?.value||'').trim(),criterionId=String(form.elements.video_criterion?.value||'').trim(),selectedCriterion=(state.criteria||[]).find(row=>String(row.id)===criterionId),objective=[ 'Thématique analysée : '+theme, selectedCriterion?'Geste observé : '+selectedCriterion.criterion+'. Sous-thème : '+(selectedCriterion.subtheme||theme) : '' ].filter(Boolean).join(' ');
-  if(!file||!playerId||!theme||!criterionId||!selectedCriterion){toast('Renseigne le joueur, le titre, la thématique, le critère observé et la vidéo.','error');return;}\n  const titleLength=Array.from(title).length;\n  if(titleLength<2||titleLength>120){toast('Le titre de la séquence doit contenir entre 2 et 120 caractères.','error');form.elements.title.focus();return;}
+  const playerId=form.elements.player_id.value,stroke=form.elements.stroke_type.value,titleInput=form.elements.title;
+  const title=String(titleInput?.value||'').replace(/\s+/g,' ').trim()||('Séquence '+({forehand:'coup droit',backhand:'revers',serve:'service',volley:'volée',return:'retour',footwork:'déplacements',slice:'revers slicé',smash:'smash'}[stroke]||'tennis'));
+  if(titleInput&&!titleInput.value.trim())titleInput.value=title;,handedness=form.elements.handedness?.value||'right',cameraView=form.elements.camera_view?.value||'unknown',theme=String(form.elements.video_theme?.value||'').trim(),criterionId=String(form.elements.video_criterion?.value||'').trim(),selectedCriterion=(state.criteria||[]).find(row=>String(row.id)===criterionId),objective=[ 'Thématique analysée : '+theme, selectedCriterion?'Geste observé : '+selectedCriterion.criterion+'. Sous-thème : '+(selectedCriterion.subtheme||theme) : '' ].filter(Boolean).join(' ');
+  if(!file||!playerId||!theme||!criterionId||!selectedCriterion){toast('Renseigne le joueur, le titre, la thématique, le critère observé et la vidéo.','error');return;}
+  const titleLength=Array.from(title).length;
+  if(titleLength<2||titleLength>120){toast('Le titre de la séquence doit contenir entre 2 et 120 caractères.','error');form.elements.title.focus();return;}
   const videoMime=file.type.split(';')[0].trim();
   if(!['video/mp4','video/quicktime','video/webm'].includes(videoMime)){toast('Format accepté : MP4, MOV ou WEBM.','error');return;}
   if(file.size>262144000){toast('La vidéo dépasse la limite de 250 Mo.','error');return;}
