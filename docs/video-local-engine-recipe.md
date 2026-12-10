@@ -182,3 +182,16 @@ La recette reste **non concluante** tant qu'il manque les vidéos réelles autor
 - [ ] Validation finale produit avant toute bascule.
 
 Ne pas activer le mode local en production sur la seule base des tests synthétiques ou de la CI.
+
+
+## Frise interactive des phases — étape préparée sur la branche
+
+La page d’analyse affiche désormais une frise à partir de `analysis_result.video_segmentation.segments` :
+- chaque phase est sélectionnable et positionne le lecteur vidéo à son début ;
+- le coach associé peut corriger le libellé, le début et la fin, puis choisir « À vérifier » ou « Validée par le coach » ;
+- les phases validées sont enregistrées séparément des propositions automatiques dans `video_segmentation.coach_review.segments` ;
+- les bornes sont contrôlées et les phases qui se chevauchent sont refusées ;
+- le joueur ne voit que les phases validées après partage de la vidéo ; il ne dispose d'aucun contrôle d'édition ;
+- le découpage d'origine est conservé comme proposition, sans être écrasé par la revue du coach.
+
+Limites : la frise n'apparaît que lorsqu'un résultat de segmentation existe. Elle ne transforme pas le découpage 2D en détection certifiée des phases biomécaniques ou du contact balle-raquette. La bascule du rapport local reste désactivée (`LOCAL_VIDEO_REPORT_ENABLED = false`) et aucune activation en production n'est prévue dans cette étape.
