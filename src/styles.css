@@ -5939,3 +5939,15 @@ body.camera-fullscreen-open{overflow:hidden}
 .video-phase-edit-list input,.video-phase-edit-list select{width:100%;min-width:0}
 .video-phase-timeline>p{margin-top:12px}
 @media(max-width:640px){.video-phase-track{grid-template-columns:repeat(2,minmax(0,1fr))}.video-phase-edit-list fieldset{grid-template-columns:repeat(2,minmax(0,1fr))}.video-phase-edit-list fieldset legend{grid-column:1/-1}}
+
+
+/* Analyse technique ciblée sur le critère choisi */
+.video-technical-focus{border:1px solid rgba(255,79,139,.35);border-radius:14px;padding:14px;background:linear-gradient(145deg,rgba(255,79,139,.07),transparent 65%)}
+.video-focus-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.video-focus-heading>div{display:grid;gap:4px}
+.video-focus-heading small{font-size:.78rem;color:var(--muted,#667085)}
+.video-focus-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;margin:12px 0}
+.video-focus-metrics article{display:grid;gap:5px;padding:10px;border:1px solid var(--border,#dce3e8);border-radius:10px;background:var(--surface,rgba(255,255,255,.025))}
+.video-focus-metrics article strong{font-size:.78rem}
+.video-focus-metrics article>span{font-size:1.15rem;font-weight:800;color:var(--accent,#ff4f8b)}
+.video-focus-metrics article small{font-size:.7rem;color:var(--muted,#667085)}
