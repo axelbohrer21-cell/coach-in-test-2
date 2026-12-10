@@ -1165,6 +1165,54 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     if(latest?.status!=='completed')throw new Error(data?.error||error?.message||'Le service d’analyse locale n’a pas répondu.');
   }
 }
+/**
+ * Envoi vidéo via URL signée et XHR :
+ * - progression réellement mesurée (Safari iOS compris) ;
+ * - délai maximal et annulation automatique du transfert bloqué ;
+ * - URL signée générée avec la session Supabase du coach (RLS conservée).
+ */
+async function uploadVideoWithProgress(file,path,contentType,onProgress){
+  const bucket=supabase.storage.from('coach-in-videos');
+  let signingTimer=null;
+  let signed;
+  try{
+    signed=await Promise.race([
+      bucket.createSignedUploadUrl(path),
+      new Promise((_,reject)=>{signingTimer=window.setTimeout(()=>reject(new Error('Le stockage sécurisé ne répond pas. Vérifie ta connexion puis réessaie.')),25000);})
+    ]);
+  }finally{if(signingTimer!==null)window.clearTimeout(signingTimer);}
+  if(signed?.error||!signed?.data?.signedUrl)throw signed?.error||new Error('Impossible de préparer le transfert sécurisé.');
+  return await new Promise((resolve,reject)=>{
+    const xhr=new XMLHttpRequest();
+    let settled=false;
+    const finish=(callback,value)=>{
+      if(settled)return;
+      settled=true;
+      xhr.onload=xhr.onerror=xhr.ontimeout=xhr.onabort=null;
+      if(xhr.upload)xhr.upload.onprogress=null;
+      callback(value);
+    };
+    xhr.open('PUT',signed.data.signedUrl,true);
+    xhr.timeout=120000;
+    xhr.setRequestHeader('Content-Type',contentType);
+    xhr.upload.onprogress=event=>{
+      if(!event.lengthComputable)return;
+      const percent=Math.max(0,Math.min(100,Math.round(event.loaded/event.total*100)));
+      onProgress?.({loaded:event.loaded,total:event.total,percent});
+    };
+    xhr.onload=()=>{
+      if(xhr.status>=200&&xhr.status<300){onProgress?.({loaded:file.size,total:file.size,percent:100});finish(resolve,{path});return;}
+      let detail='';
+      try{detail=JSON.parse(xhr.responseText)?.message||JSON.parse(xhr.responseText)?.error||'';}catch{}
+      finish(reject,new Error(detail||'Le stockage a refusé la vidéo (HTTP '+xhr.status+').'));
+    };
+    xhr.onerror=()=>finish(reject,new Error('Connexion interrompue pendant l’envoi. La vidéo est toujours sélectionnée : appuie sur Réessayer.'));
+    xhr.ontimeout=()=>finish(reject,new Error('L’envoi a dépassé 2 minutes et a été interrompu. La vidéo est toujours sélectionnée : appuie sur Réessayer.'));
+    xhr.onabort=()=>finish(reject,new Error('Envoi interrompu. La vidéo est toujours sélectionnée : appuie sur Réessayer.'));
+    try{xhr.send(file);}catch(error){finish(reject,error);}
+  });
+}
+
 async function submitVideoAnalysis(form,{fromCamera=false}={}){
   const button=form.querySelector('button[type=submit]'),file=form.elements.video.files?.[0];
   const playerId=form.elements.player_id.value,title=String(form.elements.title.value||'').trim(),stroke=form.elements.stroke_type.value,handedness=form.elements.handedness?.value||'right',cameraView=form.elements.camera_view?.value||'unknown',theme=String(form.elements.video_theme?.value||'').trim(),criterionId=String(form.elements.video_criterion?.value||'').trim(),selectedCriterion=(state.criteria||[]).find(row=>String(row.id)===criterionId),objective=[ 'Thématique analysée : '+theme, selectedCriterion?'Geste observé : '+selectedCriterion.criterion+'. Sous-thème : '+(selectedCriterion.subtheme||theme) : '' ].filter(Boolean).join(' ');
@@ -1174,7 +1222,7 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
   if(file.size>262144000){toast('La vidéo dépasse la limite de 250 Mo.','error');return;}
   if(!form.elements.consent.checked){toast('Confirme que tu disposes de l’autorisation du joueur avant l’analyse.','error');return;}
   button.disabled=true;button.textContent='Préparation de la vidéo…';
-  let analysisId=null,videoPath=null,uploaded=false,recordCreated=false,uploadWatchdog=null,processingStage='préparation';
+  let analysisId=null,videoPath=null,uploaded=false,recordCreated=false,processingStage='préparation',uploadFailed=false;
   try{
     // La sélection du fichier a déjà chargé ses métadonnées pour initialiser la fenêtre.
     // Réutilise cette durée au lieu de relire le même fichier dans un second élément vidéo
@@ -1192,15 +1240,12 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
     const extension=file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4';
     videoPath=state.user.id+'/'+playerId+'/'+analysisId+'/original.'+extension;
     processingStage='envoi';
-    button.textContent='Envoi sécurisé de la vidéo…';
-    // Safari iOS peut prendre du temps à transférer une vidéo volumineuse.
-    // Affiche un état explicite plutôt que de laisser croire que l’analyse a commencé.
-    uploadWatchdog=window.setTimeout(()=>{
-      if(button.isConnected&&button.disabled)button.textContent='Envoi de la vidéo toujours en cours…';
-    },15000);
-    const {error:uploadError}=await supabase.storage.from('coach-in-videos').upload(videoPath,file,{contentType:videoMime,upsert:false});
-    window.clearTimeout(uploadWatchdog);uploadWatchdog=null;
-    if(uploadError)throw uploadError;
+    button.textContent='Préparation du transfert sécurisé…';
+    await uploadVideoWithProgress(file,videoPath,videoMime,progress=>{
+      if(!button.isConnected||!button.disabled)return;
+      button.textContent=progress.percent>=100?'Finalisation de l’envoi…':'Envoi de la vidéo · '+progress.percent+' %';
+    });
+
     uploaded=true;
     processingStage='création du dossier';
     button.textContent='Vidéo envoyée · création du dossier…';
@@ -1225,7 +1270,9 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
   }catch(error){
     const message=error.message||'Impossible de traiter cette vidéo.';
     if(processingStage==='envoi'){
-      toast('Le blocage est survenu pendant l’envoi de la vidéo vers le stockage sécurisé : '+message,'error');
+      uploadFailed=true;
+      if(videoPath){try{await supabase.storage.from('coach-in-videos').remove([videoPath]);}catch(_){}}
+      toast('Échec de l’envoi : '+message+' La vidéo reste sélectionnée. Appuie sur « Réessayer l’envoi ».','error');
     }else if(processingStage==='création du dossier'){
       toast('La vidéo a été envoyée, mais son dossier n’a pas pu être créé : '+message,'error');
     }
@@ -1237,7 +1284,7 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
       if(videoPath&&uploaded)await supabase.storage.from('coach-in-videos').remove([videoPath]);
       toast(message,'error');
     }
-  }finally{if(uploadWatchdog!==null)window.clearTimeout(uploadWatchdog);if(button.isConnected){button.disabled=false;button.textContent='Lancer l’analyse locale';}}
+  }finally{if(button.isConnected){button.disabled=false;button.textContent=uploadFailed?'Réessayer l’envoi':'Lancer l’analyse locale';}}
 }
 async function retryVideoAnalysis(analysisId){
   const row=(state.videoAnalyses||[]).find(item=>item.id===analysisId);
