@@ -12,7 +12,7 @@ function angleStats(frames, key) {
   if (!values.length) return null;
   return { mean: values.reduce((sum, value) => sum + value, 0) / values.length, min: Math.min(...values), max: Math.max(...values), count: values.length };
 }
-function formatAngle(value | null) { return value === null ? "non mesurable" : Math.round(value) + "°"; }
+function formatAngle(value) { return value === null ? "non mesurable" : Math.round(value) + "°"; }
 
 function buildLocalReport(pose, theme, objective, strokeContext = {}) {
   const frames = pose.frames || [];
@@ -60,7 +60,7 @@ function buildLocalReport(pose, theme, objective, strokeContext = {}) {
     mean:finite(value?.mean), min:finite(value?.min), max:finite(value?.max),
     total:finite(value?.total), valid_samples:finite(value?.valid_samples) ?? 0,
     note:value?.note || "Mesure descriptive 2D dépendante du cadrage ; à interpréter avec la vidéo.",
-  })).filter((item:any)=>item.valid_samples>=4 || (item.key==="body_center_path_image_ratio"&&item.valid_samples>=4));
+  })).filter((item)=>item.valid_samples>=4 || (item.key==="body_center_path_image_ratio"&&item.valid_samples>=4));
   const strengths[] = [];
   if (frames.length) strengths.push("Repères corporels détectés sur " + frames.length + " images échantillonnées ; " + visible.length + " présentent une visibilité suffisante pour les mesures.");
   if (meanVisibility >= 0.7) strengths.push("La silhouette est globalement bien détectée sur la séquence. Cela décrit la qualité de détection, pas la qualité du geste.");
@@ -81,7 +81,7 @@ function buildLocalReport(pose, theme, objective, strokeContext = {}) {
     {match:/coup droit|revers|slice|lift/,name:"Répétition technique puis cible",setup:"Faire 6 gestes à blanc en insistant sur le critère choisi, puis 2 séries de 8 balles vers une grande cible. Alterner observation et répétition.",goal:"Transférer le critère technique dans une frappe réelle.",success:"Le coach observe le critère choisi sur 6 frappes sur 8."},
   ];
   const selectedDrill=drillCatalog.find(item=>item.match.test(criterionFocusText));
-  const checklistTemplates: Record<string, Array<[string,string]>> = {
+  const checklistTemplates = {
     forehand:[["Lecture et préparation","Le joueur identifie-t-il la trajectoire et prépare-t-il avant le rebond ?"],["Organisation des appuis","La base est-elle adaptée à la hauteur et à la profondeur de balle ?"],["Rotation et placement","Les épaules et le bassin s’organisent-ils avant l’accélération ?"],["Zone de frappe","Le contact se fait-il dans une zone confortable et suffisamment devant le corps ?"],["Accompagnement","La raquette poursuit-elle la direction et l’intention choisies ?"],["Replacement","Le joueur retrouve-t-il une position utile après la frappe ?"]],
     backhand:[["Préparation et prise","La préparation et la prise sont-elles adaptées au revers à une ou deux mains ?"],["Rotation des épaules","Le joueur s’organise-t-il tôt avec les épaules ?"],["Distance à la balle","Les appuis permettent-ils de conserver un espace de frappe confortable ?"],["Zone de frappe","Le contact est-il effectué dans la zone adaptée à la forme de revers ?"],["Accompagnement","Le bras libre et le tronc accompagnent-ils le geste sans déséquilibre ?"],["Replacement","Le joueur récupère-t-il après la frappe ?"]],
     serve:[["Position de départ","La posture et le placement des pieds sont-ils stables et adaptés ?"],["Lancer de balle","Le lancer est-il reproductible et dans la zone de frappe souhaitée ?"],["Position armée","La position trophée est-elle coordonnée et confortable ?"],["Poussée des jambes","L’impulsion est-elle coordonnée avec la montée du bras ?"],["Boucle et accélération","Le relâchement et la trajectoire de raquette sont-ils fluides ?"],["Point de contact","Le contact est-il effectué haut et dans la zone recherchée ?"],["Réception et équilibre","La réception permet-elle de se rééquilibrer et d’enchaîner ?"]],
