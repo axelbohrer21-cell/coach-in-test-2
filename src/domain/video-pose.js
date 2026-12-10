@@ -4,6 +4,48 @@ const MEDIAPIPE_CDN_CANDIDATES=[
 ];
 const MODEL_URL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 const MIN_SAMPLES=10,MAX_SAMPLES=120,SAMPLES_PER_SECOND=10,MAX_OVERLAYS=8,MAX_ANALYSIS_WINDOW_SECONDS=15;
+const DEFAULT_RUNTIME_TIMEOUT_MS=20000,DEFAULT_MODEL_TIMEOUT_MS=45000,DEFAULT_SEEK_TIMEOUT_MS=12000;
+function withTimeout(promise,timeoutMs,message){
+  let timer;
+  return Promise.race([
+    Promise.resolve(promise),
+    new Promise((_,reject)=>{
+      timer=setTimeout(()=>{
+        const error=new Error(message);
+        error.code='VIDEO_ANALYSIS_TIMEOUT';
+        reject(error);
+      },timeoutMs);
+    })
+  ]).finally(()=>clearTimeout(timer));
+}
+function reportProgress(callback,stage,percent,message){
+  try{callback?.({stage,percent:Math.max(0,Math.min(100,Math.round(percent))),message});}catch{}
+}
+/** Attend un seeked Safari de façon bornée et nettoie toujours ses écouteurs. */
+export function waitForVideoSeek(video,seconds,timeoutMs=DEFAULT_SEEK_TIMEOUT_MS){
+  return new Promise((resolve,reject)=>{
+    let settled=false,timer;
+    const cleanup=()=>{
+      if(timer)clearTimeout(timer);
+      video.removeEventListener('seeked',onSeeked);
+      video.removeEventListener('error',onError);
+    };
+    const finish=(callback,value)=>{
+      if(settled)return;
+      settled=true;cleanup();callback(value);
+    };
+    const onSeeked=()=>finish(resolve);
+    const onError=()=>finish(reject,new Error('Safari ne parvient plus à parcourir cette vidéo. Essaie une copie MP4 ou MOV enregistrée localement dans Photos.'));
+    video.addEventListener('seeked',onSeeked);
+    video.addEventListener('error',onError);
+    timer=setTimeout(()=>finish(reject,new Error('Safari ne répond pas pendant la lecture de la vidéo. Réessaie avec une séquence plus courte ou une vidéo MP4 enregistrée dans Photos.')),timeoutMs);
+    try{
+      if(video.readyState>=2&&Math.abs(Number(video.currentTime)-seconds)<.02)finish(resolve);
+      else video.currentTime=seconds;
+    }catch(error){finish(reject,error);}
+  });
+}
+
 export function calculatePoseSampleCount(durationSeconds){
   const duration=Number(durationSeconds);
   if(!Number.isFinite(duration)||duration<1)return 0;
@@ -53,19 +95,19 @@ export function summarizeFrameMetrics(frames){
   }
   return metrics;
 }
-async function loadMediaPipeRuntime(){
+async function loadMediaPipeRuntime(timeoutMs=DEFAULT_RUNTIME_TIMEOUT_MS){
   const failures=[];
   for(const candidate of MEDIAPIPE_CDN_CANDIDATES){
     try{
-      const mp=await import(/* @vite-ignore */ candidate.bundle);
+      const mp=await withTimeout(import(/* @vite-ignore */ candidate.bundle),timeoutMs,'Le chargement du moteur vidéo prend trop de temps sur Safari. Vérifie la connexion puis réessaie.');
       if(!mp?.FilesetResolver||!mp?.PoseLandmarker)throw new Error('API MediaPipe incomplète.');
-      const vision=await mp.FilesetResolver.forVisionTasks(candidate.wasm);
+      const vision=await withTimeout(mp.FilesetResolver.forVisionTasks(candidate.wasm),timeoutMs,'Le chargement des composants vidéo prend trop de temps sur Safari. Réessaie avec une meilleure connexion.');
       return {mp,vision,source:candidate.name};
     }catch(error){
       failures.push(candidate.name+': '+(error?.message||'chargement impossible'));
     }
   }
-  throw new Error('Le moteur MediaPipe ne peut pas être chargé. Vérifie la connexion puis réessaie. '+failures.join(' · '));
+  throw new Error('Le moteur MediaPipe ne peut pas être chargé sur cet iPhone. Vérifie la connexion puis réessaie. '+failures.join(' · '));
 }
 const CONNECTIONS=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[27,31],[28,30],[28,32],[15,17],[15,19],[16,18],[16,20]];
 export const calculateAngle2D=(a,b,c)=>{if(!a||!b||!c||[a,b,c].some(p=>(p.visibility??1)<.35))return null;const u=[a.x-b.x,a.y-b.y],v=[c.x-b.x,c.y-b.y],d=Math.hypot(...u)*Math.hypot(...v);if(!d)return null;return Math.round(Math.acos(Math.max(-1,Math.min(1,(u[0]*v[0]+u[1]*v[1])/d)))*180/Math.PI);};
@@ -101,13 +143,21 @@ function drawOverlay(canvas,video,landmarks,previous=null,timestamp=0,angles={})
   ctx.font='11px system-ui';labels.forEach((item,index)=>{ctx.fillStyle=index<2?'#a9f1ff':'#fff';ctx.fillText(item[0]+ ' : '+(item[1]===null||item[1]===undefined?'—':item[1]+'°'),16,43+index*15);});
   return canvas.toDataURL('image/jpeg',.42);
 }
-export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null}={}){
+export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,onProgress=null,runtimeTimeoutMs=DEFAULT_RUNTIME_TIMEOUT_MS,modelTimeoutMs=DEFAULT_MODEL_TIMEOUT_MS,seekTimeoutMs=DEFAULT_SEEK_TIMEOUT_MS}={}){
   let landmarker,video,objectUrl,analysisCanvas;
   try{
-    const {mp,vision,source:runtimeSource}=await loadMediaPipeRuntime();
+    reportProgress(onProgress,'engine',2,'Chargement du moteur d’analyse…');
+    const {mp,vision,source:runtimeSource}=await loadMediaPipeRuntime(runtimeTimeoutMs);
+    reportProgress(onProgress,'model',10,'Préparation du modèle de détection…');
     const options={runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.45,minPosePresenceConfidence:.45,minTrackingConfidence:.45};
-    try{landmarker=await mp.PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:'GPU'}});}
-    catch(_){landmarker=await mp.PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:'CPU'}});}
+    try{
+      landmarker=await withTimeout(mp.PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:'GPU'}}),modelTimeoutMs,'Le modèle de détection met trop de temps à démarrer sur Safari. Ferme les autres onglets puis réessaie.');
+    }catch(gpuError){
+      if(gpuError?.code==='VIDEO_ANALYSIS_TIMEOUT')throw gpuError;
+      reportProgress(onProgress,'model',14,'Adaptation du moteur pour cet iPhone…');
+      landmarker=await withTimeout(mp.PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:'CPU'}}),modelTimeoutMs,'Le modèle de détection ne démarre pas sur cet iPhone. Réessaie avec une vidéo plus courte.');
+    }
+    reportProgress(onProgress,'metadata',18,'Ouverture de la vidéo…');
     video=document.createElement('video');video.muted=true;video.playsInline=true;video.preload='metadata';objectUrl=URL.createObjectURL(file);
     await new Promise((resolve,reject)=>{
       let settled=false;
@@ -132,9 +182,11 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null}={})
     const sampleCount=calculatePoseSampleCount(analysisDuration);
     const OVERLAY_SAMPLE_INDICES=overlayIndices(sampleCount);
     const frames=[],canvas=document.createElement('canvas');analysisCanvas=document.createElement('canvas');const analysisContext=analysisCanvas.getContext('2d',{alpha:false,willReadFrequently:false});if(!analysisContext)throw new Error('Canvas indisponible pour l’analyse vidéo.');const dimensions=scaledVideoDimensions(video.videoWidth,video.videoHeight,720);analysisCanvas.width=dimensions.width;analysisCanvas.height=dimensions.height;let overlay=null,bestVisibility=0,lastTimestamp=0;
+    reportProgress(onProgress,'sampling',20,'Préparation des images à analyser…');
     for(let i=0;i<sampleCount;i++){
       const seconds=analysisStart+analysisDuration*(i+.5)/sampleCount;
-      await new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=()=>reject(new Error('Impossible de parcourir la vidéo pour la détection de pose.'));video.currentTime=seconds;});
+      await waitForVideoSeek(video,seconds,seekTimeoutMs);
+      reportProgress(onProgress,'sampling',20+((i+1)/sampleCount)*72,'Analyse vidéo : image '+(i+1)+' / '+sampleCount+'…');
       analysisContext.clearRect(0,0,analysisCanvas.width,analysisCanvas.height);analysisContext.drawImage(video,0,0,analysisCanvas.width,analysisCanvas.height);
       const result=landmarker.detectForVideo(analysisCanvas,Math.max(lastTimestamp+1,Math.round(seconds*1000)));lastTimestamp=Math.max(lastTimestamp+1,Math.round(seconds*1000));
       const points=result.landmarks?.[0];if(!points)continue;
@@ -153,8 +205,12 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null}={})
       const frameOverlay=OVERLAY_SAMPLE_INDICES.has(i)&&visible>.35?drawOverlay(canvas,analysisCanvas,landmarks,previous,seconds,jointAngles):null;
       frames.push({timestamp:Number(seconds.toFixed(2)),visibility:Number(visible.toFixed(2)),landmarks,joint_angles:jointAngles,frame_metrics:frameMetrics,foot_spacing_image_ratio:footSpacing,overlay_data_url:frameOverlay});
       if(frameOverlay&&visible>bestVisibility&&visible>.48){bestVisibility=visible;overlay=frameOverlay;}
+      // Laisse Safari rafraîchir l’interface et libérer le thread principal régulièrement.
+      if((i+1)%3===0)await new Promise(resolve=>setTimeout(resolve,0));
     }
     if(!frames.length)return {available:false,reason:'Aucune silhouette complète détectée de façon exploitable.'};
+    reportProgress(onProgress,'report',94,'Création du bilan d’analyse…');
+    reportProgress(onProgress,'complete',100,'Analyse terminée. Enregistrement du bilan…');
     return {available:true,duration_seconds:Number(duration.toFixed(2)),model:'MediaPipe Pose Landmarker Lite · '+runtimeSource,frames,overlay_data_url:overlay,summary:{frames_detected:frames.length,samples_requested:sampleCount,analysis_start_seconds:Number(analysisStart.toFixed(2)),analysis_end_seconds:Number(analysisEnd.toFixed(2)),analysis_duration_seconds:Number(analysisDuration.toFixed(2)),sample_rate_hz:Number((sampleCount/analysisDuration).toFixed(2)),annotated_images:frames.filter(f=>Boolean(f.overlay_data_url)).length,metrics:summarizeFrameMetrics(frames),mean_visibility:Number((frames.reduce((s,f)=>s+f.visibility,0)/frames.length).toFixed(2)),best_frame_timestamp:frames.reduce((best,f)=>f.visibility>best.visibility?f:best,frames[0]).timestamp,measurements_note:sampleCount+' instants sont échantillonnés sur une fenêtre de '+analysisDuration.toFixed(1)+' s (jusqu’à 10 par seconde, plafonnés à 120) ; jusqu’à 8 images sont annotées. Angles bras-tronc, coude et ouverture des jambes estimés en 2D image. Flèches cyan : orientation des pieds ; flèches orange : déplacement apparent des chevilles entre images, indicateur de mouvement et non mesure de force.'}};
   }catch(error){return {available:false,reason:error?.message||'Détection de pose indisponible.'};}
   finally{try{landmarker?.close();}catch{}if(objectUrl)URL.revokeObjectURL(objectUrl);if(video){video.removeAttribute('src');video.load();}if(analysisCanvas){analysisCanvas.width=0;analysisCanvas.height=0;}}
