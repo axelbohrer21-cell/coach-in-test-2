@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildLocalReport } from './video-report.js';
+import { normalizeVideoPose } from './video-pose-normalization.js';
+import { syntheticVideoFixtures } from './video-analysis-synthetic-fixtures.js';
 
 function poseFixture({frames=12,visibility=.9,samples=20}={}) {
   const values=Array.from({length:frames},(_,i)=>({
@@ -76,8 +78,6 @@ test('matches the historical Edge visibility boundary: exactly 0.45 is not usabl
 });
 
 test('builds a report from normalized synthetic forehand frames without inventing a diagnosis',()=>{
-  const { normalizeVideoPose } = await import('./video-pose-normalization.js');
-  const { syntheticVideoFixtures } = await import('./video-analysis-synthetic-fixtures.js');
   const fixture=syntheticVideoFixtures.forehand;
   const pose=normalizeVideoPose({available:true,frames:fixture.frames,summary:{samples_requested:30,mean_visibility:.9}});
   const report=buildLocalReport(pose,'Coup droit','Régularité coup droit',{stroke_type:'forehand',criterion_label:'Régularité coup droit'});
