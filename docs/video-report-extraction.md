@@ -35,7 +35,7 @@ Aucune fixture réelle n'a été créée car aucune donnée historique anonymis�
 
 L'adaptateur `saveLocalVideoAnalysis()` prépare la construction du rapport sur l'appareil puis transmet le résultat à une fonction de sauvegarde injectée. Il ne crée pas de client Supabase, ne modifie pas les règles RLS et n'effectue aucun appel réseau par lui-même. Lors du branchement applicatif, l'appelant devra lui fournir `patchVideoAnalysisResult()` afin de conserver le contrôle optimiste et le filtrage par coach propriétaire.
 
-L'adaptateur n'est pas encore appelé par `src/app.js`. Le parcours actuel continue donc d'utiliser la fonction Edge. Le transfert des données de pose à l'Edge n'est pas encore supprimé.
+L'adaptateur est maintenant raccordé à `runStoredVideoPoseAnalysis()` dans `src/app.js`, derrière `LOCAL_VIDEO_REPORT_ENABLED = false`. Le mode local reste donc désactivé par défaut et le parcours courant continue d'utiliser la fonction Edge historique. Pour une recette isolée, le drapeau peut être activé sur cette branche uniquement après vérification des prérequis. Si le mode local est activé et échoue, l'application ne bascule pas automatiquement vers l'Edge : cela évite d'envoyer silencieusement les données de pose au service distant. La gestion d'erreur existante marque l'analyse comme échouée et conserve la vidéo privée pour une nouvelle tentative.
 
 ## Sécurité du déploiement
 
@@ -45,5 +45,5 @@ Cette branche reste isolée. `src/app.js` continue d'appeler `analyze-tennis-vid
 
 1. Fournir des exemples anonymisés de pose/report issus de l'historique pour comparer les sorties exactes champ par champ.
 2. Vérifier les parcours iPhone Safari sur appareil réel et navigateur coach/joueur.
-3. Brancher l'adaptateur derrière un mode local désactivé par défaut, puis tester le flux complet en prévisualisation isolée.
+3. Recetter le branchement applicatif en prévisualisation isolée en activant explicitement `LOCAL_VIDEO_REPORT_ENABLED` sur une branche dédiée, puis tester le flux complet coach/joueur.
 4. Ne basculer le parcours qu'après parité démontrée et validation manuelle.
