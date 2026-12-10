@@ -1086,6 +1086,7 @@ function availabilityPage() {
 
 
 
+function videoAnalysisPage(isCoach) {
   const rows=(state.videoAnalyses||[]).slice().sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
   const playerOptions=(state.players||[]).filter(player=>!player.archived_at).map(player=>'<option value="'+player.id+'">'+escapeHtml(player.first_name+' '+player.last_name)+'</option>').join('');
   const videoObjectives=state.sessionObjectives?.length?state.sessionObjectives:OBJECTIVES;
