@@ -4,7 +4,7 @@
 - Module de normalisation : `src/domain/video-pose-normalization.js`.
 - Orchestrateur local : `src/domain/video-analysis-pipeline.js`.
 - Adaptateur de persistance préparatoire : `src/services/video-analysis.js`.
-- Tests dédiés dans les fichiers `*.test.js) correspondants.
+- Tests dédiés dans les fichiers `*.test.js` correspondants.
 - `normalizeVideoPose()` reprend le contrat de normalisation de l'Edge historique : limites d'images et de repères, champs autorisés, valeurs numériques finies, bornes de visibilité, tri des horodatages, validation des overlays, métriques, calibration et résumé.
 - La normalisation, la construction du rapport et la segmentation sont pures et exécutables localement, sans Supabase, Deno, DOM ou appel réseau.
 - L'adaptateur accepte le mécanisme de sauvegarde existant par injection : il réutilise donc le contrôle optimiste `updated_at` déjà présent dans `patchVideoAnalysisResult()`, au lieu d'introduire une écriture Supabase parallèle.
