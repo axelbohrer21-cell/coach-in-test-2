@@ -1116,19 +1116,41 @@ async function saveCourtCalibration(analysisId){
 async function getVideoDuration(file){
   const objectUrl=URL.createObjectURL(file),video=document.createElement('video');
   video.muted=true;video.playsInline=true;video.preload='metadata';
-  const waitFor=(target,event)=>new Promise((resolve,reject)=>{
-    const done=()=>{cleanup();resolve();};
-    const fail=()=>{cleanup();reject(new Error('Impossible de décoder cette vidéo. Vérifie son format et son intégrité.'));};
-    const cleanup=()=>{target.removeEventListener(event,done);target.removeEventListener('error',fail);};
-    target.addEventListener(event,done,{once:true});target.addEventListener('error',fail,{once:true});
-  });
+  let timeoutId=null;
   try{
-    const metadataReady=waitFor(video,'loadedmetadata');video.src=objectUrl;await metadataReady;
+    await new Promise((resolve,reject)=>{
+      let settled=false;
+      const cleanup=()=>{
+        video.removeEventListener('loadedmetadata',done);
+        video.removeEventListener('durationchange',checkReady);
+        video.removeEventListener('error',fail);
+        if(timeoutId!==null)window.clearTimeout(timeoutId);
+      };
+      const finish=(callback,value)=>{
+        if(settled)return;
+        settled=true;cleanup();callback(value);
+      };
+      const checkReady=()=>{
+        if(video.readyState>=1&&Number.isFinite(video.duration)&&video.duration>0)finish(resolve);
+      };
+      const done=()=>finish(resolve);
+      const fail=()=>finish(reject,new Error('Safari ne parvient pas à lire les informations de cette vidéo. Essaie un fichier MP4 H.264 ou vérifie que la vidéo est bien téléchargée sur l’iPhone.'));
+      video.addEventListener('loadedmetadata',done);
+      video.addEventListener('durationchange',checkReady);
+      video.addEventListener('error',fail);
+      timeoutId=window.setTimeout(()=>finish(reject,new Error('La lecture des informations de la vidéo prend trop de temps sur cet appareil. Réessaie avec la vidéo enregistrée dans Photos, au format MP4 ou MOV.')),15000);
+      video.src=objectUrl;
+      video.load();
+      checkReady();
+    });
     const duration=Number(video.duration),sourceWidth=Number(video.videoWidth),sourceHeight=Number(video.videoHeight);
     if(!Number.isFinite(duration)||duration<=0||duration>600)throw new Error('La vidéo doit durer 10 minutes maximum.');
     if(!sourceWidth||!sourceHeight)throw new Error('Les dimensions de la vidéo sont illisibles.');
     return duration;
-  }finally{URL.revokeObjectURL(objectUrl);video.removeAttribute('src');video.load();}
+  }finally{
+    if(timeoutId!==null)window.clearTimeout(timeoutId);
+    video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(objectUrl);
+  }
 }
 async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType='general',handedness='right',cameraView='unknown',criterionId='',criterionLabel='',subtheme=''}){
   if(LOCAL_VIDEO_REPORT_ENABLED){
