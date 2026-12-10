@@ -392,5 +392,5 @@ test('la frise vidéo affiche les propositions au coach et uniquement les phases
   await expect(page.locator('.video-phase-chip')).toHaveCount(2);
   await expect(page.locator('.video-phase-chip').first()).toContainText('Préparation corrigée');
   await expect(page.locator('.video-phase-chip').last()).toContainText('Accompagnement');
-  await expect(page.locator('.video-phase-chip')).not.toContainText('Accélération');
+  await expect(page.locator('.video-phase-chip').filter({ hasText: 'Accélération' })).toHaveCount(0);
 });
