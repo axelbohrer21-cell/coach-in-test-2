@@ -1,6 +1,6 @@
 const ACTIVE = new Set(['pending','accepted','confirmed']);
 const INACTIVE = new Set(['cancelled','canceled','annulé','annulee','annulée','completed','done','terminé','termine','rejected']);
-export const scheduleTimeMinutes = value => { const m=/^(\d{2}):(\d{2})/.exec(String(value||'')); if(!m)return null; const h=Number(m[1]),n=Number(m[2]); return h<=23&&n<=59?h*60+n:null; };
+export const scheduleTimeMinutes = value => { const m=/^(\\d{2}):(\\d{2})/.exec(String(value||'')); if(!m)return null; const h=Number(m[1]),n=Number(m[2]); return h<=23&&n<=59?h*60+n:null; };
 const overlap=(a,b,c,d)=>a<d&&b>c;
 const parisParts=now=>new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now).reduce((o,p)=>(o[p.type]=p.value,o),{});
 const parisDate=now=>{const p=parisParts(now);return `${p.year}-${p.month}-${p.day}`;};
@@ -13,6 +13,7 @@ export function validateWeeklyAvailabilityChange({coachId,candidate=null,editing
  if(candidate){const day=Number(candidate.weekday),a=scheduleTimeMinutes(candidate.start_time),b=scheduleTimeMinutes(candidate.end_time);
   if(!Number.isInteger(day)||day<1||day>6)errors.push('Les disponibilités récurrentes sont autorisées du lundi au samedi.');
   if(a===null||b===null||b<=a)errors.push('La plage horaire est invalide.');else if(a<480||b>1320||a%30||b%30)errors.push('Les horaires doivent être compris entre 8 h et 22 h, par pas de 30 minutes.');
+  if(Number.isInteger(day)&&day===6&&b!==null&&b>1200)errors.push('Le samedi, les disponibilités doivent se terminer au plus tard à 20 h.');
   if(candidate.court_number!=null&&(!Number.isInteger(Number(candidate.court_number))||Number(candidate.court_number)<1||Number(candidate.court_number)>4))errors.push('Choisis un terrain compris entre 1 et 4, ou tous les terrains.');
   if(a!==null&&b!==null&&b>a){const c=existingAvailability.find(r=>r.coach_id===coachId&&r.id!==editingId&&r.active!==false&&Number(r.weekday)===day&&(candidate.court_number==null||r.court_number==null||Number(candidate.court_number)===Number(r.court_number))&&a<scheduleTimeMinutes(r.end_time)&&b>scheduleTimeMinutes(r.start_time));if(c)errors.push('Cette plage chevauche déjà une disponibilité publiée sur un terrain commun.');}
  }
@@ -24,7 +25,7 @@ export function validateWeeklyAvailabilityChange({coachId,candidate=null,editing
 export function validateOneOffCoachBlock({coachId,date,start_time,end_time,bookingRequests=[],trainingSessions=[],groupSessions=[],unavailability=[],now=new Date()}={}){
  const errors=[],conflicts=[],a=scheduleTimeMinutes(start_time),b=scheduleTimeMinutes(end_time),parsed=new Date(`${date}T12:00:00Z`);
  if(!coachId)errors.push('Compte coach introuvable.');
- if(!/^\d{4}-\d{2}-\d{2}$/.test(String(date||''))||!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==date)errors.push('Choisis une date valide.');
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(date||''))||!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==date)errors.push('Choisis une date valide.');
  if(a===null||b===null||b<=a)errors.push('La plage horaire est invalide.');else if(a<480||b>1320||a%30||b%30)errors.push('Les blocages doivent être compris entre 8 h et 22 h, par pas de 30 minutes.');
  if(errors.length)return {valid:false,errors,conflicts};
  const p=parisParts(now),today=`${p.year}-${p.month}-${p.day}`,minute=Number(p.hour)*60+Number(p.minute);
