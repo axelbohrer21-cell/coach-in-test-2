@@ -343,3 +343,54 @@ test('le 8 mai reste réservable malgré le jour férié', async ({ page }) => {
   expect(result.rpcCalls).toHaveLength(1);
 });
 
+
+
+
+test('la frise vidéo affiche les propositions au coach et uniquement les phases validées au joueur après partage', async ({ page }) => {
+  await boot(page, 'coach');
+  await signIn(page);
+  await page.evaluate(async () => {
+    const { state } = await import('/src/core/state.js');
+    state.players = [{ id: 'player-a', first_name: 'Joueur', last_name: 'Test', archived_at: null }];
+    state.videoAnalyses = [{
+      id: 'video-phase-e2e', coach_id: 'coach-a', player_id: 'player-a',
+      title: 'Test frise phases', stroke_type: 'forehand', status: 'completed',
+      created_at: '2026-12-10T10:00:00.000Z', duration_seconds: 4, shared_with_player: false,
+      analysis_result: {
+        summary: 'Bilan de test',
+        video_segmentation: {
+          warning: 'Découpage indicatif à vérifier.',
+          segments: [
+            { id: 'phase-1', label: 'Préparation', start_seconds: 0, end_seconds: 1, duration_seconds: 1, status: 'to_review' },
+            { id: 'phase-2', label: 'Accélération', start_seconds: 1, end_seconds: 2, duration_seconds: 1, status: 'to_review' },
+            { id: 'phase-3', label: 'Accompagnement', start_seconds: 2, end_seconds: 3, duration_seconds: 1, status: 'to_review' }
+          ],
+          coach_review: { segments: [
+            { id: 'phase-1', label: 'Préparation corrigée', start_seconds: 0.2, end_seconds: 0.9, status: 'validated' },
+            { id: 'phase-2', label: 'Accélération', start_seconds: 1, end_seconds: 2, status: 'to_review' },
+            { id: 'phase-3', label: 'Accompagnement', start_seconds: 2, end_seconds: 2.8, status: 'validated' }
+          ] }
+        }
+      }
+    }];
+  });
+  await page.locator('#navigation [data-page="videos"]').click();
+  await expect(page.locator('.video-phase-timeline')).toBeVisible();
+  await expect(page.locator('.video-phase-review-form')).toBeVisible();
+  await expect(page.locator('.video-phase-chip')).toHaveCount(3);
+  await expect(page.locator('.video-phase-chip').first()).toContainText('Préparation corrigée');
+  await expect(page.locator('.video-phase-chip').first()).toContainText('0.20 s – 0.90 s');
+
+  await page.evaluate(async () => {
+    const { state } = await import('/src/core/state.js');
+    state.profile.role = 'player';
+    state.videoAnalyses[0].shared_with_player = true;
+  });
+  await page.locator('#navigation [data-page="videos"]').click();
+  await expect(page.locator('.video-phase-timeline')).toBeVisible();
+  await expect(page.locator('.video-phase-review-form')).toHaveCount(0);
+  await expect(page.locator('.video-phase-chip')).toHaveCount(2);
+  await expect(page.locator('.video-phase-chip').first()).toContainText('Préparation corrigée');
+  await expect(page.locator('.video-phase-chip').last()).toContainText('Accompagnement');
+  await expect(page.locator('.video-phase-chip')).not.toContainText('Accélération');
+});
