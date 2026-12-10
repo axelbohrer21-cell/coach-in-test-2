@@ -30,6 +30,9 @@ const coachObjectives=()=>state.sessionObjectives?.length?state.sessionObjective
 import { buildSessionProgression } from './domain/session-progression.js';
 import { buildAdaptiveTrainingProgram } from './domain/intelligence.js';
 import { analyzeVideoPose, comparePoseMetricSummaries } from './domain/video-pose.js';
+import { saveLocalVideoAnalysis } from './services/video-analysis.js';
+// Bascule de sécurité : le parcours historique Edge reste actif tant que la recette locale n'est pas validée.
+const LOCAL_VIDEO_REPORT_ENABLED = false;
 import { solveCourtHomography, calibratedFootDistances } from './domain/court-calibration.js';
 const courtCalibrationSelections=new Map();
 const videoAnnotationDrafts=new Map();
@@ -1123,6 +1126,14 @@ async function getVideoDuration(file){
   }finally{URL.revokeObjectURL(objectUrl);video.removeAttribute('src');video.load();}
 }
 async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType='general',handedness='right',cameraView='unknown',criterionId='',criterionLabel='',subtheme=''}){
+  if(LOCAL_VIDEO_REPORT_ENABLED){
+    await saveLocalVideoAnalysis({
+      patchAnalysis:(patch,columns={})=>patchVideoAnalysisResult(analysisId,patch,columns),
+      poseAnalysis,
+      context:{theme,objective,strokeType,handedness,cameraView,criterionId,criterionLabel,subtheme}
+    });
+    return;
+  }
   const {data,error}=await supabase.functions.invoke('analyze-tennis-video',{body:{analysis_id:analysisId,theme,objective,pose_analysis:poseAnalysis,stroke_type:strokeType,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:criterionLabel,subtheme}});
   if(error||data?.error){
     const {data:latest}=await supabase.from('coach_video_analyses').select('status').eq('id',analysisId).maybeSingle();
