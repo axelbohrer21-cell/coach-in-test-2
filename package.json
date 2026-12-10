@@ -6,7 +6,7 @@
   "scripts": {
     "test": "node --test src/domain/*.test.js",
     "test:e2e": "playwright test",
-    "build": "node scripts/build-mediapipe.mjs"
+    "build": "npm test && node scripts/build-mediapipe.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.1"
