@@ -16,6 +16,7 @@ import { normalizeVideoTimestampNotes, createVideoTimestampNote, formatVideoTime
 import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg } from './domain/video-annotations.js';
 import { videoSyncCorrection, videoSyncPlaybackAction, estimateFrameDuration } from './domain/video-compare.js';
 import { buildVideoLearningPlan } from './domain/video-pedagogy.js';
+import { buildCoachPhaseReview } from './domain/video-phase-review.js';
 
 import { isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, GROUP_SEASON } from './domain/group-calendar.js';
 import { groupCriteria, recommendChallenge, hasEvaluationContent, selectRecentObservationDays } from './domain/progression.js';
@@ -1290,18 +1291,18 @@ async function saveVideoPhaseReview(form){
   if(!analysis||analysis.coach_id!==state.user.id||state.profile?.role!=='coach'){toast('Seul le coach associé peut valider cette frise.','error');return;}
   const proposed=analysis.analysis_result?.video_segmentation?.segments;
   if(!Array.isArray(proposed)||!proposed.length){toast('Aucune phase proposée à vérifier.','error');return;}
-  const segments=[];
-  for(let index=0;index<proposed.length;index++){
-    const source=proposed[index],label=String(form.elements['label_'+index]?.value||'').trim().slice(0,60);
-    const start=Number(form.elements['start_'+index]?.value),end=Number(form.elements['end_'+index]?.value);
-    const status=form.elements['status_'+index]?.value==='validated'?'validated':'to_review';
-    if(!label||!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<=start||end>(Number(analysis.duration_seconds)||600)){toast('Vérifie le nom et les bornes temporelles de chaque phase. La fin doit être après le début.','error');return;}
-    segments.push({...source,label,start_seconds:Number(start.toFixed(2)),end_seconds:Number(end.toFixed(2)),duration_seconds:Number((end-start).toFixed(2)),status,reviewed_at:new Date().toISOString()});
-  }
-  segments.sort((a,b)=>a.start_seconds-b.start_seconds);
-  for(let index=1;index<segments.length;index++){if(segments[index].start_seconds<segments[index-1].end_seconds){toast('Les phases ne peuvent pas se chevaucher. Corrige les bornes temporelles.','error');return;}}
+  const values=proposed.map((source,index)=>({
+    label:form.elements['label_'+index]?.value,
+    start_seconds:form.elements['start_'+index]?.value,
+    end_seconds:form.elements['end_'+index]?.value,
+    status:form.elements['status_'+index]?.value,
+  }));
+  let coachReview;
   try{
-    await patchVideoAnalysisResult(analysisId,current=>({...current,video_segmentation:{...(current.video_segmentation||{}),coach_review:{segments,reviewed_at:new Date().toISOString(),reviewed_by:state.user.id}}}));
+    coachReview=buildCoachPhaseReview(proposed,values,{durationSeconds:Number(analysis.duration_seconds)||600,reviewedBy:state.user.id});
+  }catch(error){toast(error.message,'error');return;}
+  try{
+    await patchVideoAnalysisResult(analysisId,current=>({...current,video_segmentation:{...(current.video_segmentation||{}),coach_review:coachReview}}));
     await dataService.loadCoachWorkspace(state.user.id);render('videos');toast('Frise enregistrée. Seules les phases validées seront visibles au joueur après partage.');
   }catch(error){toast(error.message||'Impossible d’enregistrer la frise.','error');}
 }
