@@ -783,18 +783,13 @@ $('#page-content').addEventListener('change',async event=>{
     }
     if(hint)hint.textContent=file.name+' · '+(file.size/1048576).toFixed(1)+' Mo · fichier sélectionné';
     if(form){
-      // Invalide toute durée précédente : chaque fichier doit avoir ses propres métadonnées.
+      // Ne bloque pas le formulaire sur la lecture des métadonnées du fichier.
+      // Safari iOS peut ne jamais terminer ce préchargement pour certains médias de Photos.
       delete form.dataset.videoDuration;
-      const submit=form.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
-      const startInput=form.elements.analysis_start_seconds,endInput=form.elements.analysis_end_seconds;
-      getVideoDuration(file).then(duration=>{
-        form.dataset.videoDuration=String(duration);
-        if(endInput){endInput.max=String(duration);endInput.value=String(Math.min(12,duration));}
-        if(startInput)startInput.max=String(Math.max(0,duration-1));
-        const segmentHint=form.querySelector('.video-segment-window .tiny');
-        if(segmentHint)segmentHint.textContent='Vidéo : '+duration.toFixed(1)+' s. Sélectionne une fenêtre de 1 à 15 secondes ; privilégie 5 à 12 secondes autour du geste.';
-        if(submit)submit.disabled=false;
-      }).catch(error=>toast(error.message||'Durée vidéo illisible.','error'));
+      const submit=form.querySelector('button[type="submit"]');
+      if(submit)submit.disabled=false;
+      const segmentHint=form.querySelector('.video-segment-window .tiny');
+      if(segmentHint)segmentHint.textContent='Vidéo sélectionnée. Choisis une fenêtre de 1 à 15 secondes ; la durée réelle sera vérifiée pendant la lecture locale.';
     }
     return;
   }
@@ -1185,12 +1180,14 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
     // Réutilise cette durée au lieu de relire le même fichier dans un second élément vidéo
     // (comportement qui peut rester en attente sur Safari/iOS avec certains médias Photos).
     const cachedDuration=Number(form.dataset.videoDuration);
-    const duration=Number.isFinite(cachedDuration)&&cachedDuration>0?cachedDuration:await getVideoDuration(file);
+    const knownDuration=Number.isFinite(cachedDuration)&&cachedDuration>0?cachedDuration:null;
     const analysisStart=Number(form.elements.analysis_start_seconds?.value??0);
-    const analysisEnd=Number(form.elements.analysis_end_seconds?.value??Math.min(12,duration));
-    if(!Number.isFinite(analysisStart)||!Number.isFinite(analysisEnd)||analysisStart<0||analysisEnd>duration||analysisEnd-analysisStart<1||analysisEnd-analysisStart>15){
+    const analysisEnd=Number(form.elements.analysis_end_seconds?.value??12);
+    if(!Number.isFinite(analysisStart)||!Number.isFinite(analysisEnd)||analysisStart<0||analysisEnd-analysisStart<1||analysisEnd-analysisStart>15||(knownDuration!==null&&analysisEnd>knownDuration)){
       throw new Error('Sélectionne une fenêtre valide de 1 à 15 secondes, comprise dans la vidéo.');
     }
+    // Sans durée préchargée, on enregistre provisoirement la fin de fenêtre.
+    // La durée réelle est remplacée dès que le moteur local a décodé la vidéo.
     analysisId=crypto.randomUUID();
     const extension=file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4';
     videoPath=state.user.id+'/'+playerId+'/'+analysisId+'/original.'+extension;
@@ -1200,13 +1197,16 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
     const {error:insertError}=await supabase.from('coach_video_analyses').insert({
       id:analysisId,coach_id:state.user.id,player_id:playerId,title,stroke_type:stroke,
       video_path:videoPath,video_mime:videoMime,video_size_bytes:file.size,
-      duration_seconds:Number(duration.toFixed(2)),status:'uploaded',
+      duration_seconds:Number((knownDuration??analysisEnd).toFixed(2)),status:'uploaded',
       analysis_result:{local_request:{theme,objective,stroke_type:stroke,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:selectedCriterion.criterion,subtheme:selectedCriterion.subtheme||theme,analysis_start_seconds:analysisStart,analysis_end_seconds:analysisEnd}}
     });
     if(insertError)throw insertError;
     recordCreated=true;
     button.textContent='Détection locale sur le téléphone…';
     const poseAnalysis=await analyzeVideoPose(file,{startSeconds:analysisStart,endSeconds:analysisEnd});
+    if(Number.isFinite(Number(poseAnalysis.duration_seconds))&&Number(poseAnalysis.duration_seconds)>0){
+      await supabase.from('coach_video_analyses').update({duration_seconds:Number(poseAnalysis.duration_seconds.toFixed(2))}).eq('id',analysisId).eq('coach_id',state.user.id);
+    }
     button.textContent='Enregistrement du bilan…';
     await runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType:stroke,handedness,cameraView,criterionId,criterionLabel:selectedCriterion.criterion,subtheme:selectedCriterion.subtheme||theme});
     toast('Analyse terminée. Vérifie les observations avant de les transmettre au joueur.');
