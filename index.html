@@ -43,6 +43,7 @@
         <button class="btn primary full" id="auth-submit">Se connecter</button>
       </form>
       <button class="btn link full" id="auth-toggle" type="button">Créer un compte joueur</button>
+      <button class="btn ghost full" id="pwa-install" type="button" hidden>Installer Coach In</button>
       <p id="auth-note" class="tiny muted">L’inscription crée un compte joueur. Pour devenir coach, il faut un lien de parrainage personnel envoyé par un coach actif.</p>
       <p id="auth-error" class="feedback hidden"></p>
     </div>
@@ -63,5 +64,6 @@
   <dialog id="app-dialog" class="dialog"><div id="dialog-content"></div></dialog>
   <script type="module" src="./src/bootstrap.js"></script>
   <script type="module" src="./src/register-sw.js"></script>
+  <script type="module" src="./src/pwa-install.js"></script>
 </body>
 </html>
