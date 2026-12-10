@@ -109,7 +109,19 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null}={})
     try{landmarker=await mp.PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:'GPU'}});}
     catch(_){landmarker=await mp.PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:'CPU'}});}
     video=document.createElement('video');video.muted=true;video.playsInline=true;video.preload='metadata';objectUrl=URL.createObjectURL(file);
-    await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('Vidéo illisible pour la détection de pose.'));video.src=objectUrl;});
+    await new Promise((resolve,reject)=>{
+      let settled=false;
+      const cleanup=()=>{clearTimeout(timer);video.removeEventListener('loadedmetadata',ready);video.removeEventListener('error',fail);};
+      const finish=(callback,value)=>{if(settled)return;settled=true;cleanup();callback(value);};
+      const ready=()=>finish(resolve);
+      const fail=()=>finish(reject,new Error('Vidéo illisible pour la détection de pose. Vérifie que le fichier est bien téléchargé sur ton téléphone.'));
+      const timer=setTimeout(()=>finish(reject,new Error('Le téléphone ne parvient pas à décoder cette vidéo. Essaie une copie MP4 enregistrée localement dans Photos.')),20000);
+      video.addEventListener('loadedmetadata',ready,{once:true});
+      video.addEventListener('error',fail,{once:true});
+      video.src=objectUrl;
+      video.load();
+      if(video.readyState>=1&&Number.isFinite(video.duration)&&video.duration>0)ready();
+    });
     const duration=Math.min(Number(video.duration)||0,600);if(!duration)throw new Error('Durée vidéo indisponible.');
     const analysisStart=Math.max(0,Math.min(duration,Number(startSeconds)||0));
     const requestedEnd=endSeconds===null||endSeconds===undefined||endSeconds===''?Math.min(duration,analysisStart+12):Number(endSeconds);
@@ -143,7 +155,7 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null}={})
       if(frameOverlay&&visible>bestVisibility&&visible>.48){bestVisibility=visible;overlay=frameOverlay;}
     }
     if(!frames.length)return {available:false,reason:'Aucune silhouette complète détectée de façon exploitable.'};
-    return {available:true,model:'MediaPipe Pose Landmarker Lite · '+runtimeSource,frames,overlay_data_url:overlay,summary:{frames_detected:frames.length,samples_requested:sampleCount,analysis_start_seconds:Number(analysisStart.toFixed(2)),analysis_end_seconds:Number(analysisEnd.toFixed(2)),analysis_duration_seconds:Number(analysisDuration.toFixed(2)),sample_rate_hz:Number((sampleCount/analysisDuration).toFixed(2)),annotated_images:frames.filter(f=>Boolean(f.overlay_data_url)).length,metrics:summarizeFrameMetrics(frames),mean_visibility:Number((frames.reduce((s,f)=>s+f.visibility,0)/frames.length).toFixed(2)),best_frame_timestamp:frames.reduce((best,f)=>f.visibility>best.visibility?f:best,frames[0]).timestamp,measurements_note:sampleCount+' instants sont échantillonnés sur une fenêtre de '+analysisDuration.toFixed(1)+' s (jusqu’à 10 par seconde, plafonnés à 120) ; jusqu’à 8 images sont annotées. Angles bras-tronc, coude et ouverture des jambes estimés en 2D image. Flèches cyan : orientation des pieds ; flèches orange : déplacement apparent des chevilles entre images, indicateur de mouvement et non mesure de force.'}};
+    return {available:true,duration_seconds:Number(duration.toFixed(2)),model:'MediaPipe Pose Landmarker Lite · '+runtimeSource,frames,overlay_data_url:overlay,summary:{frames_detected:frames.length,samples_requested:sampleCount,analysis_start_seconds:Number(analysisStart.toFixed(2)),analysis_end_seconds:Number(analysisEnd.toFixed(2)),analysis_duration_seconds:Number(analysisDuration.toFixed(2)),sample_rate_hz:Number((sampleCount/analysisDuration).toFixed(2)),annotated_images:frames.filter(f=>Boolean(f.overlay_data_url)).length,metrics:summarizeFrameMetrics(frames),mean_visibility:Number((frames.reduce((s,f)=>s+f.visibility,0)/frames.length).toFixed(2)),best_frame_timestamp:frames.reduce((best,f)=>f.visibility>best.visibility?f:best,frames[0]).timestamp,measurements_note:sampleCount+' instants sont échantillonnés sur une fenêtre de '+analysisDuration.toFixed(1)+' s (jusqu’à 10 par seconde, plafonnés à 120) ; jusqu’à 8 images sont annotées. Angles bras-tronc, coude et ouverture des jambes estimés en 2D image. Flèches cyan : orientation des pieds ; flèches orange : déplacement apparent des chevilles entre images, indicateur de mouvement et non mesure de force.'}};
   }catch(error){return {available:false,reason:error?.message||'Détection de pose indisponible.'};}
   finally{try{landmarker?.close();}catch{}if(objectUrl)URL.revokeObjectURL(objectUrl);if(video){video.removeAttribute('src');video.load();}if(analysisCanvas){analysisCanvas.width=0;analysisCanvas.height=0;}}
 }

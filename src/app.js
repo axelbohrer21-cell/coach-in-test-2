@@ -16,6 +16,7 @@ import { normalizeVideoTimestampNotes, createVideoTimestampNote, formatVideoTime
 import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg } from './domain/video-annotations.js';
 import { videoSyncCorrection, videoSyncPlaybackAction, estimateFrameDuration } from './domain/video-compare.js';
 import { buildVideoLearningPlan } from './domain/video-pedagogy.js';
+import { buildCoachPhaseReview } from './domain/video-phase-review.js';
 
 import { isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, GROUP_SEASON } from './domain/group-calendar.js';
 import { groupCriteria, recommendChallenge, hasEvaluationContent, selectRecentObservationDays } from './domain/progression.js';
@@ -30,6 +31,9 @@ const coachObjectives=()=>state.sessionObjectives?.length?state.sessionObjective
 import { buildSessionProgression } from './domain/session-progression.js';
 import { buildAdaptiveTrainingProgram } from './domain/intelligence.js';
 import { analyzeVideoPose, comparePoseMetricSummaries } from './domain/video-pose.js';
+import { saveLocalVideoAnalysis } from './services/video-analysis.js';
+// Bascule de sécurité : le parcours historique Edge reste actif tant que la recette locale n'est pas validée.
+const LOCAL_VIDEO_REPORT_ENABLED = false;
 import { solveCourtHomography, calibratedFootDistances } from './domain/court-calibration.js';
 const courtCalibrationSelections=new Map();
 const videoAnnotationDrafts=new Map();
@@ -779,15 +783,13 @@ $('#page-content').addEventListener('change',async event=>{
     }
     if(hint)hint.textContent=file.name+' · '+(file.size/1048576).toFixed(1)+' Mo · fichier sélectionné';
     if(form){
-      const submit=form.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
-      const startInput=form.elements.analysis_start_seconds,endInput=form.elements.analysis_end_seconds;
-      getVideoDuration(file).then(duration=>{
-        if(endInput){endInput.max=String(duration);endInput.value=String(Math.min(12,duration));}
-        if(startInput)startInput.max=String(Math.max(0,duration-1));
-        const segmentHint=form.querySelector('.video-segment-window .tiny');
-        if(segmentHint)segmentHint.textContent='Vidéo : '+duration.toFixed(1)+' s. Sélectionne une fenêtre de 1 à 15 secondes ; privilégie 5 à 12 secondes autour du geste.';
-        if(submit)submit.disabled=false;
-      }).catch(error=>toast(error.message||'Durée vidéo illisible.','error'));
+      // Ne bloque pas le formulaire sur la lecture des métadonnées du fichier.
+      // Safari iOS peut ne jamais terminer ce préchargement pour certains médias de Photos.
+      delete form.dataset.videoDuration;
+      const submit=form.querySelector('button[type="submit"]');
+      if(submit)submit.disabled=false;
+      const segmentHint=form.querySelector('.video-segment-window .tiny');
+      if(segmentHint)segmentHint.textContent='Vidéo sélectionnée. Choisis une fenêtre de 1 à 15 secondes ; la durée réelle sera vérifiée pendant la lecture locale.';
     }
     return;
   }
@@ -871,6 +873,8 @@ $('#page-content').addEventListener('submit',async event=>{
 
   const videoForm=event.target.closest('#video-analysis-form');
   if(videoForm){event.preventDefault();await submitVideoAnalysis(videoForm);return;}
+  const phaseReviewForm=event.target.closest('.video-phase-review-form');
+  if(phaseReviewForm){event.preventDefault();await saveVideoPhaseReview(phaseReviewForm);return;}
   const reviewForm=event.target.closest('#video-review-form');
   if(reviewForm){event.preventDefault();await saveVideoReview(reviewForm);return;}
   const timestampNoteForm=event.target.closest('.video-timestamp-note-form');
@@ -965,6 +969,8 @@ $('#page-content').addEventListener('input',event=>{
   if(['library-search','library-category','library-theme','library-level'].includes(event.target.id))filterLibrary();
 });
 $('#page-content').addEventListener('click',event=>{
+  const phaseSeek=event.target.closest('[data-video-phase-seek]');
+  if(phaseSeek){const player=$('[data-video-player="'+phaseSeek.dataset.videoPhaseSeek+'"]');if(player){player.currentTime=Math.max(0,Number(phaseSeek.dataset.phaseTime)||0);player.play().catch(()=>{});}return;}
   const closeConversation=event.target.closest('[data-message-close]');
   if(closeConversation){event.preventDefault();event.stopPropagation();state.messagePartnerId='';render('messages');return;}
   const conversation=event.target.closest('[data-message-open]');
@@ -1108,21 +1114,51 @@ async function saveCourtCalibration(analysisId){
 async function getVideoDuration(file){
   const objectUrl=URL.createObjectURL(file),video=document.createElement('video');
   video.muted=true;video.playsInline=true;video.preload='metadata';
-  const waitFor=(target,event)=>new Promise((resolve,reject)=>{
-    const done=()=>{cleanup();resolve();};
-    const fail=()=>{cleanup();reject(new Error('Impossible de décoder cette vidéo. Vérifie son format et son intégrité.'));};
-    const cleanup=()=>{target.removeEventListener(event,done);target.removeEventListener('error',fail);};
-    target.addEventListener(event,done,{once:true});target.addEventListener('error',fail,{once:true});
-  });
+  let timeoutId=null;
   try{
-    const metadataReady=waitFor(video,'loadedmetadata');video.src=objectUrl;await metadataReady;
+    await new Promise((resolve,reject)=>{
+      let settled=false;
+      const cleanup=()=>{
+        video.removeEventListener('loadedmetadata',done);
+        video.removeEventListener('durationchange',checkReady);
+        video.removeEventListener('error',fail);
+        if(timeoutId!==null)window.clearTimeout(timeoutId);
+      };
+      const finish=(callback,value)=>{
+        if(settled)return;
+        settled=true;cleanup();callback(value);
+      };
+      const checkReady=()=>{
+        if(video.readyState>=1&&Number.isFinite(video.duration)&&video.duration>0)finish(resolve);
+      };
+      const done=()=>finish(resolve);
+      const fail=()=>finish(reject,new Error('Safari ne parvient pas à lire les informations de cette vidéo. Essaie un fichier MP4 H.264 ou vérifie que la vidéo est bien téléchargée sur l’iPhone.'));
+      video.addEventListener('loadedmetadata',done);
+      video.addEventListener('durationchange',checkReady);
+      video.addEventListener('error',fail);
+      timeoutId=window.setTimeout(()=>finish(reject,new Error('La lecture des informations de la vidéo prend trop de temps sur cet appareil. Réessaie avec la vidéo enregistrée dans Photos, au format MP4 ou MOV.')),15000);
+      video.src=objectUrl;
+      video.load();
+      checkReady();
+    });
     const duration=Number(video.duration),sourceWidth=Number(video.videoWidth),sourceHeight=Number(video.videoHeight);
     if(!Number.isFinite(duration)||duration<=0||duration>600)throw new Error('La vidéo doit durer 10 minutes maximum.');
     if(!sourceWidth||!sourceHeight)throw new Error('Les dimensions de la vidéo sont illisibles.');
     return duration;
-  }finally{URL.revokeObjectURL(objectUrl);video.removeAttribute('src');video.load();}
+  }finally{
+    if(timeoutId!==null)window.clearTimeout(timeoutId);
+    video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(objectUrl);
+  }
 }
 async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType='general',handedness='right',cameraView='unknown',criterionId='',criterionLabel='',subtheme=''}){
+  if(LOCAL_VIDEO_REPORT_ENABLED){
+    await saveLocalVideoAnalysis({
+      patchAnalysis:(patch,columns={})=>patchVideoAnalysisResult(analysisId,patch,columns),
+      poseAnalysis,
+      context:{theme,objective,strokeType,handedness,cameraView,criterionId,criterionLabel,subtheme}
+    });
+    return;
+  }
   const {data,error}=await supabase.functions.invoke('analyze-tennis-video',{body:{analysis_id:analysisId,theme,objective,pose_analysis:poseAnalysis,stroke_type:strokeType,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:criterionLabel,subtheme}});
   if(error||data?.error){
     const {data:latest}=await supabase.from('coach_video_analyses').select('status').eq('id',analysisId).maybeSingle();
@@ -1140,12 +1176,18 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
   button.disabled=true;button.textContent='Préparation de la vidéo…';
   let analysisId=null,videoPath=null,uploaded=false,recordCreated=false;
   try{
-    const duration=await getVideoDuration(file);
+    // La sélection du fichier a déjà chargé ses métadonnées pour initialiser la fenêtre.
+    // Réutilise cette durée au lieu de relire le même fichier dans un second élément vidéo
+    // (comportement qui peut rester en attente sur Safari/iOS avec certains médias Photos).
+    const cachedDuration=Number(form.dataset.videoDuration);
+    const knownDuration=Number.isFinite(cachedDuration)&&cachedDuration>0?cachedDuration:null;
     const analysisStart=Number(form.elements.analysis_start_seconds?.value??0);
-    const analysisEnd=Number(form.elements.analysis_end_seconds?.value??Math.min(12,duration));
-    if(!Number.isFinite(analysisStart)||!Number.isFinite(analysisEnd)||analysisStart<0||analysisEnd>duration||analysisEnd-analysisStart<1||analysisEnd-analysisStart>15){
+    const analysisEnd=Number(form.elements.analysis_end_seconds?.value??12);
+    if(!Number.isFinite(analysisStart)||!Number.isFinite(analysisEnd)||analysisStart<0||analysisEnd-analysisStart<1||analysisEnd-analysisStart>15||(knownDuration!==null&&analysisEnd>knownDuration)){
       throw new Error('Sélectionne une fenêtre valide de 1 à 15 secondes, comprise dans la vidéo.');
     }
+    // Sans durée préchargée, on enregistre provisoirement la fin de fenêtre.
+    // La durée réelle est remplacée dès que le moteur local a décodé la vidéo.
     analysisId=crypto.randomUUID();
     const extension=file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4';
     videoPath=state.user.id+'/'+playerId+'/'+analysisId+'/original.'+extension;
@@ -1155,13 +1197,16 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
     const {error:insertError}=await supabase.from('coach_video_analyses').insert({
       id:analysisId,coach_id:state.user.id,player_id:playerId,title,stroke_type:stroke,
       video_path:videoPath,video_mime:videoMime,video_size_bytes:file.size,
-      duration_seconds:Number(duration.toFixed(2)),status:'uploaded',
+      duration_seconds:Number((knownDuration??analysisEnd).toFixed(2)),status:'uploaded',
       analysis_result:{local_request:{theme,objective,stroke_type:stroke,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:selectedCriterion.criterion,subtheme:selectedCriterion.subtheme||theme,analysis_start_seconds:analysisStart,analysis_end_seconds:analysisEnd}}
     });
     if(insertError)throw insertError;
     recordCreated=true;
     button.textContent='Détection locale sur le téléphone…';
     const poseAnalysis=await analyzeVideoPose(file,{startSeconds:analysisStart,endSeconds:analysisEnd});
+    if(Number.isFinite(Number(poseAnalysis.duration_seconds))&&Number(poseAnalysis.duration_seconds)>0){
+      await supabase.from('coach_video_analyses').update({duration_seconds:Number(poseAnalysis.duration_seconds.toFixed(2))}).eq('id',analysisId).eq('coach_id',state.user.id);
+    }
     button.textContent='Enregistrement du bilan…';
     await runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType:stroke,handedness,cameraView,criterionId,criterionLabel:selectedCriterion.criterion,subtheme:selectedCriterion.subtheme||theme});
     toast('Analyse terminée. Vérifie les observations avant de les transmettre au joueur.');
@@ -1267,6 +1312,28 @@ async function saveVideoChecklist(form){
     }));
     await dataService.loadCoachWorkspace(state.user.id);render('videos');toast('Grille technique enregistrée.');
   }catch(error){toast(error.message||'Impossible d’enregistrer la grille technique.','error');}
+}
+
+async function saveVideoPhaseReview(form){
+  const analysisId=form.elements.analysis_id.value;
+  const analysis=(state.videoAnalyses||[]).find(row=>row.id===analysisId);
+  if(!analysis||analysis.coach_id!==state.user.id||state.profile?.role!=='coach'){toast('Seul le coach associé peut valider cette frise.','error');return;}
+  const proposed=analysis.analysis_result?.video_segmentation?.segments;
+  if(!Array.isArray(proposed)||!proposed.length){toast('Aucune phase proposée à vérifier.','error');return;}
+  const values=proposed.map((source,index)=>({
+    label:form.elements['label_'+index]?.value,
+    start_seconds:form.elements['start_'+index]?.value,
+    end_seconds:form.elements['end_'+index]?.value,
+    status:form.elements['status_'+index]?.value,
+  }));
+  let coachReview;
+  try{
+    coachReview=buildCoachPhaseReview(proposed,values,{durationSeconds:Number(analysis.duration_seconds)||600,reviewedBy:state.user.id});
+  }catch(error){toast(error.message,'error');return;}
+  try{
+    await patchVideoAnalysisResult(analysisId,current=>({...current,video_segmentation:{...(current.video_segmentation||{}),coach_review:coachReview}}));
+    await dataService.loadCoachWorkspace(state.user.id);render('videos');toast('Frise enregistrée. Seules les phases validées seront visibles au joueur après partage.');
+  }catch(error){toast(error.message||'Impossible d’enregistrer la frise.','error');}
 }
 
 async function saveVideoReview(form){
