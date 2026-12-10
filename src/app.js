@@ -1259,7 +1259,7 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
     recordCreated=true;
     processingStage='analyse locale';
     button.textContent='Détection locale sur le téléphone…';
-    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:analysisStart,endSeconds:analysisEnd,onProgress:progress=>{if(button.isConnected&&progress?.message)button.textContent=progress.message;}});
+    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:analysisStart,endSeconds:analysisEnd,strokeType:stroke,criterionLabel:selectedCriterion.criterion,subtheme:selectedCriterion.subtheme||theme,onProgress:progress=>{if(button.isConnected&&progress?.message)button.textContent=progress.message;}});
     if(Number.isFinite(Number(poseAnalysis.duration_seconds))&&Number(poseAnalysis.duration_seconds)>0){
       await supabase.from('coach_video_analyses').update({duration_seconds:Number(poseAnalysis.duration_seconds.toFixed(2))}).eq('id',analysisId).eq('coach_id',state.user.id);
     }
@@ -1301,7 +1301,7 @@ async function retryVideoAnalysis(analysisId){
     await supabase.from('coach_video_analyses').update({status:'processing',analysis_error:null,updated_at:new Date().toISOString()}).eq('id',analysisId).eq('coach_id',state.user.id);
     render('videos');
     toast('Reprise de l’analyse locale sur cet appareil…');
-    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:request.analysis_start_seconds??0,endSeconds:request.analysis_end_seconds??null});
+    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:request.analysis_start_seconds??0,endSeconds:request.analysis_end_seconds??null,strokeType:request.stroke_type||row.stroke_type||'general',criterionLabel:request.criterion_label||'',subtheme:request.subtheme||''});
     await runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType:request.stroke_type||row.stroke_type||'general',handedness:request.handedness||'right',cameraView:request.camera_view||'unknown',criterionId:request.criterion_id||'',criterionLabel:request.criterion_label||'',subtheme:request.subtheme||''});
     await dataService.loadCoachWorkspace(state.user.id);render('videos');
     toast('Analyse terminée. Vérifie les observations avant de les transmettre au joueur.');
