@@ -58,6 +58,9 @@ test('jours fériés 2027 : lundi de Pâques corrigé au 29 mars, le 5 avril res
   assert.equal(isPrivateLessonDateAllowed('2027-04-05'), true);
   assert.equal(isPrivateLessonDateAllowed('2027-05-06'), false); // Ascension
   assert.equal(isPrivateLessonDateAllowed('2027-05-08'), true); // Exception validée
+  assert.equal(isPrivateLessonDateAllowed('2029-05-08',{publicHolidays:['2029-05-08']}), true); // Exception annuelle
+  assert.equal(isPrivateLessonDateAllowed('2030-05-08',{publicHolidays:['2030-05-08']}), true); // Exception annuelle
+  assert.equal(isPrivateLessonDateAllowed('2028-05-08',{publicHolidays:['2028-05-08']}), false); // Le dimanche reste bloqué
 });
 
 test('cours enfants : mercredi et samedi, hors vacances Zone B', () => {
