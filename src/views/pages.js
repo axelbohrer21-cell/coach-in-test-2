@@ -239,7 +239,7 @@ function dashboard(isCoach) {
     const duration = Math.max(30,Number(row.duration_minutes || 60));
     const player = playerById.get(row.player_id);
     const endMinutes = Number(start.slice(0,2))*60+Number(start.slice(3,5))+duration;
-    dayEvents.push({ ...row, source_kind:'private', start_time:start, end_time:String(Math.floor(endMinutes/60)).padStart(2,'0')+':'+String(endMinutes%60).padStart(2,'0'), player_name:player ? [player.first_name,player.last_name].filter(Boolean).join(' ') : 'Cours particulier' });
+    dayEvents.push({ ...row, source_kind:'private', start_time:start, end_time:String(Math.floor(endMinutes/60)).padStart(2,'0')+':'+String(endMinutes%60).padStart(2,'0'), player_name:player ? [player.first_name,player.last_name].filter(Boolean).join(' ') : 'Cours particulier', player_color:player?.player_color || '#22a879' });
   });
   (state.bookingRequests || []).filter(row => row.session_date === today && ['pending','accepted','confirmed'].includes(String(row.status || '').toLowerCase())).forEach(row => {
     const start = String(row.start_time || '08:00').slice(0,5);
@@ -248,7 +248,7 @@ function dashboard(isCoach) {
     const duration = Math.max(30,Number(row.duration_minutes || 60));
     const endMinutes = Number(start.slice(0,2))*60+Number(start.slice(3,5))+duration;
     const player = playerById.get(row.player_id);
-    dayEvents.push({ ...row, source_kind:'booking', start_time:start, end_time:String(Math.floor(endMinutes/60)).padStart(2,'0')+':'+String(endMinutes%60).padStart(2,'0'), player_name:player ? [player.first_name,player.last_name].filter(Boolean).join(' ') : 'Cours particulier' });
+    dayEvents.push({ ...row, source_kind:'booking', start_time:start, end_time:String(Math.floor(endMinutes/60)).padStart(2,'0')+':'+String(endMinutes%60).padStart(2,'0'), player_name:player ? [player.first_name,player.last_name].filter(Boolean).join(' ') : 'Cours particulier', player_color:player?.player_color || '#22a879' });
   });
   const dayClock = value => String(value || '00:00').slice(0,5).replace(':','h');
   dayEvents.sort((a,b) => String(a.start_time || '').localeCompare(String(b.start_time || '')) || String(a.end_time || '').localeCompare(String(b.end_time || '')));
@@ -260,7 +260,7 @@ function dashboard(isCoach) {
       const audience = row.audience === 'enfants' ? 'Enfants' : 'Adultes';
       const title = isGroup ? (row.title || 'Cours collectif ' + audience.toLowerCase()) : row.player_name || 'Cours particulier';
       const subtitle = isGroup ? 'Collectif ' + audience.toLowerCase() + (row.court_count ? ' · ' + row.court_count + ' terrain' + (row.court_count > 1 ? 's' : '') : '') : (row.theme || 'Cours particulier') + (isBooking && row.status === 'pending' ? ' · Demande en attente' : '');
-      return `<article class="coach-day-event ${isGroup ? 'is-group' : 'is-private'}">
+      return `<article class="coach-day-event ${isGroup ? 'is-group' : 'is-private'}" style="${isGroup ? '--agenda-accent:#9b7af5' : '--agenda-accent:'+escapeHtml(row.player_color || '#22a879')}">
         <div class="coach-day-time"><strong>${escapeHtml(dayClock(row.start_time))}</strong><span>${escapeHtml(dayClock(row.end_time))}</span></div>
         <div class="coach-day-event-main"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(subtitle)}</span></div>
         <span class="coach-day-kind">${isGroup ? 'Collectif' : isBooking && row.status === 'pending' ? 'À valider' : 'Particulier'}</span>
