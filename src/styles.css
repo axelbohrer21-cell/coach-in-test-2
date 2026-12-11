@@ -6431,3 +6431,30 @@ img, video, canvas, svg {
 .player-game-card.fut-metal-card.tier-silver{background-color:#586b7d!important}
 .player-game-card.fut-metal-card.tier-gold{background-color:#806018!important}
 .player-game-card.fut-metal-card.tier-platinum{background-color:#506b86!important}
+
+/* Fond intégral de la carte teinté selon le palier FFT — finition métal. */
+.player-game-card.fut-metal-card{
+ background:
+  radial-gradient(ellipse at 18% 18%,color-mix(in srgb,var(--metal-2) 58%,transparent),transparent 58%),
+  radial-gradient(ellipse at 85% 82%,color-mix(in srgb,var(--metal-1) 54%,transparent),transparent 58%),
+  linear-gradient(145deg,color-mix(in srgb,var(--metal-2) 42%,var(--metal-1)),var(--metal-1) 58%,color-mix(in srgb,var(--metal-1) 68%,#172638))!important;
+}
+.player-game-card.fut-metal-card.tier-bronze{--metal-1:#a9572d;--metal-2:#f0bd94}
+.player-game-card.fut-metal-card.tier-silver{--metal-1:#9eafbf;--metal-2:#f3f7fc}
+.player-game-card.fut-metal-card.tier-gold{--metal-1:#bd8714;--metal-2:#ffe58a}
+.player-game-card.fut-metal-card.tier-platinum{--metal-1:#9fb8d1;--metal-2:#e9f4ff}
+.player-game-card.fut-metal-card .fut-metal-portrait{
+ background:linear-gradient(145deg,color-mix(in srgb,var(--metal-2) 38%,var(--metal-1)),color-mix(in srgb,var(--metal-1) 82%,#243348))!important;
+}
+.player-game-card.fut-metal-card .fut-metal-photo-shade{
+ background:linear-gradient(180deg,rgba(8,15,25,.00) 8%,rgba(8,15,25,.02) 28%,color-mix(in srgb,var(--metal-1) 24%,rgba(8,15,25,.18)) 55%,color-mix(in srgb,var(--metal-1) 48%,rgba(8,15,25,.42)) 100%)!important;
+}
+.player-game-card.fut-metal-card .fut-metal-sector{
+ background:linear-gradient(145deg,color-mix(in srgb,var(--metal-2) 42%,var(--metal-1)),color-mix(in srgb,var(--metal-1) 82%,#23364a))!important;
+ border-color:color-mix(in srgb,var(--metal-2) 82%,#fff)!important;
+}
+.player-game-card.fut-metal-card .fut-metal-rank,
+.player-game-card.fut-metal-card .fut-metal-crest{
+ background:linear-gradient(145deg,color-mix(in srgb,var(--metal-2) 52%,var(--metal-1)),color-mix(in srgb,var(--metal-1) 78%,#243348))!important;
+ border-color:color-mix(in srgb,var(--metal-2) 88%,#fff)!important;
+}
