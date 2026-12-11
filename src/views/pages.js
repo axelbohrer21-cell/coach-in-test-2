@@ -988,7 +988,11 @@ function bookingsPage(isCoach) {
 function notificationsPage(isCoach) {
  const prefs=state.notificationPreferences||{};
  const settings=[['booking_requests','Demandes de réservation'],['booking_decisions','Réponses aux demandes'],['booking_changes','Annulations et changements'],['reminders_24h','Rappels avant les cours'],['messages','Nouveaux messages'],['progress','Défis et réussites'],['session_changes','Modifications de séances'],['club_news','Nouveautés du club']];
- const notifications=[...(state.notifications||[])].filter(n=>n.created_at&&Date.now()-new Date(n.created_at).getTime()<=7*24*60*60*1000).sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')));
+ const notifications=[...(state.notifications||[])].filter(n=>{
+  const type=String(n.notification_type||n.type||n.category||'').toLowerCase();
+  const isMessage=type.includes('message')||type.includes('chat')||type.includes('conversation');
+  return !isMessage&&n.created_at&&Date.now()-new Date(n.created_at).getTime()<=7*24*60*60*1000;
+ }).sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')));
  const bookingRows=isCoach?[...(state.bookingRequests||[])].sort((a,b)=>new Date(b.created_at||b.session_date||0)-new Date(a.created_at||a.session_date||0)):[];
  const pendingBookings=bookingRows.filter(b=>String(b.status||'').toLowerCase()==='pending');
  const acceptedBookings=bookingRows.filter(b=>['accepted','confirmed'].includes(String(b.status||'').toLowerCase()));
