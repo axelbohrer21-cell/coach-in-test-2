@@ -6766,3 +6766,19 @@ img, video, canvas, svg {
   transform:scale(.84)!important;
   transform-origin:50% 12%!important;
 }
+
+
+/* Planning coach : rendez-vous particuliers avec la couleur du joueur et une lecture immédiate. */
+.calendar-event.booking-calendar-event.booking-accepted,
+.calendar-event.booking-calendar-event.booking-confirmed{
+  border-color:color-mix(in srgb,var(--event-accent) 72%,transparent)!important;
+  border-left:4px solid var(--event-accent)!important;
+  background:color-mix(in srgb,var(--event-accent) 22%,rgba(7,22,38,.94))!important;
+  color:#f3f8ff!important;
+}
+.calendar-event.booking-calendar-event.booking-accepted .calendar-event-main>strong,
+.calendar-event.booking-calendar-event.booking-confirmed .calendar-event-main>strong{color:#fff!important;font-size:clamp(12px,1.3vw,15px)!important;font-weight:900!important;line-height:1.2}
+.calendar-event.booking-calendar-event.booking-accepted .calendar-event-main>b,
+.calendar-event.booking-calendar-event.booking-confirmed .calendar-event-main>b{color:color-mix(in srgb,var(--event-accent) 82%,white)!important;font-size:13px!important;font-weight:950!important}
+.calendar-event.booking-calendar-event.booking-accepted .calendar-event-main>small,
+.calendar-event.booking-calendar-event.booking-confirmed .calendar-event-main>small{color:#dbe8f6!important;font-size:11px!important;font-weight:750!important}
