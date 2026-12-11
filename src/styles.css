@@ -6381,3 +6381,25 @@ img, video, canvas, svg {
  .player-game-card.fut-metal-card .fut-metal-sector{padding:6px 7px;grid-template-columns:19px minmax(0,1fr);gap:4px 5px;font-size:8px}
  .player-game-card.fut-metal-card .fut-metal-sector-icon{font-size:13px}
 }
+
+/* Agrandir les quatre cases sans changer la carte verticale. */
+.player-game-card.fut-metal-card .fut-metal-sectors{
+ left:10px;right:10px;bottom:32px;gap:9px;
+}
+.player-game-card.fut-metal-card .fut-metal-sector{
+ min-height:66px;padding:10px 11px;
+ grid-template-columns:26px minmax(0,1fr);
+ grid-template-rows:auto 7px;gap:7px 8px;
+ border-radius:11px;font-size:10px;
+}
+.player-game-card.fut-metal-card .fut-metal-sector-icon{font-size:18px}
+.player-game-card.fut-metal-card .fut-metal-sector>i{height:6px}
+@media(max-width:680px){
+ .player-game-card.fut-metal-card .fut-metal-sectors{left:10px;right:10px;bottom:30px;gap:8px}
+ .player-game-card.fut-metal-card .fut-metal-sector{
+  min-height:62px;padding:9px 9px;
+  grid-template-columns:23px minmax(0,1fr);grid-template-rows:auto 6px;
+  gap:6px 7px;font-size:9px;
+ }
+ .player-game-card.fut-metal-card .fut-metal-sector-icon{font-size:16px}
+}
