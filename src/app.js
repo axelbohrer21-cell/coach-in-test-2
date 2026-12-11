@@ -12,6 +12,7 @@ import { calculateAgeCategory, toLocalISO } from './domain/tennis.js';
 import { getAvailableBookingOptions } from './domain/booking-availability.js';
 import { validateWeeklyAvailabilityChange, validateOneOffCoachBlock } from './domain/schedule-coherence.js';
 import { PLAYER_COLORS } from './domain/player-colors.js';
+import { FFT_RANKINGS } from './domain/fft-ranking.js';
 import { normalizeVideoTimestampNotes, createVideoTimestampNote, formatVideoTimestamp } from './domain/video-notes.js';
 import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg } from './domain/video-annotations.js';
 import { videoSyncCorrection, videoSyncPlaybackAction, estimateFrameDuration } from './domain/video-compare.js';
@@ -88,7 +89,7 @@ let videoCameraRecorder = null;
 let videoCameraChunks = [];
 const coachNav = [ ['dashboard','Vue d’ensemble','⌂'], ['players','Joueurs','♙'], ['planning','Planning','▦'], ['group-calendar','Cours collectifs','◷'], ['sessions','Séances','◎'], ['physical','Prépa physique','↗'], ['videos','Analyse vidéo','▣'], ['notifications','Notifications','♧'], ['messages','Messages','✉'], ['club','Vie du club','♧'] ];
 const adminNav = [ ['coaches','Gestion des coachs','♙'] ];
-const playerNav = [ ['dashboard','Accueil','⌂'], ['planning','Planning des coachs','▦'], ['sessions','Séances','◎'], ['videos','Vidéos','▣'], ['bookings','Réservations','◷'], ['notifications','Notifications','♢'], ['messages','Messages','✉'], ['club','Mon club','♧'] ];
+const playerNav = [ ['dashboard','Accueil','⌂'], ['planning','Planning des coachs','▦'], ['sessions','Séances','◎'], ['bookings','Mes réservations','◷'], ['notifications','Notifications','♢'], ['messages','Messages','✉'], ['videos','Vidéos','▣'], ['club','Mon club','♧'] ];
 
 function showAuth(message='') {
   $('#auth-view').classList.remove('hidden'); $('#app-view').classList.add('hidden');
@@ -402,6 +403,8 @@ function syncVideoComparison(event){
 for(const eventName of ['play','pause','timeupdate','seeked','ratechange','loadedmetadata'])$('#page-content').addEventListener(eventName,syncVideoComparison,true);
 
 $('#page-content').addEventListener('keydown', event=>{
+  const ownCard=event.target.closest('[data-edit-own-player-card]');
+  if(ownCard&&(event.key==='Enter'||event.key===' ')){event.preventDefault();playerCardProfileDialog();return;}
   const card=event.target.closest('[data-calendar-event]');
   if(card&&(event.key==='Enter'||event.key===' ')){event.preventDefault();card.click();}
 });
@@ -409,6 +412,8 @@ $('#page-content').addEventListener('keydown', event=>{
 $('#page-content').addEventListener('click', async event=>{
   const bookSlot=event.target.closest('[data-book-slot]');
   if(bookSlot){bookingDialog({coachId:bookSlot.dataset.coach,date:bookSlot.dataset.date,time:bookSlot.dataset.time,court:bookSlot.dataset.court,courts:String(bookSlot.dataset.courts||bookSlot.dataset.court||'1').split(',').map(Number),maxDuration:Number(bookSlot.dataset.maxDuration||120)});return;}
+  const ownPlayerCard=event.target.closest('[data-edit-own-player-card]');
+  if(ownPlayerCard&&!event.target.closest('button,a,label,input,select,textarea')){playerCardProfileDialog();return;}
   const rosterCard=event.target.closest('[data-player-card-edit]');
   if(rosterCard&&!event.target.closest('button,a,label,input,select,textarea,[data-player-sheet],[data-edit-player],[data-share-player]')){editPlayerDialog(rosterCard.dataset.playerCardEdit);return;}
   const videoStep=event.target.closest('[data-video-step]');
@@ -568,7 +573,7 @@ $('#page-content').addEventListener('click', async event=>{
   }
   if(event.target.closest('[data-read-all-notifications]')){await markAllNotificationsRead();return;}
   const openNotification=event.target.closest('[data-open-notification]');
-  if(openNotification){
+  if(openNotification&&!event.target.closest('[data-read-notification]')){
     try{
       if(state.profile.role==='coach')await notificationService.markCoachRead(openNotification.dataset.openNotification);else await notificationService.markPlayerRead(openNotification.dataset.openNotification);
       const path=['reports','messages','sessions','bookings','planning','club','videos'].includes(openNotification.dataset.targetPath)?openNotification.dataset.targetPath:'dashboard';
@@ -839,7 +844,23 @@ $('#page-content').addEventListener('change',async event=>{
     toast(error.message||'Impossible d’enregistrer ce jour de pluie.','error');
   }
 });
-$('#page-content').addEventListener('submit',async event=>{
+document.addEventListener('submit',async event=>{
+  const playerCardProfileForm=event.target.closest('#player-card-profile-form');
+  if(playerCardProfileForm){
+    event.preventDefault();
+    const values=Object.fromEntries(new FormData(playerCardProfileForm));
+    const previous=state.playerProfileDetails||{};
+    const payload={player_id:state.user.id,objective:previous.objective||'',motivation:previous.motivation||'',strengths:previous.strengths||'',focus:previous.focus||'',fft_ranking:String(previous.fft_ranking||state.profile?.fft_ranking||'').trim(),favorite_stroke:String(values.favorite_stroke||'').trim(),ambition:String(previous.ambition||'').trim(),updated_at:new Date().toISOString()};
+    const submit=playerCardProfileForm.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
+    try{
+      const {data,error}=await supabase.from('player_profile_details').upsert(payload,{onConflict:'player_id'}).select().single();
+      if(error)throw error;
+      state.playerProfileDetails=data;
+      if(state.profile)state.profile={...state.profile,fft_ranking:data.fft_ranking||''};
+      render('dashboard');toast('Ta carte joueur est à jour.');
+    }catch(error){toast(error.message||'Impossible d’enregistrer ta carte joueur.','error');if(submit)submit.disabled=false;}
+    return;
+  }
   const profileDetailsForm=event.target.closest('#player-profile-details-form');
   if(profileDetailsForm){
     event.preventDefault();
@@ -981,11 +1002,30 @@ $('#page-content').addEventListener('change',async event=>{
 });
 
 function filterSessionCards(){
-  const normalize=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
+  const normalize=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim();
   const query=normalize($('#session-search')?.value||'');
   const cards=[...$('#page-content').querySelectorAll('[data-session-card]')];
   let visible=0;
-  cards.forEach(card=>{const match=normalize(card.dataset.sessionSearch).includes(query);card.hidden=!match;if(match)visible++;});
+  cards.forEach(card=>{
+    const haystack=normalize(card.dataset.sessionSearch||card.textContent||'');
+    const match=!query||haystack.includes(query);
+    card.hidden=!match;
+    if(match)visible++;
+    if(query&&match){
+      let parent=card.parentElement?.closest('details');
+      while(parent&&$('#page-content').contains(parent)){
+        if(parent.dataset.searchWasOpen===undefined)parent.dataset.searchWasOpen=parent.open?'true':'false';
+        parent.open=true;
+        parent=parent.parentElement?.closest('details');
+      }
+    }
+  });
+  if(!query){
+    $('#page-content').querySelectorAll('details[data-search-was-open]').forEach(details=>{
+      details.open=details.dataset.searchWasOpen==='true';
+      delete details.dataset.searchWasOpen;
+    });
+  }
   const empty=$('#session-search-empty');if(empty)empty.hidden=visible>0||!query;
 }
 function filterPlayerCards(){
@@ -1745,7 +1785,7 @@ function renderPlayerSheetDialog(playerId){
     return values.length?values.reduce((sum,value)=>sum+value,0)/values.length:null;
   }).filter(value=>value!==null);
   const cardSettings=state.playerCardSettings?.[playerId]||{};
-  const progressionCardMarkup=playerGameCardMarkup(player,reports,sessions,achievements,cardSettings,{allowPhotoUpload:true})+'<div class="dialog-actions player-card-editor-action"><button type="button" class="btn subtle" data-edit-player-card="'+playerId+'">Modifier la carte évolutive</button></div>';
+  const progressionCardMarkup=playerGameCardMarkup(player,reports,sessions,achievements,cardSettings,{allowPhotoUpload:true,profileDetails:playerGoals})+'<div class="dialog-actions player-card-editor-action"><button type="button" class="btn subtle" data-edit-player-card="'+playerId+'">Modifier la carte évolutive</button></div>';
   showDialog(progressionCardMarkup+'<p class="game-card-loading">Chargement du dossier joueur…</p>');
 
   const reportDayById=new Map(reports.map(report=>[report.id,String(report.evaluated_at||report.created_at||'').slice(0,10)]));
@@ -1857,7 +1897,7 @@ function renderPlayerSheetDialog(playerId){
   }).join('');
   const privateNotes=sessions.filter(s=>s.coach_private_notes?.trim()).map(s=>'<article class="journal-card"><div class="journal-date">'+formatDate(s.session_date,{day:'2-digit',month:'long',year:'numeric'})+' · '+escapeHtml(s.theme||'Séance de tennis')+'</div><p>'+escapeHtml(s.coach_private_notes)+'</p></article>').join('');
   showDialog(progressionCardMarkup+playerMindmapMarkup(player,playerGoals,averageLatest,reports.length,challenge,achievements)+'<section class="profile-hero-stats"><div><span>ÂGE</span><strong>'+playerAge+'</strong></div><div><span>SÉANCES</span><strong>'+sessions.length+'</strong></div><div><span>BILANS</span><strong>'+reports.length+'</strong></div><div><span>TEMPS DE JEU</span><strong>'+Math.floor(totalMinutes/60)+' h '+(totalMinutes%60)+' min</strong></div></section>'+
-  '<section class="sheet-section session-intelligence-cta"><div><p class="eyebrow">COACH IN INTELLIGENCE</p><h3>Préparer la prochaine séance</h3><p class="tiny muted">Construire une séance à partir des derniers bilans et des exercices de ta bibliothèque.</p></div><button class="btn primary" data-personalized-session="'+playerId+'">✦ Générer une séance personnalisée</button></section>'+adaptiveProgramMarkup+'<section class="sheet-section player-personal-info"><div class="section-heading"><div><p class="eyebrow">IDENTITÉ SPORTIVE</p><h3>Informations du joueur</h3></div></div><div class="profile-info-grid"><div><small>Naissance</small><strong>'+(player.birth_date?formatDate(player.birth_date):'Non renseignée')+'</strong></div><div><small>Classement FFT</small><strong>'+escapeHtml(player.fft_ranking||'Non renseigné')+'</strong></div><div><small>Catégorie d’âge</small><strong>'+escapeHtml(player.age_category||'Non renseignée')+'</strong></div><div><small>Profil</small><strong>'+escapeHtml(player.player_type||'Loisir')+'</strong></div><div class="span-2"><small>E-mail</small><strong>'+escapeHtml(player.email||'Non renseigné')+'</strong></div></div></section>'+
+  '<section class="sheet-section session-intelligence-cta"><div><p class="eyebrow">COACH IN INTELLIGENCE</p><h3>Préparer la prochaine séance</h3><p class="tiny muted">Construire une séance à partir des derniers bilans et des exercices de ta bibliothèque.</p></div><button class="btn primary" data-personalized-session="'+playerId+'">✦ Générer une séance personnalisée</button></section>'+adaptiveProgramMarkup+'<section class="sheet-section player-personal-info"><div class="section-heading"><div><p class="eyebrow">IDENTITÉ SPORTIVE</p><h3>Informations du joueur</h3></div></div><div class="profile-info-grid"><div><small>Naissance</small><strong>'+(player.birth_date?formatDate(player.birth_date):'Non renseignée')+'</strong></div><div><small>Classement FFT</small><strong>'+escapeHtml(playerGoals.fft_ranking||player.fft_ranking||'Non renseigné')+'</strong></div><div><small>Catégorie d’âge</small><strong>'+escapeHtml(player.age_category||'Non renseignée')+'</strong></div><div><small>Profil</small><strong>'+escapeHtml(player.player_type||'Loisir')+'</strong></div><div class="span-2"><small>E-mail</small><strong>'+escapeHtml(player.email||'Non renseigné')+'</strong></div></div></section>'+
   '<section class="sheet-section"><div class="section-heading"><div><p class="eyebrow">PROJET DU JOUEUR</p><h3>Ses objectifs et motivations</h3></div></div><div class="profile-info-grid"><div class="span-2"><small>Objectif principal</small><strong>'+escapeHtml(playerGoals.objective||'Non renseigné')+'</strong></div><div><small>Motivation</small><strong>'+escapeHtml(playerGoals.motivation||'Non renseignée')+'</strong></div><div><small>Points forts identifiés par le joueur</small><strong>'+escapeHtml(playerGoals.strengths||'Non renseignés')+'</strong></div><div class="span-2"><small>Prochain axe de travail</small><strong>'+escapeHtml(playerGoals.focus||'Non renseigné')+'</strong></div></div></section>'+'<section class="sheet-section"><div class="section-heading"><div><p class="eyebrow">COLLABORATION MULTI-COACHS</p><h3>Accès partagés</h3></div><span class="tag">'+shares.length+'</span></div><p class="tiny muted">Chaque coach invité possède son propre planning, ses bilans, ses défis et ses notes confidentielles.</p><div class="list-stack">'+sharesMarkup+'</div></section>'+
   '<section class="sheet-section performance-report-section"><div class="performance-report-heading"><div><p class="eyebrow">BILAN DE PERFORMANCE · '+(latest?formatDate(latest.evaluated_at||latest.created_at,{day:'2-digit',month:'long',year:'numeric'}):'EN ATTENTE')+'</p><h3>Dernier bilan</h3><p class="tiny muted">Une lecture visuelle des quatre dimensions de son jeu.</p></div><span class="performance-report-pill">'+reports.length+' bilan(s)</span></div><div class="performance-report-hero"><div class="performance-average-ring" style="--score-progress:'+((averageLatest??0)/20*100)+'%"><div><strong>'+(averageLatest===null?'—':averageLatest.toFixed(1).replace('.',','))+'</strong><small>/ 20</small></div></div><div class="performance-report-hero-copy"><span>MOYENNE DU DERNIER BILAN</span><strong>'+(averageLatest===null?'Notes à renseigner':averageLatest>=15?'Très bon niveau observé':averageLatest>=12?'Des bases solides':averageLatest>=10?'Progression en construction':'Axes de travail prioritaires')+'</strong><p>'+(latest?.player_visible_comment?escapeHtml(latest.player_visible_comment):'Les observations et les notes des prochains bilans enrichiront cette synthèse.')+'</p></div></div><div class="performance-report-grid"><article class="performance-radar-panel"><div class="performance-panel-heading"><span>01</span><div><b>Radar des compétences</b><small>Équilibre des secteurs · dernier bilan</small></div></div>'+radar+'</article><article class="performance-sectors-panel"><div class="performance-panel-heading"><span>02</span><div><b>Notes par secteur</b><small>Résultats sur 20</small></div></div><div class="profile-sector-list">'+sectorCards+'</div></article></div><div class="performance-observation-panel"><div class="performance-panel-heading"><span>03</span><div><b>Répartition des observations</b><small>Critères relevés dans les bilans</small></div></div><div class="criterion-donut-row">'+(totalCriteria?'<div class="donut-chart" role="img" aria-label="'+positive+' réussites et '+improvement+' points à améliorer" style="background:conic-gradient(#66e0ad 0deg '+positiveAngle+'deg,#ffb36e '+positiveAngle+'deg 360deg)"><div><strong>'+totalCriteria+'</strong><small>observations</small></div></div><div class="chart-legend"><span><i class="legend-dot positive"></i><b>'+positive+'</b> réussites</span><span><i class="legend-dot improvement"></i><b>'+improvement+'</b> axes de travail</span></div>':'<p class="chart-empty">Les critères apparaîtront après les premiers bilans détaillés.</p>')+'</div></div></section>'+
   shotStatsMarkup+
@@ -1911,8 +1951,8 @@ function playerCardDialog(playerId){
   const reports=(state.evaluations||[]).filter(row=>row.player_id===playerId);
   const playerSessions=(state.sessions||[]).filter(row=>row.player_id===playerId);
   const playerAchievements=(state.achievements||[]).filter(row=>row.player_id===playerId);
-  const card=playerGameCardMarkup(player,reports,playerSessions,playerAchievements,state.playerCardSettings?.[playerId]||{},{allowPhotoUpload:true});
-  showDialog(card+'<section class="panel player-card-rules"><div class="dialog-head"><div><p class="eyebrow">ÉVOLUTION AUTOMATIQUE</p><h2>Comment la carte progresse</h2></div><button class="btn icon-btn" data-close>✕</button></div><p>Les métriques automatiques sont partagées entre les comptes liés : l’OVR suit le meilleur score global calculé sur un bilan et les quatre axes reprennent les dernières notes disponibles, converties sur 100. Les réglages manuels du coach remplacent uniquement les valeurs renseignées. Les suivis détaillés d’Axel et de Margaux restent indépendants.</p><div class="player-card-tier-rules"><div><b>Bronze</b><span>0 à 54</span></div><div><b>Argent</b><span>55 à 69</span></div><div><b>Or</b><span>70 à 84</span></div><div><b>Platine</b><span>85 à 100</span></div></div><p class="muted tiny">Dès qu’un nouveau bilan est enregistré, la note, les statistiques, la progression et l’apparence de la carte se mettent à jour. Les anciennes valeurs saisies manuellement ne bloquent plus cette évolution. Les domaines non notés restent affichés comme non renseignés.</p></section>');
+  const card=playerGameCardMarkup(player,reports,playerSessions,playerAchievements,state.playerCardSettings?.[playerId]||{},{allowPhotoUpload:true,profileDetails:state.playerProfileDetailsById?.[playerId]||{}});
+  showDialog(card+'<section class="panel player-card-rules"><div class="dialog-head"><div><p class="eyebrow">ÉVOLUTION AUTOMATIQUE</p><h2>Comment la carte progresse</h2></div><button class="btn icon-btn" data-close>✕</button></div><p>Seul le classement FFT renseigné sur la fiche du joueur détermine le palier et l’apparence de sa carte. Les bilans, les statistiques, les séances et les réglages du coach ne modifient jamais le niveau de la carte. Les suivis détaillés d’Axel et de Margaux restent indépendants.</p><div class="player-card-tier-rules"><div><b>Bronze</b><span>NC à 30/2</span></div><div><b>Argent</b><span>30/1 à 15/4</span></div><div><b>Or</b><span>15/3 à 15/1</span></div><div><b>Platine</b><span>15 et mieux</span></div></div><p class="muted tiny">À chaque modification du classement FFT, la couleur et le palier de la carte sont recalculés automatiquement. Un classement non renseigné ou ND affiche « À classer ».</p></section>');
 }
 function groupSeriesDialog(seriesId='',seriesIds=[],totalCourtCount=null){
   const ids=[...new Set((seriesIds.length?seriesIds:[seriesId]).filter(Boolean))];
@@ -2012,6 +2052,13 @@ function sharePlayerDialog(playerId){
 function addPlayerDialog(){
   showDialog(`<div class="dialog-head"><div><p class="eyebrow">EFFECTIF</p><h2>Associer un joueur</h2></div><button class="btn icon-btn" data-close>✕</button></div><p class="muted">Le joueur doit avoir créé et confirmé son compte avec cette adresse e-mail. Pour créer un compte à sa place, il faudra une fonction d’invitation sécurisée côté serveur.</p><form id="associate-form" class="stack"><label>E-mail du joueur<input type="email" name="email" required placeholder="joueur@email.fr"></label><div class="dialog-actions"><button type="button" class="btn subtle" data-close>Annuler</button><button class="btn primary">Rechercher et associer</button></div></form>`);
 }
+
+function playerCardProfileDialog(){
+  const details=state.playerProfileDetails||{};
+  const strokes=['Coup droit','Revers','Service','Volée de coup droit','Volée de revers','Smash'];
+  const strokeOptions=['',...strokes].map(value=>'<option value="'+escapeHtml(value)+'" '+((details.favorite_stroke||'')===value?'selected':'')+'>'+(value?escapeHtml(value):'Choisir mon coup favori')+'</option>').join('');
+  showDialog('<div class="dialog-head"><div><p class="eyebrow">MA CARTE JOUEUR</p><h2>Mon coup favori</h2><p class="tiny muted">Tu peux choisir uniquement le coup favori affiché sur ta carte. La photo et le classement FFT sont gérés par ton coach.</p></div><button class="btn icon-btn" data-close>✕</button></div><form id="player-card-profile-form" class="form-grid"><label class="span-2">Mon coup favori<select name="favorite_stroke">'+strokeOptions+'</select></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button type="submit" class="btn primary">Enregistrer</button></div></form>');
+}
 function editPlayerDialog(id){
   const p=state.players.find(x=>x.id===id);if(!p)return;
   const usedColors=new Set(state.players.filter(row=>row.id!==id&&row.player_color).map(row=>row.player_color));
@@ -2023,8 +2070,7 @@ function editPlayerDialog(id){
       <span style="--swatch:${color}"></span><small>${String(index+1).padStart(2,'0')}</small>
     </label>`;
   }).join('');
-  const fftRankings=['NC','40','30/5','30/4','30/3','30/2','30/1','30','15/5','15/4','15/3','15/2','15/1','15','5/6','4/6','3/6','2/6','1/6','0','-2/6','-4/6','-15','-30','Promotion','Deuxième série','Première série'];
-  const rankingOptions=['',...fftRankings].map(value=>`<option value="${escapeHtml(value)}" ${(p.fft_ranking||'')===value?'selected':''}>${value?escapeHtml(value):'Choisir un classement'}</option>`).join('');
+  const rankingOptions='<option value="">Choisir un classement</option>'+FFT_RANKINGS.map(item=>'<option value="'+escapeHtml(item.value)+'" '+((p.fft_ranking||'')===item.value?'selected':'')+'>'+escapeHtml(item.label)+'</option>').join('');
   const ageCategories=['8 ans et moins','9 ans','10 ans','11 ans','12 ans','13/14 ans','15/16 ans','17/18 ans','Seniors','+35 ans','+40 ans','+45 ans','+50 ans','+55 ans','+60 ans','+65 ans','+70 ans','+75 ans','+80 ans','+85 ans'];
   const ageOptions=['',...ageCategories].map(value=>`<option value="${escapeHtml(value)}" ${(p.age_category||'')===value?'selected':''}>${value?escapeHtml(value):'Choisir une catégorie'}</option>`).join('');
   showDialog(`<div class="dialog-head"><div><p class="eyebrow">FICHE JOUEUR</p><h2>${escapeHtml(p.first_name)} ${escapeHtml(p.last_name)}</h2></div><button class="btn icon-btn" data-close>✕</button></div><form id="player-form" class="form-grid"><input type="hidden" name="id" value="${p.id}"><label>Prénom<input name="first_name" required value="${escapeHtml(p.first_name)}"></label><label>Nom<input name="last_name" required value="${escapeHtml(p.last_name)}"></label><label>Date de naissance<input type="date" name="birth_date" value="${p.birth_date||''}"></label><label>Classement FFT<select name="fft_ranking">${rankingOptions}</select></label><label>Catégorie d’âge<select name="age_category">${ageOptions}</select></label><label>Profil<select name="player_type"><option ${p.player_type==='Loisir'?'selected':''}>Loisir</option><option ${p.player_type==='Compétition'?'selected':''}>Compétition</option></select></label><section class="player-color-picker span-2"><div class="player-color-picker-head"><div><b>Couleur du joueur</b><small>Une couleur unique parmi les 50 disponibles.</small></div><strong>${availableCount}/50 libres</strong></div><div class="player-color-grid">${colorOptions}</div><small class="player-color-help">Les couleurs déjà utilisées par un autre joueur sont verrouillées.</small></section><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button class="btn primary">Enregistrer la fiche</button></div></form>`);
@@ -2036,10 +2082,17 @@ $('#dialog-content').addEventListener('submit',async event=>{
   event.preventDefault();const form=event.target;
   if(form.id==='session-builder-form'){
     const button=form.querySelector('[data-generate-session]');
-    if(button)button.disabled=true;
-    try{generateSessionPlan();}
-    catch(error){console.error('Coach In · génération de séance',error);toast(error?.message||'La génération a échoué. Vérifie les informations et réessaie.','error');}
-    finally{if(button)button.disabled=false;}
+    if(button){button.disabled=true;button.textContent='Génération…';}
+    try{
+      const values=Object.fromEntries(new FormData(form));
+      if(!values.player_id||!state.players.some(player=>player.id===values.player_id))throw new Error('Choisis un joueur de ton effectif avant de générer la séance.');
+      if(!values.session_date||!values.session_time||![60,90,120].includes(Number(values.duration_minutes)))throw new Error('Vérifie la date, l’heure et la durée de la séance.');
+      generatedSessionPlan=null;
+      generateSessionPlan();
+      if(!generatedSessionPlan)throw new Error('La séance n’a pas pu être générée. Vérifie les champs et réessaie.');
+      toast('Séance générée. Vérifie son contenu puis clique sur « Utiliser cette séance » pour l’enregistrer.');
+    }catch(error){console.error('Coach In · génération de séance',error);toast(error?.message||'La génération a échoué. Vérifie les informations et réessaie.','error');}
+    finally{if(button){button.disabled=false;button.textContent='Générer la séance';}}
     return;
   }
   if(form.dataset.submitting==='true')return;
@@ -2139,6 +2192,8 @@ $('#dialog-content').addEventListener('submit',async event=>{
       if(values.id){await dataService.updateGroupSession(values.id,groupPayload,state.user.id);toast('Cours collectif modifié.');}
       else{await dataService.createGroupSession({coach_id:state.user.id,...groupPayload,status:'scheduled'});toast('Cours collectif ajouté au planning.');}
     } else if(form.id==='session-form'){
+      if(!state.players.some(player=>player.id===values.player_id))throw new Error('Choisis un joueur associé à ton compte coach.');
+      if(!values.session_date||!values.session_time||![60,90,120].includes(Number(values.duration_minutes)))throw new Error('Vérifie le joueur, la date, l’heure et la durée du cours.');
       if(!isPrivateLessonDateAllowed(values.session_date)) throw new Error('Les cours particuliers sont suspendus pendant les vacances scolaires et les jours fériés (sauf le 8 mai).');
       const conflict=findScheduleConflict({session_date:values.session_date,session_time:values.session_time,duration_minutes:Number(values.duration_minutes),excludeSessionId:values.id||null});
       if(conflict)throw new Error('Ce créneau chevauche déjà '+conflict+'. Choisis un autre horaire.');
@@ -2213,21 +2268,28 @@ $('#dialog-content').addEventListener('submit',async event=>{
     
 const email = String(values.email).trim().toLowerCase();
 
+if(!email)throw new Error('Saisis l’adresse e-mail du joueur.');
 const { data: playerId, error } = await supabase.rpc(
   'add_existing_player_to_coach',
   { p_player_email: email }
 );
 
 if (error) throw error;
+if(!playerId)throw new Error('Aucun compte joueur correspondant à cette adresse n’a été trouvé. Vérifie son e-mail et demande-lui de confirmer son compte.');
 
-toast('Joueur ajouté à ton effectif.');
+toast('Joueur associé à ton effectif.');
 
     } else if(form.id==='player-form'){
       const {id,...changes}=values;
+      if(!id||!state.players.some(player=>player.id===id))throw new Error('Ce joueur n’est plus présent dans ton effectif. Actualise la page.');
+      changes.first_name=String(changes.first_name||'').trim();
+      changes.last_name=String(changes.last_name||'').trim();
+      if(!changes.first_name||!changes.last_name)throw new Error('Renseigne le prénom et le nom du joueur.');
       if(!PLAYER_COLORS.includes(changes.player_color))throw new Error('Choisis une couleur parmi les 50 couleurs proposées.');
       if(state.players.some(player=>player.id!==id&&player.player_color===changes.player_color))throw new Error('Cette couleur est déjà attribuée à un autre joueur.');
-      await dataService.updatePlayer(id,{...changes,first_name:changes.first_name.trim(),last_name:changes.last_name.trim()});
-      toast('Fiche joueur et couleur mises à jour.');
+      const updatedPlayer=await dataService.updatePlayer(id,changes);
+      state.players=state.players.map(player=>player.id===id?{...player,...updatedPlayer}:player);
+      toast('Fiche joueur enregistrée. La carte a été actualisée.');
     }
     const returnToPlayerSheet=form.id==='evaluation-form'?form.dataset.returnToPlayerSheet:null;
     closeDialog();await refreshAndRender();

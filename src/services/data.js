@@ -363,8 +363,18 @@ export const dataService = {
     return data;
   },
   async updatePlayer(playerId, changes) {
-    const { data, error } = await supabase.from('profiles').update(changes).eq('id', playerId).select().single();
+    const allowed = ['first_name','last_name','birth_date','fft_ranking','age_category','player_type','player_color'];
+    const payload = Object.fromEntries(Object.entries(changes).filter(([key]) => allowed.includes(key)));
+    if (!playerId) throw new Error('Fiche joueur introuvable : identifiant manquant.');
+    if (!payload.first_name?.trim() || !payload.last_name?.trim()) throw new Error('Renseigne le prénom et le nom du joueur.');
+    if (!payload.player_color) throw new Error('Choisis une couleur pour ce joueur.');
+    const { data, error } = await supabase.from('profiles')
+      .update({ ...payload, first_name: payload.first_name.trim(), last_name: payload.last_name.trim() })
+      .eq('id', playerId).eq('role', 'player')
+      .select('id,first_name,last_name,birth_date,fft_ranking,age_category,player_type,player_color,avatar_url,role')
+      .maybeSingle();
     if (error) throw error;
+    if (!data) throw new Error('La fiche n’a pas été modifiée. Vérifie que ce joueur est bien associé à ton compte coach et réessaie.');
     return data;
   },
   async updateCoachSessionObjective(id,changes) { const {data,error}=await supabase.from('coach_session_objectives').update({...changes,updated_at:new Date().toISOString()}).eq('objective_id',id).eq('coach_id',state.user.id).select().single(); if(error)throw error; return data; },
