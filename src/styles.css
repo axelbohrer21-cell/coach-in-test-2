@@ -6092,3 +6092,26 @@ img, video, canvas, svg {
     padding: 11px;
   }
 }
+
+
+/* Mobile iOS PWA: keep the Coach In brand below the translucent status bar. */
+@media (max-width: 760px) {
+  .sidebar {
+    padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  }
+  .sidebar .brand {
+    display: block;
+    flex: 0 0 auto;
+    position: relative;
+    z-index: 1;
+    margin: 0 0 2px;
+    min-height: 26px;
+    line-height: 1.25;
+    opacity: 1;
+    filter: none;
+    -webkit-filter: none;
+  }
+  .sidebar .navigation {
+    margin-top: 10px;
+  }
+}
