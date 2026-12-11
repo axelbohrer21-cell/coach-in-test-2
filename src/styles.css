@@ -7315,3 +7315,79 @@ img, video, canvas, svg {
  .player-card.player-roster-card>.player-roster-actions [data-player-sheet]{min-height:50px!important;padding:10px 14px!important;font-size:14px!important}
  .player-card.player-roster-card>.player-roster-actions [data-player-sheet] span{width:22px;height:22px;font-size:15px}
 }
+
+
+/* Cartes évolutives — palettes sportives lumineuses par palier */
+.roster-fut-card,.player-game-card{
+  border-width:2px!important;
+  box-shadow:0 16px 38px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.22)!important;
+}
+.roster-fut-card:before,.player-game-card:after{
+  opacity:.95;
+}
+/* BRONZE : cuivre / corail */
+.roster-fut-card.tier-bronze{
+  --tier-main:#f08a55;--tier-light:#ffd0a6;
+  border-color:#f5a16d!important;
+  background:radial-gradient(ellipse at 12% 0%,rgba(255,177,119,.42),transparent 48%),linear-gradient(140deg,#8c452f 0%,#54283a 48%,#211b31 100%)!important;
+}
+.player-game-card.tier-bronze{
+  --tier-main:#ff925e;--tier-light:#ffe0bd;
+  border-color:#ffad79!important;
+  background:radial-gradient(ellipse at 8% 0%,rgba(255,183,121,.34),transparent 45%),linear-gradient(132deg,#713329 0%,#a64f38 43%,#321e35 100%)!important;
+}
+/* ARGENT : glacier / bleu électrique */
+.roster-fut-card.tier-silver{
+  --tier-main:#83c9f5;--tier-light:#e4f7ff;
+  border-color:#9cdbff!important;
+  background:radial-gradient(ellipse at 12% 0%,rgba(175,230,255,.4),transparent 48%),linear-gradient(140deg,#35658c 0%,#273f69 52%,#171d3a 100%)!important;
+}
+.player-game-card.tier-silver{
+  --tier-main:#8ddcff;--tier-light:#f1fcff;
+  border-color:#b4eaff!important;
+  background:radial-gradient(ellipse at 8% 0%,rgba(181,239,255,.32),transparent 45%),linear-gradient(132deg,#285b83 0%,#486c9b 44%,#182746 100%)!important;
+}
+/* OR : jaune solaire / ambre */
+.roster-fut-card.tier-gold{
+  --tier-main:#ffd34f;--tier-light:#fff2ad;
+  border-color:#ffe27a!important;
+  background:radial-gradient(ellipse at 12% 0%,rgba(255,239,145,.48),transparent 48%),linear-gradient(140deg,#a87520 0%,#725020 46%,#332047 100%)!important;
+}
+.player-game-card.tier-gold{
+  --tier-main:#ffd34f;--tier-light:#fff4b8;
+  border-color:#ffe27a!important;
+  background:radial-gradient(ellipse at 8% 0%,rgba(255,239,145,.38),transparent 45%),linear-gradient(132deg,#9b6718 0%,#b18428 43%,#3b2850 100%)!important;
+}
+/* PLATINE : turquoise / violet néon */
+.roster-fut-card.tier-platinum{
+  --tier-main:#54e5d1;--tier-light:#d0fff8;
+  border-color:#83f4e5!important;
+  background:radial-gradient(ellipse at 12% 0%,rgba(115,255,230,.42),transparent 48%),linear-gradient(140deg,#167d83 0%,#285d91 50%,#34245e 100%)!important;
+}
+.player-game-card.tier-platinum{
+  --tier-main:#55ebdc;--tier-light:#d5fffb;
+  border-color:#83f4e5!important;
+  background:radial-gradient(ellipse at 8% 0%,rgba(115,255,230,.36),transparent 45%),linear-gradient(132deg,#086e7c 0%,#236f9f 45%,#382c72 100%)!important;
+}
+/* Accentuation cohérente des badges, notes et jauges selon le palier */
+.roster-fut-card .roster-fut-tier,.roster-fut-card .roster-fut-ovr,
+.player-game-card .game-card-tier,.player-game-card .game-card-rating{
+  border-color:color-mix(in srgb,var(--tier-light, #d9f5ff) 72%,transparent)!important;
+}
+.roster-fut-card .roster-fut-ovr strong,.roster-fut-card .roster-fut-stat b,
+.player-game-card .game-card-rating strong,.player-game-card .game-card-tier>div strong,
+.player-game-card .game-card-progress>div b{
+  color:var(--tier-light,#fff)!important;
+  text-shadow:0 2px 12px color-mix(in srgb,var(--tier-main,#62d9e8) 32%,transparent);
+}
+.roster-fut-card .roster-fut-stat em,.player-game-card .game-stat>i>b,
+.player-game-card .game-card-progress>i>b{
+  background:linear-gradient(90deg,var(--tier-main,#55d9e8),var(--tier-light,#e8fbff))!important;
+  box-shadow:0 0 13px color-mix(in srgb,var(--tier-light,#e8fbff) 62%,transparent)!important;
+}
+.roster-fut-card .roster-fut-stats{border-color:color-mix(in srgb,var(--tier-light,#d9f5ff) 35%,transparent)!important}
+@media(prefers-reduced-motion:no-preference){
+ .roster-fut-card.tier-bronze,.roster-fut-card.tier-silver,.roster-fut-card.tier-gold,.roster-fut-card.tier-platinum,
+ .player-game-card.tier-bronze,.player-game-card.tier-silver,.player-game-card.tier-gold,.player-game-card.tier-platinum{transition:filter .25s ease,box-shadow .25s ease}
+ .roster-fut-card:hover,.player-game-card:hover{filter:saturate(1.08);box-shadow:0 20px 46px rgba(0,0,0,.38),0 0 22px color-mix(in srgb,var(--tier-main,#55d9e8) 17%,transparent)!important}
+}
