@@ -845,36 +845,6 @@ $('#page-content').addEventListener('change',async event=>{
   }
 });
 document.addEventListener('submit',async event=>{
-  const coachPlayerCardForm=event.target.closest('#coach-player-card-form');
-  if(coachPlayerCardForm){
-    event.preventDefault();
-    if(state.profile?.role!=='coach'){toast('Seul un coach associé à ce joueur peut modifier sa carte.','error');return;}
-    const values=Object.fromEntries(new FormData(coachPlayerCardForm).entries());
-    const playerId=String(values.player_id||'');
-    if(!state.players.some(row=>row.id===playerId)){toast('Joueur introuvable dans ton effectif.','error');return;}
-    const submit=coachPlayerCardForm.querySelector('button[type="submit"]');
-    if(submit){submit.disabled=true;submit.textContent='Enregistrement…';}
-    try{
-      const {data,error}=await supabase.rpc('update_linked_player_card_details',{
-        p_player_id:playerId,
-        p_fft_ranking:String(values.fft_ranking||'').trim(),
-        p_favorite_stroke:String(values.favorite_stroke||'').trim(),
-        p_ambition:String(values.ambition||'').trim()
-      });
-      if(error)throw error;
-      const updated=Array.isArray(data)?data[0]:data;
-      if(!updated)throw new Error('La base de données n’a retourné aucune fiche mise à jour.');
-      state.playerProfileDetailsById={...(state.playerProfileDetailsById||{}),[playerId]:updated};
-      state.players=state.players.map(row=>row.id===playerId?{...row,fft_ranking:updated.fft_ranking||null}:row);
-      toast('Carte joueur enregistrée. Son palier a été recalculé.');
-      playerCardDialog(playerId);
-    }catch(error){
-      console.error('Coach In · sauvegarde carte joueur',error);
-      toast(error.message||'Impossible d’enregistrer la carte joueur.','error');
-      if(submit){submit.disabled=false;submit.textContent='Enregistrer la carte';}
-    }
-    return;
-  }
   const playerCardProfileForm=event.target.closest('#player-card-profile-form');
   if(playerCardProfileForm){
     event.preventDefault();
@@ -1986,7 +1956,57 @@ function playerCardDialog(playerId){
   const rankingOptions='<option value="">Choisir un classement</option>'+FFT_RANKINGS.map(item=>'<option value="'+escapeHtml(item.value)+'" '+((player.fft_ranking||details.fft_ranking||'')===item.value?'selected':'')+'>'+escapeHtml(item.label)+'</option>').join('');
   const strokes=['','Coup droit','Revers','Service','Volée de coup droit','Volée de revers','Smash'];
   const strokeOptions=strokes.map(value=>'<option value="'+escapeHtml(value)+'" '+((details.favorite_stroke||'')===value?'selected':'')+'>'+(value?escapeHtml(value):'Choisir un coup favori')+'</option>').join('');
-  showDialog(card+'<section class="panel player-card-editor"><div class="dialog-head"><div><p class="eyebrow">FICHE JOUEUR · CARTE ÉVOLUTIVE</p><h2>Modifier la carte de '+escapeHtml(player.first_name||'ce joueur')+'</h2><p class="tiny muted">Les informations enregistrées mettent à jour sa carte et son palier.</p></div><button class="btn icon-btn" data-close>✕</button></div><form id="coach-player-card-form" class="form-grid"><input type="hidden" name="player_id" value="'+escapeHtml(playerId)+'"><label>Classement FFT<select name="fft_ranking">'+rankingOptions+'</select></label><label>Coup favori<select name="favorite_stroke">'+strokeOptions+'</select></label><label class="span-2">Ambition du joueur<input name="ambition" maxlength="160" value="'+escapeHtml(details.ambition||'')+'" placeholder="Ex. : atteindre 15/3, progresser en compétition…"></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button type="submit" class="btn primary">Enregistrer la carte</button></div></form></section><section class="panel player-card-rules"><div class="dialog-head"><div><p class="eyebrow">ÉVOLUTION AUTOMATIQUE</p><h2>Les paliers de progression</h2></div></div><div class="player-card-tier-rules"><div><b>Bronze</b><span>NC à 30/2</span></div><div><b>Argent</b><span>30/1 à 15/4</span></div><div><b>Or</b><span>15/3 à 15/1</span></div><div><b>Platine</b><span>15 et mieux</span></div></div><p class="muted tiny">Le classement FFT détermine automatiquement le palier et l’apparence. Les bilans et suivis individuels d’Axel et Margaux restent indépendants.</p></section>');
+  showDialog(card+'<section class="panel player-card-editor"><div class="dialog-head"><div><p class="eyebrow">FICHE JOUEUR · CARTE ÉVOLUTIVE</p><h2>Modifier la carte de '+escapeHtml(player.first_name||'ce joueur')+'</h2><p class="tiny muted">Les informations enregistrées mettent à jour sa carte et son palier.</p></div><button class="btn icon-btn" data-close>✕</button></div><form id="coach-player-card-form" class="form-grid"><input type="hidden" name="player_id" value="'+escapeHtml(playerId)+'"><label>Classement FFT<select name="fft_ranking">'+rankingOptions+'</select></label><label>Coup favori<select name="favorite_stroke">'+strokeOptions+'</select></label><label class="span-2">Ambition du joueur<input name="ambition" maxlength="160" value="'+escapeHtml(details.ambition||'')+'" placeholder="Ex. : atteindre 15/3, progresser en compétition…"></label><p class="feedback span-2" data-card-save-feedback aria-live="polite"></p><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button type="submit" class="btn primary">Enregistrer la carte</button></div></form></section><section class="panel player-card-rules"><div class="dialog-head"><div><p class="eyebrow">ÉVOLUTION AUTOMATIQUE</p><h2>Les paliers de progression</h2></div></div><div class="player-card-tier-rules"><div><b>Bronze</b><span>NC à 30/2</span></div><div><b>Argent</b><span>30/1 à 15/4</span></div><div><b>Or</b><span>15/3 à 15/1</span></div><div><b>Platine</b><span>15 et mieux</span></div></div><p class="muted tiny">Le classement FFT détermine automatiquement le palier et l’apparence. Les bilans et suivis individuels d’Axel et Margaux restent indépendants.</p></section>');
+  const editorForm=$('#coach-player-card-form');
+  editorForm?.addEventListener('submit',async event=>{
+    event.preventDefault();
+    event.stopPropagation();
+    if(editorForm.dataset.saving==='true')return;
+    if(state.profile?.role!=='coach'){
+      const message='Seul un coach associé à ce joueur peut modifier sa carte.';
+      const feedback=editorForm.querySelector('[data-card-save-feedback]');
+      if(feedback)feedback.textContent=message;
+      toast(message,'error');
+      return;
+    }
+    const values=Object.fromEntries(new FormData(editorForm).entries());
+    const targetPlayerId=String(values.player_id||'');
+    if(targetPlayerId!==playerId||!state.players.some(row=>row.id===targetPlayerId)){
+      const message='Joueur introuvable dans ton effectif. Actualise la page puis réessaie.';
+      const feedback=editorForm.querySelector('[data-card-save-feedback]');
+      if(feedback)feedback.textContent=message;
+      toast(message,'error');
+      return;
+    }
+    const submit=editorForm.querySelector('button[type="submit"]');
+    const feedback=editorForm.querySelector('[data-card-save-feedback]');
+    editorForm.dataset.saving='true';
+    if(submit){submit.disabled=true;submit.textContent='Enregistrement…';}
+    if(feedback)feedback.textContent='Enregistrement de la carte en cours…';
+    try{
+      const {data,error}=await supabase.rpc('update_linked_player_card_details',{
+        p_player_id:targetPlayerId,
+        p_fft_ranking:String(values.fft_ranking||'').trim(),
+        p_favorite_stroke:String(values.favorite_stroke||'').trim(),
+        p_ambition:String(values.ambition||'').trim()
+      });
+      if(error)throw error;
+      const updated=Array.isArray(data)?data[0]:data;
+      if(!updated||updated.player_id!==targetPlayerId)throw new Error('La base de données n’a pas confirmé la mise à jour de cette carte.');
+      state.playerProfileDetailsById={...(state.playerProfileDetailsById||{}),[targetPlayerId]:updated};
+      state.players=state.players.map(row=>row.id===targetPlayerId?{...row,fft_ranking:updated.fft_ranking||null}:row);
+      if(feedback)feedback.textContent='Carte enregistrée. Le classement et le palier sont actualisés.';
+      toast('Carte joueur enregistrée. Son palier a été recalculé.');
+      playerCardDialog(targetPlayerId);
+    }catch(error){
+      console.error('Coach In · sauvegarde carte joueur',error);
+      const message=error?.message||error?.details||'Impossible d’enregistrer la carte joueur. Réessaie.';
+      if(feedback)feedback.textContent='Échec de l’enregistrement : '+message;
+      toast(message,'error');
+      editorForm.dataset.saving='false';
+      if(submit){submit.disabled=false;submit.textContent='Réessayer l’enregistrement';}
+    }
+  });
 }
 function groupSeriesDialog(seriesId='',seriesIds=[],totalCourtCount=null){
   const ids=[...new Set((seriesIds.length?seriesIds:[seriesId]).filter(Boolean))];
