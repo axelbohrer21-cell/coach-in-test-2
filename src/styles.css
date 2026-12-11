@@ -7227,3 +7227,22 @@ img, video, canvas, svg {
  .notification-inbox-list .notification-item-title strong{font-size:16px;}
  .notification-inbox-list .notification-item-content p{font-size:13px;}
 }
+
+
+/* Notifications — contraste intermédiaire : visible sans surcharge */
+.notification-inbox-list .notification-item:not(.booking-notification-item){
+  border-width:1.5px!important;
+  background:rgba(15,35,57,.48)!important;
+}
+.notification-inbox-list .notification-item.is-unread:not(.booking-notification-item){
+  border-color:rgba(91,220,239,.92)!important;
+  background:linear-gradient(110deg,rgba(36,105,130,.20),rgba(15,35,57,.52))!important;
+}
+.notification-inbox-list .notification-item.is-read:not(.booking-notification-item){
+  border-color:rgba(155,164,203,.72)!important;
+  background:linear-gradient(110deg,rgba(91,105,145,.10),rgba(15,35,57,.48))!important;
+}
+.notification-inbox-list .notification-item.is-unread .notification-item-title strong{color:#ffffff!important;}
+.notification-inbox-list .notification-item.is-read .notification-item-title strong{color:#e2e9f4!important;}
+.notification-inbox-list .notification-item.is-unread .notification-item-content p{color:#d8eaf3!important;}
+.notification-inbox-list .notification-item.is-read .notification-item-content p{color:#bdcadd!important;}
