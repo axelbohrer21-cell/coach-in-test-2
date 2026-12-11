@@ -720,11 +720,21 @@ function playerSessionBilanMarkup(session) {
     
     const coach = [report.coach_first_name,report.coach_last_name].filter(Boolean).join(' ') || [...(state.playerCoaches||[]),...(state.playerCoachHistory||[])].find(row=>row.id===(report.coach_id||report.created_by))?.first_name || 'Coach';
     const criteria = (state.evaluationCriteria||[]).filter(row=>row.evaluation_id===report.id);
-    const tags = criteria.map(row=>'<span class="journal-tag '+(row.criterion_type==='positive'?'positive':'improvement')+'">'+(row.criterion_type==='positive'?'✓':'↗')+' '+escapeHtml(row.criterion)+(row.measured_value!==null&&row.measured_value!==undefined?' · '+escapeHtml(String(row.measured_value)):'')+'</span>').join('');
+    const themes = [...new Map(criteria.map(row=>{
+      const main=String(row.main_theme||'').trim();
+      const sub=String(row.subtheme||'').trim();
+      const label=[main,sub].filter(Boolean).join(' · ');
+      return [label,label];
+    }).filter(([key])=>key)).values()];
+    const themeMarkup=themes.length
+      ?'<div class="player-bilan-worked-theme"><b>Thème travaillé</b><span>'+themes.map(escapeHtml).join(' · ')+'</span></div>'
+      :'<div class="player-bilan-worked-theme"><b>Thème travaillé</b><span>'+escapeHtml(session.theme||'Séance de tennis')+'</span></div>';
+    const gestures=criteria.map(row=>'<span class="journal-tag '+(row.criterion_type==='positive'?'positive':'improvement')+'">'+(row.criterion_type==='positive'?'✓':'↗')+' '+escapeHtml(row.criterion)+'</span>').join('');
+    const tags=gestures?'<div class="player-bilan-gestures"><b>Gestes et observations travaillés</b><div class="journal-criteria">'+gestures+'</div></div>':'<p class="tiny muted">Aucun geste précis n’a été sélectionné dans ce bilan.</p>';
     const scores = [['Technique',report.technical_score,'#43d4f2'],['Physique',report.physical_score,'#66e0ad'],['Tactique',report.tactical_score,'#a78bfa'],['Mental',report.mental_score,'#ffb36e']]
       .filter(([,value])=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value)))
       .map(([label,value,color])=>'<div class="player-bilan-indicator"><div class="player-bilan-indicator-head"><b>'+label+'</b></div><div class="player-bilan-indicator-track" role="img" aria-label="Progression '+label+'"><span style="width:'+Math.max(0,Math.min(100,Number(value)/20*100))+'%;--indicator-color:'+color+'"></span></div></div>').join('');
-    return '<article class="player-session-bilan-card"><div class="player-session-bilan-meta"><strong>Bilan '+(reports.length>1?'#'+(index+1):'de la séance')+'</strong><span>Thème : '+escapeHtml(session.theme||'Séance de tennis')+'</span><span>'+formatDate(report.evaluated_at||report.created_at,{day:'2-digit',month:'long',year:'numeric'})+'</span><span>'+escapeHtml(coach)+'</span></div>'+(report.player_visible_comment?'<div class="session-detail-block"><b>Commentaire du coach</b><p>'+escapeHtml(report.player_visible_comment)+'</p></div>':'')+(scores?'<div class="player-bilan-indicators">'+scores+'</div>':'')+''+(tags?'<div class="journal-criteria">'+tags+'</div>':'<p class="tiny muted">Aucun critère détaillé n’a été ajouté à ce bilan.</p>')+'</article>';
+    return '<article class="player-session-bilan-card"><div class="player-session-bilan-meta"><strong>Bilan '+(reports.length>1?'#'+(index+1):'de la séance')+'</strong><span>Thème : '+escapeHtml(session.theme||'Séance de tennis')+'</span><span>'+formatDate(report.evaluated_at||report.created_at,{day:'2-digit',month:'long',year:'numeric'})+'</span><span>'+escapeHtml(coach)+'</span></div>'+themeMarkup+(report.player_visible_comment?'<div class="session-detail-block"><b>Commentaire du coach</b><p>'+escapeHtml(report.player_visible_comment)+'</p></div>':'')+(scores?'<div class="player-bilan-indicators">'+scores+'</div>':'')+''+tags+'</article>';
   }).join('');
   return '<details class="player-session-bilan"><summary><span>Voir le bilan de cette séance</span><b>'+reports.length+' bilan'+(reports.length>1?'s':'')+'</b><i>⌄</i></summary><div class="player-session-bilan-content">'+reportCards+'</div></details>';
 }
