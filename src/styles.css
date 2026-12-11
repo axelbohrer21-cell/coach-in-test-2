@@ -6968,3 +6968,12 @@ img, video, canvas, svg {
   .coach-daily-counter>summary:after{right:7px;bottom:18px}
 }
 @media(prefers-reduced-motion:reduce){.coach-daily-counter,.coach-daily-day-progress i{transition:none}}
+
+
+/* Identité visuelle persistante : la couleur choisie sur la fiche suit le joueur dans toutes les rubriques. */
+.player-color-linked{border-left:4px solid var(--player-accent)!important;}
+.player-color-linked .coach-player-avatar,.player-color-linked .player-avatar{background:linear-gradient(145deg,var(--player-accent),color-mix(in srgb,var(--player-accent) 48%,#172b4b));color:#fff;box-shadow:0 5px 15px color-mix(in srgb,var(--player-accent) 25%,transparent);}
+.player-color-linked .coach-report-mark,.player-color-linked .coach-booking-date strong,.player-color-linked .coach-agenda-date strong{color:var(--player-accent);}
+.player-color-linked .challenge-strip{border-left:3px solid var(--player-accent);}
+.player-color-linked .session-player-history>summary{border-left:2px solid var(--player-accent);}
+@media(prefers-reduced-motion:reduce){.player-color-linked{transition:none;}}
