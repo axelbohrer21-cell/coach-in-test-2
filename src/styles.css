@@ -6606,3 +6606,44 @@ img, video, canvas, svg {
     min-height:68px!important;padding:8px!important;
   }
 }
+
+
+/* Légende des quatre courbes de progression joueur */
+.player-four-sector-legend {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:10px 18px;
+  margin:12px 0 8px;
+}
+.player-four-sector-legend-item {
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  color:var(--text-secondary,#b8c8d8);
+  font-size:.82rem;
+  font-weight:700;
+}
+.player-four-sector-legend-item i {
+  display:inline-block;
+  width:24px;
+  height:4px;
+  border-radius:999px;
+  flex:0 0 24px;
+  box-shadow:0 0 8px currentColor;
+}
+.player-four-sector-svg {
+  display:block;
+  width:100%;
+  overflow:visible;
+}
+.player-four-sector-svg > line {
+  stroke:rgba(160,185,210,.17);
+  stroke-width:1;
+  stroke-dasharray:4 5;
+}
+.player-four-sector-coach { min-width:0; }
+@media (max-width:480px) {
+  .player-four-sector-legend { gap:9px 13px; }
+  .player-four-sector-legend-item { font-size:.78rem; }
+}
