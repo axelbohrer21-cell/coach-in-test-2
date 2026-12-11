@@ -6180,3 +6180,108 @@ img, video, canvas, svg {
 .fut-card-sector-tile>i{display:block;height:7px;overflow:hidden;border-radius:8px;background:#ffffff24;box-shadow:inset 0 1px 2px #0007}
 .fut-card-sector-tile>i>b{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,color-mix(in srgb,var(--sector) 78%,#fff),var(--sector));box-shadow:0 0 10px color-mix(in srgb,var(--sector) 35%,transparent)}
 @media(max-width:680px){.fut-card-sector-grid{gap:7px}.fut-card-sector-tile{padding:10px;gap:10px}.fut-card-sector-tile-title{font-size:11px}.fut-card-sector-tile-title>span{flex-basis:26px;height:26px}}
+
+/* COACH IN — direction artistique métal premium, intégrée à la carte */
+.player-game-card.fut-inspired-card{
+  position:relative;isolation:isolate;overflow:hidden;
+  padding:16px 18px 15px!important;border-radius:22px!important;
+  background:
+    radial-gradient(ellipse at 12% 8%,color-mix(in srgb,var(--tier-light) 18%,transparent),transparent 38%),
+    radial-gradient(ellipse at 90% 92%,color-mix(in srgb,var(--tier-main) 15%,transparent),transparent 42%),
+    linear-gradient(145deg,#172231 0%,#0b1420 48%,#182433 100%)!important;
+  border:1px solid color-mix(in srgb,var(--tier-light) 72%,#ffffff 8%)!important;
+  box-shadow:0 18px 42px #0008,inset 0 1px 0 #ffffff35,inset 0 0 0 1px #ffffff0b!important;
+}
+.player-game-card.fut-inspired-card:before{
+  inset:6px;border:1px solid color-mix(in srgb,var(--tier-light) 24%,transparent);
+  border-radius:16px;opacity:.8;
+}
+.player-game-card.fut-inspired-card:after{
+  right:-95px;top:-105px;width:300px;height:300px;
+  border:1px solid color-mix(in srgb,var(--tier-light) 18%,transparent);
+  box-shadow:0 0 0 22px color-mix(in srgb,var(--tier-light) 4%,transparent),0 0 0 48px color-mix(in srgb,var(--tier-light) 3%,transparent);
+}
+.player-game-card.fut-inspired-card.tier-bronze{--tier-main:#b87345!important;--tier-light:#e9bd98!important}
+.player-game-card.fut-inspired-card.tier-silver{--tier-main:#aebdcb!important;--tier-light:#f0f4f8!important}
+.player-game-card.fut-inspired-card.tier-gold{--tier-main:#c69a36!important;--tier-light:#f6dfa0!important}
+.player-game-card.fut-inspired-card.tier-platinum{--tier-main:#c6d3e2!important;--tier-light:#f5f8ff!important}
+.player-game-card.fut-inspired-card .fut-card-top{
+  position:relative;z-index:1;color:#cbd5e1;letter-spacing:2.2px;
+  border-bottom:1px solid color-mix(in srgb,var(--tier-light) 22%,transparent);
+  padding:0 4px 11px;margin-bottom:12px;
+}
+.player-game-card.fut-inspired-card .fut-card-layout{position:relative;z-index:1;gap:18px}
+.player-game-card.fut-inspired-card .fut-card-portrait{
+  border:1px solid color-mix(in srgb,var(--tier-light) 42%,transparent)!important;
+  border-radius:14px!important;
+  background:linear-gradient(145deg,#1d2b3b,#080f19)!important;
+  box-shadow:inset 0 0 36px #0008,0 8px 20px #0005!important;
+}
+.player-game-card.fut-inspired-card .fut-card-photo-shade{
+  background:linear-gradient(180deg,rgba(4,10,18,.02) 28%,rgba(4,10,18,.22) 54%,rgba(4,10,18,.94) 100%)!important;
+}
+.player-game-card.fut-inspired-card .fut-card-ranking{
+  background:linear-gradient(145deg,rgba(7,14,23,.84),rgba(21,31,43,.74))!important;
+  border:1px solid color-mix(in srgb,var(--tier-light) 65%,transparent)!important;
+  box-shadow:inset 0 1px 0 #ffffff25,0 6px 16px #0006!important;
+  backdrop-filter:blur(12px);
+}
+.player-game-card.fut-inspired-card .fut-card-crest{
+  background:linear-gradient(145deg,color-mix(in srgb,var(--tier-main) 42%,#182333),rgba(5,12,21,.88))!important;
+  border:1px solid color-mix(in srgb,var(--tier-light) 68%,transparent)!important;
+  box-shadow:inset 0 1px 0 #ffffff30,0 5px 15px #0006!important;
+}
+.player-game-card.fut-inspired-card .fut-card-tierline{
+  padding:10px 4px 12px!important;border:0!important;border-bottom:1px solid color-mix(in srgb,var(--tier-light) 28%,transparent)!important;
+  border-radius:0!important;background:transparent!important;box-shadow:none!important;
+}
+.player-game-card.fut-inspired-card .game-tier-emblem{
+  background:linear-gradient(145deg,color-mix(in srgb,var(--tier-light) 90%,#fff),var(--tier-main))!important;
+  color:#17202b!important;border:1px solid color-mix(in srgb,var(--tier-light) 80%,#fff)!important;
+  box-shadow:0 3px 12px color-mix(in srgb,var(--tier-main) 35%,transparent)!important;
+}
+.player-game-card.fut-inspired-card .fut-card-sector-progress{
+  padding:10px 0 12px!important;gap:9px!important;border:0!important;background:transparent!important;
+}
+.player-game-card.fut-inspired-card .fut-card-sector-heading{
+  color:color-mix(in srgb,var(--tier-light) 82%,#dce5ef)!important;font-size:8px!important;letter-spacing:1.6px!important;
+}
+.player-game-card.fut-inspired-card .fut-card-sector-grid{
+  gap:0!important;border-top:1px solid color-mix(in srgb,var(--tier-light) 18%,transparent);
+  border-left:1px solid color-mix(in srgb,var(--tier-light) 18%,transparent);border-radius:10px;overflow:hidden;
+}
+.player-game-card.fut-inspired-card .fut-card-sector-tile{
+  display:grid;gap:10px!important;min-width:0;padding:12px 13px!important;
+  border:0!important;border-right:1px solid color-mix(in srgb,var(--tier-light) 18%,transparent)!important;
+  border-bottom:1px solid color-mix(in srgb,var(--tier-light) 18%,transparent)!important;
+  border-radius:0!important;background:transparent!important;box-shadow:none!important;
+}
+.player-game-card.fut-inspired-card .fut-card-sector-tile-title{
+  gap:8px!important;color:#f4f6f9!important;font-size:11px!important;letter-spacing:.25px;
+}
+.player-game-card.fut-inspired-card .fut-card-sector-tile-title>span{
+  flex:0 0 24px!important;width:24px;height:24px!important;border-radius:0!important;
+  background:transparent!important;color:var(--tier-light)!important;filter:grayscale(.15);font-size:16px!important;
+}
+.player-game-card.fut-inspired-card .fut-card-sector-tile>i{
+  height:5px!important;border:0!important;border-radius:8px!important;background:rgba(255,255,255,.13)!important;
+  box-shadow:inset 0 1px 2px #0008!important;
+}
+.player-game-card.fut-inspired-card .fut-card-sector-tile>i>b{
+  background:linear-gradient(90deg,color-mix(in srgb,var(--tier-main) 72%,#fff),var(--tier-light))!important;
+  box-shadow:0 0 8px color-mix(in srgb,var(--tier-light) 28%,transparent)!important;
+}
+.player-game-card.fut-inspired-card .game-card-progress{
+  margin:0!important;padding:10px 2px 12px!important;border-top:1px solid color-mix(in srgb,var(--tier-light) 22%,transparent)!important;
+}
+.player-game-card.fut-inspired-card .game-card-progress>div{color:#cbd5e1!important}
+.player-game-card.fut-inspired-card .fut-card-foot{
+  padding-top:10px!important;border-top:1px solid color-mix(in srgb,var(--tier-light) 22%,transparent)!important;color:#cbd5e1!important;
+}
+.player-game-card.fut-inspired-card .fut-card-foot b{color:var(--tier-light)!important}
+@media(max-width:680px){
+ .player-game-card.fut-inspired-card{padding:12px!important;border-radius:18px!important}
+ .player-game-card.fut-inspired-card .fut-card-layout{gap:12px!important}
+ .player-game-card.fut-inspired-card .fut-card-sector-tile{padding:10px!important;gap:8px!important}
+ .player-game-card.fut-inspired-card .fut-card-sector-tile-title{font-size:10px!important}
+}
