@@ -6782,3 +6782,51 @@ img, video, canvas, svg {
 .calendar-event.booking-calendar-event.booking-confirmed .calendar-event-main>b{color:color-mix(in srgb,var(--event-accent) 82%,white)!important;font-size:13px!important;font-weight:950!important}
 .calendar-event.booking-calendar-event.booking-accepted .calendar-event-main>small,
 .calendar-event.booking-calendar-event.booking-confirmed .calendar-event-main>small{color:#dbe8f6!important;font-size:11px!important;font-weight:750!important}
+
+
+/* Réservations de cours particuliers : contenu centré et contenu toujours dans le cadre. */
+.calendar-event.booking-calendar-event{
+  box-sizing:border-box!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  overflow:hidden!important;
+  padding:8px 10px!important;
+}
+.calendar-event.booking-calendar-event .calendar-event-main{
+  display:flex!important;
+  flex:1 1 auto!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:4px!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  text-align:center!important;
+  overflow:hidden!important;
+}
+.calendar-event.booking-calendar-event .calendar-event-main>b,
+.calendar-event.booking-calendar-event .calendar-event-main>strong,
+.calendar-event.booking-calendar-event .calendar-event-main>small{
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+  margin:0!important;
+  text-align:center!important;
+  overflow-wrap:anywhere!important;
+  word-break:normal!important;
+}
+.calendar-event.booking-calendar-event .calendar-event-main>b{
+  font-size:clamp(12px,1.2vw,15px)!important;
+  line-height:1.15!important;
+}
+.calendar-event.booking-calendar-event .calendar-event-main>strong{
+  font-size:clamp(13px,1.35vw,17px)!important;
+  line-height:1.18!important;
+}
+.calendar-event.booking-calendar-event .calendar-event-main>small{
+  font-size:clamp(10px,1vw,12px)!important;
+  line-height:1.2!important;
+  white-space:normal!important;
+}
