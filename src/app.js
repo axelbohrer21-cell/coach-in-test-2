@@ -2281,10 +2281,15 @@ toast('Joueur associé à ton effectif.');
 
     } else if(form.id==='player-form'){
       const {id,...changes}=values;
+      if(!id||!state.players.some(player=>player.id===id))throw new Error('Ce joueur n’est plus présent dans ton effectif. Actualise la page.');
+      changes.first_name=String(changes.first_name||'').trim();
+      changes.last_name=String(changes.last_name||'').trim();
+      if(!changes.first_name||!changes.last_name)throw new Error('Renseigne le prénom et le nom du joueur.');
       if(!PLAYER_COLORS.includes(changes.player_color))throw new Error('Choisis une couleur parmi les 50 couleurs proposées.');
       if(state.players.some(player=>player.id!==id&&player.player_color===changes.player_color))throw new Error('Cette couleur est déjà attribuée à un autre joueur.');
-      await dataService.updatePlayer(id,{...changes,first_name:changes.first_name.trim(),last_name:changes.last_name.trim()});
-      toast('Fiche joueur et couleur mises à jour.');
+      const updatedPlayer=await dataService.updatePlayer(id,changes);
+      state.players=state.players.map(player=>player.id===id?{...player,...updatedPlayer}:player);
+      toast('Fiche joueur enregistrée. La carte a été actualisée.');
     }
     const returnToPlayerSheet=form.id==='evaluation-form'?form.dataset.returnToPlayerSheet:null;
     closeDialog();await refreshAndRender();
