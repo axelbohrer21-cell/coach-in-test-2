@@ -328,7 +328,7 @@ function playersPage() {
     const sessions = (state.sessions || []).filter(row => row.player_id === p.id);
     const playerReports=(state.evaluations||[]).filter(row=>row.player_id===p.id).sort((a,b)=>String(b.evaluated_at||b.created_at||'').localeCompare(String(a.evaluated_at||a.created_at||'')));
     const achievements=(state.achievements||[]).filter(row=>row.player_id===p.id);
-    const sharedCard=playerGameCardMarkup(p,playerReports,sessions,achievements,state.playerCardSettings?.[p.id]||{});
+    const sharedCard=playerGameCardMarkup(p,playerReports,sessions,achievements,state.playerCardSettings?.[p.id]||{},{profileDetails:state.playerProfileDetailsById?.[p.id]||{}});
     return `<article class="player-card player-roster-card" data-player-search="${escapeHtml(`${p.first_name || ''} ${p.last_name || ''} ${p.email || ''}`.toLocaleLowerCase('fr'))}" data-player-type="${escapeHtml(p.player_type || 'Loisir')}" data-player-card-edit="${p.id}" role="button" tabindex="0" aria-label="Modifier la fiche de ${escapeHtml(name)}" style="--player-accent:${color}">
       ${sharedCard}
       <div class="player-roster-actions"><button class="btn primary" data-player-sheet="${p.id}">Voir la fiche complète <span>↗</span></button><button class="btn subtle" data-add-evaluation="${p.id}">＋ Ajouter un bilan</button><button class="btn subtle" data-edit-player-card="${p.id}">Modifier la carte</button><button class="btn icon-btn" data-edit-player="${p.id}" aria-label="Modifier le joueur">⋯</button><button class="btn subtle" data-share-player="${p.id}">Partager</button></div>
