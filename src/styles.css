@@ -6146,3 +6146,13 @@ img, video, canvas, svg {
 .player-game-card.tier-unrated .fut-card-ranking{border-color:#b9c7d8}
 .player-game-card.tier-unrated .fut-card-tierline{border-color:#aab8c8}
 .fut-tier-level{max-width:45%;text-align:right;white-space:normal}
+
+
+/* Classement FFT encadré : le palier de la carte dépend uniquement du rang FFT. */
+.fut-card-ranking{position:absolute;z-index:3;top:13px;left:13px;display:grid;gap:4px;min-width:94px;max-width:calc(100% - 110px);padding:8px 11px;border:1.5px solid color-mix(in srgb,var(--tier-light) 82%,#fff);border-radius:10px;background:linear-gradient(145deg,rgba(5,14,25,.96),rgba(8,24,39,.88));box-shadow:0 6px 18px #0007,inset 0 1px 0 #ffffff20;backdrop-filter:blur(8px)}
+.fut-card-ranking small{color:color-mix(in srgb,var(--tier-light) 80%,#fff);font-size:8px;font-weight:950;letter-spacing:1.2px}
+.fut-card-ranking strong{color:#fff;font-family:Georgia,serif;font-size:23px;font-weight:900;line-height:1;text-shadow:0 2px 8px #0009;overflow-wrap:anywhere}
+.player-game-card.tier-unrated{--tier-main:#718096;--tier-light:#dbe4ef;background:linear-gradient(128deg,#172536 0%,#394b60 48%,#111b29 100%)}
+.player-game-card.tier-unrated .fut-card-ranking{border-color:#b9c7d8}
+.player-game-card.tier-unrated .fut-card-tierline{border-color:#aab8c8}
+.fut-tier-level{max-width:45%;text-align:right;white-space:normal}
