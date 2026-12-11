@@ -402,6 +402,8 @@ function syncVideoComparison(event){
 for(const eventName of ['play','pause','timeupdate','seeked','ratechange','loadedmetadata'])$('#page-content').addEventListener(eventName,syncVideoComparison,true);
 
 $('#page-content').addEventListener('keydown', event=>{
+  const ownCard=event.target.closest('[data-edit-own-player-card]');
+  if(ownCard&&(event.key==='Enter'||event.key===' ')){event.preventDefault();playerCardProfileDialog();return;}
   const card=event.target.closest('[data-calendar-event]');
   if(card&&(event.key==='Enter'||event.key===' ')){event.preventDefault();card.click();}
 });
@@ -409,6 +411,8 @@ $('#page-content').addEventListener('keydown', event=>{
 $('#page-content').addEventListener('click', async event=>{
   const bookSlot=event.target.closest('[data-book-slot]');
   if(bookSlot){bookingDialog({coachId:bookSlot.dataset.coach,date:bookSlot.dataset.date,time:bookSlot.dataset.time,court:bookSlot.dataset.court,courts:String(bookSlot.dataset.courts||bookSlot.dataset.court||'1').split(',').map(Number),maxDuration:Number(bookSlot.dataset.maxDuration||120)});return;}
+  const ownPlayerCard=event.target.closest('[data-edit-own-player-card]');
+  if(ownPlayerCard&&!event.target.closest('button,a,label,input,select,textarea')){playerCardProfileDialog();return;}
   const rosterCard=event.target.closest('[data-player-card-edit]');
   if(rosterCard&&!event.target.closest('button,a,label,input,select,textarea,[data-player-sheet],[data-edit-player],[data-share-player]')){editPlayerDialog(rosterCard.dataset.playerCardEdit);return;}
   const videoStep=event.target.closest('[data-video-step]');
@@ -840,6 +844,22 @@ $('#page-content').addEventListener('change',async event=>{
   }
 });
 $('#page-content').addEventListener('submit',async event=>{
+  const playerCardProfileForm=event.target.closest('#player-card-profile-form');
+  if(playerCardProfileForm){
+    event.preventDefault();
+    const values=Object.fromEntries(new FormData(playerCardProfileForm));
+    const previous=state.playerProfileDetails||{};
+    const payload={player_id:state.user.id,objective:previous.objective||'',motivation:previous.motivation||'',strengths:previous.strengths||'',focus:previous.focus||'',fft_ranking:String(values.fft_ranking||'').trim(),favorite_stroke:String(values.favorite_stroke||'').trim(),ambition:String(values.ambition||'').trim(),updated_at:new Date().toISOString()};
+    const submit=playerCardProfileForm.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
+    try{
+      const {data,error}=await supabase.from('player_profile_details').upsert(payload,{onConflict:'player_id'}).select().single();
+      if(error)throw error;
+      state.playerProfileDetails=data;
+      if(state.profile)state.profile={...state.profile,fft_ranking:data.fft_ranking||''};
+      render('dashboard');toast('Ta carte joueur est à jour.');
+    }catch(error){toast(error.message||'Impossible d’enregistrer ta carte joueur.','error');if(submit)submit.disabled=false;}
+    return;
+  }
   const profileDetailsForm=event.target.closest('#player-profile-details-form');
   if(profileDetailsForm){
     event.preventDefault();
@@ -2011,6 +2031,16 @@ function sharePlayerDialog(playerId){
 }
 function addPlayerDialog(){
   showDialog(`<div class="dialog-head"><div><p class="eyebrow">EFFECTIF</p><h2>Associer un joueur</h2></div><button class="btn icon-btn" data-close>✕</button></div><p class="muted">Le joueur doit avoir créé et confirmé son compte avec cette adresse e-mail. Pour créer un compte à sa place, il faudra une fonction d’invitation sécurisée côté serveur.</p><form id="associate-form" class="stack"><label>E-mail du joueur<input type="email" name="email" required placeholder="joueur@email.fr"></label><div class="dialog-actions"><button type="button" class="btn subtle" data-close>Annuler</button><button class="btn primary">Rechercher et associer</button></div></form>`);
+}
+
+function playerCardProfileDialog(){
+  const profile=state.profile||{};
+  const details=state.playerProfileDetails||{};
+  const rankings=['NC','40','30/5','30/4','30/3','30/2','30/1','30','15/5','15/4','15/3','15/2','15/1','15','5/6','4/6','3/6','2/6','1/6','0','-2/6','-4/6','-15','-30','Promotion','Deuxième série','Première série'];
+  const rankingOptions=['',...rankings].map(value=>'<option value="'+escapeHtml(value)+'" '+((details.fft_ranking||profile.fft_ranking||'')===value?'selected':'')+'>'+(value?escapeHtml(value):'Choisir mon classement')+'</option>').join('');
+  const strokes=['Coup droit','Revers','Service','Volée de coup droit','Volée de revers','Smash'];
+  const strokeOptions=['',...strokes].map(value=>'<option value="'+escapeHtml(value)+'" '+((details.favorite_stroke||'')===value?'selected':'')+'>'+(value?escapeHtml(value):'Choisir mon coup favori')+'</option>').join('');
+  showDialog('<div class="dialog-head"><div><p class="eyebrow">MA CARTE JOUEUR</p><h2>Personnaliser ma carte</h2><p class="tiny muted">Ces informations apparaîtront directement sur ta carte et seront visibles par tes coachs.</p></div><button class="btn icon-btn" data-close>✕</button></div><form id="player-card-profile-form" class="form-grid"><label class="span-2">Mon classement FFT<select name="fft_ranking">'+rankingOptions+'</select></label><label class="span-2">Mon coup favori<select name="favorite_stroke">'+strokeOptions+'</select></label><label class="span-2">Mon ambition tennis<textarea name="ambition" rows="3" maxlength="240" placeholder="Ex. : atteindre 15/2, gagner en régularité, jouer en équipe…">'+escapeHtml(details.ambition||'')+'</textarea></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button type="submit" class="btn primary">Enregistrer ma carte</button></div></form>');
 }
 function editPlayerDialog(id){
   const p=state.players.find(x=>x.id===id);if(!p)return;
