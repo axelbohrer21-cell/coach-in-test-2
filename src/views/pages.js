@@ -988,7 +988,7 @@ function bookingsPage(isCoach) {
     const coachName=coach?[coach.first_name,coach.last_name].filter(Boolean).join(' '):'Coach';
     return '<article class="player-booking-card is-confirmed"><div class="player-booking-main"><div class="player-booking-title"><strong>'+escapeHtml(coachName)+'</strong></div><div class="player-booking-meta"><span>'+formatDate(row.session_date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</span><span>◷ '+formatTime(row.start_time)+'</span></div></div></article>';
   };
-  return '<section class="panel player-bookings-panel"><div class="section-heading"><div><p class="eyebrow">TON AGENDA</p><h2>Mes réservations</h2></div></div><div class="player-booking-list">'+(confirmed.length?confirmed.map(card).join(''):emptyState('Aucun rendez-vous confirmé','Tes réservations validées par Axel ou Margaux apparaîtront ici.'))+'</div></section>';
+  return '<section class="panel player-bookings-panel"><div class="player-bookings-heading"><div><p class="eyebrow">TON AGENDA</p><h2>Mes réservations</h2><p class="player-bookings-intro">Retrouve ici tes prochains rendez-vous avec tes coachs.</p></div></div><button class="btn primary player-booking-cta" data-go="planning"><span aria-hidden="true">＋</span> Prendre un cours particulier <span aria-hidden="true">→</span></button><div class="player-booking-list">'+(confirmed.length?confirmed.map(card).join(''):emptyState('Aucun rendez-vous confirmé','Tes réservations validées par Axel ou Margaux apparaîtront ici.'))+'</div></section>';
 }
 
 function notificationsPage(isCoach) {
