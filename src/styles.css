@@ -4593,6 +4593,18 @@ body.camera-fullscreen-open{overflow:hidden}
 .notification-item.is-unread{border-color:rgba(104,202,236,.24);background:linear-gradient(100deg,rgba(28,87,115,.18),rgba(14,34,56,.62))}
 .notification-item-icon{width:32px;height:32px;display:grid;place-items:center;border-radius:10px;background:#193651;color:#7edcf0;font-size:16px;font-weight:900}
 .notification-item-content{min-width:0}
+/* Player inbox: compact Gmail-style list */
+.player-notification-inbox{padding:0!important}
+.player-mail-list{gap:0!important}
+.player-mail-item{grid-template-columns:34px minmax(0,1fr) auto;border:0;border-bottom:1px solid rgba(126,157,190,.16);border-radius:0;background:transparent;padding:15px 18px}
+.player-mail-item.is-unread{background:rgba(42,112,139,.13)}
+.player-mail-item .notification-item-title strong{font-size:14px;font-weight:500;color:#eaf3ff}
+.player-mail-item.is-unread .notification-item-title strong{font-weight:850;color:#fff}
+.player-mail-item .notification-item-content p{font-size:13px;font-weight:400;color:#aebfd3}
+.player-mail-item.is-unread .notification-item-content p{font-weight:750;color:#e5effb}
+.player-mail-item .notification-item-content small{font-size:11px}
+.player-mail-item.is-read .notification-item-icon{opacity:.68}
+
 .notification-item-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .notification-item-title strong{font-size:12px;color:#edf5ff}
 .notification-item-content p{margin:3px 0;color:#aebfd3;font-size:11px;line-height:1.4}
