@@ -6164,3 +6164,19 @@ img, video, canvas, svg {
 .fut-card-sector-row>i{display:block;height:6px;overflow:hidden;border-radius:8px;background:#ffffff20}
 .fut-card-sector-row>i>b{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,var(--tier-main),var(--tier-light));box-shadow:0 0 9px color-mix(in srgb,var(--tier-light) 45%,transparent)}
 @media(max-width:680px){.fut-card-sector-progress{gap:6px;padding:8px 0}.fut-card-sector-row{grid-template-columns:68px minmax(0,1fr)}}
+
+/* Carte joueur — présentation premium en grille 2 × 2 des quatre piliers. */
+.fut-card-sector-progress{display:grid;gap:9px;padding:10px 0;border-top:1px solid #ffffff24;border-bottom:1px solid #ffffff24}
+.fut-card-sector-heading{color:#aebfd1;font-size:8px;font-weight:900;letter-spacing:1px}
+.fut-card-sector-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.fut-card-sector-tile{--sector:#f4c96b;display:grid;gap:12px;min-width:0;padding:12px;border:1px solid color-mix(in srgb,var(--sector) 48%,#ffffff30);border-radius:13px;background:linear-gradient(145deg,color-mix(in srgb,var(--sector) 13%,#12243a),rgba(7,18,31,.94));box-shadow:inset 0 1px 0 #ffffff12}
+.fut-card-sector-tile.sector-technique{--sector:#f4c96b}
+.fut-card-sector-tile.sector-tactique{--sector:#42c8f5}
+.fut-card-sector-tile.sector-mental{--sector:#c477ed}
+.fut-card-sector-tile.sector-physique{--sector:#8ce879}
+.fut-card-sector-tile-title{display:flex;align-items:center;gap:8px;min-width:0;color:#fff;font-size:12px;font-weight:850}
+.fut-card-sector-tile-title>span{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:9px;background:color-mix(in srgb,var(--sector) 19%,transparent);font-size:17px}
+.fut-card-sector-tile-title>b{overflow:hidden;text-overflow:ellipsis}
+.fut-card-sector-tile>i{display:block;height:7px;overflow:hidden;border-radius:8px;background:#ffffff24;box-shadow:inset 0 1px 2px #0007}
+.fut-card-sector-tile>i>b{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,color-mix(in srgb,var(--sector) 78%,#fff),var(--sector));box-shadow:0 0 10px color-mix(in srgb,var(--sector) 35%,transparent)}
+@media(max-width:680px){.fut-card-sector-grid{gap:7px}.fut-card-sector-tile{padding:10px;gap:10px}.fut-card-sector-tile-title{font-size:11px}.fut-card-sector-tile-title>span{flex-basis:26px;height:26px}}
