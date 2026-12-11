@@ -6156,3 +6156,11 @@ img, video, canvas, svg {
 .player-game-card.tier-unrated .fut-card-ranking{border-color:#b9c7d8}
 .player-game-card.tier-unrated .fut-card-tierline{border-color:#aab8c8}
 .fut-tier-level{max-width:45%;text-align:right;white-space:normal}
+
+/* Indicateurs des quatre secteurs sur la carte joueur : moyenne des trois derniers bilans. */
+.fut-card-sector-progress{display:grid;gap:7px;padding:10px 0;border-top:1px solid #ffffff24;border-bottom:1px solid #ffffff24}
+.fut-card-sector-heading{color:#aebfd1;font-size:8px;font-weight:900;letter-spacing:1px}
+.fut-card-sector-row{display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;gap:9px;color:#fff;font-size:9px;font-weight:800;letter-spacing:.35px}
+.fut-card-sector-row>i{display:block;height:6px;overflow:hidden;border-radius:8px;background:#ffffff20}
+.fut-card-sector-row>i>b{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,var(--tier-main),var(--tier-light));box-shadow:0 0 9px color-mix(in srgb,var(--tier-light) 45%,transparent)}
+@media(max-width:680px){.fut-card-sector-progress{gap:6px;padding:8px 0}.fut-card-sector-row{grid-template-columns:68px minmax(0,1fr)}}
