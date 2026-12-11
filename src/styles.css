@@ -6686,3 +6686,33 @@ img, video, canvas, svg {
 @media (max-width:420px) {
   .player-bilan-indicators { grid-template-columns:1fr; gap:12px; }
 }
+
+
+/* Détail du thème et des gestes sélectionnés par le coach dans le bilan joueur */
+.player-bilan-worked-theme {
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  margin:12px 0;
+  padding:12px 14px;
+  border:1px solid rgba(67,212,242,.22);
+  border-left:3px solid #43d4f2;
+  border-radius:12px;
+  background:rgba(67,212,242,.06);
+}
+.player-bilan-worked-theme b,
+.player-bilan-gestures > b {
+  color:var(--text-secondary,#b8c8d8);
+  font-size:.72rem;
+  font-weight:800;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+}
+.player-bilan-worked-theme span {
+  color:var(--text-primary,#eef6ff);
+  font-size:.95rem;
+  font-weight:750;
+}
+.player-bilan-gestures { margin:12px 0; }
+.player-bilan-gestures > b { display:block; margin-bottom:8px; }
+.player-bilan-gestures .journal-criteria { display:flex; flex-wrap:wrap; gap:7px; }
