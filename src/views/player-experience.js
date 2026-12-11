@@ -1,6 +1,6 @@
 import { state } from '../core/state.js';
 import { escapeHtml, formatDate } from '../core/dom.js';
-import { resolvePlayerCard } from '../domain/player-card.js';
+import { getFftRankingCard } from '../domain/fft-ranking.js';
 
 const safe = value => escapeHtml(String(value ?? ''));
 const safeHttpUrl = value => { try { const url = new URL(String(value||'')); return ['https:','http:'].includes(url.protocol) ? safe(url.href) : ''; } catch (_) { return ''; } };
@@ -12,17 +12,24 @@ const formatStamp = value => value ? new Date(value).toLocaleString('fr-FR',{wee
 const initials = profile => [profile?.first_name?.[0],profile?.last_name?.[0]].filter(Boolean).join('').toUpperCase() || 'CI';
 
 export function playerGameCardMarkup(profile={},reports=state.evaluations||[],sessions=state.sessions||[],achievements=state.achievements||[],settings={},options={}) {
-  const card=resolvePlayerCard(reports,settings,profile);
-  const stats=card.stats.map(item=>'<div class="fut-stat"><span>'+item.label+'</span><strong>'+(item.value===null?'—':item.value)+'</strong><i><b style="width:'+(item.value===null?0:item.value)+'%"></b></i></div>').join('');
+  const details=options.profileDetails||{};
+  const ranking=profile.fft_ranking||details.fft_ranking||'';
+  const card=getFftRankingCard(ranking);
   const photo=String(profile.avatar_url||'');
   const portrait=photo.startsWith('https://')?'<img src="'+safe(photo)+'" alt="Portrait du joueur">':'<div class="fut-card-photo-placeholder"><strong>'+safe(initials(profile))+'</strong><span>PHOTO JOUEUR</span><small>Portrait à ajouter</small></div>';
   const photoEdit=options.allowPhotoUpload?'<label class="fut-card-photo-edit" title="Ajouter ou remplacer la photo">📷<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-player-card-photo="'+safe(profile.id)+'" aria-label="Ajouter ou remplacer la photo du joueur"></label>':'';
-  return '<section class="player-game-card fut-inspired-card tier-'+card.tier.id+'"><div class="fut-card-top"><span>COACH IN <b>PLAYER CARD</b></span><span>SAISON 2026 / 2027</span></div><div class="fut-card-layout"><div class="fut-card-portrait">'+portrait+photoEdit+'<div class="fut-card-photo-shade"></div><div class="fut-card-overall"><strong>'+(card.overall===null?'—':card.overall)+'</strong><span>OVR</span></div><div class="fut-card-crest"><span>'+card.tier.mark+'</span><b>'+card.tier.name.toUpperCase()+'</b></div><div class="fut-card-player-name"><h2>'+safe(profile.first_name)+' '+safe(profile.last_name)+'</h2><span>'+safe(profile.fft_ranking||'Classement à renseigner')+' · '+safe(profile.age_category||'TENNIS')+'</span></div></div><div class="fut-card-details"><div class="fut-card-tierline"><span class="game-tier-emblem">'+card.tier.mark+'</span><div><small>CARTE ÉVOLUTIVE</small><strong>'+card.tier.name.toUpperCase()+'</strong></div><span class="fut-tier-level">NIVEAU '+card.tier.mark+'</span></div><div class="fut-card-stat-grid">'+stats+'</div><div class="fut-card-average-note">'+(card.usesSharedMetrics?'MÉTRIQUES AUTOMATIQUES PARTAGÉES · AXES DU DERNIER BILAN':'MOYENNE DES '+card.reportCount+' DERNIERS BILANS · '+(card.reportCount<3?'EN ATTENTE DE '+(3-card.reportCount)+' BILAN(S)':'SUR 3 BILANS'))+'</div><div class="game-card-progress"><div><span>'+(card.tier.next?'PROGRESSION VERS '+card.tier.next.toUpperCase():'RANG MAXIMAL ATTEINT')+'</span><b>'+(card.tier.next?Math.max(0,(card.overall??card.tier.min)-card.tier.min)+' / '+(card.tier.max-card.tier.min)+' pts':'MAX')+'</b></div><i><b style="width:'+card.progress+'%"></b></i></div><div class="fut-card-foot"><span><b>'+(sessions||[]).length+'</b> SÉANCES</span><span><b>'+(achievements||[]).length+'</b> BADGES</span><span>'+safe(profile.player_type||'JOUEUR')+'</span></div></div></div></section>';
+  const tennisIdentity=[details.favorite_stroke?'<span>COUP FAVORI · <b>'+safe(details.favorite_stroke)+'</b></span>':'',details.ambition?'<span>AMBITION · <b>'+safe(details.ambition)+'</b></span>':''].filter(Boolean).join('');
+  const editable=options.editable?' data-edit-own-player-card="'+safe(profile.id)+'" role="button" tabindex="0" aria-label="Modifier ma carte joueur"':'';
+  const recentReports=[...(reports||[])].filter(row=>!profile.id||row.player_id===profile.id).sort((a,b)=>String(b.evaluated_at||b.created_at||'').localeCompare(String(a.evaluated_at||a.created_at||''))).slice(0,3);
+  const sectors=[['Technique','technical_score'],['Tactique','tactical_score'],['Mental','mental_score'],['Physique','physical_score']];
+  const sectorIcons={Technique:'🎾',Tactique:'♟',Mental:'🧠',Physique:'🏋'};
+  const sectorMarkup='<div class="fut-card-sector-progress"><div class="fut-card-sector-heading">MES 4 PILIERS · 3 DERNIERS BILANS</div><div class="fut-card-sector-grid">'+sectors.map(([label,key])=>{const values=recentReports.map(row=>Number(row[key])).filter(value=>Number.isFinite(value)&&value>=0&&value<=20);const average=values.length?values.reduce((sum,value)=>sum+value,0)/values.length:null;const percent=average===null?0:Math.max(0,Math.min(100,average/20*100));return '<div class="fut-card-sector-tile sector-'+label.toLowerCase()+'"><div class="fut-card-sector-tile-title"><span aria-hidden="true">'+sectorIcons[label]+'</span><b>'+label+'</b></div><i role="img" aria-label="Progression '+label.toLowerCase()+(average===null?' non renseignée':' basée sur les trois derniers bilans')+'"><b style="width:'+percent+'%"></b></i></div>';}).join('')+'</div></div>';
+  const progression=card.tier.next?'<div class="game-card-progress"><div><span>PROCHAIN PALIER · '+card.tier.next.toUpperCase()+'</span><b>'+card.progress+' %</b></div><i><b style="width:'+card.progress+'%"></b></i></div>':'<div class="game-card-progress"><div><span>PALIER MAXIMAL</span><b>PLATINE</b></div><i><b style="width:100%"></b></i></div>';
+  return '<section class="player-game-card fut-inspired-card fut-metal-card tier-'+card.tier.id+(options.editable?' player-card-self-editable':'')+'"'+editable+'><div class="fut-metal-header"><span>COACH <b>IN</b></span><small>PLAYER CARD</small></div><div class="fut-metal-portrait">'+portrait+'<div class="fut-metal-photo-shade"></div>'+photoEdit+'<div class="fut-metal-rank"><small>CLASSEMENT FFT</small><strong>'+safe(card.ranking||'À renseigner')+'</strong></div><div class="fut-metal-player"><div class="fut-metal-name"><h2>'+safe(profile.first_name)+' '+safe(profile.last_name)+'</h2><span>'+safe(profile.age_category||'TENNIS')+'</span></div><div class="fut-metal-crest"><span>'+card.tier.mark+'</span><b>'+card.tier.name.toUpperCase()+'</b></div></div><div class="fut-metal-sectors">'+sectors.map(([label,key])=>{const values=recentReports.map(row=>Number(row[key])).filter(value=>Number.isFinite(value)&&value>=0&&value<=20);const average=values.length?values.reduce((sum,value)=>sum+value,0)/values.length:null;const percent=average===null?0:Math.max(0,Math.min(100,average/20*100));return '<div class="fut-metal-sector"><span class="fut-metal-sector-icon">'+sectorIcons[label]+'</span><b>'+label+'</b><i aria-label="Progression '+label.toLowerCase()+'"><em style="width:'+percent+'%"></em></i></div>';}).join('')+'</div><div class="fut-metal-footer"><span>COACH IN · PROGRESSION & NIVEAUX</span><span>'+safe(card.tier.name.toUpperCase())+'</span></div></div></section>';
 }
-
 export function playerUltimateCard() {
   const profile=state.profile||{};
-  return playerGameCardMarkup(profile,state.evaluations||[],state.sessions||[],state.achievements||[],state.playerCardSettings?.[profile.id]||{});
+  return playerGameCardMarkup(profile,state.evaluations||[],state.sessions||[],state.achievements||[],state.playerCardSettings?.[profile.id]||{},{editable:true,profileDetails:state.playerProfileDetails||{}});
 }
 
 export function playerTennisPage() {
@@ -41,16 +48,6 @@ export function playerTennisPage() {
       <div class="passport-avatar passport-avatar-current">${String(profile.avatar_url||'').startsWith('https://')?'<img src="'+safe(profile.avatar_url)+'" alt="Portrait du joueur">':safe(initials(profile))}</div>
       <div class="passport-identity"><p class="eyebrow">MON PROFIL TENNIS · COACH IN</p><h2>${safe(profile.first_name)} ${safe(profile.last_name)}</h2><p>${safe(profile.player_type||'Profil joueur')} · ${safe(profile.age_category||'Catégorie non renseignée')}</p><div class="passport-tags"><span>Classement FFT : <b>${safe(profile.fft_ranking||'Non renseigné')}</b></span><span>Depuis le ${formatDate(profile.created_at,{month:'long',year:'numeric'})}</span></div></div>
       <span class="passport-stamp">CI<span>+</span></span>
-    </section>
-    <section class="panel">
-      <div class="section-heading"><div><p class="eyebrow">TON IDENTITÉ DE JOUEUR</p><h2>Ce qui te motive</h2></div><span class="tag">Modifiable par toi</span></div>
-      <form id="player-profile-details-form" class="form-grid">
-        <label class="span-2">Mon objectif principal<textarea name="objective" rows="2" maxlength="500" placeholder="Ex. : gagner en régularité, passer un classement…">${safe(details.objective)}</textarea></label>
-        <label>Ce qui me motive<textarea name="motivation" rows="2" maxlength="500" placeholder="Ce qui me donne envie de jouer…">${safe(details.motivation)}</textarea></label>
-        <label>Mes points forts<textarea name="strengths" rows="2" maxlength="500" placeholder="Mes qualités sur le court…">${safe(details.strengths)}</textarea></label>
-        <label class="span-2">Mon prochain axe de travail<textarea name="focus" rows="2" maxlength="500" placeholder="Ce que je veux améliorer…">${safe(details.focus)}</textarea></label>
-        <div class="span-2 dialog-actions"><button class="btn primary" type="submit">Enregistrer mon profil</button></div>
-      </form>
     </section>
     <section class="panel">
       <div class="section-heading"><div><p class="eyebrow">MES ACQUIS</p><h2>Les compétences gagnées</h2></div><span class="tag tag-green">${achievements.length} palier(s)</span></div>
