@@ -1002,11 +1002,30 @@ $('#page-content').addEventListener('change',async event=>{
 });
 
 function filterSessionCards(){
-  const normalize=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
+  const normalize=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim();
   const query=normalize($('#session-search')?.value||'');
   const cards=[...$('#page-content').querySelectorAll('[data-session-card]')];
   let visible=0;
-  cards.forEach(card=>{const match=normalize(card.dataset.sessionSearch).includes(query);card.hidden=!match;if(match)visible++;});
+  cards.forEach(card=>{
+    const haystack=normalize(card.dataset.sessionSearch||card.textContent||'');
+    const match=!query||haystack.includes(query);
+    card.hidden=!match;
+    if(match)visible++;
+    if(query&&match){
+      let parent=card.parentElement?.closest('details');
+      while(parent&&$('#page-content').contains(parent)){
+        if(parent.dataset.searchWasOpen===undefined)parent.dataset.searchWasOpen=parent.open?'true':'false';
+        parent.open=true;
+        parent=parent.parentElement?.closest('details');
+      }
+    }
+  });
+  if(!query){
+    $('#page-content').querySelectorAll('details[data-search-was-open]').forEach(details=>{
+      details.open=details.dataset.searchWasOpen==='true';
+      delete details.dataset.searchWasOpen;
+    });
+  }
   const empty=$('#session-search-empty');if(empty)empty.hidden=visible>0||!query;
 }
 function filterPlayerCards(){
