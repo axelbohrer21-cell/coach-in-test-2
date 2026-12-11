@@ -145,7 +145,7 @@ test('un joueur voit son planning et ses réservations, sans les outils privés 
   await signIn(page);
 
   await expect(page.locator('#navigation')).toContainText('Planning des coachs');
-  await expect(page.locator('#navigation')).toContainText('Réservations');
+  await expect(page.locator('#navigation')).toContainText('Mes réservations');
   await expect(page.locator('#navigation')).toContainText('Vidéos');
   await expect(page.locator('#navigation')).not.toContainText('Cours collectifs');
   await expect(page.locator('#navigation')).not.toContainText('Bibliothèque');
