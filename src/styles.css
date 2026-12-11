@@ -6494,3 +6494,40 @@ img, video, canvas, svg {
 .player-game-card.fut-metal-card .fut-metal-crest span{color:var(--metal-ink)!important}
 .player-game-card.fut-metal-card:before{border-color:color-mix(in srgb,var(--metal-ink) 32%,transparent)!important}
 .player-game-card.fut-metal-card:after{opacity:.16!important}
+
+
+/* Carte joueur : critères plus imposants, icônes visibles et barres épaisses. */
+.player-game-card.fut-metal-card .fut-metal-sectors{
+ left:8px;right:8px;bottom:34px;gap:11px;
+}
+.player-game-card.fut-metal-card .fut-metal-sector{
+ min-height:82px;padding:12px 12px;
+ grid-template-columns:34px minmax(0,1fr);
+ grid-template-rows:auto 12px;
+ gap:9px 9px;border-radius:13px;font-size:12px;
+}
+.player-game-card.fut-metal-card .fut-metal-sector-icon{
+ font-size:25px;line-height:1.1;
+}
+.player-game-card.fut-metal-card .fut-metal-sector>b{
+ font-size:12px;line-height:1.15;
+}
+.player-game-card.fut-metal-card .fut-metal-sector>i{
+ height:12px;border-radius:10px;
+}
+.player-game-card.fut-metal-card .fut-metal-sector>i>em{
+ border-radius:10px;
+}
+@media(max-width:680px){
+ .player-game-card.fut-metal-card .fut-metal-sectors{
+  left:8px;right:8px;bottom:32px;gap:9px;
+ }
+ .player-game-card.fut-metal-card .fut-metal-sector{
+  min-height:76px;padding:10px 9px;
+  grid-template-columns:29px minmax(0,1fr);
+  grid-template-rows:auto 10px;gap:8px 7px;font-size:11px;
+ }
+ .player-game-card.fut-metal-card .fut-metal-sector-icon{font-size:22px}
+ .player-game-card.fut-metal-card .fut-metal-sector>b{font-size:11px}
+ .player-game-card.fut-metal-card .fut-metal-sector>i{height:10px}
+}
