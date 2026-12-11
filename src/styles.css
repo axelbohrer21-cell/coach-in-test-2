@@ -6647,3 +6647,42 @@ img, video, canvas, svg {
   .player-four-sector-legend { gap:9px 13px; }
   .player-four-sector-legend-item { font-size:.78rem; }
 }
+
+
+/* Bilans joueur : visualisation qualitative des notes coach, sans chiffres */
+.player-bilan-indicators {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px 18px;
+  margin:16px 0;
+}
+.player-bilan-indicator { min-width:0; }
+.player-bilan-indicator-head {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:7px;
+  color:var(--text-primary,#eef6ff);
+  font-size:.86rem;
+  font-weight:700;
+}
+.player-bilan-indicator-track {
+  width:100%;
+  height:9px;
+  overflow:hidden;
+  border-radius:999px;
+  background:rgba(160,185,210,.16);
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.25);
+}
+.player-bilan-indicator-track span {
+  display:block;
+  height:100%;
+  min-width:2px;
+  border-radius:inherit;
+  background:var(--indicator-color,#43d4f2);
+  box-shadow:0 0 10px color-mix(in srgb,var(--indicator-color,#43d4f2) 45%,transparent);
+  transition:width .35s ease;
+}
+@media (max-width:420px) {
+  .player-bilan-indicators { grid-template-columns:1fr; gap:12px; }
+}
