@@ -669,23 +669,48 @@ function groupCalendarPage() {
 }
 
 
-function playerSessionProgressChart(sessions) {
-  const sectors = ['technical_score','tactical_score','physical_score','mental_score'];
-  const points = [...(sessions || [])].map(session => {
-    const reports = (state.evaluations || []).filter(report => report.session_id === session.id);
-    const scores = reports.flatMap(report => sectors.map(key => report[key])
-      .filter(value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))).map(Number));
-    return scores.length ? { session, score: scores.reduce((sum,value)=>sum+value,0)/scores.length, reportCount: reports.length } : null;
-  }).filter(Boolean).sort((a,b) => String(a.session.session_date||'').localeCompare(String(b.session.session_date||'')) || String(a.session.session_time||'').localeCompare(String(b.session.session_time||'')));
-  if (!points.length) return '<section class="panel player-session-progress-chart"><div class="section-heading"><div><p class="eyebrow">PROGRESSION LIÉE AUX SÉANCES</p><h3>Ma courbe de progression</h3></div><span class="tag">Sur 20</span></div><p class="chart-empty">La courbe apparaîtra dès qu’un bilan noté sur 20 sera associé à une séance. Chaque point correspondra à une séance réellement évaluée.</p></section>';
-  const xFor = index => points.length === 1 ? 160 : 18 + index * 284 / (points.length - 1);
-  const yFor = value => 94 - Math.max(0,Math.min(20,value)) * 4.1;
-  const polyline = points.length > 1 ? '<polyline class="player-session-progress-line" points="' + points.map((point,index)=>xFor(index)+','+yFor(point.score)).join(' ') + '"/>' : '';
-  const dots = points.map((point,index) => '<circle class="player-session-progress-dot" cx="' + xFor(index) + '" cy="' + yFor(point.score) + '" r="4.5"><title>Séance ' + (index+1) + ' · ' + escapeHtml(point.session.theme||'Tennis') + ' · ' + point.score.toFixed(1).replace('.',',') + '/20 · ' + formatDate(point.session.session_date) + ' · ' + point.reportCount + ' bilan(s)</title></circle>').join('');
-  const labels = points.map(point => '<span>' + formatDate(point.session.session_date,{day:'2-digit',month:'short'}) + '</span>').join('');
-  const first = points[0].score, latest = points[points.length-1].score, delta = latest-first;
-  const deltaLabel = points.length < 2 ? 'Premier point de mesure' : (delta>0?'+':'') + delta.toFixed(1).replace('.',',') + ' pts depuis la première séance évaluée';
-  return '<section class="panel player-session-progress-chart"><div class="section-heading"><div><p class="eyebrow">PROGRESSION LIÉE AUX SÉANCES</p><h3>Ma courbe de progression</h3><p class="tiny muted">Un point par séance avec bilan noté, dans l’ordre chronologique.</p></div><span class="tag">' + points.length + ' séance(s) évaluée(s)</span></div><div class="player-session-progress-summary"><strong>' + latest.toFixed(1).replace('.',',') + '/20</strong><span>Dernière moyenne</span><small>' + deltaLabel + '</small></div><svg class="player-session-progress-svg" viewBox="0 0 320 112" role="img" aria-label="Évolution de la moyenne des notes par séance"><line x1="14" y1="12" x2="306" y2="12"/><line x1="14" y1="53" x2="306" y2="53"/><line x1="14" y1="94" x2="306" y2="94"/><text x="2" y="15">20</text><text x="2" y="56">10</text><text x="7" y="97">0</text>' + polyline + dots + '</svg><div class="player-session-progress-labels">' + labels + '</div><p class="tiny muted">Moyenne des notes Technique, Tactique, Physique et Mental disponibles dans les bilans rattachés à chaque séance. Les notes manquantes ne sont pas estimées.</p></section>';
+function playerSessionProgressChart() {
+  const sectors = [
+    { label:'Technique', key:'technical_score', color:'#43d4f2' },
+    { label:'Physique', key:'physical_score', color:'#66e0ad' },
+    { label:'Tactique', key:'tactical_score', color:'#a78bfa' },
+    { label:'Mental', key:'mental_score', color:'#ffb36e' }
+  ];
+  const sessionsById = new Map((state.sessions||[]).map(row=>[row.id,row]));
+  const reports = [...(state.evaluations||[])]
+    .filter(report=>sectors.some(sector=>report[sector.key]!==null&&report[sector.key]!==undefined&&report[sector.key]!==''&&Number.isFinite(Number(report[sector.key]))&&Number(report[sector.key])>=0&&Number(report[sector.key])<=20))
+    .sort((a,b)=>String(a.evaluated_at||a.created_at||'').localeCompare(String(b.evaluated_at||b.created_at||'')));
+  if (!reports.length) return '<section class="panel player-session-progress-chart"><div class="section-heading"><div><p class="eyebrow">PROGRESSION LIÉE AUX SÉANCES</p><h3>Évolution de mes quatre indicateurs</h3><p class="tiny muted">Une courbe par secteur, à partir des notes de tes bilans.</p></div><span class="tag">Sur 20</span></div><p class="chart-empty">Les quatre courbes apparaîtront dès qu’un premier bilan contiendra une note sur 20.</p></section>';
+  const coachGroups = new Map();
+  reports.forEach(report=>{
+    const coachId=report.coach_id||report.created_by||report.coach_user_id||'coach-inconnu';
+    if(!coachGroups.has(coachId))coachGroups.set(coachId,[]);
+    coachGroups.get(coachId).push(report);
+  });
+  const coachName = id => {
+    const coach=[...(state.playerCoaches||[]),...(state.playerCoachHistory||[])].find(row=>row.id===id);
+    return coach?([coach.first_name,coach.last_name].filter(Boolean).join(' ')||coach.email||'Coach'):'Coach';
+  };
+  const charts=[...coachGroups.entries()].map(([coachId,rows])=>{
+    const xFor=index=>rows.length===1?160:18+index*284/(rows.length-1);
+    const yFor=value=>112-Math.max(0,Math.min(20,Number(value)))*5;
+    const series=sectors.map(sector=>{
+      const points=rows.map((report,index)=>{
+        const value=report[sector.key];
+        return value===null||value===undefined||value===''||!Number.isFinite(Number(value))?null:{x:xFor(index),y:yFor(value),value:Number(value),report,index};
+      }).filter(Boolean);
+      const line=points.length>1?'<polyline points="'+points.map(point=>point.x+','+point.y).join(' ')+'" fill="none" stroke="'+sector.color+'" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>':'';
+      const dots=points.map(point=>'<circle cx="'+point.x+'" cy="'+point.y+'" r="4" fill="'+sector.color+'" stroke="#f4f8ff" stroke-width="1.4"><title>'+sector.label+' · '+point.value.toLocaleString('fr-FR',{maximumFractionDigits:1})+'/20 · '+formatDate(point.report.evaluated_at||point.report.created_at)+' · '+escapeHtml(sessionsById.get(point.report.session_id)?.theme||'Bilan')+'</title></circle>').join('');
+      return {sector,points,line,dots};
+    });
+    const firstAvailable=series.find(item=>item.points.length)?.points[0];
+    const latestAvailable=series.map(item=>item.points.at(-1)).filter(Boolean).sort((a,b)=>String(a.report.evaluated_at||a.report.created_at).localeCompare(String(b.report.evaluated_at||b.report.created_at))).at(-1);
+    const grid='<line x1="14" y1="12" x2="306" y2="12"/><line x1="14" y1="62" x2="306" y2="62"/><line x1="14" y1="112" x2="306" y2="112"/>';
+    const dates=rows.map((report,index)=>'<span>'+formatDate(report.evaluated_at||report.created_at,{day:'2-digit',month:'short'})+'</span>').join('');
+    const legend=series.map(item=>'<span><i style="background:'+item.sector.color+'"></i>'+item.sector.label+'</span>').join('');
+    return '<section class="player-four-sector-coach"><div class="section-heading"><div><p class="eyebrow">SUIVI INDIVIDUEL</p><h4>'+escapeHtml(coachName(coachId))+'</h4></div><span class="tag">'+rows.length+' bilan'+(rows.length>1?'s':'')+'</span></div><div class="player-four-sector-legend">'+legend+'</div><svg class="player-session-progress-svg player-four-sector-svg" viewBox="0 0 320 130" role="img" aria-label="Évolution des notes Technique, Physique, Tactique et Mental sur 20"><g class="player-four-sector-grid">'+grid+'</g><g class="player-four-sector-axis"><text x="1" y="15">20</text><text x="1" y="65">10</text><text x="7" y="115">0</text></g>'+series.map(item=>item.line+item.dots).join('')+'</svg><div class="player-session-progress-labels">'+dates+'</div><p class="tiny muted">Chaque point correspond à un bilan. Les notes absentes ne sont pas estimées. Dernière note disponible : '+(latestAvailable?latestAvailable.value.toLocaleString('fr-FR',{maximumFractionDigits:1})+'/20':'—')+'.</p></section>';
+  }).join('');
+  return '<section class="panel player-session-progress-chart"><div class="section-heading"><div><p class="eyebrow">PROGRESSION LIÉE AUX SÉANCES</p><h3>Évolution de mes quatre indicateurs</h3><p class="tiny muted">Chaque bilan alimente les courbes Technique, Physique, Tactique et Mental.</p></div><span class="tag">Sur 20</span></div>'+charts+'<p class="tiny muted">Les suivis de chaque coach restent présentés séparément. Les bilans sont affichés dans l’ordre chronologique.</p></section>';
 }
 
 
@@ -753,10 +778,10 @@ function sessionsPage(isCoach) {
     :'';
 
   return `<section class="panel sessions-page-panel">
-    <div class="section-heading"><div><p class="eyebrow">CARNET DE TERRAIN</p><h2>${isCoach?'Toutes les séances':'Mes séances et bilans'}</h2><p class="tiny muted">${sessions.length} séance${sessions.length>1?'s':''} · ${playerEvaluations.length} bilan${playerEvaluations.length>1?'s':''}</p></div>${isCoach?'<div class="toolbar"><button class="btn primary" data-action="generate-session">✦ Composer une séance</button><button class="btn subtle" data-action="new-session">＋ Saisie libre</button></div>':''}</div>
+    <div class="section-heading"><div><p class="eyebrow">SUIVI DES SÉANCES</p><h2>${isCoach?'Toutes les séances':'Mes séances et bilans'}</h2><p class="tiny muted">${sessions.length} séance${sessions.length>1?'s':''} · ${playerEvaluations.length} bilan${playerEvaluations.length>1?'s':''}</p></div>${isCoach?'<div class="toolbar"><button class="btn primary" data-action="generate-session">✦ Composer une séance</button><button class="btn subtle" data-action="new-session">＋ Saisie libre</button></div>':''}</div>
     ${isCoach?`<label class="session-search-wrap"><span>⌕</span><input id="session-search" type="search" placeholder="Rechercher un joueur, un thème…" autocomplete="off"><small>Recherche dans les noms et les contenus</small></label>`:''}
     ${isCoach?stats:''}
-    ${!isCoach?`<section class="player-progression-top"><div class="section-heading"><div><p class="eyebrow">MON PARCOURS TENNIS</p><h3>Mes indicateurs de progression</h3><p class="tiny muted">Tes résultats évoluent au fil des séances et des bilans enregistrés.</p></div></div>${playerSessionProgressChart(sessions)}<div class="stats-grid player-session-top-stats">${statCard('Séances',sessions.length,'blue','Enregistrées')}${statCard('Bilans',playerEvaluations.length,'purple','Évaluations reçues')}${statCard('Réussites',(state.achievements||[]).length,'green','Compétences débloquées')}${statCard('Défis actifs',(state.challenges||[]).filter(item=>item.status!=='completed').length,'orange','Objectifs en cours')}</div><details class="player-progression-details"><summary><span><b>Voir le détail de ma progression</b><small>Défis, réussites, thèmes et historique complet</small></span><i>⌄</i></summary><div class="player-progression-details-content">${playerProgressPage()}</div></details></section><section class="player-session-history-panel"><div class="section-heading"><div><p class="eyebrow">MON PARCOURS TENNIS</p><h3>Mes séances</h3><p class="tiny muted">Ouvre chaque séance individuellement, puis ouvre son bilan pour retrouver les notes et les observations du coach.</p></div><span class="tag">${sessions.length} séances</span></div>${playerSessionMarkup}${standaloneReportMarkup}</section>`:''}
+    ${!isCoach?`<section class="player-progression-top"><div class="section-heading"><div><p class="eyebrow">MON PARCOURS TENNIS</p><h3>Mes indicateurs de progression</h3><p class="tiny muted">Tes résultats évoluent au fil des séances et des bilans enregistrés.</p></div></div>${playerSessionProgressChart()}</section><section class="player-session-history-panel"><div class="section-heading"><div><p class="eyebrow">HISTORIQUE DES SÉANCES</p><h3>Mes séances</h3><p class="tiny muted">Ouvre chaque séance individuellement, puis consulte le bilan associé pour retrouver les notes et les observations du coach.</p></div><span class="tag">${sessions.length} séances</span></div>${playerSessionMarkup}${standaloneReportMarkup}</section>`:''}
     ${isCoach?`<section class="prepared-sessions-panel"><div class="prepared-sessions-heading"><div><p class="eyebrow">SÉANCES ENREGISTRÉES</p><h3>Mes séances enregistrées</h3><p>Les séances sont classées automatiquement en Coup droit, Revers, Volée ou Service selon leur thème. Les autres restent accessibles dans « Autres thèmes ».</p></div><span class="prepared-sessions-total">${preparedSessions.length}</span></div><div class="prepared-session-themes">${preparedMarkup || emptyState('Aucune séance préparée','Compose une séance puis enregistre-la pour la retrouver ici.')}</div></section>`:''}
     <div class="session-library-sections">
       ${isCoach?`<details class="session-hub-section"><summary><span class="session-hub-icon">★</span><span><b>Mes favoris</b><small>Les séances que tu souhaites retrouver rapidement</small></span><em>${favorites.length}</em><i>⌄</i></summary><div class="session-hub-content"><div class="sessions-list">${favorites.map(row=>sessionCard(row,isCoach)).join('')||emptyState('Aucun favori pour le moment','Utilise ☆ Favoris sur une carte pour enregistrer une séance.')}</div></div></details>`:''}
