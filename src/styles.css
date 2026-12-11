@@ -7258,3 +7258,43 @@ img, video, canvas, svg {
 .player-card.player-roster-card>.player-roster-actions>.btn{transition:transform .16s ease,filter .16s ease,box-shadow .16s ease!important}
 .player-card.player-roster-card>.player-roster-actions>.btn:active{transform:translateY(1px) scale(.985)!important;filter:brightness(1.08)}
 @media(max-width:520px){.player-card.player-roster-card>.player-roster-actions{gap:9px!important}.player-card.player-roster-card>.player-roster-actions [data-player-sheet]{min-height:56px!important;font-size:15px!important}.player-card.player-roster-card>.player-roster-actions [data-edit-player-card],.player-card.player-roster-card>.player-roster-actions [data-share-player]{min-height:52px!important;font-size:13px!important}.player-card.player-roster-card>.player-roster-actions [data-add-evaluation]{min-height:54px!important;font-size:14px!important}}
+
+
+/* Cartes joueurs — typographie des actions renforcée et bouton fiche en corail */
+.player-card.player-roster-card>.player-roster-actions [data-player-sheet]{
+  min-height:62px!important;
+  background:linear-gradient(110deg,#ffbd59 0%,#ff9566 52%,#ff7d83 100%)!important;
+  color:#251b20!important;
+  border:1px solid rgba(255,221,166,.9)!important;
+  box-shadow:0 8px 22px rgba(255,139,92,.22),inset 0 1px 0 rgba(255,255,255,.7)!important;
+  font-size:17px!important;
+  font-weight:950!important;
+  letter-spacing:.015em!important;
+  text-shadow:0 1px 0 rgba(255,255,255,.22);
+}
+.player-card.player-roster-card>.player-roster-actions [data-player-sheet] span{
+  display:inline-grid;place-items:center;width:27px;height:27px;margin-left:7px;
+  border-radius:9px;background:rgba(48,31,34,.13);font-size:19px;font-weight:950;
+}
+.player-card.player-roster-card>.player-roster-actions [data-edit-player-card],
+.player-card.player-roster-card>.player-roster-actions [data-share-player],
+.player-card.player-roster-card>.player-roster-actions [data-add-evaluation]{
+  font-size:15px!important;font-weight:900!important;letter-spacing:.015em!important;
+  line-height:1.25!important;text-shadow:0 1px 8px rgba(255,255,255,.08);
+}
+.player-card.player-roster-card>.player-roster-actions [data-edit-player-card]{
+  background:linear-gradient(135deg,rgba(49,135,190,.58),rgba(17,54,86,.98))!important;
+  border-color:rgba(113,207,255,.68)!important;
+}
+.player-card.player-roster-card>.player-roster-actions [data-share-player]{
+  background:linear-gradient(135deg,rgba(145,104,210,.52),rgba(47,39,86,.98))!important;
+  border-color:rgba(195,166,255,.62)!important;
+}
+.player-card.player-roster-card>.player-roster-actions [data-add-evaluation]{
+  background:linear-gradient(110deg,rgba(37,185,173,.38),rgba(37,112,166,.48))!important;
+  border-color:rgba(111,237,220,.72)!important;
+}
+@media(max-width:520px){
+ .player-card.player-roster-card>.player-roster-actions [data-player-sheet]{min-height:59px!important;font-size:16px!important}
+ .player-card.player-roster-card>.player-roster-actions [data-edit-player-card],.player-card.player-roster-card>.player-roster-actions [data-share-player],.player-card.player-roster-card>.player-roster-actions [data-add-evaluation]{font-size:14px!important}
+}
