@@ -631,12 +631,13 @@ function groupCalendarPage() {
       </article>`;
     }).join('');
     const pct = day.target ? Math.min(100,Math.round(day.completed/day.target*100)) : 0;
-    return `<details class="group-day-accordion">
-      <summary><span class="group-day-summary-name"><strong>${dayLabels[day.weekday]}</strong><small>${day.courseCount} créneau(x) collectif(s)</small></span>
-        <span class="group-day-summary-count"><b>${day.completed} / ${day.target}</b><small>effectuées</small></span>
-        <span class="group-day-summary-remaining">${day.remaining} restante(s)</span><span class="group-day-chevron">⌄</span>
+    return `<details class="coach-daily-counter coach-daily-counter-day-${day.weekday}">
+      <summary><span class="coach-daily-day-name"><span class="coach-daily-day-icon" aria-hidden="true">${({0:"☀",1:"◷",2:"✦",3:"◈",4:"↗",5:"▦",6:"★"})[day.weekday]||"◷"}</span><span><strong>${dayLabels[day.weekday]}</strong><small>${day.courseCount} créneau(x) collectif(s)</small></span></span>
+        <span class="coach-daily-day-completed"><b>${day.completed}<small> / ${day.target}</small></b><small>effectuées</small></span>
+        <em><strong>${day.remaining}</strong><small>restante(s)</small></em>
+        <span class="coach-daily-day-progress" aria-label="${pct}% de l’objectif atteint"><i style="width:${pct}%"></i></span>
       </summary>
-      <div class="group-day-accordion-content"><div class="group-day-total-track"><i style="width:${pct}%"></i></div>${courseCards}</div>
+      <div class="coach-daily-counter-content"><div class="group-day-total-track"><i style="width:${pct}%"></i></div>${courseCards}</div>
     </details>`;
   }).join('');
   const horizon = new Date(); horizon.setDate(horizon.getDate()+7);
@@ -646,8 +647,7 @@ function groupCalendarPage() {
     .sort((a,b)=>(a.session_date+' '+a.start_time).localeCompare(b.session_date+' '+b.start_time));
   const upcomingMarkup=upcomingGroups.length?'<div class="group-upcoming-list">'+upcomingGroups.map(row=>'<article class="group-upcoming-item"><div class="group-upcoming-date"><strong>'+new Date(row.session_date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit'})+'</strong><small>'+formatShort(row.session_date)+'</small></div><div class="group-upcoming-main"><strong>'+escapeHtml(row.title||'Cours collectif')+'</strong><span>'+String(row.start_time||'').slice(0,5)+' – '+String(row.end_time||'').slice(0,5)+' · '+(row.court_count?row.court_count+' terrain'+(row.court_count>1?'s':'')+' utilisé'+(row.court_count>1?'s':''):'nombre de terrains non renseigné')+'</span></div><span class="tag '+(row.status==='completed'?'tag-green':'tag-blue')+'">'+(row.status==='completed'?'Effectué':'Prévu')+'</span></article>').join('')+'</div>':'<p class="muted">Aucun cours collectif prévu dans les 7 prochains jours.</p>';
   const weeks = getWeekProgram(groupProgram).map(week => `<details class="curriculum-week"><summary><span><b>Semaine ${week.week}</b> · ${escapeHtml(week.theme.replace(/^SEMAINE\s+\d+\s*:\s*/i,''))}</span><small>${formatShort(week.startDate)} – ${formatShort(week.endDate)}</small></summary><div class="curriculum-courts">${week.courts.map((content,index)=>`<div class="curriculum-court"><b>Terrain ${index+1}</b><p>${content?escapeHtml(content):'<span class="muted">Aucun exercice indiqué dans le fichier source.</span>'}</p></div>`).join('')}</div></details>`).join('');
-  return `<section class="welcome-panel group-season-banner"><div><p class="eyebrow">SAISON DU 14 SEPTEMBRE 2026 AU 20 JUIN 2027</p><h2>La saison collective, semaine après semaine.</h2><p>Zone B · Cours habituels suspendus pendant les vacances, sauf le premier samedi : cours collectif enfants de 9 h 30 à 14 h 30 ; stages du lundi au vendredi.</p></div><div class="welcome-mark">30<span>W</span></div></section>
-  <section class="panel group-daily-counter-panel"><div class="section-heading"><div><p class="eyebrow">SUIVI DE LA SAISON</p><h2>Compteurs jour par jour</h2><p class="tiny muted">Clique sur un jour pour afficher chaque cours collectif, son public, les terrains utilisés et le compteur annuel.</p></div><button class="btn primary" data-action="add-group-series">＋ Ajouter un créneau</button></div>
+  return `  <section class="panel group-daily-counter-panel"><div class="section-heading"><div><p class="eyebrow">SUIVI DE LA SAISON</p><h2>Compteurs jour par jour</h2><p class="tiny muted">Clique sur un jour pour afficher chaque cours collectif, son public, les terrains utilisés et le compteur annuel.</p></div><button class="btn primary" data-action="add-group-series">＋ Ajouter un créneau</button></div>
     <div class="group-daily-counter-totals"><article><strong>${totalCompleted}</strong><span>séances effectuées</span></article><article><strong>${totalRemaining}</strong><span>séances restantes</span></article><article><strong>${totalPlanned}</strong><span>à venir</span></article><article><strong>${totalCancelled}</strong><span>annulées</span></article></div>
     <div class="group-daily-counter-list">${dailyCards||emptyState('Aucun cours collectif enregistré','Ajoute un créneau annuel pour démarrer le suivi jour par jour.')}</div>
     <p class="tiny muted">Une séance est comptée une seule fois, même si plusieurs terrains sont utilisés. Les annulations enregistrées sont déduites. Les terrains manquants restent signalés comme non renseignés plutôt que d’être estimés.</p>
