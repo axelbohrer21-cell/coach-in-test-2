@@ -622,12 +622,12 @@ function groupCalendarPage() {
       // Une série unique peut générer ses dates ; les séries parallèles par terrain sont déjà regroupées.
       const generateAction = row.series_ids?.length === 1 && row.court_count ? `<button class="btn subtle" data-generate-series-group="${row.series_ids[0]}">Générer les dates</button>` : '';
       const actions = editAction || generateAction ? `<div class="group-day-course-actions">${editAction}${generateAction}</div>` : '';
-      return `<article class="group-day-course-card">
+      return `<article class="group-day-course-card group-day-course-accent" style="--course-day-accent:var(--counter-accent);--course-day-soft:var(--counter-soft);--course-day-border:var(--counter-border)">
         <div class="group-day-course-heading"><div><span class="group-day-course-type">${audienceLabel}</span><strong>${escapeHtml(row.start_time)} – ${escapeHtml(row.end_time)}</strong></div><span class="group-day-courts">${courtsLabel}</span></div>
         <div class="group-day-course-progress"><div><strong>${row.completed} / ${row.target}</strong><span>${row.remaining} séance(s) restante(s)</span></div><i><b style="width:${pct}%"></b></i></div>
         <div class="group-day-course-meta"><span>${row.planned} à venir</span><span>${row.cancelled} annulée(s)</span><span>${row.toSchedule} à programmer</span></div>
         ${actions}
-        <details class="group-rain-dates"><summary>Consulter les dates de la saison (${(row.eligibleDates||[]).length}) · gérer les jours de pluie</summary><div class="group-rain-date-list">${rainDates}</div></details>
+        <details class="group-rain-dates"><summary><span class="group-rain-summary-icon" aria-hidden="true">▦</span><span class="group-rain-summary-copy"><strong>Dates de la saison</strong><small>Consulter les ${(row.eligibleDates||[]).length} dates et gérer les jours de pluie</small></span><span class="group-rain-summary-count">${(row.eligibleDates||[]).length}</span><span class="group-rain-summary-chevron" aria-hidden="true">⌄</span></summary><div class="group-rain-date-list">${rainDates}</div></details>
       </article>`;
     }).join('');
     const pct = day.target ? Math.min(100,Math.round(day.completed/day.target*100)) : 0;
