@@ -140,12 +140,13 @@ test('un coach ne reçoit que la navigation coach', async ({ page }) => {
   await expect(page.locator('#navigation')).not.toContainText('Journal de match');
 });
 
-test('un joueur voit son planning et ses réservations, sans les outils privés du coach', async ({ page }) => {
+test('un joueur voit son planning et Mes réservations, sans les outils privés du coach', async ({ page }) => {
   await boot(page, 'player');
   await signIn(page);
 
   await expect(page.locator('#navigation')).toContainText('Planning des coachs');
   await expect(page.locator('#navigation')).toContainText('Mes réservations');
+  await expect(page.locator('#navigation')).toContainText('Messages');
   await expect(page.locator('#navigation')).toContainText('Vidéos');
   await expect(page.locator('#navigation')).not.toContainText('Cours collectifs');
   await expect(page.locator('#navigation')).not.toContainText('Bibliothèque');
