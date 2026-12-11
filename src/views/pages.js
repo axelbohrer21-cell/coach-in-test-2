@@ -654,13 +654,6 @@ function groupCalendarPage() {
     <p class="tiny muted">Une séance est comptée une seule fois, même si plusieurs terrains sont utilisés. Les annulations enregistrées sont déduites. Les terrains manquants restent signalés comme non renseignés plutôt que d’être estimés.</p>
   </section>
   <details class="group-info-accordion">
-    <summary><span class="group-accordion-icon">◷</span><span class="group-accordion-copy"><b>Vue d’ensemble et suivi de la saison</b><small>Prochains cours, objectifs annuels et séances réalisées</small></span><span class="group-accordion-count">${totalCompleted}/${totalTarget}</span><span class="group-accordion-chevron">⌄</span></summary>
-    <div class="group-accordion-content">
-      <section class="group-upcoming-panel"><div class="section-heading"><div><p class="eyebrow">VUE RAPIDE · 7 JOURS</p><h2>Les prochains cours collectifs</h2></div><span class="tag">${upcomingGroups.length} cours</span></div>${upcomingMarkup}</section>
-      <div class="stats-grid">${statCard('Objectif annuel',totalTarget,'blue','28 adultes · 30 enfants par série')}${statCard('Séances réalisées',totalCompleted,'green','Cours collectifs terminés')}${statCard('Séances restantes',totalRemaining,'purple',`${totalCancelled} annulées · déduites du compteur`)}${statCard('Créneaux suivis',dailySummary.reduce((sum,day)=>sum+day.courseCount,0),'orange','Compteurs séparés par jour et par public')}</div>
-    </div>
-  </details>
-  <details class="group-info-accordion">
     <summary><span class="group-accordion-icon">▤</span><span class="group-accordion-copy"><b>Programmation annuelle</b><small>Les 30 semaines et le détail des trois terrains</small></span><span class="group-accordion-count">30 semaines</span><span class="group-accordion-chevron">⌄</span></summary>
     <div class="group-accordion-content">
       <section class="panel"><div class="section-heading"><div><p class="eyebrow">PROGRAMME PÉDAGOGIQUE SOURCE</p><h2>Les 30 semaines d'entraînement</h2></div><span class="tag">Cours de l'année.xlsx</span></div><p class="tiny muted">Les consignes sont reprises du classeur d'origine. Les semaines MATCH sans exercice détaillé restent volontairement vides.</p><div class="curriculum-list">${weeks}</div></section>
