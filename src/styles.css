@@ -6874,3 +6874,28 @@ img, video, canvas, svg {
  .coach-quick-actions>[data-action="generate-session"]{grid-column:1/-1}
  .coach-quick-actions>.btn{padding:12px 9px;font-size:13px;line-height:1.25}
 }
+
+
+/* Agenda coach : couleur personnelle du joueur pour chaque particulier, violet pour les collectifs. */
+.coach-day-event.is-private{
+  border-color:color-mix(in srgb,var(--agenda-accent,#22a879) 52%,rgba(190,211,235,.22))!important;
+  border-left:6px solid var(--agenda-accent,#22a879)!important;
+  background:color-mix(in srgb,var(--agenda-accent,#22a879) 15%,rgba(14,32,52,.96))!important;
+}
+.coach-day-event.is-private .coach-day-time strong,
+.coach-day-event.is-private .coach-day-event-main strong{color:color-mix(in srgb,var(--agenda-accent,#22a879) 45%,#fff)!important}
+.coach-day-event.is-private .coach-day-kind{color:var(--agenda-accent,#22a879)!important;background:color-mix(in srgb,var(--agenda-accent,#22a879) 18%,rgba(8,20,35,.9))!important;border:1px solid color-mix(in srgb,var(--agenda-accent,#22a879) 48%,transparent)}
+.coach-day-event.is-group{
+  border-color:rgba(167,139,250,.5)!important;
+  border-left:6px solid #a78bfa!important;
+  background:rgba(94,66,156,.22)!important;
+}
+.coach-day-event.is-group .coach-day-time strong,
+.coach-day-event.is-group .coach-day-event-main strong{color:#d8c8ff!important}
+.coach-day-event.is-group .coach-day-kind{color:#e1d5ff!important;background:rgba(167,139,250,.2)!important;border:1px solid rgba(167,139,250,.5)}
+/* Trois indicateurs équilibrés : aucun emplacement vide sur le tableau de bord coach. */
+.stats-grid.coach-dashboard-stats{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+@media(max-width:680px){
+ .stats-grid.coach-dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .stats-grid.coach-dashboard-stats>.stat-card:last-child{grid-column:1/-1}
+}
