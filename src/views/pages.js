@@ -680,7 +680,7 @@ function playerSessionProgressChart() {
   const reports = [...(state.evaluations||[])]
     .filter(report=>sectors.some(sector=>report[sector.key]!==null&&report[sector.key]!==undefined&&report[sector.key]!==''&&Number.isFinite(Number(report[sector.key]))&&Number(report[sector.key])>=0&&Number(report[sector.key])<=20))
     .sort((a,b)=>String(a.evaluated_at||a.created_at||'').localeCompare(String(b.evaluated_at||b.created_at||'')));
-  if (!reports.length) return '<section class="panel player-session-progress-chart"><div class="section-heading"><div><p class="eyebrow">PROGRESSION LIÉE AUX SÉANCES</p><h3>Évolution de mes quatre indicateurs</h3><p class="tiny muted">Une courbe par secteur, à partir des notes de tes bilans.</p></div><span class="tag">Sur 20</span></div><p class="chart-empty">Les quatre courbes apparaîtront dès qu’un premier bilan contiendra une note sur 20.</p></section>';
+  if (!reports.length) return '<section class="panel player-session-progress-chart"><div class="section-heading"><div><p class="eyebrow">PROGRESSION LIÉE AUX SÉANCES</p><h3>Évolution de mes quatre indicateurs</h3><p class="tiny muted">Chaque couleur correspond à un indicateur.</p></div></div><p class="chart-empty">Les courbes apparaîtront dès que ton coach aura enregistré un premier bilan.</p></section>';
   const coachGroups = new Map();
   reports.forEach(report=>{
     const coachId=report.coach_id||report.created_by||report.coach_user_id||'coach-inconnu';
@@ -697,20 +697,18 @@ function playerSessionProgressChart() {
     const series=sectors.map(sector=>{
       const points=rows.map((report,index)=>{
         const value=report[sector.key];
-        return value===null||value===undefined||value===''||!Number.isFinite(Number(value))?null:{x:xFor(index),y:yFor(value),value:Number(value),report,index};
+        return value===null||value===undefined||value===''||!Number.isFinite(Number(value))?null:{x:xFor(index),y:yFor(value),report};
       }).filter(Boolean);
       const line=points.length>1?'<polyline points="'+points.map(point=>point.x+','+point.y).join(' ')+'" fill="none" stroke="'+sector.color+'" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>':'';
-      const dots=points.map(point=>'<circle cx="'+point.x+'" cy="'+point.y+'" r="4" fill="'+sector.color+'" stroke="#f4f8ff" stroke-width="1.4"><title>'+sector.label+' · '+point.value.toLocaleString('fr-FR',{maximumFractionDigits:1})+'/20 · '+formatDate(point.report.evaluated_at||point.report.created_at)+' · '+escapeHtml(sessionsById.get(point.report.session_id)?.theme||'Bilan')+'</title></circle>').join('');
-      return {sector,points,line,dots};
+      const dots=points.map(point=>'<circle cx="'+point.x+'" cy="'+point.y+'" r="4" fill="'+sector.color+'" stroke="#f4f8ff" stroke-width="1.4"><title>'+sector.label+' · '+formatDate(point.report.evaluated_at||point.report.created_at)+' · '+escapeHtml(sessionsById.get(point.report.session_id)?.theme||'Bilan')+'</title></circle>').join('');
+      return {sector,line,dots};
     });
-    const firstAvailable=series.find(item=>item.points.length)?.points[0];
-    const latestAvailable=series.map(item=>item.points.at(-1)).filter(Boolean).sort((a,b)=>String(a.report.evaluated_at||a.report.created_at).localeCompare(String(b.report.evaluated_at||b.report.created_at))).at(-1);
     const grid='<line x1="14" y1="12" x2="306" y2="12"/><line x1="14" y1="62" x2="306" y2="62"/><line x1="14" y1="112" x2="306" y2="112"/>';
-    const dates=rows.map((report,index)=>'<span>'+formatDate(report.evaluated_at||report.created_at,{day:'2-digit',month:'short'})+'</span>').join('');
-    const legend=series.map(item=>'<span><i style="background:'+item.sector.color+'"></i>'+item.sector.label+'</span>').join('');
-    return '<section class="player-four-sector-coach"><div class="section-heading"><div><p class="eyebrow">SUIVI INDIVIDUEL</p><h4>'+escapeHtml(coachName(coachId))+'</h4></div><span class="tag">'+rows.length+' bilan'+(rows.length>1?'s':'')+'</span></div><div class="player-four-sector-legend">'+legend+'</div><svg class="player-session-progress-svg player-four-sector-svg" viewBox="0 0 320 130" role="img" aria-label="Évolution des notes Technique, Physique, Tactique et Mental sur 20"><g class="player-four-sector-grid">'+grid+'</g><g class="player-four-sector-axis"><text x="1" y="15">20</text><text x="1" y="65">10</text><text x="7" y="115">0</text></g>'+series.map(item=>item.line+item.dots).join('')+'</svg><div class="player-session-progress-labels">'+dates+'</div><p class="tiny muted">Chaque point correspond à un bilan. Les notes absentes ne sont pas estimées. Dernière note disponible : '+(latestAvailable?latestAvailable.value.toLocaleString('fr-FR',{maximumFractionDigits:1})+'/20':'—')+'.</p></section>';
+    const dates=rows.map(report=>'<span>'+formatDate(report.evaluated_at||report.created_at,{day:'2-digit',month:'short'})+'</span>').join('');
+    const legend=series.map(item=>'<span class="player-four-sector-legend-item"><i style="background:'+item.sector.color+'"></i>'+item.sector.label+'</span>').join('');
+    return '<section class="player-four-sector-coach"><div class="section-heading"><div><p class="eyebrow">SUIVI INDIVIDUEL</p><h4>'+escapeHtml(coachName(coachId))+'</h4></div><span class="tag">'+rows.length+' bilan'+(rows.length>1?'s':'')+'</span></div><div class="player-four-sector-legend">'+legend+'</div><svg class="player-session-progress-svg player-four-sector-svg" viewBox="0 0 320 130" role="img" aria-label="Évolution des quatre indicateurs">'+grid+series.map(item=>item.line+item.dots).join('')+'</svg><div class="player-session-progress-labels">'+dates+'</div><p class="tiny muted">Chaque point correspond à un bilan. Les indicateurs sans donnée ne sont pas représentés.</p></section>';
   }).join('');
-  return '<section class="panel player-session-progress-chart"><div class="section-heading"><div><p class="eyebrow">PROGRESSION LIÉE AUX SÉANCES</p><h3>Évolution de mes quatre indicateurs</h3><p class="tiny muted">Chaque bilan alimente les courbes Technique, Physique, Tactique et Mental.</p></div><span class="tag">Sur 20</span></div>'+charts+'<p class="tiny muted">Les suivis de chaque coach restent présentés séparément. Les bilans sont affichés dans l’ordre chronologique.</p></section>';
+  return '<section class="panel player-session-progress-chart"><div class="section-heading"><div><p class="eyebrow">PROGRESSION LIÉE AUX SÉANCES</p><h3>Évolution de mes quatre indicateurs</h3><p class="tiny muted">La légende associe chaque indicateur à sa couleur. Suis leur évolution au fil des bilans.</p></div></div>'+charts+'<p class="tiny muted">Les suivis de chaque coach restent présentés séparément. Les bilans sont affichés dans l’ordre chronologique.</p></section>';
 }
 
 
