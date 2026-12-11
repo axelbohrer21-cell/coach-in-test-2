@@ -2082,10 +2082,17 @@ $('#dialog-content').addEventListener('submit',async event=>{
   event.preventDefault();const form=event.target;
   if(form.id==='session-builder-form'){
     const button=form.querySelector('[data-generate-session]');
-    if(button)button.disabled=true;
-    try{generateSessionPlan();}
-    catch(error){console.error('Coach In · génération de séance',error);toast(error?.message||'La génération a échoué. Vérifie les informations et réessaie.','error');}
-    finally{if(button)button.disabled=false;}
+    if(button){button.disabled=true;button.textContent='Génération…';}
+    try{
+      const values=Object.fromEntries(new FormData(form));
+      if(!values.player_id||!state.players.some(player=>player.id===values.player_id))throw new Error('Choisis un joueur de ton effectif avant de générer la séance.');
+      if(!values.session_date||!values.session_time||![60,90,120].includes(Number(values.duration_minutes)))throw new Error('Vérifie la date, l’heure et la durée de la séance.');
+      generatedSessionPlan=null;
+      generateSessionPlan();
+      if(!generatedSessionPlan)throw new Error('La séance n’a pas pu être générée. Vérifie les champs et réessaie.');
+      toast('Séance générée. Vérifie son contenu puis clique sur « Utiliser cette séance » pour l’enregistrer.');
+    }catch(error){console.error('Coach In · génération de séance',error);toast(error?.message||'La génération a échoué. Vérifie les informations et réessaie.','error');}
+    finally{if(button){button.disabled=false;button.textContent='Générer la séance';}}
     return;
   }
   if(form.dataset.submitting==='true')return;
@@ -2185,6 +2192,8 @@ $('#dialog-content').addEventListener('submit',async event=>{
       if(values.id){await dataService.updateGroupSession(values.id,groupPayload,state.user.id);toast('Cours collectif modifié.');}
       else{await dataService.createGroupSession({coach_id:state.user.id,...groupPayload,status:'scheduled'});toast('Cours collectif ajouté au planning.');}
     } else if(form.id==='session-form'){
+      if(!state.players.some(player=>player.id===values.player_id))throw new Error('Choisis un joueur associé à ton compte coach.');
+      if(!values.session_date||!values.session_time||![60,90,120].includes(Number(values.duration_minutes)))throw new Error('Vérifie le joueur, la date, l’heure et la durée du cours.');
       if(!isPrivateLessonDateAllowed(values.session_date)) throw new Error('Les cours particuliers sont suspendus pendant les vacances scolaires et les jours fériés (sauf le 8 mai).');
       const conflict=findScheduleConflict({session_date:values.session_date,session_time:values.session_time,duration_minutes:Number(values.duration_minutes),excludeSessionId:values.id||null});
       if(conflict)throw new Error('Ce créneau chevauche déjà '+conflict+'. Choisis un autre horaire.');
@@ -2259,14 +2268,16 @@ $('#dialog-content').addEventListener('submit',async event=>{
     
 const email = String(values.email).trim().toLowerCase();
 
+if(!email)throw new Error('Saisis l’adresse e-mail du joueur.');
 const { data: playerId, error } = await supabase.rpc(
   'add_existing_player_to_coach',
   { p_player_email: email }
 );
 
 if (error) throw error;
+if(!playerId)throw new Error('Aucun compte joueur correspondant à cette adresse n’a été trouvé. Vérifie son e-mail et demande-lui de confirmer son compte.');
 
-toast('Joueur ajouté à ton effectif.');
+toast('Joueur associé à ton effectif.');
 
     } else if(form.id==='player-form'){
       const {id,...changes}=values;
