@@ -7183,3 +7183,47 @@ img, video, canvas, svg {
 .physical-criterion b{font-size:13px!important}.physical-criterion small{font-size:11px!important;line-height:1.5!important}
 .physical-criterion input{width:20px!important;height:20px!important;}
 @media(max-width:600px){.physical-family-list{gap:11px!important}.physical-family-group>summary{min-height:72px!important;padding:13px!important;gap:11px!important;font-size:15px!important}.physical-family-group>summary:before{width:43px!important;height:43px!important;border-radius:13px!important;font-size:18px!important}.physical-family-group>summary small{font-size:10px!important;padding:6px 8px!important}.physical-family-group>summary>i{font-size:22px!important}.physical-family-options{grid-template-columns:1fr!important;gap:9px!important;padding:11px!important}.physical-criterion{min-height:70px!important;padding:12px!important}.physical-criterion b{font-size:13px!important}.physical-criterion small{font-size:11px!important}}
+
+
+/* Boîte de notifications — cartes aérées, titres lisibles, état par contour léger */
+.notification-inbox-list .notification-item:not(.booking-notification-item){
+  grid-template-columns:42px minmax(0,1fr) auto;
+  gap:13px;
+  min-height:94px;
+  padding:17px 16px!important;
+  border:1.5px solid rgba(135,163,193,.25)!important;
+  border-radius:16px!important;
+  background:rgba(8,24,43,.34)!important;
+  box-shadow:none!important;
+  opacity:1;
+  transition:border-color .18s ease,background .18s ease;
+}
+.notification-inbox-list .notification-item.is-unread:not(.booking-notification-item){
+  border-color:rgba(103,218,237,.78)!important;
+  background:rgba(8,24,43,.34)!important;
+  box-shadow:none!important;
+}
+.notification-inbox-list .notification-item.is-read:not(.booking-notification-item){
+  border-color:rgba(157,139,220,.42)!important;
+  background:rgba(8,24,43,.30)!important;
+}
+.notification-inbox-list .notification-item-icon{width:40px;height:40px;border-radius:12px;font-size:19px;}
+.notification-inbox-list .notification-item-title{gap:9px;}
+.notification-inbox-list .notification-item-title strong{font-size:16px;line-height:1.35;font-weight:850;letter-spacing:-.01em;}
+.notification-inbox-list .notification-item.is-read .notification-item-title strong{color:#d8e2f0;font-weight:750;}
+.notification-inbox-list .notification-item.is-unread .notification-item-title strong{color:#f4fbff;font-weight:950;}
+.notification-inbox-list .notification-item-content p{margin:6px 0 4px;font-size:13px;line-height:1.55;color:#b9c9dc;}
+.notification-inbox-list .notification-item-content small{font-size:11px;line-height:1.4;color:#8fa5bd;}
+.notification-inbox-list .notification-item.is-unread .notification-item-content p{color:#d2e5f0;}
+.notification-inbox-list .notification-item.is-read .notification-item-content p{color:#aabbd0;}
+.notification-inbox-list .notification-item .notification-item-icon{background:rgba(102,143,177,.13);border:1px solid rgba(142,177,207,.18);color:#a9c5df;}
+.notification-inbox-list .notification-item.is-unread .notification-item-icon{border-color:rgba(103,218,237,.34);color:#8ce9f5;background:rgba(103,218,237,.09);}
+.notification-inbox-list .notification-item.is-read .notification-item-icon{border-color:rgba(157,139,220,.24);color:#c1b4e8;background:rgba(157,139,220,.07);}
+.notification-inbox-list .notification-new{padding:4px 8px;border:1px solid rgba(103,218,237,.3);border-radius:999px;background:transparent;color:#91e7f2;font-size:10px;font-weight:850;}
+.notification-inbox-list .notification-read-action{width:34px;height:34px;border:1px solid rgba(103,218,237,.3);border-radius:11px;background:transparent;color:#91e7f2;font-size:16px;}
+@media(max-width:760px){
+ .notification-inbox-list .notification-item:not(.booking-notification-item){grid-template-columns:38px minmax(0,1fr) auto;gap:11px;min-height:90px;padding:15px 13px!important;border-radius:15px!important;}
+ .notification-inbox-list .notification-item-icon{width:36px;height:36px;font-size:18px;}
+ .notification-inbox-list .notification-item-title strong{font-size:16px;}
+ .notification-inbox-list .notification-item-content p{font-size:13px;}
+}
