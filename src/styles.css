@@ -5920,3 +5920,175 @@ body.camera-fullscreen-open{overflow:hidden}
 .message-partner-picker{display:grid;gap:6px;max-width:320px;color:var(--muted);font-size:11px;font-weight:800}
 .message-partner-picker .select-input{width:100%;min-width:190px}
 @media(max-width:600px){.message-partner-picker{max-width:100%;width:100%}.message-full-header .message-partner-picker .select-input{min-width:0}}
+
+
+/* Correctifs de cadrage mobile et prévention du zoom automatique iOS */
+html {
+  width: 100%;
+  min-width: 0;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+}
+.app,
+#app-view,
+.main-area,
+.page-content,
+.topbar,
+.topbar-heading,
+.topbar-controls {
+  min-width: 0;
+  max-width: 100%;
+}
+.page-content > *,
+.panel,
+.card,
+.stat-card,
+.player-card,
+.dialog,
+.auth-card {
+  min-width: 0;
+  max-width: 100%;
+}
+img, video, canvas, svg {
+  max-width: 100%;
+}
+.table-wrap,
+.table-responsive,
+.data-table-wrap,
+.calendar-week,
+.planning-grid,
+.week-calendar {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 760px) {
+  .app {
+    width: 100%;
+    overflow-x: clip;
+  }
+  .sidebar {
+    width: 100%;
+    max-width: 100%;
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+  .navigation {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding-bottom: 3px;
+    scrollbar-width: thin;
+  }
+  .main-area {
+    width: 100%;
+    max-width: 100%;
+    padding: 18px max(12px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    margin: 0;
+  }
+  .topbar {
+    width: 100%;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .page-content {
+    width: 100%;
+    gap: 13px;
+  }
+  .panel {
+    padding: clamp(12px, 3.5vw, 18px);
+    border-radius: 17px;
+  }
+  .auth-wrap {
+    min-height: 100svh;
+    min-height: 100dvh;
+    padding: max(16px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  }
+  .auth-card {
+    width: 100%;
+    max-width: 440px;
+    padding: clamp(20px, 5vw, 28px);
+    border-radius: 22px;
+  }
+  .auth-card h1 {
+    font-size: clamp(26px, 7vw, 32px);
+  }
+  .toolbar,
+  .section-heading {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .toolbar > *,
+  .section-heading > * {
+    max-width: 100%;
+  }
+  .form-grid,
+  .stats-grid,
+  .score-grid {
+    min-width: 0;
+  }
+}
+@media (max-width: 600px) {
+  /* Safari iOS agrandit automatiquement la page au focus des champs < 16px. */
+  input,
+  select,
+  textarea,
+  .stack input,
+  .form-grid input,
+  .form-grid select,
+  .form-grid textarea,
+  .search-input,
+  .select-input {
+    font-size: 16px !important;
+  }
+  .main-area {
+    padding-top: 15px;
+  }
+  .topbar h1,
+  .topbar-heading h1 {
+    font-size: clamp(24px, 6.5vw, 30px);
+    line-height: 1.15;
+  }
+  .welcome-panel {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stat-card {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .dialog {
+    width: calc(100% - 20px);
+    max-width: calc(100% - 20px);
+    max-height: calc(100dvh - 24px);
+    margin: auto;
+    padding: 15px;
+  }
+}
+@media (max-width: 380px) {
+  .main-area {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .auth-wrap {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .auth-card {
+    padding: 18px;
+  }
+  .stats-grid {
+    gap: 7px;
+  }
+  .stat-card {
+    padding: 11px;
+  }
+}
