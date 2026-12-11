@@ -13,7 +13,6 @@ import { getAvailableBookingOptions } from './domain/booking-availability.js';
 import { validateWeeklyAvailabilityChange, validateOneOffCoachBlock } from './domain/schedule-coherence.js';
 import { PLAYER_COLORS } from './domain/player-colors.js';
 import { FFT_RANKINGS } from './domain/fft-ranking.js';
-import { FFT_RANKINGS } from './domain/fft-ranking.js';
 import { normalizeVideoTimestampNotes, createVideoTimestampNote, formatVideoTimestamp } from './domain/video-notes.js';
 import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg } from './domain/video-annotations.js';
 import { videoSyncCorrection, videoSyncPlaybackAction, estimateFrameDuration } from './domain/video-compare.js';
