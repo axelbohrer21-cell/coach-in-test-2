@@ -6977,3 +6977,12 @@ img, video, canvas, svg {
 .player-color-linked .challenge-strip{border-left:3px solid var(--player-accent);}
 .player-color-linked .session-player-history>summary{border-left:2px solid var(--player-accent);}
 @media(prefers-reduced-motion:reduce){.player-color-linked{transition:none;}}
+
+
+/* Les jours du suivi collectif reprennent la présentation visuelle de la Vue d’ensemble. */
+.group-daily-counter-list .coach-daily-counter{margin:0;border-radius:16px;background:rgba(7,20,37,.92);}
+.group-daily-counter-list .coach-daily-counter-content{display:grid;gap:10px;padding:12px;background:rgba(3,12,24,.24);}
+.group-daily-counter-list .group-day-total-track{height:6px;border-radius:99px;background:rgba(190,207,229,.13);overflow:hidden;}
+.group-daily-counter-list .group-day-total-track i{display:block;height:100%;border-radius:99px;background:var(--counter-accent);box-shadow:0 0 12px var(--counter-accent);}
+.group-daily-counter-list .group-day-course-card{border-color:color-mix(in srgb,var(--counter-accent) 28%,transparent);}
+@media(max-width:560px){.group-daily-counter-list .coach-daily-counter>summary{grid-template-columns:minmax(0,1fr) auto auto;gap:8px;padding:13px 12px 16px}.group-daily-counter-list .coach-daily-day-icon{width:36px;height:36px;flex-basis:36px}.group-daily-counter-list .coach-daily-day-completed>b{font-size:19px}}
