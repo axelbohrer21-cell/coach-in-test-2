@@ -6912,3 +6912,59 @@ img, video, canvas, svg {
   grid-column:1/-1!important;
   width:100%!important;
 }
+
+
+/* Cartes colorées des compteurs collectifs — dashboard coach */
+.coach-goals-list{gap:12px}
+.coach-daily-counter{
+  --counter-accent:#39c8ee;--counter-soft:rgba(57,200,238,.13);--counter-border:rgba(57,200,238,.48);
+  margin:0;border:1px solid var(--counter-border);border-left:4px solid var(--counter-accent);
+  border-radius:17px;background:linear-gradient(112deg,var(--counter-soft),rgba(9,24,43,.82) 62%);
+  box-shadow:0 8px 22px rgba(0,0,0,.13);overflow:hidden;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease
+}
+.coach-daily-counter:active{transform:scale(.992)}
+.coach-daily-counter-day-1{--counter-accent:#38c9ee;--counter-soft:rgba(56,201,238,.16);--counter-border:rgba(56,201,238,.52)}
+.coach-daily-counter-day-2{--counter-accent:#b58aff;--counter-soft:rgba(181,138,255,.16);--counter-border:rgba(181,138,255,.5)}
+.coach-daily-counter-day-3{--counter-accent:#a8e95b;--counter-soft:rgba(168,233,91,.15);--counter-border:rgba(168,233,91,.5)}
+.coach-daily-counter-day-4{--counter-accent:#ffad5c;--counter-soft:rgba(255,173,92,.15);--counter-border:rgba(255,173,92,.5)}
+.coach-daily-counter-day-5{--counter-accent:#5d9dff;--counter-soft:rgba(93,157,255,.16);--counter-border:rgba(93,157,255,.52)}
+.coach-daily-counter-day-6{--counter-accent:#ff7fba;--counter-soft:rgba(255,127,186,.15);--counter-border:rgba(255,127,186,.5)}
+.coach-daily-counter>summary{
+  position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 12px;align-items:center;
+  padding:15px 15px 17px;cursor:pointer;list-style:none
+}
+.coach-daily-counter>summary::-webkit-details-marker{display:none}
+.coach-daily-day-name{display:flex;align-items:center;gap:11px;min-width:0}
+.coach-daily-day-icon{
+  width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;border-radius:13px;
+  color:var(--counter-accent);font-size:21px;font-weight:900;
+  background:var(--counter-soft);border:1px solid var(--counter-border)
+}
+.coach-daily-day-name>span:last-child{display:grid;gap:4px;min-width:0}
+.coach-daily-day-name strong{font-size:15px;letter-spacing:.1px}
+.coach-daily-day-name small{font-size:10px;color:#b8c8db;font-weight:650}
+.coach-daily-day-completed{display:grid;gap:1px;text-align:right}
+.coach-daily-day-completed>b{font-size:22px;line-height:1.05;font-weight:850;letter-spacing:-.7px;color:#f4f8ff;white-space:nowrap}
+.coach-daily-day-completed>b small{font-size:12px;color:#a8bbd0;font-weight:650;letter-spacing:0}
+.coach-daily-day-completed>small{font-size:9px;color:#9eb2c8;text-transform:uppercase;letter-spacing:1px}
+.coach-daily-counter>summary em{
+  display:grid;gap:1px;justify-items:center;min-width:57px;padding:7px 9px;border-radius:12px;
+  color:var(--counter-accent);font-style:normal;background:var(--counter-soft);border:1px solid var(--counter-border);white-space:nowrap
+}
+.coach-daily-counter>summary em strong{font-size:17px;line-height:1.05;font-weight:850}
+.coach-daily-counter>summary em small{font-size:9px;color:#c1ccdc;font-weight:650}
+.coach-daily-day-progress{grid-column:1/-1;height:6px;border-radius:99px;background:rgba(190,207,229,.13);overflow:hidden}
+.coach-daily-day-progress i{display:block;height:100%;border-radius:99px;background:var(--counter-accent);box-shadow:0 0 12px var(--counter-accent);transition:width .35s ease}
+.coach-daily-counter>summary:after{content:"⌄";position:absolute;right:9px;bottom:20px;color:var(--counter-accent);font-size:13px;opacity:.8}
+.coach-daily-counter[open]>summary{border-bottom:1px solid var(--counter-border);background:linear-gradient(112deg,var(--counter-soft),rgba(9,24,43,.9) 72%)}
+.coach-daily-counter-content{padding:11px;gap:9px;background:rgba(3,12,24,.24)}
+.coach-daily-course{border-color:color-mix(in srgb,var(--counter-accent) 24%,transparent);background:rgba(255,255,255,.035);border-radius:12px}
+.coach-daily-course .coach-goal-track i{background:var(--counter-accent)}
+@media(max-width:560px){
+  .coach-daily-counter>summary{grid-template-columns:minmax(0,1fr) auto auto;gap:8px;padding:13px 12px 16px}
+  .coach-daily-day-icon{width:36px;height:36px;flex-basis:36px}
+  .coach-daily-day-completed>b{font-size:19px}
+  .coach-daily-counter>summary em{min-width:49px;padding:6px 7px}
+  .coach-daily-counter>summary:after{right:7px;bottom:18px}
+}
+@media(prefers-reduced-motion:reduce){.coach-daily-counter,.coach-daily-day-progress i{transition:none}}
