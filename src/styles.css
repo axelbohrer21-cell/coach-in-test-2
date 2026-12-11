@@ -6124,3 +6124,15 @@ img, video, canvas, svg {
 .player-dashboard-stats .stat-card strong{font-size:clamp(34px,5vw,48px)}
 .player-dashboard-stats .stat-card small{font-size:14px}
 @media(max-width:460px){.player-dashboard-stats{gap:10px}.player-dashboard-stats .stat-card{min-height:132px;padding:16px 14px;gap:9px}.player-dashboard-stats .stat-card span{font-size:10px}.player-dashboard-stats .stat-card small{font-size:12px}}
+
+
+/* Player card identity: editable by the player and reflects personal tennis details. */
+.player-card-self-editable{cursor:pointer;position:relative;transition:transform .18s ease,box-shadow .18s ease}
+.player-card-self-editable:hover{transform:translateY(-2px);box-shadow:0 16px 38px #0005}
+.player-card-self-editable:focus-visible{outline:3px solid #9de77c;outline-offset:4px}
+.fut-player-tennis-identity{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.fut-player-tennis-identity span{display:inline-flex;gap:4px;align-items:center;padding:5px 8px;border:1px solid #ffffff24;border-radius:999px;background:#06182caa;color:#b8cce1;font-size:9px;letter-spacing:.35px}
+.fut-player-tennis-identity b{color:#eaf6ff;font-weight:850}
+#player-card-profile-form label{display:grid;gap:7px;color:#c7d4e8;font-size:12px;font-weight:750}
+#player-card-profile-form select,#player-card-profile-form textarea{width:100%;padding:12px 13px;border:1px solid #344c6c;border-radius:12px;background:#09182c;color:var(--text);outline:none}
+#player-card-profile-form select:focus,#player-card-profile-form textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #42c7f51c}
