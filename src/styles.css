@@ -6757,3 +6757,10 @@ img, video, canvas, svg {
  .player-booking-meta{gap:8px}
  .player-booking-meta span{min-height:44px;padding:9px 11px;font-size:15px}
 }
+
+
+/* Carte joueur : dézoomer le portrait pour laisser respirer le visage. */
+.player-game-card.fut-metal-card .fut-metal-portrait>img{
+  object-fit:contain!important;
+  object-position:50% 100%!important;
+}
