@@ -116,7 +116,7 @@ function dashboardCharts(evaluations, evaluationCriteria, includeObservedCriteri
       </article>` : ''}
       <article class="dashboard-chart-card">
         <div><p class="eyebrow">SCORES MOYENS</p><h3>Équilibre des quatre secteurs</h3></div>
-        ${hasScores ? `<div class="sector-bars">${sectors.map(row => `<div class="sector-bar-row"><div><span>${row.label}</span><b>${row.average === null ? '—' : `${row.average.toFixed(1).replace('.', ',')}/20`}</b></div><div class="sector-track"><i style="width:${row.average === null ? 0 : row.average / 20 * 100}%"></i></div><small>${row.count ? `Basé sur ${row.count} note(s)` : 'Pas encore noté'}</small></div>`).join('')}</div>` : '<p class="chart-empty">Les moyennes seront calculées à partir des notes réellement saisies dans les bilans.</p>'}
+        ${hasScores ? `<div class="sector-bars">${sectors.map(row => `<div class="sector-bar-row"><div><span>${row.label}</span></div><div class="sector-track" role="img" aria-label="Barre de progression ${row.label.toLowerCase()}"><i style="width:${row.average === null ? 0 : row.average / 20 * 100}%"></i></div></div>`).join('')}</div>` : '<p class="chart-empty">Les barres de progression apparaîtront au fil des bilans enregistrés par ton coach.</p>'}
       </article>
     </div>
     <p class="tiny muted">Ces indicateurs décrivent uniquement les bilans et critères accessibles dans cet espace. Aucune donnée manquante n’est estimée.</p>
