@@ -6531,3 +6531,78 @@ img, video, canvas, svg {
  .player-game-card.fut-metal-card .fut-metal-sector>b{font-size:11px}
  .player-game-card.fut-metal-card .fut-metal-sector>i{height:10px}
 }
+
+
+/* Coach In · cadrage final de la carte joueur : portrait centré et classement en haut à gauche. */
+.player-game-card.fut-metal-card .fut-metal-portrait>img{
+  object-fit:cover!important;
+  object-position:50% 14%!important;
+}
+.player-game-card.fut-metal-card .fut-card-photo-edit{
+  top:12px!important;
+  right:12px!important;
+  left:auto!important;
+}
+.player-game-card.fut-metal-card .fut-metal-rank{
+  top:12px!important;
+  left:12px!important;
+  right:auto!important;
+  min-width:76px;
+  padding:8px 11px;
+  justify-items:start;
+  text-align:left;
+}
+.player-game-card.fut-metal-card .fut-metal-rank small{
+  font-size:8px!important;
+  letter-spacing:1px;
+}
+.player-game-card.fut-metal-card .fut-metal-rank strong{
+  font-size:22px!important;
+  line-height:1.05;
+}
+.player-game-card.fut-metal-card .fut-metal-player{
+  top:auto!important;
+  bottom:calc(32px + 2 * 82px + 24px)!important;
+  left:16px!important;
+  right:16px!important;
+  align-items:flex-end;
+}
+.player-game-card.fut-metal-card .fut-metal-sectors{
+  left:10px!important;
+  right:10px!important;
+  bottom:34px!important;
+  gap:9px!important;
+}
+.player-game-card.fut-metal-card .fut-metal-sector{
+  min-height:72px!important;
+  padding:9px 10px!important;
+  background:linear-gradient(145deg,rgba(8,17,29,.88),rgba(8,17,29,.76))!important;
+  border-color:color-mix(in srgb,var(--metal-2) 78%,transparent)!important;
+  color:#fff!important;
+  text-shadow:0 1px 4px #000!important;
+}
+.player-game-card.fut-metal-card .fut-metal-sector>b,
+.player-game-card.fut-metal-card .fut-metal-sector-icon{
+  color:#fff!important;
+}
+.player-game-card.fut-metal-card .fut-metal-footer{
+  z-index:5;
+}
+@media(max-width:680px){
+  .player-game-card.fut-metal-card .fut-metal-portrait>img{
+    object-position:50% 13%!important;
+  }
+  .player-game-card.fut-metal-card .fut-metal-rank{
+    top:10px!important;left:10px!important;
+  }
+  .player-game-card.fut-metal-card .fut-metal-player{
+    bottom:calc(30px + 2 * 76px + 22px)!important;
+    left:12px!important;right:12px!important;
+  }
+  .player-game-card.fut-metal-card .fut-metal-sectors{
+    left:8px!important;right:8px!important;bottom:32px!important;gap:8px!important;
+  }
+  .player-game-card.fut-metal-card .fut-metal-sector{
+    min-height:68px!important;padding:8px!important;
+  }
+}
