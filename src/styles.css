@@ -6986,3 +6986,18 @@ img, video, canvas, svg {
 .group-daily-counter-list .group-day-total-track i{display:block;height:100%;border-radius:99px;background:var(--counter-accent);box-shadow:0 0 12px var(--counter-accent);}
 .group-daily-counter-list .group-day-course-card{border-color:color-mix(in srgb,var(--counter-accent) 28%,transparent);}
 @media(max-width:560px){.group-daily-counter-list .coach-daily-counter>summary{grid-template-columns:minmax(0,1fr) auto auto;gap:8px;padding:13px 12px 16px}.group-daily-counter-list .coach-daily-day-icon{width:36px;height:36px;flex-basis:36px}.group-daily-counter-list .coach-daily-day-completed>b{font-size:19px}}
+
+
+/* Cartes KPI plus visuelles pour le suivi des cours collectifs */
+.group-daily-counter-totals{gap:12px;}
+.group-daily-counter-totals article{position:relative;isolation:isolate;min-height:132px;overflow:hidden;display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr auto;align-items:start;gap:7px 10px;padding:15px 16px 14px;border:1px solid var(--counter-border,rgba(126,157,190,.25));border-radius:18px;background:linear-gradient(145deg,var(--counter-surface,rgba(10,26,46,.98)),rgba(6,17,32,.98));box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 8px 22px rgba(0,0,0,.13);}
+.group-daily-counter-totals article:before{content:"";position:absolute;z-index:-1;width:130px;height:130px;right:-42px;top:-58px;border-radius:50%;background:var(--counter-glow,rgba(102,224,173,.14));filter:blur(2px);}
+.group-daily-counter-totals .counter-total-icon{grid-column:2;grid-row:1;width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--counter-border);border-radius:11px;background:var(--counter-glow);color:var(--counter-accent);font-size:20px;font-weight:900;}
+.group-daily-counter-totals article strong{grid-column:1/-1;grid-row:2;align-self:end;font-size:clamp(30px,7vw,39px);line-height:1;font-weight:900;letter-spacing:-1.1px;color:#f5f8ff;text-shadow:0 3px 16px var(--counter-glow);}
+.group-daily-counter-totals .counter-total-label{grid-column:1/-1;grid-row:3;font-size:12px;font-weight:700;letter-spacing:.1px;color:#bdcadd;}
+.group-daily-counter-totals .counter-total-accent{position:absolute;left:0;top:15px;bottom:15px;width:3px;border-radius:0 5px 5px 0;background:var(--counter-accent);box-shadow:0 0 12px var(--counter-accent);}
+.group-daily-counter-totals .counter-total-completed{--counter-accent:#58d6aa;--counter-border:rgba(88,214,170,.34);--counter-glow:rgba(88,214,170,.15);--counter-surface:#102d32;}
+.group-daily-counter-totals .counter-total-remaining{--counter-accent:#b9ef69;--counter-border:rgba(185,239,105,.34);--counter-glow:rgba(185,239,105,.14);--counter-surface:#202f31;}
+.group-daily-counter-totals .counter-total-upcoming{--counter-accent:#54c8f2;--counter-border:rgba(84,200,242,.34);--counter-glow:rgba(84,200,242,.14);--counter-surface:#102b3c;}
+.group-daily-counter-totals .counter-total-cancelled{--counter-accent:#ff9c91;--counter-border:rgba(255,156,145,.3);--counter-glow:rgba(255,156,145,.12);--counter-surface:#302532;}
+@media(max-width:680px){.group-daily-counter-totals{gap:10px}.group-daily-counter-totals article{min-height:116px;padding:13px 13px 12px}.group-daily-counter-totals article strong{font-size:34px}.group-daily-counter-totals .counter-total-icon{width:30px;height:30px;border-radius:10px}}
