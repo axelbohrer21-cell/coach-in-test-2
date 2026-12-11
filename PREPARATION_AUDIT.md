@@ -110,3 +110,59 @@ Avant toute migration : sauvegarde de la base, environnement de préproduction, 
 - Planning : vue hebdomadaire horaire 8 h–22 h, navigation semaine, création d'une séance depuis un créneau, jours fériés, vacances Zone B et dimanches grisés ; le 8 mai reste disponible.
 - Rappels : migration 009 appliquée ; job pg_cron toutes les 15 minutes vérifié ; notifications internes 24 h avant un cours accepté.
 - Ces ajouts sont sur la branche de développement ; recette navigateur et déploiement non effectués.
+
+
+## Revue des priorités moyennes — 10 décembre 2026
+
+### Configuration production / test
+
+- Le chargement de configuration de `src/config.js` utilise le endpoint runtime Vercel et ne bascule plus silencieusement vers Supabase test si la configuration de production échoue.
+- Le repli vers les variables `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` est strictement limité au mode développement local explicite.
+- Le test navigateur existant couvre le cas où le endpoint de configuration répond en erreur et vérifie que l'application ne démarre pas avec une autre base.
+
+### Fonctions Supabase Edge
+
+- Les trois fonctions communes sont présentes en production et en test : `send-web-push`, `manage-coaches`, `analyze-tennis-video`.
+- En production, le contenu de ces trois fonctions correspond exactement aux fichiers versionnés dans `supabase/functions` sur `main`.
+- Dans le projet de test, la logique des trois fonctions communes est identique ; les seules différences de contenu observées sont deux origines Vercel supplémentaires dans la liste CORS, spécifiques aux previews de test.
+- Les trois fonctions communes exigent un JWT (`verify_jwt=true`) dans les deux environnements.
+- `register-push-subscription` existe uniquement dans le projet de test et n'est pas présente dans le dépôt. Le client actuel utilise la RPC SQL `register_push_subscription` depuis `src/services/push.js`, pas cette Edge Function. Elle est conservée à ce stade : aucune suppression n'est effectuée sans vérification de ses éventuels consommateurs externes.
+- Conclusion : pas de redéploiement nécessaire en production. La différence de versions numériques entre environnements ne correspond pas à une divergence de logique des trois fonctions communes ; elle reflète des déploiements distincts et les allowlists CORS locales.
+
+### Tests navigateur et mobile
+
+- Playwright est configuré pour Chromium desktop et WebKit avec profil iPhone.
+- Les scénarios couvrent notamment l'authentification, les rôles coach/joueur, l'invitation coach, la largeur mobile, les demandes de réservation, les durées, les disponibilités et les jours bloqués.
+- Les tests E2E substituent Supabase par un client simulé. Ils valident les parcours et les appels côté interface, mais ne remplacent pas une recette connectée aux vraies bases, aux vraies identités et aux politiques RLS.
+- Le workflow `.github/workflows/coach-in-qa.yml` lance les E2E lors des pull requests vers `main`. Le dernier push de `main` a exécuté le workflow de tests de domaine (254 réussis) ; il n'a pas exécuté la campagne E2E.
+- Une pull request de documentation est ouverte pour déclencher la campagne navigateur sans toucher aux données de production. Les résultats du run doivent être ajoutés après son achèvement.
+
+### Vercel — projet secondaire coach-in-manager
+
+- Le dernier build échoue car le projet demande le Root Directory `agent-manager`, qui n'existe pas dans le dépôt actuel.
+- Le projet principal `coach-in-test-2` reste en état `READY`.
+- Aucun changement de configuration n'est appliqué au projet secondaire : remplacer son Root Directory par `.` ferait construire une seconde copie de l'application principale, et non un agent-manager. Il faut d'abord réintroduire le dossier attendu ou confirmer que ce projet secondaire doit être abandonné.
+
+### Protection de la branche main
+
+- La lecture de la branche `main` indique explicitement `protected=false` et `required_status_checks.enforcement_level=off`, avec aucun contexte obligatoire.
+- Aucun ruleset de dépôt n'est visible. La lecture détaillée de la protection classique renvoie HTTP 403 et l'intégration ne propose pas d'action d'écriture pour configurer cette protection.
+- Conclusion : `main` n'est actuellement pas protégée et les tests CI ne sont pas imposés avant fusion. Cette correction de configuration reste bloquée par les droits disponibles ; aucun contournement n'est tenté.
+
+### Périmètre et précautions
+
+- La protection Supabase contre les mots de passe compromis est explicitement exclue de cette revue, conformément à la demande.
+- Aucun déploiement Edge Function en production, aucune modification de données et aucune suppression de fonction n'ont été effectués pendant cette revue.
+- Les relations coach-joueur, les suivis séparés, les plannings d'Axel et Margaux et les cours collectifs n'ont pas été modifiés.
+
+
+### Contrôle complémentaire Supabase — sécurité et performance
+
+- Les deux projets remontent cinq tables avec RLS activé et sans policies : `coach_referral_invites`, `coach_referral_links`, `coach_referrals`, `push_delivery_log` et `push_delivery_receipts`.
+- La vérification SQL des privilèges confirme que ces tables ne sont accordées qu'à `postgres` et `service_role`. Aucun droit n'est accordé à `anon` ou `authenticated` ; l'alerte du linter est donc informative dans l'état actuel, et non une exposition client.
+- Le conseiller performance signale 21 index inutilisés en production. Ils ne sont pas supprimés : leur usage peut être ponctuel ou saisonnier, et une suppression aveugle risquerait de dégrader les requêtes.
+- Vercel ne remonte aucune erreur runtime sur l'application principale dans les dernières 24 heures.
+
+### État du contrôle navigateur
+
+- La pull request #110 déclenche la campagne QA complète. Les jobs de tests de domaine Node 20 et Node 22 sont réussis ; le job Playwright Chromium/WebKit iPhone est encore en cours au moment de cette mise à jour.
