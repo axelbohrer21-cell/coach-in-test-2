@@ -6358,3 +6358,26 @@ img, video, canvas, svg {
 .player-game-card.fut-metal-card .fut-metal-sector>i>em{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,var(--metal-1),var(--metal-2));box-shadow:0 0 9px color-mix(in srgb,var(--metal-2) 55%,transparent)}
 .player-game-card.fut-metal-card .fut-metal-footer{position:absolute;z-index:4;left:13px;right:13px;bottom:9px;display:flex;justify-content:space-between;gap:5px;color:#e6edf5;font-size:6px;font-weight:900;letter-spacing:1px}
 @media(max-width:680px){.player-game-card.fut-metal-card{max-width:360px;aspect-ratio:.635/1;padding:8px!important}.player-game-card.fut-metal-card .fut-metal-header{flex-basis:30px;font-size:16px}.player-game-card.fut-metal-card .fut-metal-player{top:34%}.player-game-card.fut-metal-card .fut-metal-sectors{gap:8px;bottom:30px}.player-game-card.fut-metal-card .fut-metal-sector{grid-template-columns:20px 58px minmax(0,1fr);font-size:9px}}
+
+/* Les quatre critères restent en carrés 2 × 2 dans la carte métal. */
+.player-game-card.fut-metal-card .fut-metal-sectors{
+ position:absolute;z-index:4;left:12px;right:12px;bottom:32px;
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;
+}
+.player-game-card.fut-metal-card .fut-metal-sector{
+ display:grid;grid-template-columns:22px minmax(0,1fr);grid-template-rows:auto 6px;
+ align-items:center;gap:5px 7px;min-width:0;padding:7px 8px;
+ border:1px solid color-mix(in srgb,var(--metal-2) 28%,transparent);
+ border-radius:9px;
+ background:linear-gradient(145deg,color-mix(in srgb,var(--metal-1) 13%,rgba(5,13,23,.68)),rgba(5,13,23,.62));
+ box-shadow:inset 0 1px 0 #ffffff12;
+ color:#fff;text-shadow:0 1px 4px #000;font-size:9px;font-weight:900;
+}
+.player-game-card.fut-metal-card .fut-metal-sector-icon{grid-column:1;grid-row:1;font-size:14px;text-align:center;color:var(--metal-2)}
+.player-game-card.fut-metal-card .fut-metal-sector>b{grid-column:2;grid-row:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.player-game-card.fut-metal-card .fut-metal-sector>i{grid-column:1/-1;grid-row:2;width:100%;height:5px;border:0;background:#07101dbd;box-shadow:inset 0 1px 3px #000b}
+@media(max-width:680px){
+ .player-game-card.fut-metal-card .fut-metal-sectors{left:10px;right:10px;bottom:30px;gap:6px}
+ .player-game-card.fut-metal-card .fut-metal-sector{padding:6px 7px;grid-template-columns:19px minmax(0,1fr);gap:4px 5px;font-size:8px}
+ .player-game-card.fut-metal-card .fut-metal-sector-icon{font-size:13px}
+}
