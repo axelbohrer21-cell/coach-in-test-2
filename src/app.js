@@ -573,7 +573,7 @@ $('#page-content').addEventListener('click', async event=>{
   }
   if(event.target.closest('[data-read-all-notifications]')){await markAllNotificationsRead();return;}
   const openNotification=event.target.closest('[data-open-notification]');
-  if(openNotification){
+  if(openNotification&&!event.target.closest('[data-read-notification]')){
     try{
       if(state.profile.role==='coach')await notificationService.markCoachRead(openNotification.dataset.openNotification);else await notificationService.markPlayerRead(openNotification.dataset.openNotification);
       const path=['reports','messages','sessions','bookings','planning','club','videos'].includes(openNotification.dataset.targetPath)?openNotification.dataset.targetPath:'dashboard';
