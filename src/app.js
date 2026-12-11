@@ -844,7 +844,7 @@ $('#page-content').addEventListener('change',async event=>{
     toast(error.message||'Impossible d’enregistrer ce jour de pluie.','error');
   }
 });
-$('#page-content').addEventListener('submit',async event=>{
+document.addEventListener('submit',async event=>{
   const playerCardProfileForm=event.target.closest('#player-card-profile-form');
   if(playerCardProfileForm){
     event.preventDefault();
