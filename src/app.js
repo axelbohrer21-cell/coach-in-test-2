@@ -850,7 +850,7 @@ document.addEventListener('submit',async event=>{
     event.preventDefault();
     const values=Object.fromEntries(new FormData(playerCardProfileForm));
     const previous=state.playerProfileDetails||{};
-    const payload={player_id:state.user.id,objective:previous.objective||'',motivation:previous.motivation||'',strengths:previous.strengths||'',focus:previous.focus||'',fft_ranking:String(values.fft_ranking||'').trim(),favorite_stroke:String(values.favorite_stroke||'').trim(),ambition:String(values.ambition||'').trim(),updated_at:new Date().toISOString()};
+    const payload={player_id:state.user.id,objective:previous.objective||'',motivation:previous.motivation||'',strengths:previous.strengths||'',focus:previous.focus||'',fft_ranking:String(previous.fft_ranking||state.profile?.fft_ranking||'').trim(),favorite_stroke:String(values.favorite_stroke||'').trim(),ambition:String(previous.ambition||'').trim(),updated_at:new Date().toISOString()};
     const submit=playerCardProfileForm.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
     try{
       const {data,error}=await supabase.from('player_profile_details').upsert(payload,{onConflict:'player_id'}).select().single();
@@ -2035,12 +2035,10 @@ function addPlayerDialog(){
 }
 
 function playerCardProfileDialog(){
-  const profile=state.profile||{};
   const details=state.playerProfileDetails||{};
-  const rankingOptions='<option value="">Choisir mon classement</option>'+FFT_RANKINGS.map(item=>'<option value="'+escapeHtml(item.value)+'" '+((details.fft_ranking||profile.fft_ranking||'')===item.value?'selected':'')+'>'+escapeHtml(item.label)+'</option>').join('');
   const strokes=['Coup droit','Revers','Service','Volée de coup droit','Volée de revers','Smash'];
   const strokeOptions=['',...strokes].map(value=>'<option value="'+escapeHtml(value)+'" '+((details.favorite_stroke||'')===value?'selected':'')+'>'+(value?escapeHtml(value):'Choisir mon coup favori')+'</option>').join('');
-  showDialog('<div class="dialog-head"><div><p class="eyebrow">MA CARTE JOUEUR</p><h2>Personnaliser ma carte</h2><p class="tiny muted">Ces informations apparaîtront directement sur ta carte et seront visibles par tes coachs.</p></div><button class="btn icon-btn" data-close>✕</button></div><form id="player-card-profile-form" class="form-grid"><label class="span-2">Mon classement FFT<select name="fft_ranking">'+rankingOptions+'</select></label><label class="span-2">Mon coup favori<select name="favorite_stroke">'+strokeOptions+'</select></label><label class="span-2">Mon ambition tennis<textarea name="ambition" rows="3" maxlength="240" placeholder="Ex. : atteindre 15/2, gagner en régularité, jouer en équipe…">'+escapeHtml(details.ambition||'')+'</textarea></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button type="submit" class="btn primary">Enregistrer ma carte</button></div></form>');
+  showDialog('<div class="dialog-head"><div><p class="eyebrow">MA CARTE JOUEUR</p><h2>Mon coup favori</h2><p class="tiny muted">Tu peux choisir uniquement le coup favori affiché sur ta carte. La photo et le classement FFT sont gérés par ton coach.</p></div><button class="btn icon-btn" data-close>✕</button></div><form id="player-card-profile-form" class="form-grid"><label class="span-2">Mon coup favori<select name="favorite_stroke">'+strokeOptions+'</select></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button type="submit" class="btn primary">Enregistrer</button></div></form>');
 }
 function editPlayerDialog(id){
   const p=state.players.find(x=>x.id===id);if(!p)return;

@@ -13,7 +13,7 @@ const initials = profile => [profile?.first_name?.[0],profile?.last_name?.[0]].f
 
 export function playerGameCardMarkup(profile={},reports=state.evaluations||[],sessions=state.sessions||[],achievements=state.achievements||[],settings={},options={}) {
   const details=options.profileDetails||{};
-  const ranking=details.fft_ranking||profile.fft_ranking||'';
+  const ranking=profile.fft_ranking||details.fft_ranking||'';
   const card=getFftRankingCard(ranking);
   const photo=String(profile.avatar_url||'');
   const portrait=photo.startsWith('https://')?'<img src="'+safe(photo)+'" alt="Portrait du joueur">':'<div class="fut-card-photo-placeholder"><strong>'+safe(initials(profile))+'</strong><span>PHOTO JOUEUR</span><small>Portrait à ajouter</small></div>';
