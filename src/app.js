@@ -539,7 +539,8 @@ $('#page-content').addEventListener('click', async event=>{
   if(action==='add-player') return addPlayerDialog();
   const challenge=event.target.closest('[data-create-challenge]'); if(challenge) return challengeDialog(challenge.dataset.createChallenge, challenge.dataset.criterion, challenge.dataset.criterionId);
   const addEvaluation=event.target.closest('[data-add-evaluation]'); if(addEvaluation) return evaluationDialog(addEvaluation.dataset.addEvaluation);
-  const sheet=event.target.closest('[data-player-sheet]'); if(sheet) return playerSheetDialog(sheet.dataset.playerSheet);
+  const sheet=event.target.closest('[data-player-sheet]');
+  if(sheet){event.preventDefault();event.stopPropagation();const playerId=String(sheet.dataset.playerSheet||'').trim();if(!playerId){toast('Impossible d’identifier ce joueur.','error');return;}playerSheetDialog(playerId);return;}
   const edit=event.target.closest('[data-edit-player]'); if(edit) return editPlayerDialog(edit.dataset.editPlayer);
   const editCard=event.target.closest('[data-edit-player-card]'); if(editCard) return playerCardDialog(editCard.dataset.editPlayerCard);
   const booking=event.target.closest('[data-booking]'); if(booking) return updateBooking(booking.dataset.booking,booking.dataset.status);
