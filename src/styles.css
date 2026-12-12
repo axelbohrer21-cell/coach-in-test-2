@@ -8288,3 +8288,73 @@ img, video, canvas, svg {
 @media(prefers-reduced-motion:reduce){
  .player-game-card.fut-metal-card,.player-game-card.fut-metal-card:before,.player-game-card.fut-metal-card:after{animation:none!important;transition:none!important}
 }
+
+
+/* FIX FINAL v2 — les paliers précédents imposaient un fond plein via
+   .player-game-card.fut-metal-card.tier-* avec !important.
+   Cette règle de même spécificité, placée après toutes les anciennes palettes,
+   garantit le fond bleu nuit et réserve le métal au liseré/insignes/barres. */
+.player-game-card.fut-metal-card.tier-bronze{
+  --card-tier:#ff873d!important;--card-tier-light:#ffd09a!important;--card-tier-glow:rgba(255,117,48,.5)!important;
+  --metal-1:#ff873d!important;--metal-2:#ffd09a!important;
+  background:
+    radial-gradient(ellipse at 82% 18%,rgba(255,135,61,.19),transparent 34%),
+    radial-gradient(ellipse at 18% 72%,rgba(255,135,61,.12),transparent 40%),
+    linear-gradient(155deg,#10233a 0%,#071426 52%,#030a14 100%)!important;
+  border:0!important;
+}
+.player-game-card.fut-metal-card.tier-silver{
+  --card-tier:#9bdfff!important;--card-tier-light:#f3fcff!important;--card-tier-glow:rgba(94,198,255,.48)!important;
+  --metal-1:#9bdfff!important;--metal-2:#f3fcff!important;
+  background:
+    radial-gradient(ellipse at 82% 18%,rgba(155,223,255,.2),transparent 34%),
+    radial-gradient(ellipse at 18% 72%,rgba(155,223,255,.12),transparent 40%),
+    linear-gradient(155deg,#10233a 0%,#071426 52%,#030a14 100%)!important;
+  border:0!important;
+}
+.player-game-card.fut-metal-card.tier-gold{
+  --card-tier:#ffd02e!important;--card-tier-light:#fff0a0!important;--card-tier-glow:rgba(255,195,32,.5)!important;
+  --metal-1:#ffd02e!important;--metal-2:#fff0a0!important;
+  background:
+    radial-gradient(ellipse at 82% 18%,rgba(255,208,46,.22),transparent 34%),
+    radial-gradient(ellipse at 18% 72%,rgba(255,208,46,.12),transparent 40%),
+    linear-gradient(155deg,#10233a 0%,#071426 52%,#030a14 100%)!important;
+  border:0!important;
+}
+.player-game-card.fut-metal-card.tier-platinum{
+  --card-tier:#a64cff!important;--card-tier-light:#67e7ff!important;--card-tier-glow:rgba(157,65,255,.58)!important;
+  --metal-1:#a64cff!important;--metal-2:#67e7ff!important;
+  background:
+    radial-gradient(ellipse at 82% 18%,rgba(166,76,255,.2),transparent 34%),
+    radial-gradient(ellipse at 18% 72%,rgba(103,231,255,.13),transparent 40%),
+    linear-gradient(155deg,#10233a 0%,#071426 52%,#030a14 100%)!important;
+  border:0!important;
+}
+/* Portrait, identité et statistiques : plus de chevauchement sur petit écran. */
+.player-game-card.fut-metal-card .fut-metal-portrait>img{
+  left:0!important;top:8%!important;width:100%!important;height:90%!important;
+  object-fit:contain!important;object-position:center bottom!important;
+}
+.player-game-card.fut-metal-card .fut-metal-player{
+  z-index:6!important;bottom:166px!important;left:16px!important;right:16px!important;
+  display:flex!important;min-height:44px!important;
+}
+.player-game-card.fut-metal-card .fut-metal-name{
+  min-width:0!important;max-width:70%!important;
+  padding:5px 8px!important;border-radius:4px!important;
+  background:linear-gradient(90deg,rgba(3,10,20,.82),rgba(3,10,20,.18))!important;
+}
+.player-game-card.fut-metal-card .fut-metal-name h2{
+  display:block!important;margin:0!important;color:#fff!important;
+  font-size:clamp(13px,3.8vw,19px)!important;line-height:1.1!important;
+  text-shadow:0 2px 6px #000!important;
+}
+.player-game-card.fut-metal-card .fut-metal-name>span{
+  display:block!important;margin-top:3px!important;color:#fff!important;
+  font-size:8px!important;letter-spacing:1.5px!important;
+}
+.player-game-card.fut-metal-card .fut-metal-sectors{z-index:7!important;bottom:35px!important}
+@media(max-width:680px){
+  .player-game-card.fut-metal-card .fut-metal-player{bottom:158px!important;left:12px!important;right:12px!important}
+  .player-game-card.fut-metal-card .fut-metal-sectors{bottom:32px!important}
+}
