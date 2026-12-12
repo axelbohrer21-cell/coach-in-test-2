@@ -7391,3 +7391,81 @@ img, video, canvas, svg {
  .player-game-card.tier-bronze,.player-game-card.tier-silver,.player-game-card.tier-gold,.player-game-card.tier-platinum{transition:filter .25s ease,box-shadow .25s ease}
  .roster-fut-card:hover,.player-game-card:hover{filter:saturate(1.08);box-shadow:0 20px 46px rgba(0,0,0,.38),0 0 22px color-mix(in srgb,var(--tier-main,#55d9e8) 17%,transparent)!important}
 }
+
+
+/* Coach dashboard quick actions — energetic, clear and touch-friendly */
+.coach-dashboard-hero .coach-quick-actions{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:12px!important;
+  margin-top:22px!important;
+}
+.coach-dashboard-hero .coach-quick-actions>.btn{
+  position:relative;
+  isolation:isolate;
+  min-width:0!important;
+  min-height:62px!important;
+  padding:15px 13px!important;
+  border-radius:17px!important;
+  border:1px solid rgba(176,218,238,.24)!important;
+  font-size:14px!important;
+  font-weight:850!important;
+  line-height:1.2!important;
+  letter-spacing:.05px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 8px 18px rgba(0,0,0,.2)!important;
+  transition:transform .18s ease,filter .18s ease,box-shadow .18s ease!important;
+  -webkit-tap-highlight-color:transparent;
+}
+.coach-dashboard-hero .coach-quick-actions>[data-action="generate-session"]{
+  grid-column:1/-1;
+  min-height:68px!important;
+  border:1px solid rgba(218,255,166,.7)!important;
+  background:linear-gradient(112deg,#cafa68 0%,#8fe7a7 54%,#5edbc1 100%)!important;
+  color:#092b2a!important;
+  font-size:16px!important;
+  letter-spacing:.1px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.48),0 10px 24px rgba(117,226,149,.22),0 0 0 3px rgba(165,244,123,.07)!important;
+}
+.coach-dashboard-hero .coach-quick-actions>[data-action="new-evaluation"]{
+  background:linear-gradient(140deg,rgba(43,190,190,.27),rgba(22,112,148,.34))!important;
+  border-color:rgba(95,226,220,.48)!important;
+  color:#d9fffb!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 8px 18px rgba(15,159,171,.13)!important;
+}
+.coach-dashboard-hero .coach-quick-actions>[data-action="add-player"]{
+  background:linear-gradient(140deg,rgba(74,133,224,.29),rgba(47,83,164,.36))!important;
+  border-color:rgba(126,169,255,.44)!important;
+  color:#e7efff!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 8px 18px rgba(57,105,205,.14)!important;
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .coach-dashboard-hero .coach-quick-actions>.btn:hover{
+  transform:translateY(-2px);
+  filter:brightness(1.09) saturate(1.08);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 13px 25px rgba(0,0,0,.25)!important;
+ }
+}
+.coach-dashboard-hero .coach-quick-actions>.btn:active{
+ transform:translateY(1px) scale(.985);
+ filter:brightness(.96);
+}
+.coach-dashboard-hero .coach-quick-actions>.btn:focus-visible{
+ outline:3px solid rgba(194,248,112,.78)!important;
+ outline-offset:3px;
+}
+@media(max-width:520px){
+ .coach-dashboard-hero .coach-quick-actions{gap:10px!important}
+ .coach-dashboard-hero .coach-quick-actions>.btn{
+  min-height:64px!important;
+  padding:13px 9px!important;
+  border-radius:16px!important;
+  font-size:13px!important;
+ }
+ .coach-dashboard-hero .coach-quick-actions>[data-action="generate-session"]{
+  min-height:70px!important;
+  font-size:15px!important;
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .coach-dashboard-hero .coach-quick-actions>.btn{transition:none!important}
+}
