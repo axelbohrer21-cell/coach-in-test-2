@@ -8358,3 +8358,160 @@ img, video, canvas, svg {
   .player-game-card.fut-metal-card .fut-metal-player{bottom:158px!important;left:12px!important;right:12px!important}
   .player-game-card.fut-metal-card .fut-metal-sectors{bottom:32px!important}
 }
+
+
+/* COACH IN — layout unique et robuste de la carte, liste + fiche complète.
+   Les éléments visuels sont des enfants directs de la carte : le dialogue ne
+   peut plus les enfermer dans une grille legacy ni les faire disparaître. */
+.player-game-card.fut-metal-card,
+#dialog-content:has(.player-game-card)>.player-game-card.fut-metal-card{
+  display:block!important;
+  position:relative!important;
+  width:min(100%,390px)!important;
+  max-width:390px!important;
+  min-width:0!important;
+  height:auto!important;
+  min-height:0!important;
+  aspect-ratio: .635 / 1!important;
+  margin:12px auto 22px!important;
+  padding:0!important;
+  overflow:hidden!important;
+  isolation:isolate!important;
+  grid-template:none!important;
+  grid-template-areas:none!important;
+  gap:0!important;
+  border:0!important;
+  border-radius:0!important;
+  clip-path:polygon(50% 0,96% 5%,100% 11%,100% 84%,50% 100%,0 84%,0 11%,4% 5%)!important;
+  color:#fff!important;
+  background:linear-gradient(155deg,#10233a 0%,#071426 52%,#030a14 100%)!important;
+  box-shadow:none!important;
+  filter:drop-shadow(0 0 10px var(--card-tier-glow,rgba(86,170,255,.25))) drop-shadow(0 16px 18px rgba(0,0,0,.52))!important;
+}
+.player-game-card.fut-metal-card.tier-bronze{--card-tier:#ff873d!important;--card-tier-light:#ffd09a!important;--card-tier-glow:rgba(255,117,48,.5)!important}
+.player-game-card.fut-metal-card.tier-silver{--card-tier:#9bdfff!important;--card-tier-light:#f3fcff!important;--card-tier-glow:rgba(94,198,255,.48)!important}
+.player-game-card.fut-metal-card.tier-gold{--card-tier:#ffd02e!important;--card-tier-light:#fff0a0!important;--card-tier-glow:rgba(255,195,32,.5)!important}
+.player-game-card.fut-metal-card.tier-platinum{--card-tier:#a64cff!important;--card-tier-light:#67e7ff!important;--card-tier-glow:rgba(157,65,255,.58)!important}
+.player-game-card.fut-metal-card:before{
+  content:""!important;position:absolute!important;z-index:10!important;inset:4px!important;
+  border:2px solid var(--card-tier-light)!important;
+  clip-path:polygon(50% 0,96% 5%,100% 11%,100% 84%,50% 100%,0 84%,0 11%,4% 5%)!important;
+  background:none!important;opacity:1!important;pointer-events:none!important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--card-tier) 55%,transparent),0 0 12px var(--card-tier-glow)!important;
+  animation:none!important;mix-blend-mode:normal!important;
+}
+.player-game-card.fut-metal-card:after{
+  content:""!important;position:absolute!important;z-index:2!important;inset:0!important;
+  pointer-events:none!important;opacity:.16!important;
+  background:repeating-linear-gradient(132deg,transparent 0 54px,color-mix(in srgb,var(--card-tier) 22%,transparent) 55px 57px,transparent 58px 108px)!important;
+  animation:none!important;
+}
+.player-game-card.fut-metal-card .fut-metal-header{
+  position:absolute!important;z-index:8!important;top:3.5%!important;left:8%!important;right:8%!important;
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+  height:8%!important;min-height:0!important;flex:none!important;margin:0!important;padding:0!important;
+  color:#fff!important;font-size:clamp(17px,4.4vw,22px)!important;font-weight:1000!important;
+  font-style:italic!important;line-height:1!important;text-align:center!important;letter-spacing:-.7px!important;
+  text-shadow:0 2px 8px #000b!important;
+}
+.player-game-card.fut-metal-card .fut-metal-header b{color:#c7ff36!important}
+.player-game-card.fut-metal-card .fut-metal-header small{display:block!important;margin-top:4px!important;color:#e7f0ff!important;font-size:7px!important;letter-spacing:3px!important}
+.player-game-card.fut-metal-card .fut-metal-portrait{
+  position:absolute!important;z-index:1!important;inset:0!important;width:100%!important;height:100%!important;
+  display:block!important;flex:none!important;min-height:0!important;overflow:hidden!important;
+  border:0!important;border-radius:0!important;background:
+    radial-gradient(ellipse at 50% 40%,rgba(38,77,112,.36),transparent 49%),
+    linear-gradient(155deg,#10233a 0%,#071426 52%,#030a14 100%)!important;
+  box-shadow:none!important;
+}
+.player-game-card.fut-metal-card .fut-metal-portrait>img{
+  position:absolute!important;left:2%!important;top:14%!important;width:96%!important;height:72%!important;
+  object-fit:contain!important;object-position:center bottom!important;transform:none!important;z-index:1!important;
+}
+.player-game-card.fut-metal-card .fut-card-photo-placeholder{
+  position:absolute!important;inset:15% 5% 18%!important;z-index:1!important;
+  display:grid!important;place-content:center!important;justify-items:center!important;
+  background:radial-gradient(ellipse at 50% 25%,rgba(65,111,148,.42),transparent 70%)!important;
+  color:#fff!important;
+}
+.player-game-card.fut-metal-card .fut-metal-photo-shade{
+  position:absolute!important;z-index:2!important;inset:0!important;pointer-events:none!important;
+  background:linear-gradient(180deg,transparent 0%,transparent 55%,rgba(3,10,20,.5) 76%,rgba(3,10,20,.96) 100%)!important;
+}
+.player-game-card.fut-metal-card .fut-metal-portrait:before{
+  content:""!important;position:absolute!important;z-index:4!important;top:21%!important;right:13%!important;
+  width:clamp(34px,10vw,58px)!important;aspect-ratio:1!important;border-radius:50%!important;
+  border:2px solid rgba(238,255,177,.9)!important;
+  background:radial-gradient(circle at 30% 25%,#f7ffae 0 9%,#d9f44b 28%,#a7d82c 72%,#719c19 100%)!important;
+  box-shadow:0 0 15px color-mix(in srgb,var(--card-tier-light) 35%,transparent)!important;
+  opacity:.9!important;pointer-events:none!important;
+}
+.player-game-card.fut-metal-card .fut-metal-portrait:after{content:none!important;display:none!important}
+.player-game-card.fut-metal-card>.fut-card-photo-edit{
+  position:absolute!important;z-index:9!important;top:16%!important;right:10%!important;left:auto!important;
+  display:grid!important;place-items:center!important;width:34px!important;height:34px!important;
+  border:1px solid #fff9!important;border-radius:50%!important;background:#081526dd!important;
+}
+.player-game-card.fut-metal-card>.fut-metal-rank{
+  position:absolute!important;z-index:8!important;top:16%!important;left:9%!important;right:auto!important;
+  display:grid!important;justify-items:start!important;gap:3px!important;min-width:78px!important;
+  padding:7px 9px!important;border:1px solid var(--card-tier-light)!important;border-radius:3px!important;
+  background:linear-gradient(145deg,rgba(3,12,24,.97),rgba(17,31,49,.94))!important;
+  box-shadow:0 4px 14px #0008!important;backdrop-filter:none!important;
+}
+.player-game-card.fut-metal-card .fut-metal-rank small{font-size:7px!important;letter-spacing:.65px!important;color:#fff!important}
+.player-game-card.fut-metal-card .fut-metal-rank strong{font-size:clamp(18px,4.2vw,24px)!important;color:#c7ff36!important;font-style:italic!important;line-height:1!important}
+.player-game-card.fut-metal-card>.fut-metal-player{
+  position:absolute!important;z-index:8!important;left:8%!important;right:8%!important;bottom:28%!important;
+  top:auto!important;display:flex!important;align-items:flex-end!important;justify-content:space-between!important;
+  min-height:44px!important;gap:8px!important;
+}
+.player-game-card.fut-metal-card .fut-metal-name{min-width:0!important;max-width:70%!important;padding:4px 7px!important;background:linear-gradient(90deg,rgba(3,10,20,.72),transparent)!important}
+.player-game-card.fut-metal-card .fut-metal-name h2{display:block!important;margin:0 0 3px!important;color:#fff!important;font-size:clamp(12px,3.2vw,17px)!important;line-height:1.05!important;text-shadow:0 2px 6px #000!important}
+.player-game-card.fut-metal-card .fut-metal-name>span{display:block!important;color:#fff!important;font-size:8px!important;font-weight:900!important;letter-spacing:1.5px!important}
+.player-game-card.fut-metal-card .fut-metal-crest{
+  display:grid!important;justify-items:center!important;gap:3px!important;flex:0 0 auto!important;
+  min-width:58px!important;padding:7px 8px!important;border:2px solid var(--card-tier-light)!important;
+  border-radius:3px!important;background:linear-gradient(145deg,color-mix(in srgb,var(--card-tier) 62%,#111d2b),#07111f)!important;
+  box-shadow:0 0 15px var(--card-tier-glow)!important;
+  clip-path:polygon(50% 0,100% 17%,94% 76%,50% 100%,6% 76%,0 17%)!important;
+}
+.player-game-card.fut-metal-card .fut-metal-crest span{font-size:27px!important;color:var(--card-tier-light)!important;line-height:1!important}
+.player-game-card.fut-metal-card .fut-metal-crest b{font-size:8px!important;color:#fff!important}
+.player-game-card.fut-metal-card>.fut-metal-sectors{
+  position:absolute!important;z-index:8!important;left:7%!important;right:7%!important;bottom:8%!important;top:auto!important;
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  grid-template-rows:repeat(2,minmax(0,1fr))!important;gap:7px!important;height:21%!important;
+  min-height:0!important;padding:0!important;margin:0!important;
+}
+.player-game-card.fut-metal-card .fut-metal-sector{
+  min-width:0!important;min-height:0!important;height:100%!important;padding:6px 7px!important;
+  display:grid!important;grid-template-columns:20px minmax(0,1fr)!important;grid-template-rows:auto 6px!important;
+  align-items:center!important;gap:3px 5px!important;border:1px solid var(--card-tier-light)!important;
+  border-radius:4px!important;background:linear-gradient(145deg,rgba(4,13,25,.96),rgba(11,25,42,.96))!important;
+  box-shadow:0 4px 10px #0007!important;color:#fff!important;font-size:clamp(8px,2.1vw,10px)!important;
+}
+.player-game-card.fut-metal-card .fut-metal-sector-icon{grid-column:1!important;grid-row:1!important;font-size:16px!important;color:var(--card-tier-light)!important;text-align:center!important}
+.player-game-card.fut-metal-card .fut-metal-sector>b{grid-column:2!important;grid-row:1!important;min-width:0!important;font-size:clamp(8px,2.1vw,10px)!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+.player-game-card.fut-metal-card .fut-metal-sector>i{grid-column:1/-1!important;grid-row:2!important;width:100%!important;height:6px!important;border:1px solid #ffffff70!important;border-radius:99px!important;background:#020914!important;box-shadow:none!important}
+.player-game-card.fut-metal-card .fut-metal-sector>i>em{display:block!important;height:100%!important;border-radius:99px!important;background:linear-gradient(90deg,var(--card-tier),var(--card-tier-light))!important;box-shadow:0 0 8px var(--card-tier-glow)!important}
+.player-game-card.fut-metal-card>.fut-metal-footer{
+  position:absolute!important;z-index:8!important;left:9%!important;right:9%!important;bottom:2.5%!important;
+  display:flex!important;justify-content:center!important;gap:5px!important;color:var(--card-tier-light)!important;
+  font-size:clamp(6px,1.8vw,8px)!important;font-weight:900!important;letter-spacing:1.2px!important;text-align:center!important;
+}
+.player-game-card.fut-metal-card.tier-platinum .fut-metal-crest,
+.player-game-card.fut-metal-card.tier-platinum .fut-metal-sector{border-color:#b46cff!important;box-shadow:0 0 12px rgba(151,59,255,.34),inset 0 0 8px rgba(69,217,255,.1)!important}
+.player-game-card.fut-metal-card.tier-platinum .fut-metal-sector>i>em{background:linear-gradient(90deg,#963bff,#45d9ff)!important}
+#dialog-content:has(.player-game-card)>.player-game-card.fut-metal-card{
+  display:block!important;grid-template:none!important;grid-template-areas:none!important;
+  width:min(100%,390px)!important;max-width:390px!important;
+}
+@media(max-width:680px){
+ .player-game-card.fut-metal-card{width:min(100%,360px)!important;max-width:360px!important}
+ .player-game-card.fut-metal-card .fut-metal-header{font-size:clamp(16px,4.4vw,20px)!important}
+ .player-game-card.fut-metal-card>.fut-metal-sectors{height:21%!important;gap:6px!important}
+ .player-game-card.fut-metal-card .fut-metal-sector{padding:5px 6px!important;grid-template-columns:18px minmax(0,1fr)!important;gap:3px 4px!important}
+ .player-game-card.fut-metal-card .fut-metal-sector-icon{font-size:14px!important}
+}
+@media(prefers-reduced-motion:reduce){.player-game-card.fut-metal-card{transition:none!important}}
