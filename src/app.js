@@ -180,15 +180,15 @@ function render(page) {
   if(!isCoach&&page==='reports')page='sessions';
   if(isCoach&&page==='bookings')page='notifications';
   const isAdmin = state.profile?.is_admin === true || state.profile?.role === 'admin';
+  const isPlayer = !isCoach && !isAdmin;
   const navItems = isCoach ? [...coachNav, ...(isAdmin ? adminNav : [])] : isAdmin ? [['coaches','Gestion des coachs','♙']] : playerNav;
   if (!navItems.some(item => item[0] === page) && !(isCoach && page === 'availability')) page = 'dashboard';
   state.currentPage = page;
   subscribeToNotifications();
   const unreadNotifications = (state.notifications || []).filter(item => !item.read_at).length;
-  $('#navigation').innerHTML = navItems.map(([key,label,icon]) => `<button type="button" class="nav-item ${key===(page==='availability'?'planning':page)?'active':''}" data-page="${key}" aria-current="${key===page?'page':'false'}"><span>${icon}</span>${label}${key==='notifications'&&unreadNotifications?`<span class="nav-count" aria-label="${unreadNotifications} notifications non lues">${unreadNotifications>99?'99+':unreadNotifications}</span>`:''}</button>`).join('');
+  $('#navigation').innerHTML = navItems.map(([key,label,icon]) => `<button type="button" class="nav-item ${isPlayer?'player-nav-item player-nav-'+key:''} ${key===(page==='availability'?'planning':page)?'active':''}" data-page="${key}" aria-current="${key===page?'page':'false'}"><span>${icon}</span>${label}${key==='notifications'&&unreadNotifications?`<span class="nav-count" aria-label="${unreadNotifications} notifications non lues">${unreadNotifications>99?'99+':unreadNotifications}</span>`:''}</button>`).join('');
   const [kicker,title,description] = pageMeta[page];
   $('#page-kicker').textContent=kicker; $('#page-title').textContent=title; $('#page-description').textContent=description;
-  const isPlayer = !isCoach && !isAdmin;
   const showTopbarLogout = page==='dashboard' && (isPlayer || isCoach);
   $('#page-actions').innerHTML = page==='players' && isCoach ? '<button class="btn primary" data-action="add-player">＋ Ajouter un joueur</button>' : page==='dashboard' && isCoach ? '<button class="btn primary" data-action="invite-coach">＋ Parrainer un coach</button>' : '';
   $('#logout-mobile').hidden = !showTopbarLogout;
