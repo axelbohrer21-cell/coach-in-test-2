@@ -7511,3 +7511,93 @@ img, video, canvas, svg {
   line-height:1.25!important;
  }
 }
+
+
+/* Player cards — vivid metallic color, luminous edge and moving gloss */
+.roster-fut-card,
+.player-game-card{
+  position:relative!important;
+  isolation:isolate!important;
+  overflow:hidden!important;
+  border-width:2px!important;
+  box-shadow:
+    0 18px 42px rgba(0,0,0,.34),
+    0 0 20px color-mix(in srgb,var(--tier-main,#65dfe8) 22%,transparent),
+    inset 0 2px 0 rgba(255,255,255,.62),
+    inset 0 -3px 0 rgba(0,0,0,.24)!important;
+  background-size:180% 180%!important;
+}
+.roster-fut-card.tier-bronze,.player-game-card.tier-bronze{
+  --tier-main:#ff9854!important;--tier-light:#ffe0b9!important;
+  border-color:#ffc18c!important;
+  box-shadow:0 18px 42px rgba(0,0,0,.34),0 0 25px rgba(255,137,72,.25),inset 0 2px 0 rgba(255,244,222,.7),inset 0 -3px 0 rgba(70,24,5,.3)!important;
+}
+.roster-fut-card.tier-silver,.player-game-card.tier-silver{
+  --tier-main:#a9dcff!important;--tier-light:#f1fbff!important;
+  border-color:#d6f1ff!important;
+  box-shadow:0 18px 42px rgba(0,0,0,.34),0 0 25px rgba(126,199,255,.27),inset 0 2px 0 rgba(255,255,255,.86),inset 0 -3px 0 rgba(24,49,78,.28)!important;
+}
+.roster-fut-card.tier-gold,.player-game-card.tier-gold{
+  --tier-main:#ffd34f!important;--tier-light:#fff5be!important;
+  border-color:#fff0a0!important;
+  box-shadow:0 18px 42px rgba(0,0,0,.34),0 0 28px rgba(255,198,54,.3),inset 0 2px 0 rgba(255,255,232,.86),inset 0 -3px 0 rgba(80,48,0,.3)!important;
+}
+.roster-fut-card.tier-platinum,.player-game-card.tier-platinum{
+  --tier-main:#55eadb!important;--tier-light:#e1fffc!important;
+  border-color:#bafff7!important;
+  box-shadow:0 18px 42px rgba(0,0,0,.34),0 0 30px rgba(55,231,221,.32),inset 0 2px 0 rgba(255,255,255,.88),inset 0 -3px 0 rgba(0,47,75,.3)!important;
+}
+/* A soft glass reflection across the whole card; text and controls remain above it */
+.player-game-card:before{
+  z-index:0!important;
+  inset:0!important;
+  border:0!important;
+  border-radius:inherit!important;
+  background:
+    linear-gradient(118deg,transparent 13%,rgba(255,255,255,.015) 29%,rgba(255,255,255,.26) 42%,rgba(255,255,255,.07) 49%,transparent 64%),
+    linear-gradient(180deg,rgba(255,255,255,.2),transparent 25%,transparent 76%,rgba(0,0,0,.16))!important;
+  opacity:.9!important;
+  mix-blend-mode:screen;
+  pointer-events:none;
+}
+.player-game-card:after{
+  z-index:0!important;
+  opacity:.7;
+  background:radial-gradient(ellipse at 12% 0%,color-mix(in srgb,var(--tier-light) 35%,transparent),transparent 58%);
+  border:0!important;
+  box-shadow:none!important;
+  width:100%!important;height:100%!important;inset:0!important;
+  border-radius:inherit!important;
+  pointer-events:none;
+}
+.player-game-card>*{position:relative;z-index:1}
+.roster-fut-card:before{
+  background:
+    linear-gradient(118deg,transparent 7%,rgba(255,255,255,.015) 26%,rgba(255,255,255,.38) 42%,rgba(255,255,255,.08) 49%,transparent 65%),
+    linear-gradient(180deg,rgba(255,255,255,.23),transparent 28%,transparent 74%,rgba(0,0,0,.17))!important;
+  mix-blend-mode:screen;
+}
+.roster-fut-card:after{
+  background:
+    radial-gradient(ellipse at 15% 0%,color-mix(in srgb,var(--tier-light,#fff) 42%,transparent),transparent 55%),
+    linear-gradient(135deg,transparent 48%,rgba(255,255,255,.055) 50%,transparent 53%)!important;
+  opacity:.9!important;
+}
+.roster-fut-card .roster-fut-ovr,
+.roster-fut-card .roster-fut-tier,
+.player-game-card .game-card-rating,
+.player-game-card .game-card-tier{
+  border-color:color-mix(in srgb,var(--tier-light,#fff) 78%,transparent)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 5px 16px rgba(0,0,0,.24),0 0 14px color-mix(in srgb,var(--tier-main,#fff) 22%,transparent)!important;
+}
+@media(prefers-reduced-motion:no-preference){
+ .player-game-card:before{animation:playerCardGloss 6.5s ease-in-out infinite}
+ .roster-fut-card:before{animation:rosterFoilSweep 6.5s ease-in-out infinite}
+ @keyframes playerCardGloss{
+   0%,100%{background-position:-140% 0,0 0}
+   50%{background-position:240% 0,0 0}
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .player-game-card:before,.roster-fut-card:before{animation:none!important}
+}
