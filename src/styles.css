@@ -7796,3 +7796,88 @@ img, video, canvas, svg {
   box-shadow:inset 0 2px 0 rgba(255,255,255,.95),inset 0 -3px 0 rgba(0,0,0,.24),0 0 20px var(--metal-glow)!important;
 }
 @media(prefers-reduced-motion:reduce){.player-game-card.fut-metal-card:before{animation:none!important}}
+
+
+/* COACH IN · cartes joueur dynamiques, sans reflet miroir */
+.player-game-card.fut-metal-card{
+  --card-accent:#c7ff2f;
+  position:relative!important;
+  isolation:isolate!important;
+  overflow:hidden!important;
+  border:2px solid color-mix(in srgb,var(--card-accent) 78%,#fff)!important;
+  border-radius:22px!important;
+  background:
+    radial-gradient(ellipse at 82% 14%,color-mix(in srgb,var(--card-accent) 30%,transparent),transparent 34%),
+    radial-gradient(ellipse at 8% 82%,rgba(28,108,151,.24),transparent 42%),
+    linear-gradient(145deg,#17263b 0%,#091321 58%,#050b14 100%)!important;
+  box-shadow:0 16px 34px rgba(0,0,0,.42),0 0 0 1px rgba(255,255,255,.1),0 0 22px color-mix(in srgb,var(--card-accent) 24%,transparent)!important;
+  transform:translateZ(0);
+  transition:transform .28s ease,box-shadow .28s ease,border-color .28s ease!important;
+}
+.player-game-card.fut-metal-card.tier-bronze{--card-accent:#ff9a55!important}
+.player-game-card.fut-metal-card.tier-silver{--card-accent:#9ddcff!important}
+.player-game-card.fut-metal-card.tier-gold{--card-accent:#ffd34e!important}
+.player-game-card.fut-metal-card.tier-platinum{--card-accent:#c5a5ff!important}
+
+/* On neutralise explicitement les anciens balayages brillants. */
+.player-game-card.fut-metal-card:before{
+  content:""!important;
+  position:absolute!important;
+  z-index:1!important;
+  inset:0!important;
+  pointer-events:none!important;
+  opacity:.72!important;
+  background:
+    repeating-linear-gradient(132deg,transparent 0 34px,color-mix(in srgb,var(--card-accent) 13%,transparent) 35px 38px,transparent 39px 74px),
+    radial-gradient(circle at 88% 12%,color-mix(in srgb,var(--card-accent) 24%,transparent),transparent 26%)!important;
+  background-size:auto!important;
+  animation:none!important;
+  transform:none!important;
+}
+.player-game-card.fut-metal-card:after{
+  content:""!important;
+  position:absolute!important;
+  z-index:0!important;
+  inset:0!important;
+  pointer-events:none!important;
+  opacity:.62!important;
+  background:
+    radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--card-accent) 30%,transparent),transparent 38%),
+    radial-gradient(ellipse at 0% 100%,rgba(0,190,255,.14),transparent 38%)!important;
+  animation:coachCardPulse 5s ease-in-out infinite!important;
+}
+.player-game-card.fut-metal-card>*{position:relative;z-index:2}
+.player-game-card.fut-metal-card .fut-metal-portrait{
+  border:2px solid color-mix(in srgb,var(--card-accent) 75%,#fff)!important;
+  box-shadow:0 0 0 4px rgba(255,255,255,.045),0 8px 24px rgba(0,0,0,.32)!important;
+}
+.player-game-card.fut-metal-card .fut-metal-rank,
+.player-game-card.fut-metal-card .fut-metal-crest{
+  border:1px solid color-mix(in srgb,var(--card-accent) 82%,#fff)!important;
+  box-shadow:0 5px 16px rgba(0,0,0,.3),0 0 14px color-mix(in srgb,var(--card-accent) 25%,transparent)!important;
+}
+.player-game-card.fut-metal-card .fut-metal-sector{
+  border:1px solid color-mix(in srgb,var(--card-accent) 54%,rgba(255,255,255,.16))!important;
+  background:linear-gradient(145deg,rgba(30,48,70,.94),rgba(7,15,27,.96))!important;
+  box-shadow:0 5px 14px rgba(0,0,0,.22)!important;
+}
+.player-game-card.fut-metal-card .fut-metal-sector>i>em{
+  background:linear-gradient(90deg,var(--card-accent),#fff)!important;
+  box-shadow:0 0 9px color-mix(in srgb,var(--card-accent) 40%,transparent)!important;
+}
+@media(hover:hover){
+  .player-game-card.fut-metal-card:hover{
+    transform:translateY(-6px) rotate(-.35deg) scale(1.012)!important;
+    box-shadow:0 24px 44px rgba(0,0,0,.5),0 0 0 2px color-mix(in srgb,var(--card-accent) 30%,transparent),0 0 30px color-mix(in srgb,var(--card-accent) 32%,transparent)!important;
+  }
+}
+.player-game-card.fut-metal-card:active{
+  transform:translateY(-2px) scale(.995)!important;
+}
+@keyframes coachCardPulse{
+  0%,100%{opacity:.42}
+  50%{opacity:.78}
+}
+@media(prefers-reduced-motion:reduce){
+  .player-game-card.fut-metal-card,.player-game-card.fut-metal-card:after{transition:none!important;animation:none!important}
+}
