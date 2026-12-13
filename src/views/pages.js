@@ -992,7 +992,9 @@ function bookingsPage(isCoach) {
   const card=row=>{
     const coach=(state.playerCoaches||[]).find(item=>item.id===row.coach_id);
     const coachName=coach?[coach.first_name,coach.last_name].filter(Boolean).join(' '):'Coach';
-    return '<article class="player-booking-card is-confirmed"><div class="player-booking-main"><div class="player-booking-title"><strong>'+escapeHtml(coachName)+'</strong></div><div class="player-booking-meta"><span>'+formatDate(row.session_date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</span><span>◷ '+formatTime(row.start_time)+'</span></div></div></article>';
+    const duration=Number(row.duration_minutes||60);
+    const durationLabel=duration%60?Math.floor(duration/60)+' h '+duration%60:Math.floor(duration/60)+' h';
+    return '<article class="player-booking-card is-confirmed"><div class="player-booking-main"><div class="player-booking-title"><strong>'+escapeHtml(coachName)+'</strong><span class="player-booking-confirmed-label">Confirmé</span></div><div class="player-booking-meta"><span class="booking-date-pill">▦ '+formatDate(row.session_date,{weekday:'short',day:'numeric',month:'short',year:'numeric'})+'</span><span class="booking-time-pill">◷ '+formatTime(row.start_time)+'</span><span class="booking-duration-pill">'+durationLabel+'</span></div></div></article>';
   };
   return '<section class="panel player-bookings-panel"><div class="player-bookings-heading"><div><p class="eyebrow">TON AGENDA</p><h2>Mes réservations</h2><p class="player-bookings-intro">Retrouve ici tes prochains rendez-vous avec tes coachs.</p></div></div><button class="btn primary player-booking-cta" data-go="planning"><span aria-hidden="true">＋</span> Prendre un cours particulier <span aria-hidden="true">→</span></button><div class="player-booking-list">'+(confirmed.length?confirmed.map(card).join(''):emptyState('Aucun rendez-vous confirmé','Tes réservations validées par Axel ou Margaux apparaîtront ici.'))+'</div></section>';
 }
