@@ -8935,3 +8935,11 @@ img, video, canvas, svg {
   border-color:var(--calendar-day-accent,#6ea8d5)!important;
   color:#fff!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--calendar-day-accent,#6ea8d5) 20%,transparent)!important;
 }
+
+.player-shared-planning-panel .player-shared-day-0{--calendar-day-accent:#35a8e8}
+.player-shared-planning-panel .player-shared-day-1{--calendar-day-accent:#2bb8b2}
+.player-shared-planning-panel .player-shared-day-2{--calendar-day-accent:#55bd78}
+.player-shared-planning-panel .player-shared-day-3{--calendar-day-accent:#d1ad48}
+.player-shared-planning-panel .player-shared-day-4{--calendar-day-accent:#d58b54}
+.player-shared-planning-panel .player-shared-day-5{--calendar-day-accent:#c56aa6}
+.player-shared-planning-panel .player-shared-day-6{--calendar-day-accent:#a181d1}
