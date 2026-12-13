@@ -2475,7 +2475,13 @@ async function refreshNotificationsOnly(){
       ?await notificationService.listCoach()
       :await notificationService.listPlayer();
     state.notifications=rows;
-    const unread=rows.filter(item=>!item.read_at).length;
+    const cutoff=Date.now()-7*24*60*60*1000;
+    const unread=rows.filter(item=>{
+      const type=String(item.notification_type||item.type||item.category||'').toLowerCase();
+      const isMessage=type.includes('message')||type.includes('chat')||type.includes('conversation');
+      const createdAt=new Date(item.created_at||0).getTime();
+      return !isMessage&&!item.read_at&&Number.isFinite(createdAt)&&createdAt>cutoff;
+    }).length;
     const navButton=$('#navigation [data-page="notifications"]');
     if(navButton){
       let badge=navButton.querySelector('.nav-count');
