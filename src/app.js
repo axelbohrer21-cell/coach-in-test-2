@@ -185,8 +185,19 @@ function render(page) {
   if (!navItems.some(item => item[0] === page) && !(isCoach && page === 'availability')) page = 'dashboard';
   state.currentPage = page;
   subscribeToNotifications();
-  const unreadNotifications = (state.notifications || []).filter(item => !item.read_at).length;
-  $('#navigation').innerHTML = navItems.map(([key,label,icon]) => `<button type="button" class="nav-item ${key===(page==='availability'?'planning':page)?'active':''}" data-page="${key}" aria-current="${key===page?'page':'false'}"><span>${icon}</span>${label}${key==='notifications'&&unreadNotifications?`<span class="nav-count" aria-label="${unreadNotifications} notifications non lues">${unreadNotifications>99?'99+':unreadNotifications}</span>`:''}</button>`).join('');
+  const cutoff=Date.now()-7*24*60*60*1000;
+  const unreadNotifications=(state.notifications||[]).filter(item=>{
+    const type=String(item.notification_type||item.type||item.category||'').toLowerCase();
+    const isMessage=type.includes('message')||type.includes('chat')||type.includes('conversation');
+    const createdAt=new Date(item.created_at||0).getTime();
+    return !isMessage&&!item.read_at&&Number.isFinite(createdAt)&&createdAt>cutoff;
+  }).length;
+  const unreadMessages=(state.messages||[]).filter(item=>item.sender_id!==state.user?.id&&!item.read_at).length;
+  $('#navigation').innerHTML = navItems.map(([key,label,icon]) => {
+    const count=key==='notifications'?unreadNotifications:key==='messages'?unreadMessages:0;
+    const labelText=key==='messages'?'messages non lus':'notifications non lues';
+    return `<button type="button" class="nav-item ${key===(page==='availability'?'planning':page)?'active':''}" data-page="${key}" aria-current="${key===page?'page':'false'}"><span>${icon}</span>${label}${count?`<span class="nav-count" aria-label="${count} ${labelText}">${count>99?'99+':count}</span>`:''}</button>`;
+  }).join('');
   const [kicker,title,description] = pageMeta[page];
   $('#page-kicker').textContent=kicker; $('#page-title').textContent=title; $('#page-description').textContent=description;
   const showTopbarLogout = page==='dashboard' && (isPlayer || isCoach);
@@ -201,8 +212,8 @@ function render(page) {
   }
   if(page==='videos') initializeCourtCalibrationCanvases();
   if(page==='planning') loadWeatherForecast();
-  if(page==='messages'){subscribeToMessages();markVisibleConversationRead();}
-  else if(messageChannel){supabase.removeChannel(messageChannel);messageChannel=null;}
+  subscribeToMessages();
+  if(page==='messages')markVisibleConversationRead();
 }
 
 $('#auth-toggle').addEventListener('click', () => {
@@ -2477,11 +2488,20 @@ async function refreshNotificationsOnly(){
   finally{notificationRefreshPromise=null;}
 }
 
+function updateMessageNavigationBadge(){
+  const navButton=$('#navigation [data-page="messages"]');
+  if(!navButton)return;
+  const unread=(state.messages||[]).filter(item=>item.sender_id!==state.user?.id&&!item.read_at).length;
+  let badge=navButton.querySelector('.nav-count');
+  if(unread&&!badge){badge=document.createElement('span');badge.className='nav-count';navButton.appendChild(badge);}
+  if(badge){badge.textContent=unread>99?'99+':String(unread);badge.setAttribute('aria-label',unread+' messages non lus');badge.hidden=!unread;}
+}
 async function refreshMessagesOnly(){
   if(messageRefreshPromise)return messageRefreshPromise;
   messageRefreshPromise=(async()=>{
     state.messages=await dataService.loadMessagesForCurrentUser();
     if(state.currentPage==='messages')render('messages');
+    else updateMessageNavigationBadge();
   })();
   try{return await messageRefreshPromise;}
   finally{messageRefreshPromise=null;}
@@ -2710,10 +2730,10 @@ function subscribeToMessages(){
  const field=state.profile.role==='coach'?'coach_id':'player_id';
  const channel=supabase.channel('coach-in-messages-'+state.user.id)
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'coach_player_messages',filter:field+'=eq.'+state.user.id},()=>{
-   if(state.currentPage==='messages')refreshMessagesOnly().catch(error=>toast(error.message||'Actualisation des messages impossible.','error'));
+   refreshMessagesOnly().catch(error=>toast(error.message||'Actualisation des messages impossible.','error'));
   })
   .on('postgres_changes',{event:'UPDATE',schema:'public',table:'coach_player_messages',filter:field+'=eq.'+state.user.id},()=>{
-   if(state.currentPage==='messages')refreshMessagesOnly().catch(error=>toast(error.message||'Actualisation des accusés de lecture impossible.','error'));
+   refreshMessagesOnly().catch(error=>toast(error.message||'Actualisation des accusés de lecture impossible.','error'));
   });
  messageChannel=channel;
  channel.subscribe(status=>{
