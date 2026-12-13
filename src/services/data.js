@@ -210,12 +210,20 @@ export const dataService = {
       coachIds.length?supabase.rpc('get_player_coach_unavailability',{p_coach_ids:coachIds}):Promise.resolve({data:[],error:null})
     ]);
     if(unavailabilityResult.error)throw unavailabilityResult.error;
+    const nowForLabels=new Date();
+    const labelStart=new Date(nowForLabels);labelStart.setDate(labelStart.getDate()-7);
+    const labelDate=value=>[value.getFullYear(),String(value.getMonth()+1).padStart(2,'0'),String(value.getDate()).padStart(2,'0')].join('-');
+    const labelEnd='2027-06-20';
+    const scheduleLabels=coachIds.length
+      ? await unwrap(supabase.rpc('get_player_coach_schedule_labels',{p_coach_ids:coachIds,p_start_date:labelDate(labelStart),p_end_date:labelEnd<labelDate(nowForLabels)?labelDate(nowForLabels):labelEnd}))
+      : [];
     const otherCoachOccupancyResult=coachIds.length&&!clubCourtCapacityResult.supported
       ?await loadPlayerOtherCoachOccupancy()
       :{rows:[],supported:false};
     Object.assign(state,{
       bookingRequests:requests,
       sharedCourtOccupancy,
+      playerScheduleLabels:scheduleLabels,
       clubCourtCapacity:clubCourtCapacityResult.rows,
       supportsCourtCapacity:clubCourtCapacityResult.supported,
       weeklyAvailability:weeklyAvailabilityResult,
@@ -255,6 +263,13 @@ export const dataService = {
     const playerCoaches = coachDirectory.filter(row => linkedCoachIds.includes(row.id));
     const activeCoachIds = playerCoaches.map(row => row.id);
     const [sharedCourtOccupancy,clubCourtCapacityResult] = await Promise.all([loadSharedCourtOccupancy(activeCoachIds),activeCoachIds.length?loadClubCourtCapacity():Promise.resolve({rows:[],supported:false})]);
+    const nowForLabels=new Date();
+    const labelStart=new Date(nowForLabels);labelStart.setDate(labelStart.getDate()-7);
+    const labelDate=value=>[value.getFullYear(),String(value.getMonth()+1).padStart(2,'0'),String(value.getDate()).padStart(2,'0')].join('-');
+    const labelEnd='2027-06-20';
+    const playerScheduleLabels=activeCoachIds.length
+      ? await unwrap(supabase.rpc('get_player_coach_schedule_labels',{p_coach_ids:activeCoachIds,p_start_date:labelDate(labelStart),p_end_date:labelEnd<labelDate(nowForLabels)?labelDate(nowForLabels):labelEnd}))
+      : [];
     const otherCoachOccupancyResult=activeCoachIds.length&&!clubCourtCapacityResult.supported
       ?await loadPlayerOtherCoachOccupancy()
       :{rows:[],supported:false};
@@ -275,7 +290,7 @@ export const dataService = {
       unwrap(supabase.from('club_events').select('*').order('starts_at'))
     ]);
     state.profile=await hydratePlayerCardPhoto(state.profile);
-    Object.assign(state, { clubCourtCapacity:clubCourtCapacityResult.rows, supportsCourtCapacity:clubCourtCapacityResult.supported, playerOtherCoachOccupancy:otherCoachOccupancyResult.rows, supportsOtherCoachOccupancy:otherCoachOccupancyResult.supported, players: [state.profile], sessions, evaluations, bookingRequests: requests, sharedCourtOccupancy, notifications, notificationPreferences, challenges, achievements, evaluationCriteria, playerCoaches, playerCoachHistory, weeklyAvailability, playerUnavailability, playerCardSettings:playerCardSetting?{[state.user.id]:playerCardSetting}:{}, messages:hydratedMessages, videoAnalyses, playerProfileDetails, matchJournal, clubEvents });
+    Object.assign(state, { clubCourtCapacity:clubCourtCapacityResult.rows, supportsCourtCapacity:clubCourtCapacityResult.supported, playerOtherCoachOccupancy:otherCoachOccupancyResult.rows, supportsOtherCoachOccupancy:otherCoachOccupancyResult.supported, players: [state.profile], sessions, evaluations, bookingRequests: requests, sharedCourtOccupancy, playerScheduleLabels, notifications, notificationPreferences, challenges, achievements, evaluationCriteria, playerCoaches, playerCoachHistory, weeklyAvailability, playerUnavailability, playerCardSettings:playerCardSetting?{[state.user.id]:playerCardSetting}:{}, messages:hydratedMessages, videoAnalyses, playerProfileDetails, matchJournal, clubEvents });
   },
 
   async revokeCoachPlayerInvitation(invitationId) {
