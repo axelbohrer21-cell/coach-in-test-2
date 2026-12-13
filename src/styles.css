@@ -9463,3 +9463,12 @@ img, video, canvas, svg {
  .player-game-card.fut-metal-card.player-card-refresh>.fut-metal-footer{font-size:7px!important}
 }
 @media(prefers-reduced-motion:reduce){.player-game-card.fut-metal-card.player-card-refresh{transition:none!important}}
+
+.player-game-card.fut-metal-card.player-card-refresh .fut-metal-portrait>.fut-card-photo-edit{
+  position:absolute!important;z-index:8!important;top:14px!important;right:14px!important;left:auto!important;
+  display:grid!important;place-items:center!important;width:36px!important;height:36px!important;
+  border:1px solid #ffffffbb!important;border-radius:50%!important;background:#071526dd!important;
+}
+.player-game-card.fut-metal-card.player-card-refresh .fut-metal-portrait>.fut-card-photo-edit input{
+  position:absolute!important;inset:0!important;width:100%!important;height:100%!important;opacity:0!important;cursor:pointer!important;
+}
