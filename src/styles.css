@@ -8659,3 +8659,50 @@ img, video, canvas, svg {
  .player-score-gauge strong{font-size:30px}
  .player-score-average-copy b{font-size:14px}
 }
+
+
+/* Commandes du planning : grandes tuiles colorées, lecture mobile prioritaire */
+.planning-week-controls{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+  width:100%;
+  margin:16px 0 0;
+}
+.planning-week-controls .btn{
+  display:flex;align-items:center;justify-content:center;
+  min-height:72px;padding:15px 12px;
+  border:1px solid rgba(151,204,230,.34);
+  border-radius:18px;
+  color:#f5fbff;font-size:clamp(14px,2vw,17px);
+  font-weight:900;line-height:1.2;text-align:center;
+  white-space:normal;
+  box-shadow:0 8px 18px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.13);
+  transition:transform .18s ease,filter .18s ease,box-shadow .18s ease;
+}
+.planning-week-controls .btn:hover{transform:translateY(-3px);filter:brightness(1.13);box-shadow:0 12px 24px rgba(0,0,0,.28),0 0 16px rgba(81,205,225,.16)}
+.planning-week-controls .btn:active{transform:scale(.98)}
+.planning-week-controls .planning-control-availability{
+  background:linear-gradient(135deg,#087e91,#16b9b2 58%,#42d6c4);
+  border-color:rgba(87,239,222,.55);color:#062d3c;
+}
+.planning-week-controls .planning-control-previous{
+  background:linear-gradient(135deg,#263f83,#5869d8 58%,#8d75ef);
+  border-color:rgba(167,153,255,.55);
+}
+.planning-week-controls .planning-control-today{
+  background:linear-gradient(135deg,#426d19,#8abf28 58%,#c2e94d);
+  border-color:rgba(211,247,113,.58);color:#142b16;
+}
+.planning-week-controls .planning-control-next{
+  background:linear-gradient(135deg,#9a4d25,#e47a36 58%,#ffb35f);
+  border-color:rgba(255,190,126,.62);color:#321b13;
+}
+@media(min-width:900px){
+ .planning-week-controls{grid-template-columns:repeat(4,minmax(0,1fr));}
+ .planning-week-controls .btn{min-height:64px}
+}
+@media(max-width:420px){
+ .planning-week-controls{gap:9px}
+ .planning-week-controls .btn{min-height:76px;padding:12px 8px;border-radius:16px;font-size:14px}
+}
