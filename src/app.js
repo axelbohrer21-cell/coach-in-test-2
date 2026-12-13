@@ -199,7 +199,7 @@ function render(page) {
     return `<button type="button" class="nav-item ${key===(page==='availability'?'planning':page)?'active':''}" data-page="${key}" aria-current="${key===page?'page':'false'}"><span>${icon}</span>${label}${count?`<span class="nav-count" aria-label="${count} ${labelText}">${count>99?'99+':count}</span>`:''}</button>`;
   }).join('');
   const [kicker,title,description] = pageMeta[page];
-  $('#page-kicker').textContent=kicker; $('#page-title').textContent=title; $('#page-description').textContent=description;
+  $('#page-kicker').textContent=kicker; $('#page-title').textContent=title; $('#page-description').textContent=description; $('#page-description').hidden=page==='messages';
   const showTopbarLogout = page==='dashboard' && (isPlayer || isCoach);
   $('#page-actions').innerHTML = page==='players' && isCoach ? '<button class="btn primary" data-action="add-player">＋ Ajouter un joueur</button>' : page==='dashboard' && isCoach ? '<button class="btn primary" data-action="invite-coach">＋ Parrainer un coach</button>' : '';
   $('#logout-mobile').hidden = !showTopbarLogout;
