@@ -8827,3 +8827,61 @@ img, video, canvas, svg {
 @media(max-width:380px){
   .player-shared-planning-panel .planning-week-controls .btn{font-size:11px!important}
 }
+
+
+/* Planning joueur partagé : continuité des couleurs et dates plus lisibles */
+.player-shared-planning-panel .player-shared-calendar-day{
+  --calendar-day-accent:#7ca8ca;
+  border-top:2px solid color-mix(in srgb,var(--calendar-day-accent) 48%,transparent)!important;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--calendar-day-accent) 6%,#0d2032),#0b1c2d 115%)!important;
+}
+.player-shared-planning-panel .player-shared-calendar-day .calendar-day-head{
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"name date" "month date" "count count";
+  gap:4px 10px;padding:4px 2px 12px;
+  border-bottom:1px solid color-mix(in srgb,var(--calendar-day-accent) 24%,transparent);
+  margin-bottom:10px;
+}
+.player-shared-planning-panel .player-shared-calendar-day .calendar-day-head strong{
+  color:color-mix(in srgb,var(--calendar-day-accent) 76%,#eef5fb)!important;
+  font-size:14px!important;font-weight:900!important;letter-spacing:.02em!important;
+}
+.player-shared-planning-panel .player-shared-calendar-day .player-shared-date-number{
+  width:52px!important;height:52px!important;display:grid;place-items:center;
+  border-radius:15px!important;
+  background:color-mix(in srgb,var(--calendar-day-accent) 23%,#10283d)!important;
+  border:1px solid color-mix(in srgb,var(--calendar-day-accent) 48%,transparent)!important;
+  color:#f3f7fb!important;font-size:25px!important;font-weight:900!important;
+  line-height:1!important;box-shadow:0 5px 14px rgba(0,0,0,.14)!important;
+}
+.player-shared-planning-panel .player-shared-calendar-day .player-shared-date-month{
+  color:color-mix(in srgb,var(--calendar-day-accent) 72%,#aebfd0)!important;
+  font-size:10px!important;font-weight:900!important;letter-spacing:.12em!important;
+  text-transform:uppercase!important;
+}
+.player-shared-planning-panel .player-shared-calendar-day .calendar-day-count{
+  color:#aab9c9!important;font-size:10px!important;letter-spacing:.02em;
+}
+.player-shared-planning-panel .player-shared-calendar-day.calendar-day-today{
+  border-top-color:var(--calendar-day-accent)!important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--calendar-day-accent) 24%,transparent),0 0 0 1px color-mix(in srgb,var(--calendar-day-accent) 18%,transparent)!important;
+}
+.player-shared-planning-panel .player-shared-calendar-day.calendar-day-today .player-shared-date-number{
+  background:color-mix(in srgb,var(--calendar-day-accent) 38%,#10283d)!important;
+  border-color:var(--calendar-day-accent)!important;
+}
+.player-shared-calendar-day-0{--calendar-day-accent:#35a8e8}
+.player-shared-calendar-day-1{--calendar-day-accent:#2bb8b2}
+.player-shared-calendar-day-2{--calendar-day-accent:#55bd78}
+.player-shared-calendar-day-3{--calendar-day-accent:#d1ad48}
+.player-shared-calendar-day-4{--calendar-day-accent:#d58b54}
+.player-shared-calendar-day-5{--calendar-day-accent:#c56aa6}
+.player-shared-calendar-day-6{--calendar-day-accent:#a181d1}
+@media(max-width:760px){
+  .player-shared-planning-panel .player-shared-calendar-day .calendar-day-head{padding-bottom:12px;margin-bottom:10px}
+  .player-shared-planning-panel .player-shared-calendar-day .player-shared-date-number{
+    width:58px!important;height:58px!important;border-radius:17px!important;font-size:28px!important;
+  }
+  .player-shared-planning-panel .player-shared-calendar-day .calendar-day-head strong{font-size:16px!important}
+  .player-shared-planning-panel .player-shared-calendar-day .player-shared-date-month{font-size:11px!important}
+}
