@@ -2747,7 +2747,7 @@ function subscribeToPlayerSchedule(){
 function subscribeToMessages(){
  if(messageChannel||!state.user||!state.profile)return;
  const field=state.profile.role==='coach'?'coach_id':'player_id';
- const channel=supabase.channel('coach-in-messages-'+state.user.id)
+ const channel=supabase.channel('coach-in-messages-'+state.user.id+'-'+Date.now())
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'coach_player_messages',filter:field+'=eq.'+state.user.id},()=>{
    refreshMessagesOnly().catch(error=>toast(error.message||'Actualisation des messages impossible.','error'));
   })
@@ -2759,6 +2759,7 @@ function subscribeToMessages(){
   if(status==='SUBSCRIBED')messageRetryCount=0;
   if(['CHANNEL_ERROR','TIMED_OUT'].includes(status)&&messageChannel===channel){
    messageChannel=null;
+   supabase.removeChannel(channel).catch(()=>{});
    if(messageRetryCount<3){
     messageRetryCount++;
     window.setTimeout(()=>{if(state.user&&state.profile&&state.currentPage==='messages'&&!messageChannel)subscribeToMessages();},1500*messageRetryCount);
