@@ -1,16 +1,14 @@
 import { supabase } from '../core/supabase.js';
 
 export const notificationService = {
-  async listPlayer(limit = 40) {
+  async listPlayer(limit = 200) {
     const { data, error } = await supabase.from('player_notifications').select('*')
-      .gte('created_at', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString())
       .order('created_at', { ascending: false }).limit(limit);
     if (error) throw error;
     return data || [];
   },
-  async listCoach(limit = 40) {
+  async listCoach(limit = 200) {
     const { data, error } = await supabase.from('coach_notifications').select('*')
-      .gte('created_at', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString())
       .order('created_at', { ascending: false }).limit(limit);
     if (error) throw error;
     return data || [];
