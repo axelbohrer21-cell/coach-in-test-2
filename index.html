@@ -19,33 +19,59 @@
 <body>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <section id="auth-view" class="auth-wrap">
-    <div class="auth-card">
-      <div class="brand">COACH <span>IN</span></div>
-      <p class="eyebrow">TON TENNIS, TON ÉVOLUTION</p>
-      <h1 id="auth-title">Connexion</h1>
-      <p class="muted">Retrouve ton espace tennis, où que tu sois.</p>
-      <form id="auth-form" class="stack">
-        <div id="signup-fields" class="hidden">
-          <label>Prénom<input name="first_name" autocomplete="given-name"></label>
-          <label>Nom<input name="last_name" autocomplete="family-name"></label>
-          <div id="player-coach-choice" class="hidden">
-            <label for="signup-primary-coach">Choisis ton coach principal</label>
-            <select id="signup-primary-coach" name="primary_coach" class="select-input">
-              <option value="">Sélectionne ton coach</option>
-              <option value="axel">Axel</option>
-              <option value="margaux">Margaux</option>
-            </select>
-            <p class="tiny muted">Sa messagerie sera affichée en premier. Tu pourras ensuite discuter avec l’autre coach depuis Messages.</p>
-          </div>
+    <div class="auth-layout">
+      <section class="auth-visual" aria-label="Bienvenue dans Coach In">
+        <div class="auth-visual-top">
+          <div class="brand">COACH <span>IN</span></div>
+          <span class="auth-live-pill"><i></i> TON ESPACE TENNIS</span>
         </div>
-        <label>Adresse e-mail<input name="email" type="email" required autocomplete="email"></label>
-        <label>Mot de passe<input name="password" type="password" required minlength="8" autocomplete="current-password"></label>
-        <button type="submit" class="btn primary full" id="auth-submit">Se connecter</button>
-      </form>
-      <button class="btn link full" id="auth-toggle" type="button">Créer un compte joueur</button>
-      <button class="btn ghost full" id="pwa-install" type="button" hidden>Installer Coach In</button>
-      <p id="auth-note" class="tiny muted">L’inscription crée un compte joueur. Pour devenir coach, il faut un lien de parrainage personnel envoyé par un coach actif.</p>
-      <p id="auth-error" class="feedback hidden"></p>
+        <div class="auth-court-art" aria-hidden="true">
+          <div class="court-orbit court-orbit-one"></div>
+          <div class="court-orbit court-orbit-two"></div>
+          <div class="court-line court-line-a"></div>
+          <div class="court-line court-line-b"></div>
+          <div class="court-ball"><span></span></div>
+          <div class="court-spark court-spark-one"></div>
+          <div class="court-spark court-spark-two"></div>
+        </div>
+        <div class="auth-visual-copy">
+          <p class="eyebrow">TON TENNIS, TON ÉVOLUTION</p>
+          <h2>Chaque échange<br>te fait <em>grandir.</em></h2>
+          <p>Entraîne-toi. Progresse. Révèle ton jeu.</p>
+        </div>
+        <div class="auth-visual-footer"><span>COACH IN</span><span>LE TENNIS EN MOUVEMENT</span></div>
+      </section>
+      <section class="auth-card" aria-labelledby="auth-title">
+        <div class="auth-mobile-brand"><div class="brand">COACH <span>IN</span></div><p class="eyebrow">TON TENNIS, TON ÉVOLUTION</p></div>
+        <div class="auth-card-heading">
+          <span class="auth-kicker">HEUREUX DE TE RETROUVER</span>
+          <h1 id="auth-title">Connexion</h1>
+          <p class="muted">Retrouve ton espace tennis, où que tu sois.</p>
+        </div>
+        <form id="auth-form" class="stack">
+          <div id="signup-fields" class="hidden">
+            <label>Prénom<input name="first_name" autocomplete="given-name"></label>
+            <label>Nom<input name="last_name" autocomplete="family-name"></label>
+            <div id="player-coach-choice" class="hidden">
+              <label for="signup-primary-coach">Choisis ton coach principal</label>
+              <select id="signup-primary-coach" name="primary_coach" class="select-input">
+                <option value="">Sélectionne ton coach</option>
+                <option value="axel">Axel</option>
+                <option value="margaux">Margaux</option>
+              </select>
+              <p class="tiny muted">Sa messagerie sera affichée en premier. Tu pourras ensuite discuter avec l’autre coach depuis Messages.</p>
+            </div>
+          </div>
+          <label>Adresse e-mail<input name="email" type="email" required autocomplete="email" placeholder="nom@exemple.fr"></label>
+          <label>Mot de passe<input name="password" type="password" required minlength="8" autocomplete="current-password" placeholder="Ton mot de passe"></label>
+          <button type="submit" class="btn primary full" id="auth-submit">Se connecter <span aria-hidden="true">↗</span></button>
+        </form>
+        <button class="btn link full" id="auth-toggle" type="button">Créer un compte joueur</button>
+        <button class="btn ghost full" id="pwa-install" type="button" hidden>Installer Coach In</button>
+        <p id="auth-note" class="tiny muted">L’inscription crée un compte joueur. Pour devenir coach, il faut un lien de parrainage personnel envoyé par un coach actif.</p>
+        <p id="auth-error" class="feedback hidden"></p>
+        <div class="auth-card-foot"><span>UN ESPACE POUR CHAQUE PROGRESSION</span><span>© COACH IN</span></div>
+      </section>
     </div>
   </section>
 
