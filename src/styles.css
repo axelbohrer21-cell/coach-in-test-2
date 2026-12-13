@@ -9472,3 +9472,38 @@ img, video, canvas, svg {
 .player-game-card.fut-metal-card.player-card-refresh .fut-metal-portrait>.fut-card-photo-edit input{
   position:absolute!important;inset:0!important;width:100%!important;height:100%!important;opacity:0!important;cursor:pointer!important;
 }
+
+
+/* Player card ranking evolution — restored on the responsive card. */
+.player-game-card.fut-metal-card.player-card-refresh>.fut-metal-progression{
+  position:relative!important;z-index:6!important;display:grid!important;gap:8px!important;
+  margin:0 14px 12px!important;padding:11px 13px!important;min-width:0!important;
+  border:1px solid color-mix(in srgb,var(--card-tier-light) 68%,transparent)!important;
+  border-radius:12px!important;background:linear-gradient(110deg,rgba(4,14,27,.96),rgba(14,32,50,.94))!important;
+}
+.player-game-card.fut-metal-card.player-card-refresh .fut-metal-progression-copy{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;
+  color:#e7f2ff!important;font-size:9px!important;font-weight:900!important;letter-spacing:1px!important;
+}
+.player-game-card.fut-metal-card.player-card-refresh .fut-metal-progression-copy strong{
+  flex:0 0 auto!important;color:var(--card-tier-light)!important;font-size:13px!important;font-variant-numeric:tabular-nums!important;
+}
+.player-game-card.fut-metal-card.player-card-refresh .fut-metal-progression-track{
+  width:100%!important;height:9px!important;overflow:hidden!important;border:1px solid #ffffff55!important;
+  border-radius:99px!important;background:#020914!important;
+}
+.player-game-card.fut-metal-card.player-card-refresh .fut-metal-progression-track i{
+  display:block!important;height:100%!important;border-radius:99px!important;
+  background:linear-gradient(90deg,var(--card-tier),var(--card-tier-light))!important;
+  box-shadow:0 0 10px var(--card-tier-glow)!important;
+}
+.player-game-card.fut-metal-card.player-card-refresh .fut-metal-progression-empty{
+  color:#c2d3e6!important;font-size:10px!important;line-height:1.4!important;
+}
+.player-game-card.fut-metal-card.player-card-refresh .fut-metal-progression-max .fut-metal-progression-copy strong{
+  color:#fff!important;
+}
+@media(max-width:520px){
+ .player-game-card.fut-metal-card.player-card-refresh>.fut-metal-progression{margin-left:10px!important;margin-right:10px!important}
+ .player-game-card.fut-metal-card.player-card-refresh .fut-metal-progression-copy{font-size:8px!important}
+}

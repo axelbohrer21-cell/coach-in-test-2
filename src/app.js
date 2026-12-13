@@ -2007,9 +2007,20 @@ function playerCardDialog(playerId){
       if(error)throw error;
       const updated=Array.isArray(data)?data[0]:data;
       if(!updated||updated.player_id!==targetPlayerId)throw new Error('La base de données n’a pas confirmé la mise à jour de cette carte.');
-      state.playerProfileDetailsById={...(state.playerProfileDetailsById||{}),[targetPlayerId]:updated};
-      state.players=state.players.map(row=>row.id===targetPlayerId?{...row,fft_ranking:updated.fft_ranking||null}:row);
-      if(feedback)feedback.textContent='Carte enregistrée. Le classement et le palier sont actualisés.';
+      const [profileResult,detailsResult]=await Promise.all([
+        supabase.from('profiles').select('id,fft_ranking').eq('id',targetPlayerId).eq('role','player').single(),
+        supabase.from('player_profile_details').select('*').eq('player_id',targetPlayerId).single()
+      ]);
+      if(profileResult.error)throw profileResult.error;
+      if(detailsResult.error)throw detailsResult.error;
+      const persistedRanking=String(profileResult.data?.fft_ranking||'').trim();
+      const requestedRanking=String(values.fft_ranking||'').trim();
+      if(persistedRanking!==requestedRanking||String(detailsResult.data?.fft_ranking||'').trim()!==requestedRanking){
+        throw new Error('Le classement sélectionné n’a pas été confirmé par les deux fiches du joueur. Actualise puis réessaie.');
+      }
+      state.playerProfileDetailsById={...(state.playerProfileDetailsById||{}),[targetPlayerId]:detailsResult.data};
+      state.players=state.players.map(row=>row.id===targetPlayerId?{...row,fft_ranking:profileResult.data.fft_ranking||null}:row);
+      if(feedback)feedback.textContent='Classement confirmé. La carte et sa progression ont été recalculées.';
       toast('Carte joueur enregistrée. Son palier a été recalculé.');
       playerCardDialog(targetPlayerId);
     }catch(error){
