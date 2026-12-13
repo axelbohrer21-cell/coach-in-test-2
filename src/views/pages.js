@@ -376,6 +376,7 @@ function playerCoachPlanningPage() {
   const supportsCourtCapacity=state.supportsCourtCapacity===true;
   const capacityBySlot=new Map(clubCourtCapacity.map(row=>[String(row.session_date)+'|'+String(row.slot_start||'').slice(0,5),row]));
   const dayNames=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+  const playerLabelsByEventId=new Map((state.playerScheduleLabels||[]).map(row=>[row.source_id,row]));
   const days=Array.from({length:7},(_,index)=>{
     const date=new Date(weekStart);date.setDate(weekStart.getDate()+index);
     const iso=isoDate(date),weekday=(date.getDay()+6)%7;
@@ -436,12 +437,15 @@ function playerCoachPlanningPage() {
         const status=String(event.status||'').toLowerCase();
         const cancelled=['cancelled','canceled','annulé','annulee','rejected'].includes(status);
         const pending=event.source_kind==='booking'&&status==='pending';
-        const eventLabel=cancelled?'Demande refusée':event.source_kind==='booking'&&!event.isOwnBooking?(pending?'Occupé · en attente':'Créneau réservé'):pending?'En attente':event.source_kind==='booking'?'Réservé':'Cours particulier';
+        const playerLabel=playerLabelsByEventId.get(event.source_id);
+        const playerName=playerLabel?[playerLabel.first_name,playerLabel.last_name].filter(Boolean).join(' ').trim():'';
+        const eventLabel=cancelled?'Demande refusée':playerName|| (event.source_kind==='booking'&&!event.isOwnBooking?(pending?'Occupé · en attente':'Créneau réservé'):pending?'En attente':event.source_kind==='booking'?'Réservé':'Cours particulier');
         const durationSlots=Math.max(1,Number(event.duration)/30);
         const eventEnd=toMinutes(event.start_time)+Number(event.duration||60);
         const endLabel=clock(String(Math.floor(eventEnd/60)).padStart(2,'0')+':'+String(eventEnd%60).padStart(2,'0'));
         const durationLabel=Math.floor(event.duration/60)+' h'+(event.duration%60?' '+event.duration%60+' min':'');
-        return '<div class="calendar-event player-event '+(event.source_kind==='booking'?'booking-calendar-event booking-'+status+(event.isOwnBooking?' booking-own':' booking-other'):'')+(cancelled?' event-cancelled':'')+'" style="--event-slots:'+durationSlots+'"><div class="calendar-event-main"><b>'+clock(event.start_time)+' – '+endLabel+'</b><strong>'+eventLabel+'</strong><small>'+durationLabel+'</small></div></div>';
+        const playerColor=playerLabel&&/^#[0-9a-f]{6}$/i.test(String(playerLabel.player_color||''))?playerLabel.player_color:'#2563eb';
+        return '<div class="calendar-event player-event '+(playerLabel?'player-identified-event ':'')+(event.source_kind==='booking'?'booking-calendar-event booking-'+status+(event.isOwnBooking?' booking-own':' booking-other'):'')+(cancelled?' event-cancelled':'')+'" style="--event-slots:'+durationSlots+';--player-event-color:'+playerColor+'"><div class="calendar-event-main"><b>'+clock(event.start_time)+' – '+endLabel+'</b><strong>'+escapeHtml(eventLabel)+'</strong><small>'+durationLabel+'</small></div></div>';
       }).join('');
       const slotDateStart=new Date(date);slotDateStart.setHours(hour,minute,0,0);
       const slotDateEnd=new Date(date);slotDateEnd.setHours(Math.floor(slotEnd/60),slotEnd%60,0,0);
