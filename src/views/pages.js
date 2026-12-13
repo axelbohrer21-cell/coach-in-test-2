@@ -1002,8 +1002,12 @@ function bookingsPage(isCoach) {
 function notificationsPage(isCoach) {
  const prefs=state.notificationPreferences||{};
  const settings=[['booking_requests','Demandes de réservation'],['booking_decisions','Réponses aux demandes'],['booking_changes','Annulations et changements'],['reminders_24h','Rappels avant les cours'],['messages','Nouveaux messages'],['progress','Défis et réussites'],['session_changes','Modifications de séances'],['club_news','Nouveautés du club']];
- const notifications=[...(state.notifications||[])].filter(n=>n&&n.created_at&&Number.isFinite(new Date(n.created_at).getTime()))
-  .sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime());
+ const notifications=[...(state.notifications||[])].filter(n=>{
+  const createdAt=new Date(n?.created_at||0).getTime();
+  const type=String(n?.notification_type||n?.type||n?.category||'').toLowerCase();
+  const isMessage=type.includes('message')||type.includes('chat')||type.includes('conversation');
+  return Number.isFinite(createdAt)&&createdAt>0&&!isMessage&&Date.now()-createdAt<=7*24*60*60*1000;
+ }).sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime());
  const bookingRows=isCoach?[...(state.bookingRequests||[])].sort((a,b)=>new Date(b.created_at||b.session_date||0)-new Date(a.created_at||a.session_date||0)):[];
  const pendingBookings=bookingRows.filter(b=>String(b.status||'').toLowerCase()==='pending');
  const acceptedBookings=bookingRows.filter(b=>['accepted','confirmed'].includes(String(b.status||'').toLowerCase()));
@@ -1036,22 +1040,26 @@ function notificationsPage(isCoach) {
   return '<article class="notification-item booking-notification-item player-color-linked '+stateClass+' '+bookingClass+'" style="--player-accent:'+escapeHtml(playerAccent(row.player_id))+'" data-player-id="'+escapeHtml(row.player_id)+'"><span class="notification-item-icon">◷</span><div class="notification-item-content"><div class="notification-item-title"><strong>'+escapeHtml(coachName)+'</strong><span class="coach-booking-status '+statusClass+'">'+label+'</span></div><p>'+formatDate(row.session_date,{weekday:'short',day:'numeric',month:'short'})+' · '+formatTime(row.start_time)+' · '+Number(row.duration_minutes||60)+' min · Terrain '+escapeHtml(String(row.court_number||'—'))+'</p><small>Demande envoyée le '+formatDate(row.created_at||row.session_date,{day:'2-digit',month:'short'})+'</small></div><div class="notification-item-actions">'+cancel+'</div></article>';
  };
  const playerBookingSection=!isCoach?'<details class="notification-bookings"><summary class="notification-bookings-toggle"><span class="notification-bookings-toggle-copy"><strong>Mes réservations</strong><small>Demandes, confirmations et historique</small></span><span class="notification-bookings-toggle-meta"><span class="notification-total-pill"><strong>'+playerBookingGroups.pending.length+'</strong><span>en attente</span></span><span class="notification-bookings-count">'+playerBookingRows.length+' au total</span><span class="notification-bookings-chevron" aria-hidden="true">⌄</span></span></summary><div class="notification-booking-content"><div class="notification-booking-groups">'+(playerBookingGroups.pending.length?'<div class="notification-booking-group"><h4>En attente de réponse</h4><div class="notification-inbox-list">'+playerBookingGroups.pending.map(playerBookingCard).join('')+'</div></div>':'')+(playerBookingGroups.confirmed.length?'<details class="notification-booking-group notification-booking-collapsible"><summary><span><strong>Cours confirmés</strong><small>Réservations validées par ton coach</small></span><b>'+playerBookingGroups.confirmed.length+'</b></summary><div class="notification-inbox-list">'+playerBookingGroups.confirmed.map(playerBookingCard).join('')+'</div></details>':'')+(playerBookingGroups.closed.length?'<details class="notification-trash"><summary><span class="notification-trash-label"><span class="notification-trash-icon">▣</span><span><strong>Refusées et annulées</strong><small>Historique des décisions</small></span></span><span class="notification-trash-count">'+playerBookingGroups.closed.length+'</span></summary><div class="notification-inbox-list">'+playerBookingGroups.closed.map(playerBookingCard).join('')+'</div></details>':'')+(!playerBookingRows.length?'<div class="notification-empty"><span>◷</span><strong>Aucune réservation</strong><small>Choisis un créneau dans le planning de tes coachs pour envoyer une demande.</small></div>':'')+'</div><p class="tiny muted">L’historique des réservations reste disponible ici. Les alertes de notification classiques sont conservées pendant 7 jours.</p><button type="button" class="btn primary" data-go="planning">Consulter les disponibilités des coachs</button></div></details>':'';
- // Les demandes de réservation sont présentées dans le bloc dédié ci-dessus pour éviter les doublons.
- // Même boîte de réception pour coach et joueur : toutes les alertes récentes, sans panneau de gestion ni compteurs opérationnels.
- const visibleNotifications=notifications;
- const unreadRows=visibleNotifications.filter(n=>!n.read_at);
- const readRows=visibleNotifications.filter(n=>n.read_at);
- const renderRows=items=>items.map(n=>{
-  const openAttrs=n.target_path?' data-open-notification="'+n.id+'" data-target-path="'+escapeHtml(n.target_path)+'" data-partner-id="'+escapeHtml(isCoach?n.player_id:n.coach_id||'')+'" tabindex="0" role="button" aria-label="Ouvrir la notification : '+escapeHtml(n.title)+'"':'';
-  return '<article class="notification-item '+(!n.read_at?'is-unread':'is-read')+'"'+openAttrs+'><span class="notification-item-icon">'+(n.notification_type==='message'?'✉':n.notification_type==='club_news'?'♧':'•')+'</span><div class="notification-item-content"><div class="notification-item-title"><strong>'+escapeHtml(n.title)+'</strong>'+(!n.read_at?'<span class="notification-new">Nouveau</span>':'')+'</div><p>'+escapeHtml(n.body||'')+'</p><small>'+formatDate(n.created_at,{day:'2-digit',month:'short'})+' · '+formatTime(n.created_at?.slice(11,16))+'</small></div><div class="notification-item-actions">'+(!n.read_at?'<button class="notification-read-action" aria-label="Marquer comme lu" title="Marquer comme lu" data-read-notification="'+n.id+'">✓</button>':'')+'</div></article>';
- }).join('');
- const inboxRows=[...visibleNotifications].sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
- const inboxMarkup=inboxRows.map(n=>{
+ // Les demandes de réservation restent dans leur panneau dédié. Les alertes expirent après 7 jours.
+ const categoryFor=n=>{
+  const type=String(n.notification_type||n.type||n.category||'').toLowerCase();
+  if(type.includes('booking')||type.includes('reservation'))return {key:'booking',icon:'◷',label:'Réservation'};
+  if(type.includes('club'))return {key:'club',icon:'♧',label:'Club'};
+  if(type.includes('progress')||type.includes('challenge')||type.includes('achievement'))return {key:'progress',icon:'✦',label:'Progression'};
+  if(type.includes('session'))return {key:'session',icon:'◎',label:'Séance'};
+  return {key:'info',icon:'✧',label:'Information'};
+ };
+ const inboxMarkup=notifications.map(n=>{
   const unread=!n.read_at;
-  const openAttrs=n.target_path?' data-open-notification="'+n.id+'" data-target-path="'+escapeHtml(n.target_path)+'" data-partner-id="'+escapeHtml(isCoach?n.player_id:n.coach_id||'')+'" tabindex="0" role="button" aria-label="Ouvrir la notification : '+escapeHtml(n.title)+'"':'';
-  return '<article class="notification-item player-mail-item '+(unread?'is-unread':'is-read')+'"'+openAttrs+'><span class="notification-item-icon">'+(n.notification_type==='message'?'✉':n.notification_type==='club_news'?'♧':'•')+'</span><div class="notification-item-content"><div class="notification-item-title"><strong>'+escapeHtml(n.title)+'</strong></div><p>'+escapeHtml(n.body||'')+'</p><small>'+formatDate(n.created_at,{day:'2-digit',month:'short'})+' · '+formatTime(n.created_at?.slice(11,16))+'</small></div><div class="notification-item-actions">'+(!unread?'':'<button class="notification-read-action" aria-label="Marquer comme lu" title="Marquer comme lu" data-read-notification="'+n.id+'">✓</button>')+'</div></article>';
+  const category=categoryFor(n);
+  const allowedPaths=['reports','messages','sessions','bookings','planning','club','videos'];
+  const fallbackPath=category.key==='booking'?(isCoach?'notifications':'bookings'):category.key==='club'?'club':category.key==='progress'||category.key==='session'?'sessions':'dashboard';
+  const targetPath=allowedPaths.includes(n.target_path)?n.target_path:fallbackPath;
+  const partnerId=isCoach?n.player_id:n.coach_id||'';
+  const openAttrs=' data-open-notification="'+escapeHtml(n.id)+'" data-target-path="'+targetPath+'" data-partner-id="'+escapeHtml(partnerId)+'" tabindex="0" role="button" aria-label="Ouvrir la notification : '+escapeHtml(n.title||'Notification')+'"';
+  return '<article class="notification-item player-mail-item player-notification-card notification-'+category.key+' '+(unread?'is-unread':'is-read')+'"'+openAttrs+'><span class="notification-item-icon notification-category-icon" aria-hidden="true">'+category.icon+'</span><div class="notification-item-content"><div class="notification-item-title"><strong>'+escapeHtml(n.title||category.label)+'</strong>'+(unread?'<span class="notification-new">Nouveau</span>':'')+'</div><p>'+escapeHtml(n.body||'')+'</p><div class="player-notification-footer"><span class="notification-category-label">'+category.label+'</span><small>'+formatDate(n.created_at,{day:'2-digit',month:'short'})+' · '+formatTime(n.created_at?.slice(11,16))+'</small><span class="notification-card-open">Voir <span aria-hidden="true">→</span></span></div></div>'+(unread?'<span class="notification-unread-dot" aria-label="Non lue"></span>':'')+'</article>';
  }).join('');
- return '<section class="panel notification-inbox player-notification-inbox"><div class="notification-inbox-list player-mail-list">'+(inboxMarkup||'<div class="notification-empty"><strong>Aucune notification</strong></div>')+'</div></section>';
+ return '<section class="panel notification-inbox player-notification-inbox"><div class="notification-inbox-list player-mail-list">'+(inboxMarkup||'<div class="notification-empty"><span>✧</span><strong>Aucune notification récente</strong><small>Les alertes restent visibles pendant 7 jours.</small></div>')+'</div></section>';
 }
 
 
