@@ -203,7 +203,7 @@ function render(page) {
   const showTopbarLogout = page==='dashboard' && (isPlayer || isCoach);
   $('#page-actions').innerHTML = page==='players' && isCoach ? '<button class="btn primary" data-action="add-player">＋ Ajouter un joueur</button>' : page==='dashboard' && isCoach ? '<button class="btn primary" data-action="invite-coach">＋ Parrainer un coach</button>' : '';
   $('#logout-mobile').hidden = !showTopbarLogout;
-  $('#logout-mobile').innerHTML = '<span aria-hidden="true">⏻</span>';
+  $('#logout-mobile').innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 4H5.8A1.8 1.8 0 0 0 4 5.8v12.4A1.8 1.8 0 0 0 5.8 20H10"/><path d="M14 8l4 4-4 4M18 12H9"/><path d="M15 4h3.2A1.8 1.8 0 0 1 20 5.8v1.4"/></svg>';
   $('#logout-mobile').classList.add('mobile-logout-icon');
   $('#logout').hidden = isPlayer && !showTopbarLogout;
   try {
