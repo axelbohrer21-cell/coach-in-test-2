@@ -8943,3 +8943,18 @@ img, video, canvas, svg {
 .player-shared-planning-panel .player-shared-day-4{--calendar-day-accent:#d58b54}
 .player-shared-planning-panel .player-shared-day-5{--calendar-day-accent:#c56aa6}
 .player-shared-planning-panel .player-shared-day-6{--calendar-day-accent:#a181d1}
+
+.player-shared-planning-panel .calendar-event.player-identified-event.booking-calendar-event.booking-pending,
+.player-shared-planning-panel .calendar-event.player-identified-event.booking-calendar-event.booking-accepted{
+  border:1px solid color-mix(in srgb,var(--player-event-color) 85%,white 15%)!important;
+  border-left:6px solid var(--player-event-color)!important;
+  background:linear-gradient(112deg,color-mix(in srgb,var(--player-event-color) 34%,#102238),color-mix(in srgb,var(--player-event-color) 16%,#102238))!important;
+  color:#fff!important;
+  box-shadow:0 3px 10px color-mix(in srgb,var(--player-event-color) 22%,transparent)!important;
+}
+.player-shared-planning-panel .calendar-event.player-identified-event.booking-calendar-event.booking-pending .calendar-event-main>strong,
+.player-shared-planning-panel .calendar-event.player-identified-event.booking-calendar-event.booking-accepted .calendar-event-main>strong,
+.player-shared-planning-panel .calendar-event.player-identified-event.booking-calendar-event.booking-pending .calendar-event-main>small,
+.player-shared-planning-panel .calendar-event.player-identified-event.booking-calendar-event.booking-accepted .calendar-event-main>small{
+  color:#fff!important;
+}
