@@ -9014,3 +9014,56 @@ img, video, canvas, svg {
   .player-bookings-panel .player-booking-meta{gap:6px!important}
   .player-bookings-panel .player-booking-meta span{min-height:30px!important;padding:5px 8px!important;font-size:11px!important}
 }
+
+
+/* Notifications joueur : cartes colorées, aérées et clairement interactives. */
+.player-notification-inbox{padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+.player-notification-inbox .player-mail-list{display:grid!important;gap:13px!important}
+.player-notification-inbox .player-notification-card{
+  position:relative;display:grid!important;grid-template-columns:44px minmax(0,1fr) 9px!important;
+  align-items:start!important;gap:13px!important;padding:17px 16px!important;margin:0!important;
+  border:1px solid var(--notification-border,rgba(115,158,195,.24))!important;
+  border-radius:18px!important;cursor:pointer!important;
+  background:linear-gradient(120deg,var(--notification-tint,rgba(35,72,108,.38)),rgba(9,27,46,.94) 76%)!important;
+  box-shadow:0 7px 20px rgba(0,0,0,.13),inset 0 1px rgba(255,255,255,.035)!important;
+  transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease,filter .18s ease!important;
+  -webkit-tap-highlight-color:transparent;
+}
+.player-notification-inbox .player-notification-card.notification-booking{--notification-border:rgba(91,204,163,.38);--notification-tint:rgba(30,133,103,.24);--notification-accent:#75e0b3}
+.player-notification-inbox .player-notification-card.notification-club{--notification-border:rgba(240,190,103,.4);--notification-tint:rgba(156,112,37,.23);--notification-accent:#ffd17e}
+.player-notification-inbox .player-notification-card.notification-progress{--notification-border:rgba(177,139,255,.4);--notification-tint:rgba(111,75,174,.24);--notification-accent:#c7a8ff}
+.player-notification-inbox .player-notification-card.notification-session{--notification-border:rgba(87,190,232,.4);--notification-tint:rgba(37,111,157,.25);--notification-accent:#8cddff}
+.player-notification-inbox .player-notification-card.notification-info{--notification-border:rgba(116,161,205,.34);--notification-tint:rgba(55,91,135,.25);--notification-accent:#a8c9f5}
+.player-notification-inbox .player-notification-card.is-unread{border-color:var(--notification-accent)!important;box-shadow:0 0 0 1px color-mix(in srgb,var(--notification-accent) 18%,transparent),0 9px 24px rgba(0,0,0,.17)!important}
+.player-notification-inbox .player-notification-card.is-read{opacity:.82}
+.player-notification-inbox .player-notification-card .notification-category-icon{
+  width:44px!important;height:44px!important;border-radius:14px!important;
+  color:var(--notification-accent)!important;background:color-mix(in srgb,var(--notification-accent) 14%,#10263d)!important;
+  border:1px solid color-mix(in srgb,var(--notification-accent) 30%,transparent)!important;
+  font-size:21px!important;box-shadow:inset 0 1px rgba(255,255,255,.07)!important;
+}
+.player-notification-inbox .player-notification-card .notification-item-content{display:grid;gap:7px;min-width:0}
+.player-notification-inbox .player-notification-card .notification-item-title{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.player-notification-inbox .player-notification-card .notification-item-title strong{font-size:15px!important;font-weight:850!important;line-height:1.35;color:#f2f7ff!important}
+.player-notification-inbox .player-notification-card .notification-item-content p{margin:0!important;font-size:13px!important;line-height:1.55!important;color:#c0d0e2!important;font-weight:500!important}
+.player-notification-inbox .player-notification-card .notification-new{padding:4px 8px;border-radius:99px;background:color-mix(in srgb,var(--notification-accent) 18%,transparent);color:var(--notification-accent);font-size:9px;font-weight:900;letter-spacing:.04em}
+.player-notification-footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:3px}
+.player-notification-footer small{font-size:11px!important;color:#8fa7c0!important}
+.notification-category-label{padding:4px 8px;border-radius:8px;background:color-mix(in srgb,var(--notification-accent) 12%,transparent);color:var(--notification-accent);font-size:10px;font-weight:850}
+.notification-card-open{margin-left:auto;color:var(--notification-accent);font-size:11px;font-weight:900;white-space:nowrap}
+.notification-card-open span{display:inline-block;transition:transform .18s ease}
+.notification-unread-dot{width:8px;height:8px;margin-top:5px;border-radius:50%;background:var(--notification-accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--notification-accent) 15%,transparent),0 0 12px var(--notification-accent)}
+.player-notification-inbox .player-notification-card:hover,
+.player-notification-inbox .player-notification-card:focus-visible{transform:translateY(-2px);filter:brightness(1.09);box-shadow:0 12px 26px rgba(0,0,0,.22)!important;outline:none}
+.player-notification-inbox .player-notification-card:hover .notification-card-open span{transform:translateX(4px)}
+.player-notification-inbox .player-notification-card:active{transform:scale(.985)}
+.player-notification-inbox .player-notification-card:focus-visible{outline:2px solid var(--notification-accent);outline-offset:3px}
+@media(max-width:560px){
+ .player-notification-inbox .player-mail-list{gap:12px!important}
+ .player-notification-inbox .player-notification-card{grid-template-columns:40px minmax(0,1fr) 7px!important;gap:10px!important;padding:15px 12px!important;border-radius:16px!important}
+ .player-notification-inbox .player-notification-card .notification-category-icon{width:40px!important;height:40px!important;border-radius:12px!important;font-size:19px!important}
+ .player-notification-inbox .player-notification-card .notification-item-title strong{font-size:14px!important}
+ .player-notification-inbox .player-notification-card .notification-item-content p{font-size:12px!important}
+ .notification-card-open{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){.player-notification-inbox .player-notification-card,.notification-card-open span{transition:none!important}}
