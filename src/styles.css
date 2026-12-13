@@ -8706,3 +8706,49 @@ img, video, canvas, svg {
  .planning-week-controls{gap:9px}
  .planning-week-controls .btn{min-height:76px;padding:12px 8px;border-radius:16px;font-size:14px}
 }
+
+
+/* Ajustement visuel : commandes compactes et palette plus sobre */
+.planning-week-controls{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+  margin-top:12px;
+}
+.planning-week-controls .btn{
+  min-height:54px;
+  padding:10px 12px;
+  border:1px solid rgba(126,171,202,.28);
+  border-radius:14px;
+  background:linear-gradient(145deg,rgba(43,78,105,.92),rgba(25,49,73,.96));
+  color:#e7f1fb;
+  font-size:14px;
+  font-weight:800;
+  box-shadow:0 4px 11px rgba(0,0,0,.15),inset 0 1px 0 rgba(255,255,255,.07);
+}
+.planning-week-controls .btn:hover{
+  transform:translateY(-1px);
+  filter:brightness(1.08);
+  border-color:rgba(113,223,208,.48);
+  box-shadow:0 6px 14px rgba(0,0,0,.2);
+}
+.planning-week-controls .btn:active{transform:scale(.99)}
+.planning-week-controls .planning-control-availability{
+  background:linear-gradient(145deg,rgba(29,113,125,.96),rgba(25,75,91,.98));
+  border-color:rgba(113,223,208,.42);
+  color:#f1fffd;
+}
+.planning-week-controls .planning-control-previous,
+.planning-week-controls .planning-control-today,
+.planning-week-controls .planning-control-next{
+  background:linear-gradient(145deg,rgba(43,78,105,.92),rgba(25,49,73,.96));
+  border-color:rgba(126,171,202,.28);
+  color:#e7f1fb;
+}
+@media(min-width:900px){
+ .planning-week-controls{grid-template-columns:repeat(4,minmax(0,1fr));}
+ .planning-week-controls .btn{min-height:50px}
+}
+@media(max-width:420px){
+ .planning-week-controls{gap:7px}
+ .planning-week-controls .btn{min-height:50px;padding:9px 7px;border-radius:12px;font-size:13px}
+}
