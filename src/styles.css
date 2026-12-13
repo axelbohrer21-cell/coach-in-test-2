@@ -8885,3 +8885,53 @@ img, video, canvas, svg {
   .player-shared-planning-panel .player-shared-calendar-day .calendar-day-head strong{font-size:16px!important}
   .player-shared-planning-panel .player-shared-calendar-day .player-shared-date-month{font-size:11px!important}
 }
+
+
+/* Planning partagé : identification des joueurs et créneaux plus contrastés */
+.player-shared-planning-panel .calendar-event.player-identified-event{
+  position:relative;
+  border:1px solid color-mix(in srgb,var(--player-event-color) 85%,white 15%)!important;
+  border-left:6px solid var(--player-event-color)!important;
+  border-radius:9px!important;
+  background:linear-gradient(112deg,color-mix(in srgb,var(--player-event-color) 34%,#102238),color-mix(in srgb,var(--player-event-color) 16%,#102238))!important;
+  color:#fff!important;
+  box-shadow:0 3px 10px color-mix(in srgb,var(--player-event-color) 22%,transparent)!important;
+  padding:7px 8px!important;
+}
+.player-shared-planning-panel .calendar-event.player-identified-event .calendar-event-main>b{
+  display:block;color:#fff!important;font-size:11px!important;font-weight:900!important;
+}
+.player-shared-planning-panel .calendar-event.player-identified-event .calendar-event-main>strong{
+  display:block;color:#fff!important;font-size:12px!important;font-weight:900!important;
+  line-height:1.25!important;overflow-wrap:anywhere;
+}
+.player-shared-planning-panel .calendar-event.player-identified-event .calendar-event-main>small{
+  display:inline-flex;margin-top:4px;padding:2px 7px;border-radius:20px;
+  color:#fff!important;background:rgba(0,0,0,.28)!important;
+  font-size:10px!important;font-weight:800!important;
+}
+.player-shared-planning-panel .calendar-hour-content{
+  border-bottom-color:rgba(130,170,205,.28)!important;
+  background:rgba(70,115,155,.055)!important;
+}
+.player-shared-planning-panel .calendar-hour-row-player-available .calendar-hour-content{
+  background:rgba(48,190,135,.13)!important;
+  border-bottom:1px solid rgba(48,190,135,.42)!important;
+}
+.player-shared-planning-panel .calendar-hour-row-player-available .calendar-hour-slot{
+  border:1px dashed rgba(72,210,157,.68)!important;
+  background:rgba(31,145,105,.12)!important;
+}
+.player-shared-planning-panel .calendar-hour-row-player-available .calendar-hour-slot:hover{
+  background:rgba(31,180,125,.25)!important;border-style:solid!important;
+}
+.player-shared-planning-panel .player-shared-day-tab{
+  border:1px solid color-mix(in srgb,var(--calendar-day-accent,#6ea8d5) 55%,transparent)!important;
+  background:color-mix(in srgb,var(--calendar-day-accent,#6ea8d5) 13%,#10243a)!important;
+  color:#dceaf7!important;font-weight:800!important;
+}
+.player-shared-planning-panel .player-shared-day-tab.active{
+  background:color-mix(in srgb,var(--calendar-day-accent,#6ea8d5) 34%,#10243a)!important;
+  border-color:var(--calendar-day-accent,#6ea8d5)!important;
+  color:#fff!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--calendar-day-accent,#6ea8d5) 20%,transparent)!important;
+}
