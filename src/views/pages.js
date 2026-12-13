@@ -125,10 +125,9 @@ function dashboardCharts(evaluations, evaluationCriteria, includeObservedCriteri
       </article>
       <article class="dashboard-chart-card player-sector-average-card">
         <div><p class="eyebrow">TES 4 PILIERS</p><h3>Équilibre des secteurs</h3></div>
-        ${hasScores ? `<div class="sector-bars">${sectors.map(row => `<div class="sector-bar-row"><div><span>${row.label}</span><b>${row.average === null ? '—' : row.average.toFixed(1).replace('.',',')+'/20'}</b></div><div class="sector-track" role="img" aria-label="Barre de progression ${row.label.toLowerCase()}"><i style="width:${row.average === null ? 0 : row.average / 20 * 100}%"></i></div></div>`).join('')}</div>` : '<p class="chart-empty">Les barres de progression apparaîtront au fil des bilans enregistrés par ton coach.</p>'}
+        ${hasScores ? `<div class="sector-bars">${sectors.map(row => `<div class="sector-bar-row"><div><span>${row.label}</span></div><div class="sector-track" role="img" aria-label="Progression ${row.label.toLowerCase()} : ${row.average === null ? 'non évalué' : Math.round(row.average / 20 * 100)+' %'}"><i style="width:${row.average === null ? 0 : row.average / 20 * 100}%"></i></div></div>`).join('')}</div>` : '<p class="chart-empty">Les barres se rempliront au fur et à mesure des bilans renseignés par ton coach.</p>'}
       </article>
     </div>
-    <p class="tiny muted">Ces indicateurs décrivent uniquement les bilans et critères accessibles dans cet espace. Aucune donnée manquante n’est estimée.</p>
   </section>`;
 }
 
