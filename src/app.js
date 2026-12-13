@@ -526,7 +526,7 @@ $('#page-content').addEventListener('click', async event=>{
   if(generateSeriesGroup){const ids=generateSeriesGroup.dataset.generateSeriesGroup.split(',').filter(Boolean);for(const id of ids)await generateGroupSeries(id);return;}
   const editSeries=event.target.closest('[data-edit-series]'); if(editSeries) return groupSeriesDialog(editSeries.dataset.editSeries);
   if(action==='add-group-series') return groupSeriesDialog();
-  if(action==='request-booking') return bookingDialog();
+  if(action==='request-booking') return render('planning');
   if(action==='new-evaluation') return evaluationDialog();
   if(action==='new-library-item') return libraryDialog();
   if(action==='new-coach-exercise') return coachExerciseDialog();
