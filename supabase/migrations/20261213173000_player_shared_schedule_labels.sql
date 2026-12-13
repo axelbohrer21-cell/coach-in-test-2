@@ -1,6 +1,6 @@
--- Allow players linked to a coach to see only the name and assigned color
--- of players occupying that coach's shared schedule.
-create or replace function public.get_player_coach_schedule_labels(
+-- Return only player identity and assigned color to players linked to each coach.
+-- Keep privileged profile access in the private schema; expose only a guarded invoker wrapper.
+create or replace function private.get_player_coach_schedule_labels(
   p_coach_ids uuid[],
   p_start_date date,
   p_end_date date
@@ -69,6 +69,32 @@ begin
     and lower(coalesce(o.status,'')) not in ('cancelled','canceled','rejected','annulé','annulee')
   order by o.session_date, o.start_time;
 end;
+$function$;
+
+revoke all on function private.get_player_coach_schedule_labels(uuid[],date,date) from public;
+grant execute on function private.get_player_coach_schedule_labels(uuid[],date,date) to authenticated;
+
+create or replace function public.get_player_coach_schedule_labels(
+  p_coach_ids uuid[],
+  p_start_date date,
+  p_end_date date
+)
+returns table (
+  coach_id uuid,
+  source_kind text,
+  source_id uuid,
+  player_id uuid,
+  first_name text,
+  last_name text,
+  player_color text,
+  duration_minutes integer
+)
+language sql
+stable
+security invoker
+set search_path = ''
+as $function$
+  select * from private.get_player_coach_schedule_labels(p_coach_ids,p_start_date,p_end_date);
 $function$;
 
 revoke all on function public.get_player_coach_schedule_labels(uuid[],date,date) from public;
