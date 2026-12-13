@@ -18,7 +18,6 @@ export function playerGameCardMarkup(profile={},reports=state.evaluations||[],se
   const rankingMarkup=card.ranking?'<div class="fut-metal-rank"><small>CLASSEMENT FFT</small><strong>'+safe(card.ranking)+'</strong></div>':'';
   const photo=String(profile.avatar_url||'');
   const portrait=photo.startsWith('https://')?'<img src="'+safe(photo)+'" alt="Portrait du joueur">':'<div class="fut-card-photo-placeholder"><strong>'+safe(initials(profile))+'</strong><span>PHOTO JOUEUR</span><small>Portrait à ajouter</small></div>';
-  const photoEdit=options.allowPhotoUpload?'<label class="fut-card-photo-edit" title="Ajouter ou remplacer la photo">📷<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-player-card-photo="'+safe(profile.id)+'" aria-label="Ajouter ou remplacer la photo du joueur"></label>':'';
   const tennisIdentity=[details.favorite_stroke?'<span>COUP FAVORI · <b>'+safe(details.favorite_stroke)+'</b></span>':'',details.ambition?'<span>AMBITION · <b>'+safe(details.ambition)+'</b></span>':''].filter(Boolean).join('');
   const editable=options.editable?' data-edit-own-player-card="'+safe(profile.id)+'" role="button" tabindex="0" aria-label="Modifier ma carte joueur"':'';
   const recentReports=[...(reports||[])].filter(row=>!profile.id||row.player_id===profile.id).sort((a,b)=>String(b.evaluated_at||b.created_at||'').localeCompare(String(a.evaluated_at||a.created_at||''))).slice(0,3);
