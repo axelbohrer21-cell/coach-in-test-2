@@ -10098,3 +10098,63 @@ img, video, canvas, svg {
   .auth-card #auth-submit{min-height:48px;height:48px}
   .auth-card-foot{margin-top:10px}
 }
+
+
+/* Coach In — en-tête dashboard sans chevauchement */
+.topbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:16px 22px;
+}
+.topbar-heading{
+  flex:1 1 420px;
+  min-width:0;
+}
+.topbar-heading h1{
+  max-width:100%;
+  overflow-wrap:anywhere;
+  line-height:1.08;
+}
+.topbar-heading #page-description{
+  max-width:100%;
+}
+.topbar-controls{
+  display:flex;
+  flex:0 1 auto;
+  align-items:center;
+  justify-content:flex-end;
+  flex-wrap:wrap;
+  gap:12px;
+  min-width:0;
+  max-width:100%;
+}
+#page-actions{
+  display:flex;
+  flex:0 1 auto;
+  align-items:center;
+  justify-content:flex-end;
+  flex-wrap:wrap;
+  min-width:0;
+  max-width:100%;
+}
+#page-actions .btn{
+  max-width:100%;
+  white-space:normal;
+  text-align:center;
+}
+.mobile-logout-icon{flex:0 0 56px}
+@media(max-width:900px){
+  .topbar{align-items:flex-start;gap:14px;margin-bottom:22px}
+  .topbar-heading{flex:1 1 100%;width:100%}
+  .topbar-controls{flex:1 1 100%;width:100%;justify-content:flex-start}
+  #page-actions{flex:1 1 auto;justify-content:flex-start}
+}
+@media(max-width:460px){
+  .topbar-heading h1{font-size:clamp(25px,7vw,32px);line-height:1.06}
+  .topbar-heading .eyebrow{font-size:10px;letter-spacing:.18em}
+  .topbar-controls{gap:9px}
+  #page-actions .btn{min-height:48px;padding:12px 16px;font-size:14px}
+  .mobile-logout-icon{width:48px!important;height:48px!important;min-width:48px!important;flex-basis:48px;border-radius:14px!important}
+}
