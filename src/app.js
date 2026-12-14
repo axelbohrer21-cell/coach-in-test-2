@@ -203,8 +203,10 @@ function render(page) {
   const showTopbarLogout = page==='dashboard' && (isPlayer || isCoach);
   $('#page-actions').innerHTML = page==='players' && isCoach ? '<button class="btn primary" data-action="add-player">＋ Ajouter un joueur</button>' : page==='dashboard' && isCoach ? '<button class="btn primary" data-action="invite-coach">＋ Parrainer un coach</button>' : '';
   $('#logout-mobile').hidden = !showTopbarLogout;
-  $('#logout-mobile').innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v8"/><path d="M7.1 5.9a8 8 0 1 0 9.8 0"/></svg><span>Déconnexion</span>';
+  $('#logout-mobile').innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v8"/><path d="M7.1 5.9a8 8 0 1 0 9.8 0"/></svg>';
   $('#logout-mobile').classList.add('mobile-logout-icon');
+  $('#logout-mobile').setAttribute('aria-label','Se déconnecter');
+  $('#logout-mobile').setAttribute('title','Se déconnecter');
   $('#logout').hidden = showTopbarLogout || isPlayer;
   try {
     $('#page-content').innerHTML=renderPage(page);
