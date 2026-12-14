@@ -9963,3 +9963,6 @@ img, video, canvas, svg {
  .player-card.player-roster-card>.player-roster-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
  .player-card.player-roster-card>.player-roster-actions>[data-player-sheet]{grid-column:1/-1!important}
 }
+
+/* Confirmation visible après sauvegarde de la fiche joueur */
+.feedback-success{display:block;padding:13px 15px;border:1px solid #35b86b;background:#123d2b;color:#b9f6cf;border-radius:12px;font-weight:800;box-shadow:0 0 0 1px rgba(53,184,107,.12) inset}
