@@ -9701,3 +9701,33 @@ img, video, canvas, svg {
   border-color:rgba(113,223,208,.38)!important;
   color:#a9eee3!important;
 }
+
+
+/* Player shared planning: remove the per-weekday color palette from day selectors. */
+.player-shared-planning-panel .planning-day-tab,
+.player-shared-planning-panel .planning-day-tab:focus,
+.player-shared-planning-panel .planning-day-tab:hover{
+  background:rgba(20,39,59,.58)!important;
+  border:1px solid rgba(155,181,203,.16)!important;
+  color:#c7d4e2!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.035)!important;
+  filter:none!important;
+  transform:none!important;
+}
+.player-shared-planning-panel .planning-day-tab.active,
+.player-shared-planning-panel .planning-day-tab.active:hover{
+  background:rgba(113,223,208,.075)!important;
+  border:1px solid rgba(113,223,208,.48)!important;
+  color:#e7f7f5!important;
+  box-shadow:inset 0 0 0 1px rgba(113,223,208,.07)!important;
+}
+.player-shared-planning-panel .planning-day-tab .planning-day-check{
+  background:rgba(148,169,190,.08)!important;
+  border:1px solid rgba(148,169,190,.2)!important;
+  color:#d5e0e9!important;
+}
+.player-shared-planning-panel .planning-day-tab.active .planning-day-check{
+  background:rgba(113,223,208,.16)!important;
+  border-color:rgba(113,223,208,.38)!important;
+  color:#a9eee3!important;
+}
