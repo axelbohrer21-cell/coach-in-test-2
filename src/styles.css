@@ -9929,3 +9929,10 @@ img, video, canvas, svg {
   .navigation .nav-item>span:first-child{transition:none!important}
   .navigation .nav-item:hover,.navigation .nav-item.active{transform:none}
 }
+
+
+/* Final guard: the power button is visible only on the dashboard. */
+#logout-mobile.mobile-logout.mobile-logout-icon[hidden],
+#logout-mobile.mobile-logout.mobile-logout-icon[aria-hidden="true"]{
+  display:none!important;
+}
