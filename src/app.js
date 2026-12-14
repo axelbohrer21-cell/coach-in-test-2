@@ -202,8 +202,12 @@ function render(page) {
   $('#page-kicker').textContent=kicker; $('#page-title').textContent=title; $('#page-description').textContent=description; $('#page-description').hidden=page==='messages';
   const showTopbarLogout = page==='dashboard' && (isPlayer || isCoach);
   $('#page-actions').innerHTML = page==='players' && isCoach ? '<button class="btn primary" data-action="add-player">＋ Ajouter un joueur</button>' : page==='dashboard' && isCoach ? '<button class="btn primary" data-action="invite-coach">＋ Parrainer un coach</button>' : '';
-  $('#logout-mobile').hidden = !showTopbarLogout;
-  $('#logout-mobile').innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v8"/><path d="M7.1 5.9a8 8 0 1 0 9.8 0"/></svg>';
+  const logoutMobile = $('#logout-mobile');
+  logoutMobile.hidden = !showTopbarLogout;
+  // Some legacy icon styles use display:...!important; enforce the dashboard-only rule inline.
+  logoutMobile.style.setProperty('display', showTopbarLogout ? 'inline-grid' : 'none', 'important');
+  logoutMobile.setAttribute('aria-hidden', showTopbarLogout ? 'false' : 'true');
+  logoutMobile.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v8"/><path d="M7.1 5.9a8 8 0 1 0 9.8 0"/></svg>';
   $('#logout-mobile').classList.add('mobile-logout-icon');
   $('#logout-mobile').setAttribute('aria-label','Se déconnecter');
   $('#logout-mobile').setAttribute('title','Se déconnecter');
