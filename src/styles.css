@@ -9936,3 +9936,30 @@ img, video, canvas, svg {
 #logout-mobile.mobile-logout.mobile-logout-icon[aria-hidden="true"]{
   display:none!important;
 }
+
+
+/* Player roster: four remaining actions in a compact, gap-free 2x2 grid. */
+.player-card.player-roster-card>.player-roster-actions{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:9px!important;
+  align-items:stretch!important;
+}
+.player-card.player-roster-card>.player-roster-actions>[data-player-sheet],
+.player-card.player-roster-card>.player-roster-actions>[data-add-evaluation],
+.player-card.player-roster-card>.player-roster-actions>[data-edit-player],
+.player-card.player-roster-card>.player-roster-actions>[data-share-player]{
+  grid-column:auto!important;width:100%!important;min-width:0!important;
+  min-height:46px!important;margin:0!important;
+}
+.player-card.player-roster-card>.player-roster-actions>[data-player-sheet]{
+  grid-column:1/-1!important;
+}
+.player-card.player-roster-card[data-player-card-edit]{cursor:pointer}
+.player-card.player-roster-card[data-player-card-edit]:focus-visible{
+  outline:3px solid rgba(113,223,208,.72);outline-offset:4px;
+}
+@media(max-width:520px){
+ .player-card.player-roster-card>.player-roster-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+ .player-card.player-roster-card>.player-roster-actions>[data-player-sheet]{grid-column:1/-1!important}
+}
