@@ -207,7 +207,7 @@ function render(page) {
   $('#logout-mobile').classList.add('mobile-logout-icon');
   $('#logout-mobile').setAttribute('aria-label','Se déconnecter');
   $('#logout-mobile').setAttribute('title','Se déconnecter');
-  $('#logout').hidden = showTopbarLogout || isPlayer;
+  $('#logout').hidden = true;
   try {
     $('#page-content').innerHTML=renderPage(page);
   } catch (error) {
