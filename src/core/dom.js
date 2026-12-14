@@ -25,9 +25,55 @@ export function toast(message, type = 'success') {
   toast.timer = window.setTimeout(() => node.classList.remove('visible'), 3600);
 }
 
+let dialogScrollState = null;
+
+function lockPageBehindDialog() {
+  if (dialogScrollState) return;
+  const body = document.body;
+  const root = document.documentElement;
+  const y = window.scrollY || window.pageYOffset || 0;
+  const properties = ['position', 'top', 'left', 'right', 'width', 'overflow'];
+  const bodyStyles = Object.fromEntries(properties.map(name => [name, {
+    value: body.style.getPropertyValue(name),
+    priority: body.style.getPropertyPriority(name)
+  }]));
+  const rootOverflow = {
+    value: root.style.getPropertyValue('overflow'),
+    priority: root.style.getPropertyPriority('overflow')
+  };
+  dialogScrollState = { y, bodyStyles, rootOverflow };
+  root.style.setProperty('overflow', 'hidden');
+  body.style.setProperty('position', 'fixed');
+  body.style.setProperty('top', '-' + y + 'px');
+  body.style.setProperty('left', '0');
+  body.style.setProperty('right', '0');
+  body.style.setProperty('width', '100%');
+  body.style.setProperty('overflow', 'hidden');
+}
+
+function unlockPageBehindDialog() {
+  if (!dialogScrollState) return;
+  const { y, bodyStyles, rootOverflow } = dialogScrollState;
+  dialogScrollState = null;
+  for (const [name, saved] of Object.entries(bodyStyles)) {
+    if (saved.value) document.body.style.setProperty(name, saved.value, saved.priority);
+    else document.body.style.removeProperty(name);
+  }
+  if (rootOverflow.value) document.documentElement.style.setProperty('overflow', rootOverflow.value, rootOverflow.priority);
+  else document.documentElement.style.removeProperty('overflow');
+  window.scrollTo(0, y);
+}
+
+const appDialog = $('#app-dialog');
+if (appDialog && !appDialog.dataset.scrollLockReady) {
+  appDialog.dataset.scrollLockReady = 'true';
+  appDialog.addEventListener('close', unlockPageBehindDialog);
+}
+
 export function showDialog(content) {
   $('#dialog-content').innerHTML = content;
   const dialog = $('#app-dialog');
+  lockPageBehindDialog();
   if (!dialog.open) dialog.showModal();
 }
 export function closeDialog() { const dialog = $('#app-dialog'); if (dialog.open) dialog.close(); }
