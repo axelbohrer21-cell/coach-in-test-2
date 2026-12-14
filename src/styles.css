@@ -9758,3 +9758,32 @@ img, video, canvas, svg {
 @media(max-width:370px){
   #logout-mobile.mobile-logout{padding:7px 8px!important;gap:5px;font-size:10px!important}
 }
+
+
+/* Pin the dashboard power-only logout control to the true top-right corner. */
+.topbar{position:relative!important;padding-right:0!important}
+.topbar-heading{min-width:0;flex:1 1 auto}
+.topbar-controls{
+  position:absolute!important;top:0!important;right:0!important;z-index:8!important;
+  display:flex!important;align-items:flex-start!important;justify-content:flex-end!important;
+  width:auto!important;max-width:calc(100% - 64px)!important;margin:0!important;
+}
+#logout-mobile.mobile-logout.mobile-logout-icon{
+  display:inline-grid!important;place-items:center!important;
+  width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;
+  padding:0!important;gap:0!important;border-radius:13px!important;
+  background:linear-gradient(145deg,#e34d60,#b92743)!important;
+  border:1px solid rgba(255,111,125,.62)!important;color:#fff!important;
+  box-shadow:0 6px 18px rgba(190,42,66,.28),inset 0 1px 0 rgba(255,255,255,.2)!important;
+}
+#logout-mobile.mobile-logout.mobile-logout-icon svg{
+  display:block!important;width:21px!important;height:21px!important;flex:none!important;
+  fill:none!important;stroke:currentColor!important;stroke-width:2.2!important;
+  stroke-linecap:round!important;stroke-linejoin:round!important;
+}
+@media(max-width:760px){
+  .topbar{position:relative!important;align-items:flex-start!important;padding-right:0!important}
+  .topbar-heading{width:100%;padding-right:54px!important;flex:1 1 100%!important}
+  .topbar-controls{top:0!important;right:0!important;max-width:none!important}
+  #logout-mobile.mobile-logout.mobile-logout-icon{width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important}
+}
