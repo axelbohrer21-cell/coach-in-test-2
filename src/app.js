@@ -422,6 +422,8 @@ function syncVideoComparison(event){
 for(const eventName of ['play','pause','timeupdate','seeked','ratechange','loadedmetadata'])$('#page-content').addEventListener(eventName,syncVideoComparison,true);
 
 $('#page-content').addEventListener('keydown', event=>{
+  const rosterCard=event.target.closest('[data-player-card-edit]');
+  if(rosterCard&&(event.key==='Enter'||event.key===' ')){event.preventDefault();playerCardDialog(rosterCard.dataset.playerCardEdit);return;}
   const ownCard=event.target.closest('[data-edit-own-player-card]');
   if(ownCard&&(event.key==='Enter'||event.key===' ')){event.preventDefault();playerCardProfileDialog();return;}
   const card=event.target.closest('[data-calendar-event]');
@@ -434,7 +436,7 @@ $('#page-content').addEventListener('click', async event=>{
   const ownPlayerCard=event.target.closest('[data-edit-own-player-card]');
   if(ownPlayerCard&&!event.target.closest('button,a,label,input,select,textarea')){playerCardProfileDialog();return;}
   const rosterCard=event.target.closest('[data-player-card-edit]');
-  if(rosterCard&&!event.target.closest('button,a,label,input,select,textarea,[data-player-sheet],[data-edit-player],[data-share-player]')){editPlayerDialog(rosterCard.dataset.playerCardEdit);return;}
+  if(rosterCard&&!event.target.closest('button,a,label,input,select,textarea,[data-player-sheet],[data-edit-player],[data-share-player]')){playerCardDialog(rosterCard.dataset.playerCardEdit);return;}
   const videoStep=event.target.closest('[data-video-step]');
   if(videoStep){
     const video=$('[data-video-player="'+videoStep.dataset.videoId+'"]');
