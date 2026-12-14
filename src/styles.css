@@ -9671,3 +9671,33 @@ img, video, canvas, svg {
   .planning-week-panel .planning-week-controls{gap:5px!important}
   .planning-week-panel .planning-week-controls .btn{font-size:11px!important;padding-inline:3px!important}
 }
+
+
+/* Coach planning day selectors: neutral Coach In glass style, no weekday color coding. */
+.coach-planning-day-tabs .planning-day-tab,
+.coach-planning-day-tabs .planning-day-tab:focus,
+.coach-planning-day-tabs .planning-day-tab:hover{
+  background:rgba(20,39,59,.58)!important;
+  border:1px solid rgba(155,181,203,.16)!important;
+  color:#c7d4e2!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.035)!important;
+  filter:none!important;
+  transform:none!important;
+}
+.coach-planning-day-tabs .planning-day-tab.active,
+.coach-planning-day-tabs .planning-day-tab.active:hover{
+  background:rgba(113,223,208,.075)!important;
+  border:1px solid rgba(113,223,208,.48)!important;
+  color:#e7f7f5!important;
+  box-shadow:inset 0 0 0 1px rgba(113,223,208,.07)!important;
+}
+.coach-planning-day-tabs .planning-day-tab .planning-day-check{
+  background:rgba(148,169,190,.08)!important;
+  border:1px solid rgba(148,169,190,.2)!important;
+  color:#d5e0e9!important;
+}
+.coach-planning-day-tabs .planning-day-tab.active .planning-day-check{
+  background:rgba(113,223,208,.16)!important;
+  border-color:rgba(113,223,208,.38)!important;
+  color:#a9eee3!important;
+}
