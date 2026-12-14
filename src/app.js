@@ -1978,7 +1978,9 @@ function playerCardDialog(playerId){
   const rankingOptions='<option value="">Choisir un classement</option>'+FFT_RANKINGS.map(item=>'<option value="'+escapeHtml(item.value)+'" '+((player.fft_ranking||details.fft_ranking||'')===item.value?'selected':'')+'>'+escapeHtml(item.label)+'</option>').join('');
   const strokes=['','Coup droit','Revers','Service','Volée de coup droit','Volée de revers','Smash'];
   const strokeOptions=strokes.map(value=>'<option value="'+escapeHtml(value)+'" '+((details.favorite_stroke||'')===value?'selected':'')+'>'+(value?escapeHtml(value):'Choisir un coup favori')+'</option>').join('');
-  showDialog(card+'<section class="panel player-card-editor"><div class="dialog-head"><div><p class="eyebrow">FICHE JOUEUR · CARTE ÉVOLUTIVE</p><h2>Modifier la carte de '+escapeHtml(player.first_name||'ce joueur')+'</h2><p class="tiny muted">Les informations enregistrées mettent à jour sa carte et son palier.</p></div><button class="btn icon-btn" data-close>✕</button></div><form id="coach-player-card-form" class="form-grid"><input type="hidden" name="player_id" value="'+escapeHtml(playerId)+'"><label>Classement FFT<select name="fft_ranking">'+rankingOptions+'</select></label><label>Coup favori<select name="favorite_stroke">'+strokeOptions+'</select></label><label class="span-2">Ambition du joueur<input name="ambition" maxlength="160" value="'+escapeHtml(details.ambition||'')+'" placeholder="Ex. : atteindre 15/3, progresser en compétition…"></label><p class="feedback span-2" data-card-save-feedback aria-live="polite"></p><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button type="submit" class="btn primary">Enregistrer la carte</button></div></form></section><section class="panel player-card-rules"><div class="dialog-head"><div><p class="eyebrow">ÉVOLUTION AUTOMATIQUE</p><h2>Les paliers de progression</h2></div></div><div class="player-card-tier-rules"><div><b>Bronze</b><span>NC à 30/2</span></div><div><b>Argent</b><span>30/1 à 15/4</span></div><div><b>Or</b><span>15/3 à 15/1</span></div><div><b>Platine</b><span>15 et mieux</span></div></div><p class="muted tiny">Le classement FFT détermine automatiquement le palier et l’apparence. Les bilans et suivis individuels d’Axel et Margaux restent indépendants.</p></section>');
+  const ageCategories=['8 ans et moins','9 ans','10 ans','11 ans','12 ans','13/14 ans','15/16 ans','17/18 ans','Seniors','+35 ans','+40 ans','+45 ans','+50 ans','+55 ans','+60 ans','+65 ans','+70 ans','+75 ans','+80 ans','+85 ans'];
+  const ageOptions=['',...ageCategories].map(value=>'<option value="'+escapeHtml(value)+'" '+((player.age_category||'')===value?'selected':'')+'>'+(value?escapeHtml(value):'Choisir une catégorie')+'</option>').join('');
+  showDialog(card+'<section class="panel player-card-editor"><div class="dialog-head"><div><p class="eyebrow">FICHE JOUEUR · CARTE ÉVOLUTIVE</p><h2>Fiche du joueur</h2><p class="tiny muted">Toutes les informations de cette fiche mettent à jour la carte du joueur.</p></div><button class="btn icon-btn" data-close>✕</button></div><form id="coach-player-card-form" class="form-grid"><input type="hidden" name="player_id" value="'+escapeHtml(playerId)+'"><input type="hidden" name="player_color" value="'+escapeHtml(player.player_color||'')+'"><label>Prénom<input name="first_name" required maxlength="80" value="'+escapeHtml(player.first_name||'')+'" placeholder="Prénom"></label><label>Nom<input name="last_name" required maxlength="80" value="'+escapeHtml(player.last_name||'')+'" placeholder="Nom"></label><label>Date de naissance<input type="date" name="birth_date" value="'+escapeHtml(player.birth_date||'')+'"></label><label>Catégorie<select name="age_category">'+ageOptions+'</select></label><label>Classement FFT<select name="fft_ranking">'+rankingOptions+'</select></label><label>Coup favori<select name="favorite_stroke">'+strokeOptions+'</select></label><label class="span-2">Profil du joueur<select name="player_type"><option value="Loisir" '+((player.player_type||'Loisir')==='Loisir'?'selected':'')+'>Loisir</option><option value="Compétition" '+(player.player_type==='Compétition'?'selected':'')+'>Compétition</option></select></label><label class="span-2">Ambition du joueur<input name="ambition" maxlength="160" value="'+escapeHtml(details.ambition||'')+'" placeholder="Ex. : progresser en compétition…"></label><p class="feedback span-2" data-card-save-feedback aria-live="polite"></p><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button type="submit" class="btn primary">Enregistrer la fiche</button></div></form></section><section class="panel player-card-rules"><div class="dialog-head"><div><p class="eyebrow">ÉVOLUTION AUTOMATIQUE</p><h2>Les paliers de progression</h2></div></div><div class="player-card-tier-rules"><div><b>Bronze</b><span>NC à 30/2</span></div><div><b>Argent</b><span>30/1 à 15/4</span></div><div><b>Or</b><span>15/3 à 15/1</span></div><div><b>Platine</b><span>15 et mieux</span></div></div><p class="muted tiny">Le classement FFT détermine automatiquement le palier et l’apparence. Les bilans et suivis individuels d’Axel et Margaux restent indépendants.</p></section>');
   const editorForm=$('#coach-player-card-form');
   editorForm?.addEventListener('submit',async event=>{
     event.preventDefault();
@@ -2006,6 +2008,17 @@ function playerCardDialog(playerId){
     if(submit){submit.disabled=true;submit.textContent='Enregistrement…';}
     if(feedback)feedback.textContent='Enregistrement de la carte en cours…';
     try{
+      const profileChanges={
+        first_name:String(values.first_name||'').trim(),
+        last_name:String(values.last_name||'').trim(),
+        birth_date:String(values.birth_date||'').trim()||null,
+        age_category:String(values.age_category||'').trim()||null,
+        player_type:String(values.player_type||'Loisir').trim(),
+        player_color:String(values.player_color||'').trim()
+      };
+      if(!profileChanges.first_name||!profileChanges.last_name)throw new Error('Renseigne le prénom et le nom du joueur.');
+      if(!profileChanges.player_color)throw new Error('La couleur de la carte est manquante. Actualise la page puis réessaie.');
+      const savedProfile=await dataService.updatePlayer(targetPlayerId,{...profileChanges,fft_ranking:String(values.fft_ranking||'').trim()});
       const {data,error}=await supabase.rpc('update_linked_player_card_details',{
         p_player_id:targetPlayerId,
         p_fft_ranking:String(values.fft_ranking||'').trim(),
@@ -2016,20 +2029,19 @@ function playerCardDialog(playerId){
       const updated=Array.isArray(data)?data[0]:data;
       if(!updated||updated.player_id!==targetPlayerId)throw new Error('La base de données n’a pas confirmé la mise à jour de cette carte.');
       const [profileResult,detailsResult]=await Promise.all([
-        supabase.from('profiles').select('id,fft_ranking').eq('id',targetPlayerId).eq('role','player').single(),
+        supabase.from('profiles').select('id,first_name,last_name,birth_date,age_category,player_type,player_color,fft_ranking').eq('id',targetPlayerId).eq('role','player').single(),
         supabase.from('player_profile_details').select('*').eq('player_id',targetPlayerId).single()
       ]);
       if(profileResult.error)throw profileResult.error;
       if(detailsResult.error)throw detailsResult.error;
       const persistedRanking=String(profileResult.data?.fft_ranking||'').trim();
       const requestedRanking=String(values.fft_ranking||'').trim();
-      if(persistedRanking!==requestedRanking||String(detailsResult.data?.fft_ranking||'').trim()!==requestedRanking){
-        throw new Error('Le classement sélectionné n’a pas été confirmé par les deux fiches du joueur. Actualise puis réessaie.');
-      }
+      if(persistedRanking!==requestedRanking||String(detailsResult.data?.fft_ranking||'').trim()!==requestedRanking)throw new Error('Le classement sélectionné n’a pas été confirmé par les deux fiches du joueur. Actualise puis réessaie.');
       state.playerProfileDetailsById={...(state.playerProfileDetailsById||{}),[targetPlayerId]:detailsResult.data};
-      state.players=state.players.map(row=>row.id===targetPlayerId?{...row,fft_ranking:profileResult.data.fft_ranking||null}:row);
-      if(feedback)feedback.textContent='Classement confirmé. La carte et sa progression ont été recalculées.';
-      toast('Carte joueur enregistrée. Son palier a été recalculé.');
+      state.players=state.players.map(row=>row.id===targetPlayerId?{...row,...savedProfile,...profileResult.data}:row);
+      if(feedback)feedback.textContent='Fiche enregistrée. La carte et son identité ont été actualisées.';
+      toast('Fiche joueur enregistrée. La carte a été actualisée.');
+      render('players');
       playerCardDialog(targetPlayerId);
     }catch(error){
       console.error('Coach In · sauvegarde carte joueur',error);
@@ -2164,7 +2176,7 @@ function editPlayerDialog(id){
 }
 
 $('#dialog-content').addEventListener('click',event=>{if(event.target.closest('[data-close]'))return closeDialog();const challenge=event.target.closest('[data-create-challenge]');if(challenge){event.preventDefault();return challengeDialog(challenge.dataset.createChallenge,challenge.dataset.criterion,challenge.dataset.criterionId);}});
-$('#dialog-content').addEventListener('change',event=>{if(['theme','level','exercise_one'].includes(event.target.name)&&event.target.form?.id==='session-builder-form')updateSessionBuilderExerciseOptions();if(event.target.name==='audience' && event.target.form?.id==='group-series-form'){const target=event.target.form.elements.target_sessions;const weekday=event.target.form.elements.weekday;if(target)target.value=event.target.value==='adultes'?28:30;if(weekday)weekday.value=event.target.value==='adultes'?'1':'3';}if(event.target.name==='birth_date'){ const category=$('#player-form [name=age_category]');if(category)category.value=calculateAgeCategory(event.target.value, new Date().getFullYear());}if(event.target.matches('input[name=criterion]')){const row=event.target.closest('.criterion-measure-row');const measure=row?.querySelector('.criterion-measure');if(measure)measure.disabled=!event.target.checked;}});
+$('#dialog-content').addEventListener('change',event=>{if(['theme','level','exercise_one'].includes(event.target.name)&&event.target.form?.id==='session-builder-form')updateSessionBuilderExerciseOptions();if(event.target.name==='audience' && event.target.form?.id==='group-series-form'){const target=event.target.form.elements.target_sessions;const weekday=event.target.form.elements.weekday;if(target)target.value=event.target.value==='adultes'?28:30;if(weekday)weekday.value=event.target.value==='adultes'?'1':'3';}if(event.target.name==='birth_date'){ const category=event.target.form?.querySelector('[name=age_category]');if(category&&event.target.value)category.value=calculateAgeCategory(event.target.value, new Date().getFullYear());}if(event.target.matches('input[name=criterion]')){const row=event.target.closest('.criterion-measure-row');const measure=row?.querySelector('.criterion-measure');if(measure)measure.disabled=!event.target.checked;}});
 $('#dialog-content').addEventListener('submit',async event=>{
   event.preventDefault();const form=event.target;
   if(form.id==='session-builder-form'){
