@@ -9731,3 +9731,30 @@ img, video, canvas, svg {
   border-color:rgba(113,223,208,.38)!important;
   color:#a9eee3!important;
 }
+
+
+/* Dashboard sign-out: clear red power control in the top-right corner. */
+#logout-mobile.mobile-logout{
+  display:inline-flex!important;align-items:center;justify-content:center;gap:8px;
+  min-height:42px;padding:9px 14px!important;border:1px solid rgba(255,111,125,.55)!important;
+  border-radius:13px!important;
+  background:linear-gradient(145deg,#e34d60,#b92743)!important;
+  color:#fff!important;font-size:12px!important;font-weight:900!important;
+  letter-spacing:.01em;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(190,42,66,.24),inset 0 1px 0 rgba(255,255,255,.2)!important;
+  transition:transform .16s ease,filter .16s ease,box-shadow .16s ease!important;
+}
+#logout-mobile.mobile-logout svg{
+  width:17px!important;height:17px!important;flex:0 0 17px;
+  fill:none!important;stroke:currentColor!important;stroke-width:2.2!important;
+  stroke-linecap:round!important;stroke-linejoin:round!important;
+}
+#logout-mobile.mobile-logout:hover{filter:brightness(1.08);box-shadow:0 8px 22px rgba(190,42,66,.32)!important}
+#logout-mobile.mobile-logout:active{transform:scale(.96);filter:brightness(.92)}
+@media(max-width:760px){
+  #logout-mobile.mobile-logout{min-height:40px;padding:8px 11px!important;gap:6px;font-size:11px!important}
+  #logout-mobile.mobile-logout svg{width:16px!important;height:16px!important;flex-basis:16px}
+}
+@media(max-width:370px){
+  #logout-mobile.mobile-logout{padding:7px 8px!important;gap:5px;font-size:10px!important}
+}
