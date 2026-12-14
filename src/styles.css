@@ -10177,3 +10177,85 @@ img, video, canvas, svg {
 @supports not (height:100dvh){
   #app-dialog.dialog{max-height:calc(100vh - 24px)}
 }
+
+
+/* Coach In — en-tête dashboard : actions en ligne dédiée, sans superposition */
+.topbar{
+  position:relative!important;
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:auto auto!important;
+  align-items:start!important;
+  justify-content:stretch!important;
+  gap:18px!important;
+  padding-right:0!important;
+}
+.topbar-heading{
+  grid-column:1!important;
+  grid-row:1!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  padding-right:0!important;
+  flex:none!important;
+}
+.topbar-heading h1{
+  max-width:100%!important;
+  white-space:normal!important;
+  overflow-wrap:break-word!important;
+}
+.topbar-controls{
+  position:static!important;
+  inset:auto!important;
+  grid-column:1!important;
+  grid-row:2!important;
+  display:flex!important;
+  flex:0 1 auto!important;
+  flex-wrap:wrap!important;
+  align-items:center!important;
+  justify-content:flex-end!important;
+  gap:12px!important;
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  margin:0!important;
+  z-index:auto!important;
+}
+#page-actions{
+  display:flex!important;
+  flex:0 1 auto!important;
+  flex-wrap:wrap!important;
+  align-items:center!important;
+  justify-content:flex-end!important;
+  min-width:0!important;
+  max-width:100%!important;
+}
+#page-actions .btn{
+  max-width:100%!important;
+  min-height:58px;
+  padding:15px 25px!important;
+  white-space:normal!important;
+  line-height:1.2;
+}
+#logout-mobile.mobile-logout.mobile-logout-icon{
+  flex:0 0 54px!important;
+  width:54px!important;
+  height:54px!important;
+  min-width:54px!important;
+  min-height:54px!important;
+}
+@media(max-width:760px){
+  .topbar{gap:14px!important}
+  .topbar-heading{padding-right:0!important}
+  .topbar-controls{justify-content:flex-start!important;gap:10px!important}
+  #page-actions{justify-content:flex-start!important;flex:1 1 auto!important}
+  #page-actions .btn{min-height:48px;padding:12px 16px!important;font-size:14px!important}
+  #logout-mobile.mobile-logout.mobile-logout-icon{
+    flex:0 0 46px!important;width:46px!important;height:46px!important;
+    min-width:46px!important;min-height:46px!important;
+  }
+}
+@media(max-width:390px){
+  .topbar-controls{gap:8px!important}
+  #page-actions .btn{font-size:13px!important;padding:11px 13px!important}
+}
