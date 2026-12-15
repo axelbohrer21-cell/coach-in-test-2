@@ -1,5 +1,8 @@
 # Recette de finalisation Coach In — 2 décembre 2026
 
+> **Avis de fraîcheur — 15 décembre 2026 :** ce document décrit une campagne historique de décembre 2026 et ne doit pas être utilisé comme état courant de la production. Un nouvel audit en lecture seule du 15/12/2026 a constaté une divergence des historiques de migrations et des écarts de schéma entre production et préproduction. Référence courante : [`docs/audit-phase-1-baseline-2026-12-15.md`](./audit-phase-1-baseline-2026-12-15.md). Ne pas appliquer les anciennes séquences de migration ni conclure à une convergence complète sur la base de ce document.
+
+
 Cette branche de recette est basée sur la branche de travail de finalisation. Elle déclenche la campagne CI sur l'ensemble des changements intégrés.
 
 ## Contrôles de domaine et de base TEST déjà effectués
