@@ -1,0 +1,135 @@
+name: Coach In encrypted nightly backup
+
+on:
+  schedule:
+    # 01:00 UTC = 02:00 in France during winter (03:00 during summer time).
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/nightly-encrypted-backup.yml'
+      - 'scripts/backup-supabase-storage.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coach-in-nightly-backup
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate backup workflow and Storage exporter
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Storage exporter JavaScript syntax
+        run: node --check scripts/backup-supabase-storage.mjs
+      - name: Parse workflow YAML
+        run: ruby -e 'require "yaml"; YAML.load_file(".github/workflows/nightly-encrypted-backup.yml"); puts "YAML syntax OK"'
+
+  backup:
+    if: github.event_name != 'pull_request'
+    name: Export, encrypt and verify Coach In backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check required encrypted-backup secrets
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in SUPABASE_DB_URL SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY BACKUP_ENCRYPTION_PASSPHRASE; do
+            if [ -z "${!name}" ]; then
+              echo "::error::GitHub Actions secret $name is not configured."
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Configure the four repository Actions secrets before enabling automatic backups."
+            exit 1
+          fi
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install PostgreSQL client and Storage SDK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client gnupg
+          npm install --no-save --no-package-lock @supabase/supabase-js
+
+      - name: Export application database schema, data and roles
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p backup/database
+          supabase db dump --db-url "$SUPABASE_DB_URL" --schema public -f backup/database/public-schema.sql
+          supabase db dump --db-url "$SUPABASE_DB_URL" --schema public --data-only --use-copy -f backup/database/public-data.sql
+          supabase db dump --db-url "$SUPABASE_DB_URL" --role-only -f backup/database/roles.sql
+
+      - name: Export Supabase Auth and Storage metadata
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          # Managed schemas are exported separately from the supported public-schema dump.
+          pg_dump "$SUPABASE_DB_URL" --schema=auth --schema=storage --data-only --no-owner --no-acl --format=plain > backup/database/auth-storage-data.sql
+
+      - name: Export Storage buckets and objects
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/backup-supabase-storage.mjs
+
+      - name: Create manifest and encrypted archive
+        env:
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          printf 'created_at=%s\nproject_ref=hniguulywwoakfqfxgrh\n' "$(date -u +%FT%TZ)" > backup/backup-info.txt
+          tar -czf coach-in-backup.tar.gz backup
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_ENCRYPTION_PASSPHRASE" \
+            --symmetric --cipher-algo AES256 --output coach-in-backup.tar.gz.gpg coach-in-backup.tar.gz
+          rm -rf backup coach-in-backup.tar.gz
+          test -s coach-in-backup.tar.gz.gpg
+
+      - name: Verify encrypted archive can be decrypted and listed
+        env:
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          gpg --batch --pinentry-mode loopback --passphrase "$BACKUP_ENCRYPTION_PASSPHRASE" \
+            --decrypt coach-in-backup.tar.gz.gpg | tar -tzf - > /tmp/backup-file-list.txt
+          grep -q 'backup/database/public-schema.sql' /tmp/backup-file-list.txt
+          grep -q 'backup/database/public-data.sql' /tmp/backup-file-list.txt
+          grep -q 'backup/database/auth-storage-data.sql' /tmp/backup-file-list.txt
+          grep -q 'backup/storage-manifest.json' /tmp/backup-file-list.txt
+          echo "Encrypted archive integrity check passed."
+
+      - name: Upload encrypted backup artifact (30-day retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: coach-in-backup-${{ github.run_id }}
+          path: coach-in-backup.tar.gz.gpg
+          if-no-files-found: error
+          retention-days: 30
