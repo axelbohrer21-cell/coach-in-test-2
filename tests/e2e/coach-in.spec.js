@@ -270,12 +270,16 @@ test('coach peut gérer ses disponibilités depuis Planning et modifier un crén
   await page.locator('#page-content [name="date"]').fill('2099-12-08');
   await page.locator('#page-content [name="start_time"]').fill('14:00');
   await page.locator('#page-content [name="end_time"]').fill('15:00');
-  await page.locator('#page-content #unavailability-form button[type="submit"]').click({ force: true });
+  const unavailabilitySubmit = page.locator('#page-content #unavailability-form button[type="submit"]');
+  await unavailabilitySubmit.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  await unavailabilitySubmit.click({ force: true });
   let blocks = await page.evaluate(() => window.__e2eDbCalls.filter(call => call.table === 'coach_unavailability' && call.operation === 'insert').length);
   expect(blocks).toBe(0);
   await page.locator('#page-content [name="start_time"]').fill('15:00');
   await page.locator('#page-content [name="end_time"]').fill('16:00');
-  await page.locator('#page-content #unavailability-form button[type="submit"]').click({ force: true });
+  const unavailabilitySubmit = page.locator('#page-content #unavailability-form button[type="submit"]');
+  await unavailabilitySubmit.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  await unavailabilitySubmit.click({ force: true });
   blocks = await page.evaluate(() => window.__e2eDbCalls.filter(call => call.table === 'coach_unavailability' && call.operation === 'insert').length);
   expect(blocks).toBe(1);
   await page.locator('#page-content [data-action="back-to-planning"]').click({ force: true });
