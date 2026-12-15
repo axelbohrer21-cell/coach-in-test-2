@@ -278,7 +278,13 @@ $('#navigation').addEventListener('click',event=>{
     return;
   }
   if(destination==='messages'){
-    refreshMessagesOnly().then(()=>{if(state.currentPage!=='messages')render('messages');}).catch(error=>toast(error.message||'Actualisation des messages impossible.','error'));
+    // Affiche immédiatement la messagerie avec les données déjà chargées.
+    // La synchronisation distante ne doit jamais empêcher l'ouverture de la rubrique.
+    render('messages');
+    refreshMessagesOnly().catch(error=>{
+      console.warn('Coach In · actualisation de la messagerie',error);
+      toast(error.message||'La messagerie est affichée, mais son actualisation est momentanément indisponible.','error');
+    });
     return;
   }
   render(destination);
