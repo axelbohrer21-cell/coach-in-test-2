@@ -65,3 +65,34 @@ The previously validated weekly private-lesson windows were recovered and used t
 2. Produce a complete schema diff (columns, defaults, constraints, indexes, triggers, functions, grants and policies) and reconcile the four identified table differences.
 3. Produce a migration reconciliation plan from the actual production schema; do not bulk-replay preproduction migrations.
 4. Only then proceed to schedule and booking corrections in isolated preproduction, followed by browser tests and controlled production release.
+
+
+## Addendum — user confirmation of Axel schedule (2026-12-15)
+
+### Private lesson availability
+The user updated and confirmed Axel's private-lesson windows:
+- Monday 08:00–17:00 and 21:00–22:00.
+- Tuesday 08:00–17:30 and 20:30–22:00.
+- Wednesday 08:00–09:30, 12:30–14:00 and 21:00–22:00.
+- Thursday 08:00–17:30 and 19:00–22:00.
+- Friday unchanged: 08:00–17:30 and 20:00–22:00.
+- Saturday unchanged: 08:00–09:30 and 14:30–20:00.
+- Sunday unchanged: unavailable.
+The private-availability migration was updated accordingly. It remains on the isolated audit branch and has not been applied to production or preproduction.
+
+### Axel collective audience corrections requested
+- Tuesday 17:30–19:00: change audience from adults to children.
+- Friday 17:30–20:00: all active series in that interval change audience from adults to children.
+- Match the existing children-series convention by setting `target_sessions = 30` and changing the title prefix to “Cours collectifs enfants”; preserve times, court rows and shared-activity grouping.
+- A guarded migration was prepared for these five active series only. It aborts unless exactly five matching adult series are found.
+- Margaux's collective series are untouched.
+
+### Monday discrepancy — explain before any correction
+The production data currently has:
+- 17:00–18:30: two adult-labelled series (Terrain 1 and Terrain 2).
+- 18:30–19:30: one adult-labelled series (Terrain 1).
+- 19:30–21:00: two adult-labelled series (Terrain 1 and Terrain 2).
+Compared with the approved Monday structure (17:00–18:00 children; 18:00–19:30 adults; 19:30–21:00 adults), the 17:00–18:30 block is wrongly labelled adults and crosses the 18:00 transition. The 18:30–19:30 adult block exists only on Terrain 1, so the exact court distribution for 18:00–19:30 also needs confirmation before reshaping rows. No Monday collective change has been prepared or applied.
+
+### Scope boundary
+The user explicitly excluded the court-occupancy point from this intervention. Do not investigate or change court-occupancy records as part of these corrections.
