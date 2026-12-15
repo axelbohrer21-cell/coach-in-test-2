@@ -2196,7 +2196,7 @@ $('#dialog-content').addEventListener('submit',async event=>{
   if(form.dataset.submitting==='true')return;
   form.dataset.submitting='true';
   const submitButtons=[...form.querySelectorAll('button[type="submit"],button:not([type])')];
-  submitButtons.forEach(button=>{button.dataset.originalText=button.textContent;button.disabled=true;button.textContent='Enregistrement…';});
+  submitButtons.forEach(button=>{button.dataset.originalText=button.textContent;button.disabled=true;button.classList.remove('is-saved');button.classList.add('is-saving');button.textContent='Enregistrement…';});
   const values=Object.fromEntries(new FormData(form));
   try{
     if(form.id==='session-review-form'){
@@ -2389,12 +2389,14 @@ toast('Joueur associé à ton effectif.');
       state.players=state.players.map(player=>player.id===id?{...player,...updatedPlayer}:player);
       toast('Fiche joueur enregistrée. La carte a été actualisée.');
     }
+    submitButtons.forEach(button=>{button.classList.remove('is-saving');button.classList.add('is-saved');button.textContent='Enregistré';button.setAttribute('aria-label','Enregistrement validé');});
+    await new Promise(resolve=>window.setTimeout(resolve,720));
     const returnToPlayerSheet=form.id==='evaluation-form'?form.dataset.returnToPlayerSheet:null;
     closeDialog();await refreshAndRender();
     if(returnToPlayerSheet)playerSheetDialog(returnToPlayerSheet);
   }catch(error){
     form.dataset.submitting='false';
-    submitButtons.forEach(button=>{button.disabled=false;button.textContent=button.dataset.originalText||'Enregistrer';});
+    submitButtons.forEach(button=>{button.disabled=false;button.classList.remove('is-saving','is-saved');button.textContent=button.dataset.originalText||'Enregistrer';button.removeAttribute('aria-label');});
     if(form.id==='booking-form'){
       updateBookingDialogAvailability(form);
       const feedback=form.querySelector('[data-booking-feedback]');
