@@ -34,7 +34,7 @@ The previously validated weekly private-lesson windows were recovered and used t
 - Axel: Monday 08:00–17:00; Thursday 08:00–17:30; Friday 08:00–17:30 and 20:00–22:00; Saturday 08:00–09:30 and 14:30–20:00. No private availability Tuesday, Wednesday or Sunday.
 - Margaux: Monday 08:00–18:00 and 21:00–22:00; Tuesday 08:00–12:00, 14:00–17:30 and 20:30–22:00; Wednesday 08:00–09:30, 12:30–13:30 and 21:00–22:00; Thursday 08:00–18:00 and 19:30–22:00; Friday 08:00–22:00; Saturday 08:00–09:30 and 12:00–20:00. No Sunday availability.
 - Current production availability remains incorrectly broad for both coaches: Mon–Fri 08:00–22:00, Sat/Sun 08:00–20:00.
-- Prepared migration: `supabase/migrations/20261215100000_set_verified_coach_private_availability.sql`. It deactivates the old active rows (does not delete them) and inserts the validated windows. It is committed only on the isolated audit branch and has not been applied to either database.
+- Prepared migration: `supabase/migrations/20261215160000_set_verified_coach_private_availability.sql`. It deactivates the old active rows (does not delete them) and inserts the validated windows. It is committed only on the isolated audit branch and has not been applied to either database.
 
 ### Collective schedule comparison
 - Margaux's 14 active collective series match the validated weekly collective schedule. No collective-series change is proposed for Margaux.
@@ -100,3 +100,7 @@ The user explicitly excluded the court-occupancy point from this intervention. D
 
 ### Monday decision confirmed by user
 The user explicitly confirmed on 2026-12-15 that Monday's current collective structure should remain as it is. No Monday collective series, times, audience labels, terrain rows or grouping should be changed. The Monday discrepancy is therefore closed as an intentional keep-as-is decision, not an outstanding correction.
+
+
+### Migration ordering safeguard
+The two proposed migration filenames were moved to versions 20261215160000 and 20261215160100 so they sort after the latest production migration versions already recorded (20261215143107 and 20261215144255). The earlier filenames were removed from the audit branch. This avoids introducing new migrations with timestamps older than already-applied production migrations.
