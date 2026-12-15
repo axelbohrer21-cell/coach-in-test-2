@@ -5,6 +5,10 @@ on:
     # 01:00 UTC = 02:00 in France during winter (03:00 during summer time).
     - cron: '0 1 * * *'
   workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/nightly-encrypted-backup.yml'
+      - 'scripts/backup-supabase-storage.mjs'
 
 permissions:
   contents: read
@@ -14,7 +18,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate:
+    name: Validate backup workflow and Storage exporter
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Storage exporter JavaScript syntax
+        run: node --check scripts/backup-supabase-storage.mjs
+      - name: Parse workflow YAML
+        run: ruby -e 'require "yaml"; YAML.load_file(".github/workflows/nightly-encrypted-backup.yml"); puts "YAML syntax OK"'
+
   backup:
+    if: github.event_name != 'pull_request'
     name: Export, encrypt and verify Coach In backup
     runs-on: ubuntu-latest
     timeout-minutes: 90
