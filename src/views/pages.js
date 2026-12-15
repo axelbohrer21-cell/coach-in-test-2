@@ -431,8 +431,7 @@ function playerCoachPlanningPage() {
       const hasChildrenGroup=blockedByGroup?.audiences?.has('enfants');
       const hasAdultGroup=blockedByGroup?.audiences?.has('adultes');
       const groupAudienceLabel=hasChildrenGroup&&hasAdultGroup?'COURS COLLECTIFS ENFANTS + ADULTES':hasChildrenGroup?'COURS COLLECTIF ENFANTS':hasAdultGroup?'COURS COLLECTIF ADULTES':'COURS COLLECTIF';
-      const groupCourtsLabel=blockedByGroup?.court_count?blockedByGroup.court_count+' terrain'+(blockedByGroup.court_count>1?'s':'')+' utilisé'+(blockedByGroup.court_count>1?'s':''):'';
-      const groupLabel=blockedByGroup&&occupiedStart?'<div class="calendar-group-frame-label" style="--group-frame-height:'+groupFrameHeight+'px"><span class="calendar-lock" aria-hidden="true">🔒</span><span>'+groupAudienceLabel+'</span><small>'+clock(String(Math.floor(blockedStart/60)).padStart(2,'0')+':'+String(blockedStart%60))+'–'+clock(String(Math.floor(blockedEnd/60)).padStart(2,'0')+':'+String(blockedEnd%60))+(groupCourtsLabel?' · '+groupCourtsLabel:'')+'</small></div>':'';
+      const groupLabel=blockedByGroup&&occupiedStart?'<div class="calendar-group-frame-label" style="--group-frame-height:'+groupFrameHeight+'px"><span class="calendar-lock" aria-hidden="true">🔒</span><span>'+groupAudienceLabel+'</span><small>'+clock(String(Math.floor(blockedStart/60)).padStart(2,'0')+':'+String(blockedStart%60))+'–'+clock(String(Math.floor(blockedEnd/60)).padStart(2,'0')+':'+String(blockedEnd%60))+'</small></div>':'';
       const privateEvents=events.filter(event=>event.source_kind!=='group_session'&&toMinutes(event.start_time)<slotEnd&&toMinutes(event.start_time)+event.duration>slotStart);
       const cards=privateEvents.filter(event=>toMinutes(event.start_time)>=slotStart).map(event=>{
         const status=String(event.status||'').toLowerCase();
