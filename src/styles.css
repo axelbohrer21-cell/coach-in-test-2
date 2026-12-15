@@ -10379,3 +10379,29 @@ img, video, canvas, svg {
   text-align:center;
   justify-items:center;
 }
+
+
+/* Planning partagé Axel / Margaux — blocs collectifs lisibles et séparés */
+.player-shared-planning-panel .calendar-group-frame.is-group-start{
+  margin-top:3px!important;
+  border-top-left-radius:12px!important;
+  border-top-right-radius:12px!important;
+}
+.player-shared-planning-panel .calendar-group-frame.is-group-end{
+  margin-bottom:3px!important;
+  border-bottom-left-radius:12px!important;
+  border-bottom-right-radius:12px!important;
+}
+.player-shared-planning-panel .calendar-group-frame-label{
+  top:3px!important;
+  height:calc(var(--group-frame-height,30px) - 6px)!important;
+  border-radius:10px!important;
+  gap:8px!important;
+  padding:10px 8px!important;
+}
+.player-shared-planning-panel .calendar-group-frame-label small{
+  margin:0!important;
+  color:#e0d6ff!important;
+  font-size:10px!important;
+  font-weight:750!important;
+}
