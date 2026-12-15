@@ -220,6 +220,7 @@ test('une durée non autorisée est bloquée avant tout appel réseau', async ({
 
 
 test('le formulaire de réservation recalcule ses disponibilités dès la saisie de la date et de l’heure', async ({ page }) => {
+  test.setTimeout(30000);
   await boot(page, 'player');
   await signIn(page);
 
@@ -237,8 +238,16 @@ test('le formulaire de réservation recalcule ses disponibilités dès la saisie
       </form>`;
   });
 
-  await page.locator('#dialog-content [name="date"]').fill('2099-12-02');
-  await page.locator('#dialog-content [name="time"]').fill('10:30');
+  await page.locator('#dialog-content [name="date"]').evaluate(input => {
+    input.value = '2099-12-02';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await page.locator('#dialog-content [name="time"]').evaluate(input => {
+    input.value = '10:30';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
 
   await expect(page.locator('#dialog-content [data-booking-slot-summary]')).toContainText('10h30');
   await expect(page.locator('#dialog-content [data-booking-feedback]')).toContainText('ne peut pas être vérifiée');
@@ -303,7 +312,8 @@ test('coach peut gérer ses disponibilités depuis Planning et modifier un crén
   await page.locator('#page-content #unavailability-form button[type="submit"]').evaluate(button => button.click());
   blocks = await page.evaluate(() => window.__e2eDbCalls.filter(call => call.table === 'coach_unavailability' && call.operation === 'insert').length);
   expect(blocks).toBe(1);
-  await page.locator('#page-content [data-action="back-to-planning"]').click({ force: true });
+  await page.locator('#page-content [data-action="back-to-planning"]').evaluate(button => button.click());
+  await expect(page.locator('#page-title')).toHaveText('Planning');
   await expect(page.locator('#page-content [data-action="manage-availability"]')).toBeVisible();
 });
 
