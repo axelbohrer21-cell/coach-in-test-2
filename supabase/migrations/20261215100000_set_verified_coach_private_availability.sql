@@ -29,12 +29,19 @@ where coach_id in (
 )
 and active = true;
 
--- Axel — lundi, jeudi, vendredi et samedi uniquement.
+-- Axel — disponibilités privées mises à jour selon la validation du 15/12/2026.
 insert into public.coach_weekly_availability
   (coach_id, weekday, start_time, end_time, court_number, active)
 values
   ('74e1b0cf-10ff-46b4-86ca-d0287d24076d', 1, '08:00', '17:00', null, true),
+  ('74e1b0cf-10ff-46b4-86ca-d0287d24076d', 1, '21:00', '22:00', null, true),
+  ('74e1b0cf-10ff-46b4-86ca-d0287d24076d', 2, '08:00', '17:30', null, true),
+  ('74e1b0cf-10ff-46b4-86ca-d0287d24076d', 2, '20:30', '22:00', null, true),
+  ('74e1b0cf-10ff-46b4-86ca-d0287d24076d', 3, '08:00', '09:30', null, true),
+  ('74e1b0cf-10ff-46b4-86ca-d0287d24076d', 3, '12:30', '14:00', null, true),
+  ('74e1b0cf-10ff-46b4-86ca-d0287d24076d', 3, '21:00', '22:00', null, true),
   ('74e1b0cf-10ff-46b4-86ca-d0287d24076d', 4, '08:00', '17:30', null, true),
+  ('74e1b0cf-10ff-46b4-86ca-d0287d24076d', 4, '19:00', '22:00', null, true),
   ('74e1b0cf-10ff-46b4-86ca-d0287d24076d', 5, '08:00', '17:30', null, true),
   ('74e1b0cf-10ff-46b4-86ca-d0287d24076d', 5, '20:00', '22:00', null, true),
   ('74e1b0cf-10ff-46b4-86ca-d0287d24076d', 6, '08:00', '09:30', null, true),
