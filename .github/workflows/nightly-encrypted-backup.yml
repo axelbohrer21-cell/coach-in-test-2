@@ -61,6 +61,30 @@ jobs:
             exit 1
           fi
 
+      - name: Validate PostgreSQL connection string without exposing credentials
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          const raw = process.env.SUPABASE_DB_URL;
+          let parsed;
+          try {
+            parsed = new URL(raw);
+          } catch {
+            throw new Error('SUPABASE_DB_URL is not a valid PostgreSQL URL. Copy the Session pooler URI from Supabase > Connect and update the GitHub Actions secret.');
+          }
+          const host = parsed.hostname.toLowerCase();
+          const username = decodeURIComponent(parsed.username);
+          if (host.endsWith('.pooler.supabase.com') && username !== 'postgres.hniguulywwoakfqfxgrh') {
+            throw new Error('SUPABASE_DB_URL uses the Supavisor pooler with an incorrect username. Use the exact Session pooler connection string from Supabase > Connect; the username must include the project reference (postgres.<project-ref>). No password or full URL was printed.');
+          }
+          if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) {
+            throw new Error('SUPABASE_DB_URL must use postgres:// or postgresql://.');
+          }
+          console.log('PostgreSQL connection string format is valid; credentials were not displayed.');
+          NODE
+
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@v3
         with:

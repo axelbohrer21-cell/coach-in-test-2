@@ -8,7 +8,7 @@ Ce workflow réalise une sauvegarde quotidienne chiffrée du projet Supabase de 
 
 Dans **Settings → Secrets and variables → Actions → New repository secret**, créer :
 
-- `SUPABASE_DB_URL` : chaîne de connexion PostgreSQL du projet de production (depuis Supabase → Connect).
+- `SUPABASE_DB_URL` : chaîne de connexion PostgreSQL du projet de production (depuis Supabase → Connect). Si tu utilises le **Session pooler** partagé, copie l'URI complète fournie par Supabase : le nom d'utilisateur doit inclure la référence du projet (`postgres.<project-ref>`), et non simplement `postgres`. Le workflow vérifie ce format sans afficher l'URL ni le mot de passe.
 - `SUPABASE_URL` : URL du projet Supabase.
 - `SUPABASE_SERVICE_ROLE_KEY` : clé service_role du projet, à garder strictement secrète.
 - `BACKUP_ENCRYPTION_PASSPHRASE` : phrase secrète longue et unique pour le chiffrement GPG AES-256.
