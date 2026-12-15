@@ -219,6 +219,81 @@ test('une durée non autorisée est bloquée avant tout appel réseau', async ({
 });
 
 
+test('le formulaire recalcule réellement les terrains et durées à chaque changement de date et d’heure', async ({ page }) => {
+  test.setTimeout(30000);
+  await boot(page, 'player');
+  await signIn(page);
+
+  await page.evaluate(async () => {
+    const { state } = await import('/src/core/state.js');
+    state.supportsOtherCoachOccupancy = true;
+    state.weeklyAvailability = [{
+      coach_id: 'coach-a',
+      weekday: 3,
+      start_time: '08:00:00',
+      end_time: '12:00:00',
+      court_number: 1,
+      active: true
+    }];
+    state.sharedCourtOccupancy = [];
+    state.playerOtherCoachOccupancy = [];
+    state.bookingRequests = [];
+    state.sessions = [];
+    state.playerUnavailability = [];
+    state.clubCourtCapacity = [];
+  });
+
+  await page.locator('#dialog-content').evaluate(container => {
+    container.innerHTML = `
+      <form id="booking-form">
+        <input name="coach_id" value="coach-a">
+        <input name="date" type="date">
+        <input name="time" type="time">
+        <select name="court"><option value="">Aucun terrain disponible</option></select>
+        <div data-booking-duration-options></div>
+        <p data-booking-feedback role="status" hidden></p>
+        <button type="submit" disabled>Envoyer</button>
+        <strong data-booking-slot-summary>À choisir</strong>
+      </form>`;
+  });
+
+  const dateInput = page.locator('#dialog-content [name="date"]');
+  const timeInput = page.locator('#dialog-content [name="time"]');
+  const courtSelect = page.locator('#dialog-content [name="court"]');
+  const durationInputs = page.locator('#dialog-content input[name="duration"]');
+
+  await dateInput.evaluate(input => {
+    input.value = '2099-12-02';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await timeInput.evaluate(input => {
+    input.value = '10:30';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  await expect(page.locator('#dialog-content [data-booking-slot-summary]')).toContainText('10h30');
+  await expect(courtSelect).toHaveValue('1');
+  await expect(durationInputs).toHaveCount(2);
+  await expect(durationInputs.nth(0)).toHaveValue('60');
+  await expect(durationInputs.nth(1)).toHaveValue('90');
+  await expect(page.locator('#dialog-content button[type="submit"]')).toBeEnabled();
+
+  await timeInput.evaluate(input => {
+    input.value = '11:30';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await expect(courtSelect).toHaveValue('');
+  await expect(page.locator('#dialog-content input[name="duration"]')).toHaveCount(0);
+  await expect(page.locator('#dialog-content [data-booking-feedback]')).toContainText('Aucun terrain');
+
+  await timeInput.evaluate(input => {
+    input.value = '10:30';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await expect(courtSelect).toHaveValue('1');
+  await expect(page.locator('#dialog-content input[name="duration"]')).toHaveCount(2);
+});
+
 test('coach peut gérer ses disponibilités depuis Planning et modifier un créneau sur mobile', async ({ page }) => {
   test.setTimeout(30000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -270,15 +345,16 @@ test('coach peut gérer ses disponibilités depuis Planning et modifier un crén
   await page.locator('#page-content [name="date"]').fill('2099-12-08');
   await page.locator('#page-content [name="start_time"]').fill('14:00');
   await page.locator('#page-content [name="end_time"]').fill('15:00');
-  await page.locator('#page-content #unavailability-form button[type="submit"]').click({ force: true });
+  await page.locator('#page-content #unavailability-form button[type="submit"]').evaluate(button => button.click());
   let blocks = await page.evaluate(() => window.__e2eDbCalls.filter(call => call.table === 'coach_unavailability' && call.operation === 'insert').length);
   expect(blocks).toBe(0);
   await page.locator('#page-content [name="start_time"]').fill('15:00');
   await page.locator('#page-content [name="end_time"]').fill('16:00');
-  await page.locator('#page-content #unavailability-form button[type="submit"]').click({ force: true });
+  await page.locator('#page-content #unavailability-form button[type="submit"]').evaluate(button => button.click());
   blocks = await page.evaluate(() => window.__e2eDbCalls.filter(call => call.table === 'coach_unavailability' && call.operation === 'insert').length);
   expect(blocks).toBe(1);
-  await page.locator('#page-content [data-action="back-to-planning"]').click({ force: true });
+  await page.locator('#page-content [data-action="back-to-planning"]').evaluate(button => button.click());
+  await expect(page.locator('#page-title')).toHaveText('Planning des coachs');
   await expect(page.locator('#page-content [data-action="manage-availability"]')).toBeVisible();
 });
 

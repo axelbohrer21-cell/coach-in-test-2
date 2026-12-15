@@ -741,6 +741,9 @@ $('#dialog-content').addEventListener('click',async event=>{
   }catch(error){toast(error.message||'Impossible d’enregistrer le portrait.','error');save.disabled=false;}
 });
 
+$('#dialog-content').addEventListener('input',event=>{
+  if(event.target.form?.id==='booking-form'&&['date','time'].includes(event.target.name)){updateBookingDialogAvailability(event.target.form);}
+});
 $('#dialog-content').addEventListener('change',event=>{
   if(event.target.form?.id==='availability-form'&&event.target.name==='weekday'){
     const endInput=event.target.form.elements.end_time;
