@@ -96,3 +96,7 @@ Compared with the approved Monday structure (17:00–18:00 children; 18:00–19:
 
 ### Scope boundary
 The user explicitly excluded the court-occupancy point from this intervention. Do not investigate or change court-occupancy records as part of these corrections.
+
+
+### Monday decision confirmed by user
+The user explicitly confirmed on 2026-12-15 that Monday's current collective structure should remain as it is. No Monday collective series, times, audience labels, terrain rows or grouping should be changed. The Monday discrepancy is therefore closed as an intentional keep-as-is decision, not an outstanding correction.
