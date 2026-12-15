@@ -11,8 +11,9 @@ export function validateWeeklyAvailabilityChange({coachId,candidate=null,editing
  if(!coachId)errors.push('Compte coach introuvable.');
  if(editingId&&(!current||current.coach_id!==coachId))errors.push('Ce créneau est introuvable ou ne t’appartient pas.');
  if(candidate){const day=Number(candidate.weekday),a=scheduleTimeMinutes(candidate.start_time),b=scheduleTimeMinutes(candidate.end_time);
-  if(!Number.isInteger(day)||day<1||day>6)errors.push('Les disponibilités récurrentes sont autorisées du lundi au samedi.');
-  if(a===null||b===null||b<=a)errors.push('La plage horaire est invalide.');else if(a<480||b>1320||a%30||b%30)errors.push('Les horaires doivent être compris entre 8 h et 22 h, par pas de 30 minutes.');
+  if(!Number.isInteger(day)||day<1||day>7)errors.push('Les disponibilités récurrentes sont autorisées du lundi au dimanche.');
+  const latestEnd=(day===6||day===7)?1200:1320;
+  if(a===null||b===null||b<=a)errors.push('La plage horaire est invalide.');else if(a<480||b>latestEnd||a%30||b%30)errors.push((day===6||day===7)?'Le samedi et le dimanche, les horaires doivent être compris entre 8 h et 20 h, par pas de 30 minutes.':'Du lundi au vendredi, les horaires doivent être compris entre 8 h et 22 h, par pas de 30 minutes.');
   if(candidate.court_number!=null&&(!Number.isInteger(Number(candidate.court_number))||Number(candidate.court_number)<1||Number(candidate.court_number)>4))errors.push('Choisis un terrain compris entre 1 et 4, ou tous les terrains.');
   if(a!==null&&b!==null&&b>a){const c=existingAvailability.find(r=>r.coach_id===coachId&&r.id!==editingId&&r.active!==false&&Number(r.weekday)===day&&(candidate.court_number==null||r.court_number==null||Number(candidate.court_number)===Number(r.court_number))&&a<scheduleTimeMinutes(r.end_time)&&b>scheduleTimeMinutes(r.start_time));if(c)errors.push('Cette plage chevauche déjà une disponibilité publiée sur un terrain commun.');}
  }
