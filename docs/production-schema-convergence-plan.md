@@ -1,5 +1,8 @@
 # Plan de convergence Supabase TEST / PRODUCTION — 2 décembre 2026
 
+> **Avis de fraîcheur — 15 décembre 2026 :** ce document décrit une campagne historique de décembre 2026 et ne doit pas être utilisé comme état courant de la production. Un nouvel audit en lecture seule du 15/12/2026 a constaté une divergence des historiques de migrations et des écarts de schéma entre production et préproduction. Référence courante : [`docs/audit-phase-1-baseline-2026-12-15.md`](./audit-phase-1-baseline-2026-12-15.md). Ne pas appliquer les anciennes séquences de migration ni conclure à une convergence complète sur la base de ce document.
+
+
 ## Décision de sécurité
 
 Ne pas fusionner la branche de finalisation dans `main` et ne pas déployer le frontend complet tant que le schéma PRODUCTION n'est pas compatible. Ne pas lancer un `db push` global : les historiques de migrations des deux projets ont divergé et plusieurs migrations portent des noms équivalents avec des versions différentes. Les fichiers de migration ne doivent pas être rejoués uniquement sur la base de leur nom.
