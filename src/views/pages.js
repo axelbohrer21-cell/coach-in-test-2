@@ -452,19 +452,20 @@ function playerCoachPlanningPage() {
       const blocked=(state.playerUnavailability||[]).some(row=>row.coach_id===selected.id&&new Date(row.starts_at)<slotDateEnd&&new Date(row.ends_at)>slotDateStart);
       const rule=rules.find(row=>slotStart>=toMinutes(row.start_time)&&slotStart+60<=toMinutes(row.end_time));
       const leadTimeOk=slotDateStart.getTime()>=Date.now()+30*60*1000;
-      const privateOccupied=events.some(event=>event.source_kind!=='group_session'&&toMinutes(event.start_time)<slotEnd&&toMinutes(event.start_time)+event.duration>slotStart&&!['cancelled','canceled','annulé','annulee'].includes(String(event.status||'').toLowerCase()));
+      const groupWindowBlocked=groupBlocks.some(event=>event.start<slotStart+60&&event.end>slotStart);
+      const privateOccupied=events.some(event=>event.source_kind!=='group_session'&&toMinutes(event.start_time)<slotStart+60&&toMinutes(event.start_time)+event.duration>slotStart&&!['cancelled','canceled','annulé','annulee'].includes(String(event.status||'').toLowerCase()));
       const playerBookingConflict=(state.bookingRequests||[]).some(row=>{
         if(row.session_date!==iso||!activeStatuses.includes(String(row.status||'').toLowerCase()))return false;
         const start=toMinutes(row.start_time);
-        return start===null||(start<slotEnd&&start+Number(row.duration_minutes||60)>slotStart);
+        return start===null||(start<slotStart+60&&start+Number(row.duration_minutes||60)>slotStart);
       });
       const playerSessionConflict=(state.sessions||[]).some(row=>{
         if(row.session_date!==iso||['cancelled','canceled','annulé','annulee','annulée','completed','done','terminé','termine'].includes(String(row.status||'').toLowerCase()))return false;
         const start=toMinutes(row.session_time||row.start_time);
-        return start===null||(start<slotEnd&&start+Number(row.duration_minutes||60)>slotStart);
+        return start===null||(start<slotStart+60&&start+Number(row.duration_minutes||60)>slotStart);
       });
       const playerAppointmentConflict=playerBookingConflict||playerSessionConflict;
-      const otherCoachRows=allOccupancy.filter(row=>row.coach_id!==selected.id&&row.session_date===iso&&!['cancelled','canceled','rejected','annulé','annulee'].includes(String(row.status||'').toLowerCase())&&toMinutes(row.start_time)<slotEnd&&toMinutes(row.end_time)>slotStart);
+      const otherCoachRows=allOccupancy.filter(row=>row.coach_id!==selected.id&&row.session_date===iso&&!['cancelled','canceled','rejected','annulé','annulee'].includes(String(row.status||'').toLowerCase())&&toMinutes(row.start_time)<slotStart+60&&toMinutes(row.end_time)>slotStart);
       const otherCoachUnknownBlock=!supportsCourtCapacity&&otherCoachRows.some(row=>row.court_number==null);
       const otherCoachCourts=new Set(otherCoachRows.map(row=>Number(row.court_number)).filter(court=>court>=1&&court<=4));
       const otherCoachAllCourtsBlocked=otherCoachUnknownBlock||otherCoachCourts.size>=4;
@@ -474,7 +475,7 @@ function playerCoachPlanningPage() {
       const capacityAvailable=supportsCourtCapacity
         ?Boolean(capacity)&&capacityKnown&&Number(capacity.available_courts)>0
         :supportsOtherCoachOccupancy&&!otherCoachAllCourtsBlocked;
-      const available=Boolean(rule&&!disabled&&!blockedByGroup&&!privateOccupied&&!playerAppointmentConflict&&!otherCoachUnknownBlock&&!blocked&&leadTimeOk&&isPrivateLessonDateAllowed(iso,{allowSchoolHolidays:true})&&capacityAvailable);
+      const available=Boolean(rule&&!disabled&&!blockedByGroup&&!groupWindowBlocked&&!privateOccupied&&!playerAppointmentConflict&&!otherCoachUnknownBlock&&!blocked&&leadTimeOk&&isPrivateLessonDateAllowed(iso,{allowSchoolHolidays:true})&&capacityAvailable);
       const allowedCourts=rule?.court_number?[Number(rule.court_number)]:[1,2,3,4];
       const freeCourtLabel=supportsCourtCapacity&&capacity&&capacityKnown?Number(capacity.available_courts)+' terrain(s) libre(s)':'';
       const addButton=available?'<button type="button" class="calendar-hour-slot" data-book-slot data-coach="'+escapeHtml(selected.id)+'" data-date="'+iso+'" data-time="'+time+'" data-court="'+escapeHtml(String(allowedCourts[0]))+'" data-courts="'+escapeHtml(allowedCourts.join(','))+'" data-max-duration="'+Math.max(0,toMinutes(rule.end_time)-slotStart)+'" aria-label="Demander un cours à '+clock(time)+'" title="Demander un cours particulier'+(freeCourtLabel?' · '+freeCourtLabel:'')+'"></button>':'';
@@ -551,9 +552,10 @@ function planningPage() {
       const groupLabel=blockedByGroup&&occupiedStart?'<div class="calendar-group-frame-label" style="--group-frame-height:'+groupFrameHeight+'px"><span class="calendar-lock" aria-hidden="true">🔒</span><span>'+ (blockedByGroup.kinds.has('stage')?'STAGE ENFANTS':'COURS COLLECTIF')+'</span><small>'+clock(String(Math.floor(blockedStart/60)).padStart(2,'0')+':'+String(blockedStart%60).padStart(2,'0'))+'–'+clock(String(Math.floor(blockedEnd/60)).padStart(2,'0')+':'+String(blockedEnd%60))+'</small></div>':'';
       const groupFrame=blockedByGroup?'<div class="calendar-group-frame '+occupiedClass+'">'+groupLabel+'</div>':cards;
       const activeInSlot=inSlot.filter(event=>(event.kind!=='group'&&event.kind!=='stage')||event.status!=='cancelled');
-      const privateOccupied=events.some(event=>(event.kind==='session'||event.kind==='booking'||event.kind==='blocked')&&timeToMinutes(event.time)<slotEnd&&timeToMinutes(event.time)+Math.max(30,Number(event.duration||60))>slotStart);
-      const insideCoachAvailability=dayAvailability.some(row=>slotStart>=timeToMinutes(row.start_time)&&slotEnd<=timeToMinutes(row.end_time));
-      const addButton=insideCoachAvailability&&!disabled&&!blockedByGroup&&!privateOccupied&&!activeInSlot.length&&isPrivateLessonDateAllowed(iso,{allowSchoolHolidays:true})?'<button class="calendar-hour-slot" data-plan-slot data-slot-date="'+iso+'" data-slot-time="'+time+'" aria-label="Créer un cours particulier à '+clock(time)+'" title="Créer un cours particulier"></button>':'';
+      const groupWindowBlocked=groupBlocks.some(event=>event.start<slotStart+60&&event.end>slotStart);
+      const privateOccupied=events.some(event=>(event.kind==='session'||event.kind==='booking'||event.kind==='blocked')&&timeToMinutes(event.time)<slotStart+60&&timeToMinutes(event.time)+Math.max(30,Number(event.duration||60))>slotStart);
+      const insideCoachAvailability=dayAvailability.some(row=>slotStart>=timeToMinutes(row.start_time)&&slotStart+60<=timeToMinutes(row.end_time));
+      const addButton=insideCoachAvailability&&!disabled&&!blockedByGroup&&!groupWindowBlocked&&!privateOccupied&&!activeInSlot.length&&isPrivateLessonDateAllowed(iso,{allowSchoolHolidays:true})?'<button class="calendar-hour-slot" data-plan-slot data-slot-date="'+iso+'" data-slot-time="'+time+'" aria-label="Créer un cours particulier à '+clock(time)+'" title="Créer un cours particulier"></button>':'';
       const availabilityClass=insideCoachAvailability?'calendar-hour-row-available':'calendar-hour-row-unavailable';
       return '<div class="calendar-hour-row '+availabilityClass+' '+(blockedByGroup?'calendar-hour-row-group-occupied':'')+'"><span class="calendar-hour-label">'+clock(time)+'</span><div class="calendar-hour-content">'+groupFrame+addButton+'</div></div>';
     }).join('');
