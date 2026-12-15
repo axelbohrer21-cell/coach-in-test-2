@@ -10372,3 +10372,10 @@ img, video, canvas, svg {
 @media(prefers-reduced-motion:reduce){
   .btn.is-saving::after,.btn.is-saved,.toast[data-type="success"]::before{animation:none}
 }
+
+
+/* Dashboard coach — centrage du compteur « Demandes à traiter » */
+.stats-grid.coach-dashboard-stats>.stat-card:last-child{
+  text-align:center;
+  justify-items:center;
+}
