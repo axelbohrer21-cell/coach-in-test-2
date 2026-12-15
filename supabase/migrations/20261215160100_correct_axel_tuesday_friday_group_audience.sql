@@ -1,6 +1,6 @@
 -- Correction ciblée des publics des cours collectifs d'Axel.
 -- Les horaires, terrains et regroupements ne sont pas modifiés.
--- Lundi est volontairement exclu : anomalie à valider séparément avec le coach.
+-- Lundi est volontairement conservé à l'identique, conformément à la décision validée par l'utilisateur.
 begin;
 
 do $$
