@@ -131,7 +131,7 @@ export function isPublicHoliday(dateISO, holidays = PUBLIC_HOLIDAYS) {
 }
 
 export function isPrivateLessonDateAllowed(dateISO, options = {}) {
-  const { holidays = ZONE_B_HOLIDAYS_2026_2027, publicHolidays = PUBLIC_HOLIDAYS, allowSchoolHolidays = false } = options;
+  const { holidays = ZONE_B_HOLIDAYS, publicHolidays = PUBLIC_HOLIDAYS, allowSchoolHolidays = false } = options;
   return parseISO(dateISO).getUTCDay() !== 0 && (allowSchoolHolidays || !isSchoolHoliday(dateISO, holidays)) && (!isPublicHoliday(dateISO, publicHolidays) || dateISO.slice(5) === '05-08');
 }
 export function isWithinTeachingWindow(dateISO, startTime, endTime, audience = 'enfants', coachType = null) {
