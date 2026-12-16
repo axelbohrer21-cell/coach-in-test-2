@@ -219,6 +219,11 @@ test('réservation : pendant les vacances, le stage bloque les terrains 1–3 et
   });
   assert.deepEqual(duringStage.courts, [4]);
   assert.deepEqual(duringStage.durationsByCourt[4], [60, 90, 120]);
+  const beforeStageLongLesson = getAvailableBookingOptions({
+    coachId, date: '2026-12-21', time: '08:30', weeklyAvailability: holidayAvailability, now
+  });
+  assert.deepEqual(beforeStageLongLesson.durationsByCourt[1], [60]);
+  assert.deepEqual(beforeStageLongLesson.durationsByCourt[4], [60, 90, 120]);
   const beforeStage = getAvailableBookingOptions({
     coachId, date: '2026-12-21', time: '08:00', weeklyAvailability: holidayAvailability, now
   });
