@@ -354,3 +354,42 @@ test('le 8 mai reste réservable malgré le jour férié', async ({ page }) => {
   expect(result.rpcCalls).toHaveLength(1);
 });
 
+test('un message est enregistré sans seconde insertion client de notification', async ({ page }) => {
+  await boot(page, 'player');
+  await signIn(page);
+
+  await page.evaluate(async () => {
+    const { state } = await import('/src/core/state.js');
+    const { dataService } = await import('/src/services/data.js');
+    state.playerCoaches = [{
+      id: 'coach-a',
+      first_name: 'Axel',
+      last_name: 'Test',
+      email: 'coach-a@coach-in.test'
+    }];
+    state.messagePartnerId = 'coach-a';
+    await dataService.activateCoachConversation('coach-a');
+  });
+
+  await page.locator('#navigation [data-page="messages"]').click();
+  await expect(page.locator('#page-content #message-form')).toBeVisible();
+  await page.locator('#message-form textarea[name="body"]').fill('Message de test');
+  await page.locator('#message-form button').click();
+
+  await page.waitForFunction(() => window.__e2eDbCalls.some(call =>
+    call.table === 'coach_player_messages' && call.operation === 'insert'
+  ));
+
+  const calls = await page.evaluate(() => ({
+    messages: window.__e2eDbCalls.filter(call =>
+      call.table === 'coach_player_messages' && call.operation === 'insert'
+    ),
+    notifications: window.__e2eDbCalls.filter(call =>
+      ['player_notifications', 'coach_notifications'].includes(call.table) &&
+      call.operation === 'insert'
+    )
+  }));
+
+  expect(calls.messages).toHaveLength(1);
+  expect(calls.notifications).toHaveLength(0);
+});
