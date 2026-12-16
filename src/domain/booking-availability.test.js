@@ -417,3 +417,24 @@ test('délai : valide le seuil réel de 30 minutes après le saut à l’heure d
   assert.equal(isBookingStartAllowedInParis('2027-03-28', '03:30', now), true);
   assert.equal(isBookingStartAllowedInParis('2027-03-28', '03:00', now), false);
 });
+
+
+test('cours collectif du coach : bloque tous ses terrains pendant le collectif, puis libère les créneaux suivants', () => {
+  const fullDayAvailability = [{
+    coach_id: coachId, weekday: 1, start_time: '08:00:00',
+    end_time: '22:00:00', court_number: null, active: true
+  }];
+  const groupOccupancy = [{
+    coach_id: coachId, session_date: '2026-12-07',
+    start_time: '10:00:00', end_time: '11:30:00',
+    court_number: 2, court_count: 1, source_kind: 'group_session', status: 'scheduled'
+  }];
+  const base = {
+    coachId, date: '2026-12-07',
+    weeklyAvailability: fullDayAvailability,
+    occupancy: groupOccupancy,
+    now: new Date('2026-12-01T08:00:00+01:00')
+  };
+  assert.deepEqual(getAvailableBookingOptions({ ...base, time: '10:00' }).courts, []);
+  assert.deepEqual(getAvailableBookingOptions({ ...base, time: '11:30' }).courts, [1, 2, 3, 4]);
+});

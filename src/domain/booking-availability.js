@@ -171,6 +171,8 @@ export function getAvailableBookingOptions({
           const eventEnd = timeToMinutes(row.end_time);
           if (eventStart === null || eventEnd === null) return true;
           if (!overlaps(start, end, eventStart, eventEnd)) return false;
+          // A coach's own group lesson blocks the coach, not just its assigned court.
+          if (row.source_kind === 'group_session' && row.coach_id === coachId) return true;
           if (row.court_number != null) return Number(row.court_number) === court;
           if (capacityIsActive && row.source_kind === 'group_session' && row.coach_id !== coachId && row.court_count != null) return false;
           return true;
