@@ -120,7 +120,6 @@ begin
     select 1
     from public.coach_weekly_availability a
     where a.coach_id = new.coach_id
-      and a.season_start = private.coach_season_start(new.session_date)
       and a.weekday = extract(isodow from new.session_date)::smallint
       and a.active = true
       and a.start_time <= new.start_time
