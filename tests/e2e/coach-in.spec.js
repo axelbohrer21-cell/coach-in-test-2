@@ -264,12 +264,15 @@ test('coach peut gérer ses disponibilités depuis Planning et modifier un crén
   await page.locator('#dialog-content [name="end_time"]').fill('16:00');
   await page.locator('#dialog-content [type="submit"]').click({ force: true });
   const insert = await page.evaluate(() => window.__e2eDbCalls.find(call => call.table === 'coach_weekly_availability' && call.operation === 'insert'));
+  await page.waitForFunction(() => getComputedStyle(document.body).position !== 'fixed' && getComputedStyle(document.documentElement).overflow !== 'hidden');
   expect(insert.payload.weekday).toBe(2);
   expect(insert.payload.start_time).toBe('14:00');
   await page.evaluate(async () => { const {state}=await import('/src/core/state.js'); state.groupSessions=[{id:'group-protected',coach_id:'coach-a',session_date:'2099-12-08',start_time:'14:00',end_time:'15:00',status:'scheduled'}]; });
   await page.locator('#page-content [name="date"]').fill('2099-12-08');
   await page.locator('#page-content [name="start_time"]').fill('14:00');
   await page.locator('#page-content [name="end_time"]').fill('15:00');
+  const blockActionsPosition=await page.locator('#page-content #unavailability-form .dialog-actions').evaluate(el=>getComputedStyle(el).position);
+  expect(blockActionsPosition).not.toBe('sticky');
   await page.locator('#page-content #unavailability-form button[type="submit"]').click({ force: true });
   let blocks = await page.evaluate(() => window.__e2eDbCalls.filter(call => call.table === 'coach_unavailability' && call.operation === 'insert').length);
   expect(blocks).toBe(0);

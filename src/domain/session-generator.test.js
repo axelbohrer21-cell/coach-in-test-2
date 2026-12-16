@@ -186,3 +186,16 @@ test("applique l’objectif et la validation propres à une étape du cycle", ()
   assert.match(session.success_criteria, /Réussir 7 prises de balle sur 10/);
   assert.match(session.coaching_notes, /Validation attendue pour cette étape/);
 });
+
+
+test('les alias de bibliothèque return et footwork génèrent les bons contenus', () => {
+  const returnSession=generateOriginalSession({theme:'return',duration:60});
+  assert.equal(returnSession.focus,'Retour');
+  assert.match(returnSession.exercise_1,/Lecture de la mise en jeu/i);
+  assert.match(returnSession.exercise_2,/Point avec intention de retour/i);
+
+  const footworkSession=generateOriginalSession({theme:'footwork',duration:60});
+  assert.equal(footworkSession.focus,'Déplacements et coordination');
+  assert.match(footworkSession.exercise_1,/Appuis déclenchés par la trajectoire/i);
+  assert.match(footworkSession.exercise_2,/Déplacement en situation de point/i);
+});

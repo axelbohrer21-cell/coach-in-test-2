@@ -26,6 +26,7 @@ export function toast(message, type = 'success') {
 }
 
 let dialogScrollState = null;
+let skipNextDialogCloseEvent = false;
 
 function lockPageBehindDialog() {
   if (dialogScrollState) return;
@@ -67,12 +68,24 @@ function unlockPageBehindDialog() {
 const appDialog = $('#app-dialog');
 if (appDialog && !appDialog.dataset.scrollLockReady) {
   appDialog.dataset.scrollLockReady = 'true';
-  appDialog.addEventListener('close', unlockPageBehindDialog);
+  appDialog.addEventListener('close', () => {
+    if (skipNextDialogCloseEvent) {
+      skipNextDialogCloseEvent = false;
+      return;
+    }
+    unlockPageBehindDialog();
+  });
 }
 
 export function showDialog(content) {
-  $('#dialog-content').innerHTML = content;
   const dialog = $('#app-dialog');
+  // If a dialog is reopened before the previous close event is dispatched,
+  // release the previous page lock now and ignore that stale close event.
+  if (!dialog.open && dialogScrollState) {
+    skipNextDialogCloseEvent = true;
+    unlockPageBehindDialog();
+  }
+  $('#dialog-content').innerHTML = content;
   lockPageBehindDialog();
   if (!dialog.open) dialog.showModal();
 }
