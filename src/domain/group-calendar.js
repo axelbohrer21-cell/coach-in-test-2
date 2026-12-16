@@ -77,22 +77,37 @@ export const GROUP_SEASON = Object.freeze({
   availabilityWindows: Object.freeze({3:[['09:30','18:00']],6:[['09:30','14:30']]})
 });
 
-// Vacances scolaires Zone B 2026-2027 : fin la veille de la reprise officielle.
+// Vacances scolaires Zone B (académie d'Aix-Marseille), calendriers officiels 2026-2027 et 2027-2028.
 export const ZONE_B_HOLIDAYS_2026_2027 = Object.freeze([
   { start: '2026-10-17', end: '2026-11-01', label: 'Toussaint' },
   { start: '2026-12-19', end: '2027-01-03', label: 'Noël' },
   { start: '2027-02-20', end: '2027-03-07', label: 'Hiver' },
   { start: '2027-04-17', end: '2027-05-02', label: 'Printemps' }
 ]);
+export const ZONE_B_HOLIDAYS_2027_2028 = Object.freeze([
+  { start: '2027-10-23', end: '2027-11-07', label: 'Toussaint' },
+  { start: '2027-12-18', end: '2028-01-02', label: 'Noël' },
+  { start: '2028-02-05', end: '2028-02-20', label: 'Hiver' },
+  { start: '2028-04-08', end: '2028-04-23', label: 'Printemps' }
+]);
+export const ZONE_B_HOLIDAYS = Object.freeze([...ZONE_B_HOLIDAYS_2026_2027,...ZONE_B_HOLIDAYS_2027_2028]);
 
 // Samedis spéciaux de début de vacances demandés pour les cours enfants.
-export const SPECIAL_VACATION_SATURDAYS = Object.freeze(['2026-10-17','2026-12-19','2027-02-20','2027-04-17']);
+export const SPECIAL_VACATION_SATURDAYS = Object.freeze([
+  '2026-10-17','2026-12-19','2027-02-20','2027-04-17',
+  '2027-10-23','2027-12-18','2028-02-05','2028-04-08'
+]);
 
-// Jours fériés nationaux rencontrés pendant la saison.
+// Jours fériés nationaux rencontrés pendant les saisons 2026-2028.
 export const PUBLIC_HOLIDAYS_2026_2027 = Object.freeze([
   '2026-11-01', '2026-11-11', '2026-12-25', '2027-01-01',
   '2027-03-29', '2027-05-01', '2027-05-06', '2027-05-08', '2027-05-17'
 ]);
+export const PUBLIC_HOLIDAYS_2027_2028 = Object.freeze([
+  '2027-11-01', '2027-11-11', '2027-12-25', '2028-01-01',
+  '2028-04-17', '2028-05-01', '2028-05-08', '2028-05-25', '2028-06-05'
+]);
+export const PUBLIC_HOLIDAYS = Object.freeze([...PUBLIC_HOLIDAYS_2026_2027,...PUBLIC_HOLIDAYS_2027_2028]);
 
 // Les jours de pluie sont désormais gérés manuellement dans le calendrier annuel.
 export const CANCELLED_GROUP_DATES = Object.freeze({});
@@ -108,15 +123,15 @@ function firstSaturdayOfHoliday(period) {
   return null;
 }
 
-export function isSchoolHoliday(dateISO, holidays = ZONE_B_HOLIDAYS_2026_2027) {
+export function isSchoolHoliday(dateISO, holidays = ZONE_B_HOLIDAYS) {
   return holidays.some(period => dateISO >= period.start && dateISO <= period.end);
 }
-export function isPublicHoliday(dateISO, holidays = PUBLIC_HOLIDAYS_2026_2027) {
+export function isPublicHoliday(dateISO, holidays = PUBLIC_HOLIDAYS) {
   return holidays.includes(dateISO);
 }
 
 export function isPrivateLessonDateAllowed(dateISO, options = {}) {
-  const { holidays = ZONE_B_HOLIDAYS_2026_2027, publicHolidays = PUBLIC_HOLIDAYS_2026_2027, allowSchoolHolidays = false } = options;
+  const { holidays = ZONE_B_HOLIDAYS, publicHolidays = PUBLIC_HOLIDAYS, allowSchoolHolidays = false } = options;
   return parseISO(dateISO).getUTCDay() !== 0 && (allowSchoolHolidays || !isSchoolHoliday(dateISO, holidays)) && (!isPublicHoliday(dateISO, publicHolidays) || dateISO.slice(5) === '05-08');
 }
 export function isWithinTeachingWindow(dateISO, startTime, endTime, audience = 'enfants', coachType = null) {
@@ -140,7 +155,7 @@ function allowedWeekdays(audience, coachType = null) {
 }
 
 export function isTeachingDate(dateISO, audience, options = {}) {
-  const { holidays = ZONE_B_HOLIDAYS_2026_2027, publicHolidays = PUBLIC_HOLIDAYS_2026_2027, coachType = null } = options;
+  const { holidays = ZONE_B_HOLIDAYS, publicHolidays = PUBLIC_HOLIDAYS, coachType = null } = options;
   const day = parseISO(dateISO).getUTCDay();
   const weekdays = allowedWeekdays(audience, coachType);
   if (!weekdays.includes(day)) return false;
@@ -148,7 +163,7 @@ export function isTeachingDate(dateISO, audience, options = {}) {
   const firstHolidaySaturday = audience === 'enfants' && day === 6
     && holidays.some(period => firstSaturdayOfHoliday(period) === dateISO);
   if (isSchoolHoliday(dateISO, holidays) && !firstHolidaySaturday) return false;
-  if (audience === 'adultes' && isPublicHoliday(dateISO, publicHolidays) && dateISO !== '2027-05-08') return false;
+  if (audience === 'adultes' && isPublicHoliday(dateISO, publicHolidays) && dateISO.slice(5) !== '05-08') return false;
   return true;
 }
 

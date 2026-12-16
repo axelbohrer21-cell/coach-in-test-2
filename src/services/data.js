@@ -2,6 +2,8 @@ import { supabase } from '../core/supabase.js';
 import { state } from '../core/state.js';
 import { notificationService } from './notifications.js';
 import { OBJECTIVES } from '../domain/session-curriculum.js';
+import { getCoachSeason, isCoachSeasonRangeActive } from '../domain/seasons.js';
+import { SPECIAL_VACATION_SATURDAYS } from '../domain/group-calendar.js';
 
 async function unwrap(query) {
   const { data, error } = await query;
@@ -22,7 +24,7 @@ function isMissingCapacityFeature(error) {
 async function loadClubCourtCapacity() {
   const now=new Date();
   const startDate=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
-  const seasonEnd='2027-06-20';
+  const seasonEnd=getCoachSeason(now).end;
   const endDate=seasonEnd<startDate?startDate:seasonEnd;
   const {data,error}=await supabase.rpc('get_club_court_capacity',{p_start_date:startDate,p_end_date:endDate});
   if(error){
@@ -53,7 +55,7 @@ async function loadSharedCourtOccupancy(coachIds) {
 async function loadPlayerOtherCoachOccupancy() {
   const now=new Date();
   const startDate=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
-  const seasonEnd='2027-06-20';
+  const seasonEnd=getCoachSeason(now).end;
   const endDate=seasonEnd<startDate?startDate:seasonEnd;
   const {data,error}=await supabase.rpc('get_player_other_coach_occupancy',{p_start_date:startDate,p_end_date:endDate});
   if(error){
@@ -119,16 +121,17 @@ export const dataService = {
   },
 
   async loadCoachWorkspace(userId) {
+    const currentSeason = getCoachSeason(new Date());
     const links = await unwrap(supabase.from('coach_players').select('player_id').eq('coach_id', userId));
     const playerIds = links.map(link => link.player_id);
-    const [players, sessionRows, privateNotes, evaluations, groupSessions, groupSeries, groupCourseCancellations, bookingRequests, library, customSessionExercises, sessionObjectives, notifications, notificationPreferences, criteria, challenges, achievements, coachInvitations, coachPlayerShares, weeklyAvailability, messages, videoRows, clubCourtCapacityResult, coachUnavailability, playerCardSettings] = await Promise.all([
+    const [players, sessionRows, privateNotes, evaluations, groupSessions, groupSeriesRows, groupCourseCancellations, bookingRequests, library, customSessionExercises, sessionObjectives, notifications, notificationPreferences, criteria, challenges, achievements, coachInvitations, coachPlayerShares, weeklyAvailability, messages, videoRows, clubCourtCapacityResult, coachUnavailability, playerCardSettings] = await Promise.all([
       playerIds.length ? unwrap(supabase.from('profiles').select('*').in('id', playerIds).eq('role', 'player').order('last_name')) : Promise.resolve([]),
       playerIds.length ? unwrap(supabase.from('training_sessions').select('*').in('player_id', playerIds).eq('created_by', userId).order('session_date', { ascending: false })) : Promise.resolve([]),
       unwrap(supabase.from('coach_session_notes').select('session_id,note').eq('coach_id', userId)),
       playerIds.length ? unwrap(supabase.from('evaluations').select('id,player_id,session_id,evaluated_at,score,technical_score,tactical_score,physical_score,mental_score,player_visible_comment,created_by,created_at').in('player_id', playerIds).eq('created_by', userId).order('evaluated_at', { ascending: false })) : Promise.resolve([]),
-      unwrap(supabase.from('group_sessions').select('*').eq('coach_id', userId).order('session_date')),
-      unwrap(supabase.from('group_course_series').select('*').eq('coach_id', userId).order('weekday').order('start_time')),
-      unwrap(supabase.from('group_course_cancellations').select('*').eq('coach_id', userId).order('session_date')),
+      unwrap(supabase.from('group_sessions').select('*').eq('coach_id', userId).gte('session_date',currentSeason.start).lte('session_date',currentSeason.end).order('session_date')),
+      unwrap(supabase.from('group_course_series').select('*').eq('coach_id', userId).lte('season_start',currentSeason.end).gte('season_end',currentSeason.start).order('weekday').order('start_time')),
+      unwrap(supabase.from('group_course_cancellations').select('*').eq('coach_id', userId).gte('session_date',currentSeason.start).lte('session_date',currentSeason.end).order('session_date')),
       unwrap(supabase.from('booking_requests').select('*').eq('coach_id', userId).order('session_date')),
       unwrap(supabase.from('session_library').select('*').eq('coach_id', userId).order('title')),
       unwrap(supabase.from('coach_session_exercises').select('*').eq('coach_id', userId).eq('active',true).order('theme').order('title')),
@@ -140,13 +143,14 @@ export const dataService = {
       playerIds.length ? unwrap(supabase.from('player_achievements').select('*').in('player_id', playerIds).eq('coach_id', userId).order('unlocked_at', { ascending: false })) : Promise.resolve([]),
       unwrap(supabase.from('coach_player_invitation_inbox').select('*').order('created_at', { ascending: false })),
       unwrap(supabase.from('coach_player_invitations').select('id,player_id,invited_coach_email,status,created_at').eq('inviter_coach_id',userId).in('status',['pending','accepted']).order('created_at',{ascending:false})),
-      unwrap(supabase.from('coach_weekly_availability').select('*').eq('coach_id',userId).order('weekday').order('start_time')),
+      unwrap(supabase.from('coach_weekly_availability').select('*').eq('coach_id',userId).eq('season_start',currentSeason.start).order('weekday').order('start_time')),
       unwrap(supabase.from('coach_player_messages').select('*').eq('coach_id',userId).order('created_at')),
       unwrap(supabase.from('coach_video_analyses').select('*').eq('coach_id',userId).order('created_at',{ascending:false})),
       loadClubCourtCapacity(),
       unwrap(supabase.from('coach_unavailability').select('*').eq('coach_id',userId).order('starts_at')),
       playerIds.length ? unwrap(supabase.from('player_card_settings').select('*').in('player_id',playerIds)) : Promise.resolve([])
     ]);
+    const groupSeries=groupSeriesRows.filter(row=>isCoachSeasonRangeActive(row,currentSeason));
     const pendingBookingPlayerIds=[...new Set(bookingRequests.filter(row=>row.status==='pending').map(row=>row.player_id).filter(id=>id&&!playerIds.includes(id)))];
     const pendingBookingPlayers=pendingBookingPlayerIds.length
       ? await unwrap(supabase.from('profiles').select('*').in('id',pendingBookingPlayerIds).eq('role','player').order('last_name'))
@@ -197,23 +201,24 @@ export const dataService = {
     const messagePlayerIds=new Set([...conversationRows.map(row=>row.player_id),...messages.map(row=>row.player_id)]);
     const messagePartners=hydratedPlayers.filter(player=>messagePlayerIds.has(player.id));
     const physicalPrograms = await unwrap(supabase.from('coach_physical_programs').select('*').eq('coach_id',userId).order('created_at',{ascending:false}));
-    Object.assign(state, { clubCourtCapacity:clubCourtCapacityResult.rows, supportsCourtCapacity:clubCourtCapacityResult.supported, coachUnavailability, playerCardSettings:Object.fromEntries(playerCardSettings.map(row=>[row.player_id,row])), physicalPrograms, players:hydratedPlayers, messagePartners, sessions, favoriteSessionIds, evaluations, groupSessions, groupSeries, groupCourseCancellations, bookingRequests, library, customSessionExercises, sessionObjectives:loadedSessionObjectives.map(row=>({...row,id:row.objective_id,db_id:row.id})), notifications, notificationPreferences, criteria, evaluationCriteria, challenges, achievements, coachInvitations, coachPlayerShares, weeklyAvailability, messages:hydratedMessages, videoAnalyses, videoCorrectionFollowups, clubEvents, playerProfileDetailsById });
+    Object.assign(state, { coachSeason:currentSeason, clubCourtCapacity:clubCourtCapacityResult.rows, supportsCourtCapacity:clubCourtCapacityResult.supported, coachUnavailability, playerCardSettings:Object.fromEntries(playerCardSettings.map(row=>[row.player_id,row])), physicalPrograms, players:hydratedPlayers, messagePartners, sessions, favoriteSessionIds, evaluations, groupSessions, groupSeries, groupCourseCancellations, bookingRequests, library, customSessionExercises, sessionObjectives:loadedSessionObjectives.map(row=>({...row,id:row.objective_id,db_id:row.id})), notifications, notificationPreferences, criteria, evaluationCriteria, challenges, achievements, coachInvitations, coachPlayerShares, weeklyAvailability, messages:hydratedMessages, videoAnalyses, videoCorrectionFollowups, clubEvents, playerProfileDetailsById });
   },
 
   async refreshPlayerSchedule() {
+    const currentSeason = getCoachSeason(new Date());
     const coachIds=(state.playerCoaches||[]).map(row=>row.id).filter(Boolean);
     const [requests,sharedCourtOccupancy,clubCourtCapacityResult,weeklyAvailabilityResult,unavailabilityResult]=await Promise.all([
       unwrap(supabase.from('booking_requests').select('*').order('session_date').order('start_time')),
       loadSharedCourtOccupancy(coachIds),
       coachIds.length?loadClubCourtCapacity():Promise.resolve({rows:[],supported:false}),
-      coachIds.length?unwrap(supabase.from('coach_weekly_availability').select('*').in('coach_id',coachIds).eq('active',true).order('weekday').order('start_time')):Promise.resolve([]),
+      coachIds.length?unwrap(supabase.from('coach_weekly_availability').select('*').in('coach_id',coachIds).eq('season_start',currentSeason.start).eq('active',true).order('weekday').order('start_time')):Promise.resolve([]),
       coachIds.length?supabase.rpc('get_player_coach_unavailability',{p_coach_ids:coachIds}):Promise.resolve({data:[],error:null})
     ]);
     if(unavailabilityResult.error)throw unavailabilityResult.error;
     const nowForLabels=new Date();
     const labelStart=new Date(nowForLabels);labelStart.setDate(labelStart.getDate()-7);
     const labelDate=value=>[value.getFullYear(),String(value.getMonth()+1).padStart(2,'0'),String(value.getDate()).padStart(2,'0')].join('-');
-    const labelEnd='2027-06-20';
+    const labelEnd=currentSeason.end;
     const scheduleLabels=coachIds.length
       ? await unwrap(supabase.rpc('get_player_coach_schedule_labels',{p_coach_ids:coachIds,p_start_date:labelDate(labelStart),p_end_date:labelEnd<labelDate(nowForLabels)?labelDate(nowForLabels):labelEnd}))
       : [];
@@ -234,6 +239,7 @@ export const dataService = {
   },
 
   async loadPlayerWorkspace() {
+    const currentSeason = getCoachSeason(new Date());
     const [sessions, evaluations, requests, notifications, notificationPreferences, challenges, achievements, coachLinks, videoRows] = await Promise.all([
       unwrap(supabase.from('player_sessions').select('*').order('session_date', { ascending: false })),
       unwrap(supabase.from('player_evaluations').select('*').order('evaluated_at', { ascending: false })),
@@ -266,14 +272,14 @@ export const dataService = {
     const nowForLabels=new Date();
     const labelStart=new Date(nowForLabels);labelStart.setDate(labelStart.getDate()-7);
     const labelDate=value=>[value.getFullYear(),String(value.getMonth()+1).padStart(2,'0'),String(value.getDate()).padStart(2,'0')].join('-');
-    const labelEnd='2027-06-20';
+    const labelEnd=currentSeason.end;
     const playerScheduleLabels=activeCoachIds.length
       ? await unwrap(supabase.rpc('get_player_coach_schedule_labels',{p_coach_ids:activeCoachIds,p_start_date:labelDate(labelStart),p_end_date:labelEnd<labelDate(nowForLabels)?labelDate(nowForLabels):labelEnd}))
       : [];
     const otherCoachOccupancyResult=activeCoachIds.length&&!clubCourtCapacityResult.supported
       ?await loadPlayerOtherCoachOccupancy()
       :{rows:[],supported:false};
-    const weeklyAvailability = activeCoachIds.length ? await unwrap(supabase.from('coach_weekly_availability').select('*').in('coach_id',activeCoachIds).eq('active',true).order('weekday').order('start_time')) : [];
+    const weeklyAvailability = activeCoachIds.length ? await unwrap(supabase.from('coach_weekly_availability').select('*').in('coach_id',activeCoachIds).eq('season_start',currentSeason.start).eq('active',true).order('weekday').order('start_time')) : [];
     const { data: playerUnavailability = [], error: unavailabilityError } = activeCoachIds.length
       ? await supabase.rpc('get_player_coach_unavailability', { p_coach_ids: activeCoachIds })
       : { data: [], error: null };
@@ -438,7 +444,7 @@ export const dataService = {
   async savePlayerCardSettings(playerId,changes) { const {data,error}=await supabase.rpc('save_player_card_settings',{p_player_id:playerId,p_tier:changes.tier??null,p_overall:changes.overall_override??null,p_stats:changes.stats_override||{}}); if(error)throw error; return data; },
   async updateGroupSeries(id,changes,coachId) {
     const {error}=await supabase.from('group_course_series').update(changes).eq('id',id).eq('coach_id',coachId);if(error)throw error;
-    const {error:futureError}=await supabase.from('group_sessions').update({title:changes.title,theme:changes.theme,start_time:changes.start_time,end_time:changes.end_time,court_number:null,court_count:changes.court_count}).eq('series_id',id).eq('coach_id',coachId).eq('status','scheduled').gte('session_date',new Date().toISOString().slice(0,10)).not('session_date','in','(2026-10-17,2026-12-19,2027-02-20,2027-04-17)');if(futureError)throw futureError;
+    const {error:futureError}=await supabase.from('group_sessions').update({title:changes.title,theme:changes.theme,start_time:changes.start_time,end_time:changes.end_time,court_number:null,court_count:changes.court_count}).eq('series_id',id).eq('coach_id',coachId).eq('status','scheduled').gte('session_date',new Date().toISOString().slice(0,10)).not('session_date','in',`(${SPECIAL_VACATION_SATURDAYS.join(',')})`);if(futureError)throw futureError;
   },
   async updateGroupSession(id,changes,coachId) { const {error}=await supabase.from('group_sessions').update(changes).eq('id',id).eq('coach_id',coachId);if(error)throw error; },
   async createGroupSession(payload) {

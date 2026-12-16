@@ -9,6 +9,7 @@ import { bookingService } from './services/booking.js';
 import { notificationService } from './services/notifications.js';
 import { pushService, getPushFunctionError } from './services/push.js';
 import { calculateAgeCategory, toLocalISO } from './domain/tennis.js';
+import { getCoachSeason } from './domain/seasons.js';
 import { getAvailableBookingOptions } from './domain/booking-availability.js';
 import { validateWeeklyAvailabilityChange, validateOneOffCoachBlock } from './domain/schedule-coherence.js';
 import { PLAYER_COLORS } from './domain/player-colors.js';
@@ -2240,7 +2241,7 @@ $('#dialog-content').addEventListener('submit',async event=>{
     } else if(form.id==='availability-form'){
       const startMinutes=Number(values.start_time.slice(0,2))*60+Number(values.start_time.slice(3,5));
       const endMinutes=Number(values.end_time.slice(0,2))*60+Number(values.end_time.slice(3,5));
-      const changes={weekday:Number(values.weekday),start_time:values.start_time,end_time:values.end_time,court_number:values.court_number?Number(values.court_number):null,active:true};
+      const changes={weekday:Number(values.weekday),start_time:values.start_time,end_time:values.end_time,court_number:values.court_number?Number(values.court_number):null,season_start:getCoachSeason(new Date()).start,active:true};
       const check=validateWeeklyAvailabilityChange({coachId:state.user.id,candidate:changes,editingId:values.availability_id||null,existingAvailability:state.weeklyAvailability||[],bookingRequests:state.bookingRequests||[]});
       if(!check.valid)throw new Error(check.errors.join(' '));
       if(values.availability_id){await dataService.updateAvailability(values.availability_id,state.user.id,changes);toast('Disponibilité modifiée. Les changements sont enregistrés pour ton compte.');}
@@ -2282,20 +2283,37 @@ $('#dialog-content').addEventListener('submit',async event=>{
          : (audience==='adultes'?[1,2,3,4,5]:[3,6]);
        if(!allowed.includes(weekday)) throw new Error('Ce jour ne correspond pas au public choisi pour ce coach.');
       if(values.end_time<=values.start_time) throw new Error('L’heure de fin doit être après l’heure de début.');
+      const currentSeason=getCoachSeason(new Date());
       const seriesPayload={title:values.title.trim(),audience,weekday,start_time:values.start_time,end_time:values.end_time,court_number:null,court_count:Number(values.court_count),target_sessions:Number(values.target_sessions),theme:values.theme||''};
       const groupedIds=String(values.series_ids||values.id||'').split(',').filter(Boolean);
       if(groupedIds.length>1){
         for(const id of groupedIds){
           const existing=state.groupSeries.find(row=>row.id===id);
-          await dataService.updateGroupSeries(id,{...seriesPayload,court_count:existing?.court_count??null},state.user.id);
+          await dataService.updateGroupSeries(id,{
+            ...seriesPayload,
+            season_start:existing?.season_start||currentSeason.start,
+            season_end:existing?.season_end||currentSeason.end,
+            court_count:existing?.court_count??null
+          },state.user.id);
         }
         toast('Créneau collectif regroupé et séances futures actualisés.');
-      }else if(values.id){await dataService.updateGroupSeries(values.id,seriesPayload,state.user.id);toast('Créneau annuel et séances futures actualisés.');}
-      else{await dataService.createGroupSeries({coach_id:state.user.id,...seriesPayload});toast('Créneau annuel créé. Tu peux maintenant générer ses dates.');}
+      }else if(values.id){
+        const existing=state.groupSeries.find(row=>row.id===values.id);
+        await dataService.updateGroupSeries(values.id,{
+          ...seriesPayload,
+          season_start:existing?.season_start||currentSeason.start,
+          season_end:existing?.season_end||currentSeason.end
+        },state.user.id);
+        toast('Créneau annuel et séances futures actualisés.');
+      }else{
+        await dataService.createGroupSeries({coach_id:state.user.id,...seriesPayload,season_start:currentSeason.start,season_end:currentSeason.end});
+        toast('Créneau annuel créé. Tu peux maintenant générer ses dates.');
+      }
     } else if(form.id==='group-session-form'){
       if(values.end_time<=values.start_time) throw new Error('L’heure de fin doit être après l’heure de début.');
-      if(values.session_date>=GROUP_SEASON.start&&values.session_date<=GROUP_SEASON.end&&!isTeachingDate(values.session_date,values.audience,{coachType:currentCoachScheduleType()})) throw new Error('Ce cours collectif ne peut pas être programmé ce jour : vérifie le jour autorisé, les vacances Zone B et les jours fériés.');
-      if(values.session_date>=GROUP_SEASON.start&&values.session_date<=GROUP_SEASON.end&&!isWithinTeachingWindow(values.session_date,values.start_time,values.end_time,values.audience,currentCoachScheduleType())) throw new Error('Ce cours collectif ne respecte pas les horaires autorisés du coach.');
+      const currentSeason=getCoachSeason(new Date());
+      if(values.session_date>=currentSeason.start&&values.session_date<=currentSeason.end&&!isTeachingDate(values.session_date,values.audience,{coachType:currentCoachScheduleType()})) throw new Error('Ce cours collectif ne peut pas être programmé ce jour : vérifie le jour autorisé, les vacances Zone B et les jours fériés.');
+      if(values.session_date>=currentSeason.start&&values.session_date<=currentSeason.end&&!isWithinTeachingWindow(values.session_date,values.start_time,values.end_time,values.audience,currentCoachScheduleType())) throw new Error('Ce cours collectif ne respecte pas les horaires autorisés du coach.');
       const groupDuration=timeToMinutes(values.end_time)-timeToMinutes(values.start_time);
       const conflict=findScheduleConflict({session_date:values.session_date,session_time:values.start_time,duration_minutes:groupDuration,excludeGroupId:values.id});
       if(conflict)throw new Error('Ce créneau chevauche déjà '+conflict+'. Choisis un autre horaire.');
