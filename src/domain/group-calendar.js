@@ -155,7 +155,7 @@ function allowedWeekdays(audience, coachType = null) {
 }
 
 export function isTeachingDate(dateISO, audience, options = {}) {
-  const { holidays = ZONE_B_HOLIDAYS_2026_2027, publicHolidays = PUBLIC_HOLIDAYS_2026_2027, coachType = null } = options;
+  const { holidays = ZONE_B_HOLIDAYS, publicHolidays = PUBLIC_HOLIDAYS, coachType = null } = options;
   const day = parseISO(dateISO).getUTCDay();
   const weekdays = allowedWeekdays(audience, coachType);
   if (!weekdays.includes(day)) return false;

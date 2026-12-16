@@ -125,6 +125,26 @@ export function buildDailyGroupCourseSummary({
   const sessions = coachId ? groupSessions.filter(row => row.coach_id === coachId) : groupSessions;
   const series = (coachId ? groupSeries.filter(row => row.coach_id === coachId) : groupSeries)
     .filter(row => row.active !== false);
+  // Pour une nouvelle saison, chaque compteur est déduit des séries créées pour
+  // cette saison. Les créneaux historiques codés en dur ne sont jamais reconduits.
+  const derivedGroups = new Map();
+  for (const item of series) {
+    const key = [item.audience,Number(item.weekday),timeKey(item.start_time),timeKey(item.end_time)].join('|');
+    if (!derivedGroups.has(key)) derivedGroups.set(key,[]);
+    derivedGroups.get(key).push(item);
+  }
+  const derivedCounterSlots = [...derivedGroups.entries()].map(([key,rows]) => ({
+    key,
+    audience:rows[0].audience,
+    weekday:Number(rows[0].weekday),
+    start:timeKey(rows[0].start_time),
+    end:timeKey(rows[0].end_time),
+    target:Math.max(...rows.map(row=>Number(row.target_sessions)|| (rows[0].audience==='adultes'?GROUP_SEASON.adultTarget:GROUP_SEASON.childTarget))),
+    season_start:rows[0].season_start||GROUP_SEASON.start,
+    season_end:rows[0].season_end||GROUP_SEASON.end,
+    court_count:aggregateCourtCount(rows)
+  }));
+  const effectiveCounterSlots = Array.isArray(counterSlots)&&counterSlots.length ? counterSlots : derivedCounterSlots;
   // Les séries annuelles servent aussi à découvrir les compteurs même si leurs dates
   // n'ont pas encore toutes été générées dans group_sessions.
   const existingSeriesDates = new Set(sessions
@@ -137,9 +157,9 @@ export function buildDailyGroupCourseSummary({
   });
 
   // Vue de suivi indépendante du planning : les créneaux fournis sont uniquement des compteurs.
-  if (Array.isArray(counterSlots) && counterSlots.length) {
+  if (effectiveCounterSlots.length) {
     const counterSessions = [...sessions,...seriesOccurrences];
-    const courses = counterSlots.map(slot => {
+    const courses = effectiveCounterSlots.map(slot => {
       const weekday = Number(slot.weekday);
       const matchingSessions = counterSessions.filter(item => {
         if (String(item.title || '').toLowerCase().includes('stage') || item.audience !== slot.audience || !item.session_date) return false;
@@ -232,7 +252,7 @@ export function buildDailyGroupCourseSummary({
     }).filter(day => day.courses.length);
   }
 
-  if (!sessions.length && !series.length && !counterSlots?.length && now > GROUP_SEASON.end) return [];
+  if (!sessions.length && !series.length && !effectiveCounterSlots.length && now > GROUP_SEASON.end) return [];
 
   const overview = buildDaySeriesOverview({
     groupSessions:[...sessions,...seriesOccurrences],

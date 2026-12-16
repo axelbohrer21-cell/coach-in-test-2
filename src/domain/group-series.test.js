@@ -289,3 +289,34 @@ test('une nouvelle saison sans série ni séance affiche un planning collectif r
  const days=buildDailyGroupCourseSummary({groupSessions:[],groupSeries:[],now:'2027-09-13',counterSlots:null});
  assert.deepEqual(days,[]);
 });
+
+
+test('les compteurs de la nouvelle saison sont créés uniquement depuis ses séries et démarrent à zéro',()=>{
+ const nextSeasonSeries=[
+  {...series,id:'next-adults-mon-court1',coach_id:'c1',weekday:1,audience:'adultes',start_time:'18:00',end_time:'19:30',season_start:'2027-09-13',season_end:'2028-06-18',target_sessions:26,court_count:1},
+  {...series,id:'next-adults-mon-court2',coach_id:'c1',weekday:1,audience:'adultes',start_time:'18:00',end_time:'19:30',season_start:'2027-09-13',season_end:'2028-06-18',target_sessions:26,court_count:1},
+  {...series,id:'next-kids-wed',coach_id:'c1',weekday:3,audience:'enfants',start_time:'09:30',end_time:'11:00',season_start:'2027-09-13',season_end:'2028-06-18',target_sessions:30,court_count:2}
+ ];
+ const days=buildDailyGroupCourseSummary({groupSessions:[],groupSeries:nextSeasonSeries,now:'2027-09-13',coachId:'c1',coachType:'coach_a',counterSlots:[]});
+ assert.deepEqual(days.map(day=>[day.weekday,day.courseCount]),[[1,1],[3,1]]);
+ const monday=days.find(day=>day.weekday===1).courses[0];
+ assert.equal(monday.target,26);
+ assert.equal(monday.completed,0);
+ assert.equal(monday.planned,monday.eligibleDates.length);
+ assert.equal(monday.remaining,26);
+ assert.equal(monday.court_count,2);
+ const wednesday=days.find(day=>day.weekday===3).courses[0];
+ assert.equal(wednesday.target,30);
+ assert.equal(wednesday.completed,0);
+ assert.equal(wednesday.remaining,30);
+});
+
+test('la saison actuelle conserve ses compteurs historiques et la saison suivante reste vierge sans programmation',()=>{
+ const currentSlots=COACH_A_COUNTER_SLOTS.filter(row=>row.weekday===1);
+ const currentSeries=[{...series,id:'current-series',coach_id:'c1',weekday:1,audience:'adultes',start_time:'17:00',end_time:'18:30',season_start:'2026-09-14',season_end:'2027-06-20',target_sessions:28,court_count:2}];
+ const current=buildDailyGroupCourseSummary({groupSessions:[],groupSeries:currentSeries,now:'2026-12-16',coachId:'c1',coachType:'coach_a',counterSlots:currentSlots});
+ assert.equal(current[0].courses.length,3);
+ assert.ok(current[0].courses.every(row=>row.target===28));
+ const next=buildDailyGroupCourseSummary({groupSessions:[],groupSeries:[],now:'2027-09-13',coachId:'c1',coachType:'coach_a',counterSlots:[]});
+ assert.deepEqual(next,[]);
+});
