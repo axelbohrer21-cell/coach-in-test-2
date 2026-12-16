@@ -368,7 +368,7 @@ test('un joueur lié à Axel et Margaux charge les deux plannings séparément e
       ],
       coach_weekly_availability: [
         { id: 'availability-a', coach_id: 'coach-a', weekday: 3, start_time: '08:00:00', end_time: '12:00:00', court_number: null, active: true },
-        { id: 'availability-b', coach_id: 'coach-b', weekday: 3, start_time: '12:00:00', end_time: '18:00:00', court_number: null, active: true }
+        { id: 'availability-b', coach_id: 'coach-b', weekday: 3, start_time: '10:00:00', end_time: '18:00:00', court_number: null, active: true }
       ]
     };
     const queries = [];
