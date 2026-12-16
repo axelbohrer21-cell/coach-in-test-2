@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CANCELLED_GROUP_DATES, generateTeachingDates, isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, isPublicHoliday, isSchoolHoliday, buildDaySeriesOverview, buildHolidayStageOccurrences, GROUP_SEASON, getWeekProgram, COACH_A_COUNTER_SLOTS, COACH_B_GROUP_BLOCKS, COACH_B_COUNTER_SLOTS } from './group-calendar.js';
+import { CANCELLED_GROUP_DATES, generateTeachingDates, isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, isPublicHoliday, isSchoolHoliday, buildDaySeriesOverview, buildHolidayStageOccurrences, GROUP_SEASON, getWeekProgram, COACH_A_COUNTER_SLOTS, COACH_B_GROUP_BLOCKS, COACH_B_COUNTER_SLOTS, ZONE_B_HOLIDAYS_2027_2028, SPECIAL_VACATION_SATURDAYS } from './group-calendar.js';
 
 
 test('planning Coach B : 14 créneaux distincts, mardi enfants et samedi adultes autorisés', () => {
@@ -263,4 +263,26 @@ test('compteurs Coach B : nombre de terrains conforme au planning de Margaux', (
   assert.deepEqual(pick(6),[['09:30','11:00',2],['11:00','12:00',1]]);
   assert.equal(COACH_A_COUNTER_SLOTS.some(row=>row.weekday===2&&row.start==='09:30'),false);
   assert.equal(COACH_A_COUNTER_SLOTS.find(row=>row.weekday===3&&row.start==='09:30')?.court_count,2);
+});
+
+
+test('la saison 2027-2028 applique les vacances officielles Zone B et les samedis de stage',()=>{
+ assert.equal(isSchoolHoliday('2027-10-25'),true);
+ assert.equal(isSchoolHoliday('2027-11-08'),false);
+ assert.equal(isSchoolHoliday('2028-02-12'),true);
+ assert.equal(isSchoolHoliday('2028-04-08'),true);
+ assert.ok(SPECIAL_VACATION_SATURDAYS.includes('2027-10-23'));
+ assert.ok(SPECIAL_VACATION_SATURDAYS.includes('2028-04-08'));
+ const saturdays=generateTeachingDates({start:'2027-09-13',end:'2028-06-18',audience:'enfants',weekday:6});
+ assert.ok(saturdays.includes('2027-10-23'));
+ assert.equal(saturdays.includes('2027-10-30'),false);
+ assert.ok(saturdays.includes('2028-04-08'));
+ assert.equal(saturdays.includes('2028-04-15'),false);
+});
+
+test('le 8 mai reste autorisé chaque année malgré son statut de jour férié',()=>{
+ assert.equal(isPublicHoliday('2028-05-08'),true);
+ assert.equal(isPrivateLessonDateAllowed('2028-05-08'),true);
+ assert.equal(isTeachingDate('2028-05-08','adultes'),true);
+ assert.equal(isPrivateLessonDateAllowed('2028-05-25'),false);
 });

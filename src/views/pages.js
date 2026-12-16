@@ -9,7 +9,7 @@ import { buildCoachIntelligence } from '../domain/intelligence.js';
 import { OBJECTIVES } from '../domain/session-curriculum.js';
 import { recommendSessionExercises } from '../domain/session-recommendations.js';
 import { generateOriginalSession } from '../domain/session-generator.js';
-import { buildHolidayStageOccurrences, getWeekProgram, GROUP_SEASON, isPublicHoliday, isPrivateLessonDateAllowed, ZONE_B_HOLIDAYS_2026_2027, COACH_A_COUNTER_SLOTS, COACH_B_COUNTER_SLOTS } from '../domain/group-calendar.js';
+import { buildHolidayStageOccurrences, getWeekProgram, GROUP_SEASON, isPublicHoliday, isPrivateLessonDateAllowed, ZONE_B_HOLIDAYS, COACH_A_COUNTER_SLOTS, COACH_B_COUNTER_SLOTS } from '../domain/group-calendar.js';
 import { buildDailyGroupCourseSummary, aggregateGroupSessions } from '../domain/group-series.js';
 import groupProgram from '../data/group-course-program.js';
 import { playerTennisPage, playerUltimateCard, playerGameCardMarkup, playerMatchesPage, clubLifePage } from './player-experience.js';
@@ -384,7 +384,7 @@ function playerCoachPlanningPage() {
     const date=new Date(weekStart);date.setDate(weekStart.getDate()+index);
     const iso=isoDate(date),weekday=(date.getDay()+6)%7;
     const schoolBreak=ZONE_B_HOLIDAYS_2026_2027.find(period=>iso>=period.start&&iso<=period.end);
-    const publicHoliday=isPublicHoliday(iso)&&iso!=='2027-05-08';
+    const publicHoliday=isPublicHoliday(iso)&&iso.slice(5)!=='05-08';
     const childCollectiveDay=[3,6].includes(date.getDay());
     const publicHolidayBlocks=publicHoliday&&!childCollectiveDay;
     const hasHolidayStage=Boolean(schoolBreak&&GROUP_SEASON.holidayStage.weekdays.includes(date.getDay()));
