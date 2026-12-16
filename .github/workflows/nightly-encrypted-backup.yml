@@ -123,20 +123,27 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p backup/database
-          supabase db dump --db-url "$SUPABASE_DB_URL" --schema public -f backup/database/public-schema.sql
-          supabase db dump --db-url "$SUPABASE_DB_URL" --schema public --data-only --use-copy -f backup/database/public-data.sql
-          supabase db dump --db-url "$SUPABASE_DB_URL" --role-only -f backup/database/roles.sql
+          # Use the PostgreSQL client directly so the project-scoped Supavisor username
+          # is passed unchanged; the Supabase CLI wrapper was authenticating as "postgres".
+          pg_dump "$SUPABASE_DB_URL" --schema=public --no-owner --format=plain \
+            > backup/database/public-schema.sql
+          pg_dump "$SUPABASE_DB_URL" --schema=public --data-only --no-owner --format=plain \
+            > backup/database/public-data.sql
+          # Supabase-managed global roles are not portable between projects.
+          printf '%s\\n' '-- Supabase-managed roles are provisioned by the target project; table grants are in the schema dump.' \
+            > backup/database/roles.sql
 
       - name: Export application private schema functions
         run: |
           set -euo pipefail
-          supabase db dump --db-url "$SUPABASE_DB_URL" --schema private -f backup/database/private-schema.sql
+          pg_dump "$SUPABASE_DB_URL" --schema=private --no-owner --format=plain \
+            > backup/database/private-schema.sql
 
       - name: Export Supabase Auth and Storage metadata
         run: |
           set -euo pipefail
           # Managed schemas are exported separately from the supported public-schema dump.
-          pg_dump "$SUPABASE_DB_URL" --schema=auth --schema=storage --data-only --no-owner --no-acl --format=plain > backup/database/auth-storage-data.sql
+          pg_dump "$SUPABASE_DB_URL" --schema=auth --schema=storage --data-only --no-owner --format=plain > backup/database/auth-storage-data.sql
 
       - name: Export Storage buckets and objects
         env:
