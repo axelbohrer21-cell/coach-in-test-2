@@ -990,17 +990,9 @@ $('#page-content').addEventListener('submit',async event=>{
     const playerId=isCoach?form.elements.player_id?.value:state.user.id;
     if(!coachId||!playerId)throw new Error('La conversation est incomplète. Ferme-la puis rouvre-la.');
     await dataService.sendMessage({coachId,playerId,senderId:state.user.id,body,file});
-    const recipientTable=isCoach?'player_notifications':'coach_notifications';
-    const notificationPayload=isCoach
-      ?{player_id:playerId,title:'Nouveau message de ton coach',body:body||'Ton coach t’a envoyé une pièce jointe.',notification_type:'message',target_path:'messages',coach_id:coachId}
-      :{coach_id:coachId,title:'Nouveau message d’un joueur',body:body||'Un joueur t’a envoyé une pièce jointe.',notification_type:'message',target_path:'messages',player_id:playerId};
-    try{
-      const {error}=await supabase.from(recipientTable).insert(notificationPayload);
-      if(error)throw error;
-    }catch(notificationError){
-      console.error('Coach In · notification du nouveau message',notificationError);
-      toast('Message envoyé, mais la notification n’a pas pu être créée.','warning');
-    }
+    // La notification est créée par le trigger SQL avec le message, dans la même transaction.
+    // Ne pas faire une seconde insertion côté client : RLS interdit au participant
+    // d'écrire dans la boîte de notifications de l'autre utilisateur.
     form.elements.body.value='';
     if(form.elements.attachment)form.elements.attachment.value='';
     const fileLabel=form.querySelector('[data-message-file-name]');if(fileLabel)fileLabel.textContent='Photo, vidéo ou document';
