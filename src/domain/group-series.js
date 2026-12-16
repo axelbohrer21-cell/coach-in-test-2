@@ -142,7 +142,8 @@ export function buildDailyGroupCourseSummary({
     target:Math.max(...rows.map(row=>Number(row.target_sessions)|| (rows[0].audience==='adultes'?GROUP_SEASON.adultTarget:GROUP_SEASON.childTarget))),
     season_start:rows[0].season_start||GROUP_SEASON.start,
     season_end:rows[0].season_end||GROUP_SEASON.end,
-    court_count:aggregateCourtCount(rows)
+    court_count:aggregateCourtCount(rows),
+    counterFromSeries:true
   }));
   const effectiveCounterSlots = Array.isArray(counterSlots)&&counterSlots.length ? counterSlots : derivedCounterSlots;
   // Les séries annuelles servent aussi à découvrir les compteurs même si leurs dates
@@ -216,7 +217,9 @@ export function buildDailyGroupCourseSummary({
         ?? (sessionCourtCounts.length ? Math.max(...sessionCourtCounts) : (Number(slot.court_count)>0 ? Number(slot.court_count) : null));
       return {
         ...slot,
-        title: slot.audience === 'adultes' ? 'Collectif adultes' : 'Collectif enfants',
+        title: slot.counterFromSeries
+          ? normalizeGroupCourseTitle(matchingSeries[0]?.title || (slot.audience === 'adultes' ? 'Collectif adultes' : 'Collectif enfants'))
+          : (slot.audience === 'adultes' ? 'Collectif adultes' : 'Collectif enfants'),
         start_time: slot.start,
         end_time: slot.end,
         target,

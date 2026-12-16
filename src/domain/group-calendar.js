@@ -126,7 +126,7 @@ function firstSaturdayOfHoliday(period) {
 export function isSchoolHoliday(dateISO, holidays = ZONE_B_HOLIDAYS) {
   return holidays.some(period => dateISO >= period.start && dateISO <= period.end);
 }
-export function isPublicHoliday(dateISO, holidays = PUBLIC_HOLIDAYS_2026_2027) {
+export function isPublicHoliday(dateISO, holidays = PUBLIC_HOLIDAYS) {
   return holidays.includes(dateISO);
 }
 
