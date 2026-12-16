@@ -4,6 +4,12 @@ on:
   schedule:
     # 01:00 UTC = 02:00 in France during winter (03:00 during summer time).
     - cron: '0 1 * * *'
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/nightly-encrypted-backup.yml'
+      - 'scripts/backup-supabase-storage.mjs'
   workflow_dispatch:
   pull_request:
     paths:
@@ -77,7 +83,7 @@ jobs:
               throw new Error('The shared pooler username must be project-scoped for the production project.');
             }
           }
-          appendFileSync(process.env.GITHUB_ENV, `SUPABASE_DB_URL=${url.toString()}\\n`);
+          appendFileSync(process.env.GITHUB_ENV, `SUPABASE_DB_URL=${url.toString()}\n`);
           console.log('Database connection URL validated; credentials were not printed.');
           NODE
 
