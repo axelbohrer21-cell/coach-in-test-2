@@ -353,6 +353,7 @@ test('un joueur lié à Axel et Margaux charge les deux plannings séparément e
     const { state } = await import('/src/core/state.js');
     const { dataService } = await import('/src/services/data.js');
     const { bookingService } = await import('/src/services/booking.js');
+    const { getAvailableBookingOptions } = await import('/src/domain/booking-availability.js');
 
     state.playerCoaches = [
       { id: 'coach-a', first_name: 'Axel', last_name: 'Test' },
@@ -408,10 +409,21 @@ test('un joueur lié à Axel et Margaux charge les deux plannings séparément e
       ['coach-a', 'coach-b'].map(id => [id, state.sharedCourtOccupancy.filter(row => row.coach_id === id).map(row => row.id)])
     );
 
+    const coachAOptions = getAvailableBookingOptions({
+      coachId: 'coach-a', date: '2099-12-02', time: '09:00',
+      weeklyAvailability: state.weeklyAvailability, occupancy: state.sharedCourtOccupancy,
+      now: new Date('2099-12-01T08:00:00+01:00')
+    });
+    const coachBOptions = getAvailableBookingOptions({
+      coachId: 'coach-b', date: '2099-12-02', time: '13:00',
+      weeklyAvailability: state.weeklyAvailability, occupancy: state.sharedCourtOccupancy,
+      now: new Date('2099-12-01T08:00:00+01:00')
+    });
+
     const id = await bookingService.request({
       coachId: 'coach-b',
       date: '2099-12-02',
-      time: '12:00',
+      time: '13:00',
       duration: 60,
       court: 3
     });
@@ -421,6 +433,8 @@ test('un joueur lié à Axel et Margaux charge les deux plannings séparément e
       loadedCoachIds,
       availabilityByCoach,
       occupancyByCoach,
+      coachAAvailableCourts: coachAOptions.courts,
+      coachBAvailableCourts: coachBOptions.courts,
       coachIdFilter: queries.find(query => query.table === 'shared_court_occupancy' && query.filters.some(filter => filter.type === 'in'))?.filters.find(filter => filter.type === 'in'),
       bookingId: id,
       bookingRpc: window.__e2eRpcCalls.find(call => call.name === 'request_private_booking')
@@ -437,6 +451,8 @@ test('un joueur lié à Axel et Margaux charge les deux plannings séparément e
     'coach-a': ['occupancy-a'],
     'coach-b': ['occupancy-b']
   });
+  expect(result.coachAAvailableCourts).toEqual([2, 3, 4]);
+  expect(result.coachBAvailableCourts).toEqual([1, 3, 4]);
   expect(result.coachIdFilter).toMatchObject({
     type: 'in',
     column: 'coach_id',
@@ -446,7 +462,7 @@ test('un joueur lié à Axel et Margaux charge les deux plannings séparément e
   expect(result.bookingRpc.args).toMatchObject({
     p_coach_id: 'coach-b',
     p_session_date: '2099-12-02',
-    p_start_time: '12:00',
+    p_start_time: '13:00',
     p_duration_minutes: 60,
     p_court_number: 3
   });
