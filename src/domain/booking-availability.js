@@ -1,4 +1,4 @@
-import { isPrivateLessonDateAllowed } from './group-calendar.js';
+import { isPrivateLessonDateAllowed, isHolidayStageCourtBlocked } from './group-calendar.js';
 
 const DEFAULT_DURATIONS = Object.freeze([60, 90, 120]);
 const DEFAULT_COURTS = Object.freeze([1, 2, 3, 4]);
@@ -78,7 +78,7 @@ export function getAvailableBookingOptions({
   const empty = { courts: [], durationsByCourt: {}, maxDurationByCourt: {} };
   const start = timeToMinutes(time);
   if (!coachId || !validISODate(date) || !isValidBookingTime(time) || start === null || start % 30 !== 0) return empty;
-  if (!isPrivateLessonDateAllowed(date)) return empty;
+  if (!isPrivateLessonDateAllowed(date, { allowSchoolHolidays: true })) return empty;
 
   const weekday = isoWeekday(date);
   const rules = (weeklyAvailability || []).filter(rule =>
@@ -125,6 +125,7 @@ export function getAvailableBookingOptions({
       .filter(duration => DEFAULT_DURATIONS.includes(duration))
       .filter(duration => {
         const end = start + duration;
+        if (isHolidayStageCourtBlocked(date, time, duration, court)) return false;
         const withinAvailability = courtRules.some(rule => {
           const ruleStart = timeToMinutes(rule.start_time);
           const ruleEnd = timeToMinutes(rule.end_time);
