@@ -61,6 +61,7 @@ const supabaseStub = `(() => {
     removeChannel: async () => ({})
   };
 
+  window.__e2eClient = client;
   window.supabase = { createClient: () => client };
 })();`;
 
@@ -372,7 +373,7 @@ test('un joueur lié à Axel et Margaux charge les deux plannings séparément e
       ]
     };
     const queries = [];
-    window.supabase.from = (table) => {
+    window.__e2eClient.from = (table) => {
       const query = { table, filters: [] };
       const builder = {
         select() { return this; },
@@ -386,7 +387,7 @@ test('un joueur lié à Axel et Margaux charge les deux plannings séparément e
       };
       return builder;
     };
-    window.supabase.rpc = async (name, args) => {
+    window.__e2eClient.rpc = async (name, args) => {
       if (name === 'get_club_court_capacity') {
         return { data: null, error: { code: 'PGRST202', message: 'function not available in isolated test' } };
       }
@@ -415,7 +416,7 @@ test('un joueur lié à Axel et Margaux charge les deux plannings séparément e
       now: new Date('2099-12-01T08:00:00+01:00')
     });
     const coachBOptions = getAvailableBookingOptions({
-      coachId: 'coach-b', date: '2099-12-02', time: '13:00',
+      coachId: 'coach-b', date: '2099-12-02', time: '11:00',
       weeklyAvailability: state.weeklyAvailability, occupancy: state.sharedCourtOccupancy,
       now: new Date('2099-12-01T08:00:00+01:00')
     });
