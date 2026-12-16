@@ -1199,7 +1199,7 @@ button,a,input,select,textarea{touch-action:manipulation}
   .toolbar{align-items:stretch}
   .toolbar .search-input,.toolbar .select-input{min-height:46px;width:100%}
   .dialog{max-height:calc(100dvh - 20px);overflow-y:auto}
-  .dialog-actions{position:sticky;bottom:-16px;padding:12px 0 calc(8px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(11,30,48,.88),#0b1e30 30%)}
+  .dialog .dialog-actions{position:sticky;bottom:-16px;padding:12px 0 calc(8px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(11,30,48,.88),#0b1e30 30%)}
 }
 @media(prefers-reduced-motion:reduce){
   html:focus-within{scroll-behavior:auto}
