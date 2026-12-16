@@ -77,9 +77,22 @@ jobs:
           sudo apt-get install -y postgresql-client gnupg
           npm install --no-save --no-package-lock @supabase/supabase-js
 
-      - name: Export application database schema, data and roles
+      - name: Normalize Supabase Session Pooler username
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          normalized_url="$(node --input-type=module -e '
+            const url = new URL(process.env.SUPABASE_DB_URL);
+            if (url.hostname.endsWith(".pooler.supabase.com") && decodeURIComponent(url.username) === "postgres") {
+              url.username = "postgres.hniguulywwoakfqfxgrh";
+            }
+            process.stdout.write(url.toString());
+          ')"
+          echo "::add-mask::$normalized_url"
+          echo "SUPABASE_DB_URL=$normalized_url" >> "$GITHUB_ENV"
+
+      - name: Export application database schema, data and roles
         run: |
           set -euo pipefail
           mkdir -p backup/database
@@ -88,8 +101,6 @@ jobs:
           supabase db dump --db-url "$SUPABASE_DB_URL" --role-only -f backup/database/roles.sql
 
       - name: Export Supabase Auth and Storage metadata
-        env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           set -euo pipefail
           # Managed schemas are exported separately from the supported public-schema dump.
