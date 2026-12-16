@@ -125,9 +125,9 @@ jobs:
           mkdir -p backup/database
           # Use the PostgreSQL client directly so the project-scoped Supavisor username
           # is passed unchanged; the Supabase CLI wrapper was authenticating as "postgres".
-          pg_dump "$SUPABASE_DB_URL" --schema=public --no-owner --format=plain \
+          pg_dump --dbname="$SUPABASE_DB_URL" --schema=public --no-owner --format=plain \
             > backup/database/public-schema.sql
-          pg_dump "$SUPABASE_DB_URL" --schema=public --data-only --no-owner --format=plain \
+          pg_dump --dbname="$SUPABASE_DB_URL" --schema=public --data-only --no-owner --format=plain \
             > backup/database/public-data.sql
           # Supabase-managed global roles are not portable between projects.
           printf '%s\\n' '-- Supabase-managed roles are provisioned by the target project; table grants are in the schema dump.' \
@@ -136,14 +136,14 @@ jobs:
       - name: Export application private schema functions
         run: |
           set -euo pipefail
-          pg_dump "$SUPABASE_DB_URL" --schema=private --no-owner --format=plain \
+          pg_dump --dbname="$SUPABASE_DB_URL" --schema=private --no-owner --format=plain \
             > backup/database/private-schema.sql
 
       - name: Export Supabase Auth and Storage metadata
         run: |
           set -euo pipefail
           # Managed schemas are exported separately from the supported public-schema dump.
-          pg_dump "$SUPABASE_DB_URL" --schema=auth --schema=storage --data-only --no-owner --format=plain > backup/database/auth-storage-data.sql
+          pg_dump --dbname="$SUPABASE_DB_URL" --schema=auth --schema=storage --data-only --no-owner --format=plain > backup/database/auth-storage-data.sql
 
       - name: Export Storage buckets and objects
         env:
