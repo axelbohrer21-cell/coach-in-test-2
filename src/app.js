@@ -2267,7 +2267,7 @@ $('#dialog-content').addEventListener('submit',async event=>{
       if(!coachId)fail('Choisis un coach avant d’envoyer ta demande.');
       if(!(state.playerCoaches||[]).some(coach=>coach.id===coachId))fail('Ce coach n’est pas associé à ton compte. Actualise la page ou contacte ton entraîneur.');
       if(!values.date||!values.time)fail('Choisis une date et une heure valides.');
-      if(!isPrivateLessonDateAllowed(values.date))fail('Les cours particuliers ne sont pas disponibles le dimanche, pendant les vacances scolaires ou les jours fériés (sauf le 8 mai).');
+      if(!isPrivateLessonDateAllowed(values.date,{allowSchoolHolidays:true}))fail('Les cours particuliers ne sont pas disponibles le dimanche ou les jours fériés (sauf le 8 mai).');
       if(![60,90,120].includes(Number(values.duration)))fail('Choisis une durée : 1 h, 1 h 30 ou 2 h.');
       if(![1,2,3,4].includes(Number(values.court)))fail('Choisis un terrain disponible.');
       if(feedback){feedback.textContent='';feedback.hidden=true;}
