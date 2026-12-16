@@ -285,4 +285,6 @@ test('le 8 mai reste autorisé chaque année malgré son statut de jour férié'
  assert.equal(isPrivateLessonDateAllowed('2028-05-08'),true);
  assert.equal(isTeachingDate('2028-05-08','adultes'),true);
  assert.equal(isPrivateLessonDateAllowed('2028-05-25'),false);
+ assert.equal(isPrivateLessonDateAllowed('2028-02-12'),false);
+ assert.equal(isPrivateLessonDateAllowed('2028-04-15'),false);
 });
