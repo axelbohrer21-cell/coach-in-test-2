@@ -134,6 +134,18 @@ export function isPrivateLessonDateAllowed(dateISO, options = {}) {
   const { holidays = ZONE_B_HOLIDAYS, publicHolidays = PUBLIC_HOLIDAYS, allowSchoolHolidays = false } = options;
   return parseISO(dateISO).getUTCDay() !== 0 && (allowSchoolHolidays || !isSchoolHoliday(dateISO, holidays)) && (!isPublicHoliday(dateISO, publicHolidays) || dateISO.slice(5) === '05-08');
 }
+/** A holiday stage occupies courts 1–3 on weekdays, 09:30–16:30. */
+export function isHolidayStageCourtBlocked(dateISO, startTime, durationMinutes = 60, courtNumber) {
+  const weekday = parseISO(dateISO).getUTCDay();
+  if (!isSchoolHoliday(dateISO) || !GROUP_SEASON.holidayStage.weekdays.includes(weekday)) return false;
+  if (![1, 2, 3].includes(Number(courtNumber))) return false;
+  const [hours, minutes] = String(startTime || '').slice(0, 5).split(':').map(Number);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes) || !Number.isFinite(Number(durationMinutes))) return true;
+  const start = hours * 60 + minutes;
+  const end = start + Number(durationMinutes);
+  return start < 16 * 60 + 30 && end > 9 * 60 + 30;
+}
+
 export function isWithinTeachingWindow(dateISO, startTime, endTime, audience = 'enfants', coachType = null) {
   const day = parseISO(dateISO).getUTCDay();
   const start = String(startTime || '').slice(0,5);
