@@ -129,7 +129,7 @@ export const dataService = {
       unwrap(supabase.from('coach_session_notes').select('session_id,note').eq('coach_id', userId)),
       playerIds.length ? unwrap(supabase.from('evaluations').select('id,player_id,session_id,evaluated_at,score,technical_score,tactical_score,physical_score,mental_score,player_visible_comment,created_by,created_at').in('player_id', playerIds).eq('created_by', userId).order('evaluated_at', { ascending: false })) : Promise.resolve([]),
       unwrap(supabase.from('group_sessions').select('*').eq('coach_id', userId).gte('session_date',currentSeason.start).lte('session_date',currentSeason.end).order('session_date')),
-      unwrap(supabase.from('group_course_series').select('*').eq('coach_id', userId).eq('season_start',currentSeason.start).order('weekday').order('start_time')),
+      unwrap(supabase.from('group_course_series').select('*').eq('coach_id', userId).gte('season_start',currentSeason.start).lte('season_start',currentSeason.end).order('weekday').order('start_time')),
       unwrap(supabase.from('group_course_cancellations').select('*').eq('coach_id', userId).gte('session_date',currentSeason.start).lte('session_date',currentSeason.end).order('session_date')),
       unwrap(supabase.from('booking_requests').select('*').eq('coach_id', userId).order('session_date')),
       unwrap(supabase.from('session_library').select('*').eq('coach_id', userId).order('title')),
