@@ -383,7 +383,7 @@ function playerCoachPlanningPage() {
   const days=Array.from({length:7},(_,index)=>{
     const date=new Date(weekStart);date.setDate(weekStart.getDate()+index);
     const iso=isoDate(date),weekday=(date.getDay()+6)%7;
-    const schoolBreak=ZONE_B_HOLIDAYS_2026_2027.find(period=>iso>=period.start&&iso<=period.end);
+    const schoolBreak=ZONE_B_HOLIDAYS.find(period=>iso>=period.start&&iso<=period.end);
     const publicHoliday=isPublicHoliday(iso)&&iso.slice(5)!=='05-08';
     const childCollectiveDay=[3,6].includes(date.getDay());
     const publicHolidayBlocks=publicHoliday&&!childCollectiveDay;
@@ -507,7 +507,7 @@ function planningPage() {
   const start = new Date(); start.setHours(12,0,0,0); start.setDate(start.getDate() - ((start.getDay()+6)%7) + (state.planningWeekOffset||0)*7);
   const days = Array.from({length:7},(_,i)=>{
     const d=new Date(start);d.setDate(start.getDate()+i);const iso=toLocalISO(d);
-    const schoolBreak=ZONE_B_HOLIDAYS_2026_2027.find(period=>iso>=period.start&&iso<=period.end);
+    const schoolBreak=ZONE_B_HOLIDAYS.find(period=>iso>=period.start&&iso<=period.end);
     const publicHoliday=isPublicHoliday(iso)&&iso!=='2027-05-08';
     const childCollectiveDay=[3,6].includes(d.getDay());
     const publicHolidayBlocks=publicHoliday&&!childCollectiveDay;
