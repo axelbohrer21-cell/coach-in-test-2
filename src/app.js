@@ -2090,7 +2090,7 @@ function updateBookingDialogAvailability(form, preferredDuration=null, preferred
   const time=form.elements.time?.value||'';
   const previousCourt=Number(preferredCourt??form.elements.court?.value);
   const previousDuration=Number(preferredDuration??form.querySelector('input[name="duration"]:checked')?.value);
-  const dateAllowed=!date||isPrivateLessonDateAllowed(date);
+  const dateAllowed=!date||isPrivateLessonDateAllowed(date,{allowSchoolHolidays:true});
   const capacityReady=state.supportsCourtCapacity===true||state.supportsOtherCoachOccupancy===true;
   const options=dateAllowed&&capacityReady?getAvailableBookingOptions({
     coachId,
@@ -2121,7 +2121,7 @@ function updateBookingDialogAvailability(form, preferredDuration=null, preferred
     feedback.textContent='Choisis une date et une heure pour afficher les terrains disponibles.';
     feedback.hidden=false;
   }else if(!dateAllowed){
-    feedback.textContent='Les cours particuliers ne sont pas disponibles le dimanche, pendant les vacances scolaires ou les jours fériés (sauf le 8 mai).';
+    feedback.textContent='Les cours particuliers ne sont pas disponibles le dimanche ou les jours fériés (sauf le 8 mai).';
     feedback.hidden=false;
   }else if(!capacityReady){
     feedback.textContent='La disponibilité des terrains du club ne peut pas être vérifiée pour le moment. Réessaie plus tard.';
