@@ -76,8 +76,8 @@ jobs:
           import { appendFileSync } from 'node:fs';
           const raw = process.env.SUPABASE_DB_URL;
           const url = new URL(raw);
+          const expected = 'postgres.hniguulywwoakfqfxgrh';
           if (url.hostname.endsWith('.pooler.supabase.com')) {
-            const expected = 'postgres.hniguulywwoakfqfxgrh';
             if (url.username === 'postgres') url.username = expected;
             if (url.username !== expected) {
               throw new Error('The shared pooler username must be project-scoped for the production project.');
