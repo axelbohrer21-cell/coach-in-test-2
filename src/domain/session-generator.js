@@ -8,7 +8,7 @@ const normalize = value => String(value || '')
 function classifyFocus(value) {
   const text = normalize(value);
   const has = (...terms) => terms.some(term => text.includes(normalize(term)));
-  if (has('retour','relance')) return 'retour';
+  if (has('retour','return','relance')) return 'retour';
   if (has('smash','smatch')) return 'smash';
   if (has('service','mise en jeu','lancer','premiere balle','deuxieme balle','slice au service')) return 'service';
   if (has('volee','volley','filet','smash','smatch')) return 'volley';
@@ -16,7 +16,7 @@ function classifyFocus(value) {
   if (has('coup droit','cd','forehand')) return 'coup-droit';
   if (has('defense','defensif','couverture')) return 'defense';
   if (has('attaque','agressivite','balle favorable','decalage')) return 'attaque';
-  if (has('rapidite','coordination','endurance','deplacement','appuis','physique')) return 'physique';
+  if (has('rapidite','coordination','endurance','deplacement','appuis','physique','footwork')) return 'physique';
   if (has('mental','attitude','concentration','engagement','confiance')) return 'mental';
   if (has('tactique','construction','longueur','variation','adversaire','point')) return 'construction';
   return 'construction';
