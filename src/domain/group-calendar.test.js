@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CANCELLED_GROUP_DATES, generateTeachingDates, isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, isPublicHoliday, isSchoolHoliday, buildDaySeriesOverview, buildHolidayStageOccurrences, GROUP_SEASON, getWeekProgram, COACH_A_COUNTER_SLOTS, COACH_B_GROUP_BLOCKS, COACH_B_COUNTER_SLOTS, ZONE_B_HOLIDAYS_2027_2028, SPECIAL_VACATION_SATURDAYS } from './group-calendar.js';
+import { CANCELLED_GROUP_DATES, generateTeachingDates, isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, isPublicHoliday, isSchoolHoliday, buildDaySeriesOverview, buildHolidayStageOccurrences, isHolidayStageCourtBlocked, GROUP_SEASON, getWeekProgram, COACH_A_COUNTER_SLOTS, COACH_B_GROUP_BLOCKS, COACH_B_COUNTER_SLOTS, ZONE_B_HOLIDAYS_2027_2028, SPECIAL_VACATION_SATURDAYS } from './group-calendar.js';
 
 
 test('planning Coach B : 14 créneaux distincts, mardi enfants et samedi adultes autorisés', () => {
@@ -61,6 +61,15 @@ test('jours fériés 2027 : lundi de Pâques corrigé au 29 mars, le 5 avril res
   assert.equal(isPrivateLessonDateAllowed('2029-05-08',{publicHolidays:['2029-05-08']}), true); // Exception annuelle
   assert.equal(isPrivateLessonDateAllowed('2030-05-08',{publicHolidays:['2030-05-08']}), true); // Exception annuelle
   assert.equal(isPrivateLessonDateAllowed('2022-05-08',{publicHolidays:['2022-05-08']}), false); // Le dimanche reste bloqué
+});
+
+test('stages vacances : bloquent uniquement les terrains 1 à 3 pendant 9 h 30–16 h 30', () => {
+  assert.equal(isHolidayStageCourtBlocked('2026-10-19','09:00',60,1),true);
+  assert.equal(isHolidayStageCourtBlocked('2026-10-19','16:00',60,3),true);
+  assert.equal(isHolidayStageCourtBlocked('2026-10-19','16:30',60,1),false);
+  assert.equal(isHolidayStageCourtBlocked('2026-10-19','10:00',60,4),false);
+  assert.equal(isHolidayStageCourtBlocked('2026-10-24','10:00',60,1),false);
+  assert.equal(isHolidayStageCourtBlocked('2026-11-03','10:00',60,1),false);
 });
 
 test('cours enfants : mercredi et samedi, hors vacances Zone B', () => {
