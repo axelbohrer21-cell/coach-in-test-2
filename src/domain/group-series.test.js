@@ -283,3 +283,9 @@ test('les séries inactives sont exclues des compteurs et des occurrences future
  assert.deepEqual(counters.map(row=>row.id),['active-series']);
  assert.deepEqual(buildSeriesOccurrences(inactive,{coachType:'coach_a'}),[]);
 });
+
+
+test('une nouvelle saison sans série ni séance affiche un planning collectif réellement vierge', () => {
+ const days=buildDailyGroupCourseSummary({groupSessions:[],groupSeries:[],now:'2027-09-13',counterSlots:null});
+ assert.deepEqual(days,[]);
+});

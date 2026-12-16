@@ -232,6 +232,8 @@ export function buildDailyGroupCourseSummary({
     }).filter(day => day.courses.length);
   }
 
+  if (!sessions.length && !series.length && !counterSlots?.length && now > GROUP_SEASON.end) return [];
+
   const overview = buildDaySeriesOverview({
     groupSessions:[...sessions,...seriesOccurrences],
     manualCancellations,
