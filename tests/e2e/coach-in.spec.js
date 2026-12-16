@@ -264,6 +264,7 @@ test('coach peut gérer ses disponibilités depuis Planning et modifier un crén
   await page.locator('#dialog-content [name="end_time"]').fill('16:00');
   await page.locator('#dialog-content [type="submit"]').click({ force: true });
   const insert = await page.evaluate(() => window.__e2eDbCalls.find(call => call.table === 'coach_weekly_availability' && call.operation === 'insert'));
+  await page.waitForFunction(() => getComputedStyle(document.body).position !== 'fixed' && getComputedStyle(document.documentElement).overflow !== 'hidden');
   expect(insert.payload.weekday).toBe(2);
   expect(insert.payload.start_time).toBe('14:00');
   await page.evaluate(async () => { const {state}=await import('/src/core/state.js'); state.groupSessions=[{id:'group-protected',coach_id:'coach-a',session_date:'2099-12-08',start_time:'14:00',end_time:'15:00',status:'scheduled'}]; });
