@@ -61,6 +61,26 @@ jobs:
             exit 1
           fi
 
+      - name: Normalize Supabase shared pooler username
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { appendFileSync } from 'node:fs';
+          const raw = process.env.SUPABASE_DB_URL;
+          const url = new URL(raw);
+          if (url.hostname.endsWith('.pooler.supabase.com')) {
+            const expected = 'postgres.hniguulywwoakfqfxgrh';
+            if (url.username === 'postgres') url.username = expected;
+            if (url.username !== expected) {
+              throw new Error('The shared pooler username must be project-scoped for the production project.');
+            }
+          }
+          appendFileSync(process.env.GITHUB_ENV, `SUPABASE_DB_URL=${url.toString()}\\n`);
+          console.log('Database connection URL validated; credentials were not printed.');
+          NODE
+
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@v3
         with:
@@ -78,8 +98,6 @@ jobs:
           npm install --no-save --no-package-lock @supabase/supabase-js
 
       - name: Export application database schema, data and roles
-        env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           set -euo pipefail
           mkdir -p backup/database
@@ -88,8 +106,6 @@ jobs:
           supabase db dump --db-url "$SUPABASE_DB_URL" --role-only -f backup/database/roles.sql
 
       - name: Export Supabase Auth and Storage metadata
-        env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           set -euo pipefail
           # Managed schemas are exported separately from the supported public-schema dump.
