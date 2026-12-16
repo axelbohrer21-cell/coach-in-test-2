@@ -211,13 +211,27 @@ test('créneau : refuse une date invalide, les départs hors demi-heure et les s
 });
 
 
-test('réservation : les vacances scolaires Zone B sont bloquées avant affichage des créneaux', () => {
+test('réservation : pendant les vacances, le stage bloque les terrains 1–3 et libère le terrain 4', () => {
   const now = new Date('2026-12-07T08:00:00+01:00');
-  const result = getAvailableBookingOptions({
-    coachId, date: '2026-12-21', time: '10:00',
-    weeklyAvailability: availability, now
+  const holidayAvailability = [{ coach_id: coachId, weekday: 1, start_time: '08:00:00', end_time: '22:00:00', active: true }];
+  const duringStage = getAvailableBookingOptions({
+    coachId, date: '2026-12-21', time: '10:00', weeklyAvailability: holidayAvailability, now
   });
-  assert.deepEqual(result.courts, []);
+  assert.deepEqual(duringStage.courts, [4]);
+  assert.deepEqual(duringStage.durationsByCourt[4], [60, 90, 120]);
+  const beforeStageLongLesson = getAvailableBookingOptions({
+    coachId, date: '2026-12-21', time: '08:30', weeklyAvailability: holidayAvailability, now
+  });
+  assert.deepEqual(beforeStageLongLesson.durationsByCourt[1], [60]);
+  assert.deepEqual(beforeStageLongLesson.durationsByCourt[4], [60, 90, 120]);
+  const beforeStage = getAvailableBookingOptions({
+    coachId, date: '2026-12-21', time: '08:00', weeklyAvailability: holidayAvailability, now
+  });
+  assert.deepEqual(beforeStage.courts, [1, 2, 3, 4]);
+  const afterStage = getAvailableBookingOptions({
+    coachId, date: '2026-12-21', time: '16:30', weeklyAvailability: holidayAvailability, now
+  });
+  assert.deepEqual(afterStage.courts, [1, 2, 3, 4]);
 });
 
 test('réservation : les jours fériés sont bloqués, sauf le 8 mai', () => {

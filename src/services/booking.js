@@ -1,12 +1,13 @@
 import { supabase } from '../core/supabase.js';
 import { validateBooking } from '../domain/tennis.js';
-import { isPrivateLessonDateAllowed } from '../domain/group-calendar.js';
+import { isPrivateLessonDateAllowed, isHolidayStageCourtBlocked } from '../domain/group-calendar.js';
 
 /** Toutes les mutations de réservation passent par des RPC atomiques côté PostgreSQL. */
 export const bookingService = {
   async request({ coachId, date, time, duration, court }) {
     validateBooking({ date, time, duration, court });
-    if (!isPrivateLessonDateAllowed(date)) throw new Error('Les cours particuliers ne sont pas disponibles le dimanche, pendant les vacances scolaires ou les jours fériés (sauf le 8 mai).');
+    if (!isPrivateLessonDateAllowed(date, { allowSchoolHolidays: true })) throw new Error('Les cours particuliers ne sont pas disponibles le dimanche ou les jours fériés (sauf le 8 mai).');
+    if (isHolidayStageCourtBlocked(date, time, Number(duration), Number(court))) throw new Error('Ce terrain est occupé par un stage enfants de 9 h 30 à 16 h 30. Choisis le terrain 4 ou un autre horaire.');
     const { data, error } = await supabase.rpc('request_private_booking', {
       p_coach_id: coachId,
       p_session_date: date,

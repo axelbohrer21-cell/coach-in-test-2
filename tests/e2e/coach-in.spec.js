@@ -285,7 +285,7 @@ test('coach peut gérer ses disponibilités depuis Planning et modifier un crén
   await expect(page.locator('#page-content [data-action="manage-availability"]')).toBeVisible();
 });
 
-test('les vacances, les jours fériés et les dimanches sont bloqués dans le calendrier et avant la RPC', async ({ page }) => {
+test('les cours particuliers restent possibles pendant les vacances hors stages, jours fériés et dimanches bloqués', async ({ page }) => {
   await boot(page, 'player');
   await signIn(page);
 
@@ -311,12 +311,20 @@ test('les vacances, les jours fériés et les dimanches sont bloqués dans le ca
         errors.push(error.message);
       }
     }
-    return { calendarResults, errors, rpcCalls: window.__e2eRpcCalls.length };
+    let holidayCourt4Allowed = false;
+    try {
+      await bookingService.request({
+        coachId: 'coach-b', date: '2026-12-21', time: '10:00', duration: 60, court: 4
+      });
+      holidayCourt4Allowed = true;
+    } catch {}
+    return { calendarResults, errors, holidayCourt4Allowed, rpcCalls: window.__e2eRpcCalls.length };
   });
 
-  expect(result.calendarResults).toEqual([[], [], []]);
+  expect(result.calendarResults).toEqual([[4], [], []]);
   expect(result.errors).toHaveLength(3);
-  expect(result.rpcCalls).toBe(0);
+  expect(result.holidayCourt4Allowed).toBe(true);
+  expect(result.rpcCalls).toBe(1);
 });
 
 test('le 8 mai reste réservable malgré le jour férié', async ({ page }) => {
