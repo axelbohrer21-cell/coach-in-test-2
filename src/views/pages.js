@@ -9,7 +9,7 @@ import { buildCoachIntelligence } from '../domain/intelligence.js';
 import { OBJECTIVES } from '../domain/session-curriculum.js';
 import { recommendSessionExercises } from '../domain/session-recommendations.js';
 import { generateOriginalSession } from '../domain/session-generator.js';
-import { buildHolidayStageOccurrences, getWeekProgram, GROUP_SEASON, isPublicHoliday, isPrivateLessonDateAllowed, ZONE_B_HOLIDAYS, COACH_A_COUNTER_SLOTS, COACH_B_COUNTER_SLOTS } from '../domain/group-calendar.js';
+import { buildHolidayStageOccurrences, getWeekProgram, GROUP_SEASON, isPublicHoliday, isPrivateLessonDateAllowed, isHolidayStageCourtBlocked, ZONE_B_HOLIDAYS, COACH_A_COUNTER_SLOTS, COACH_B_COUNTER_SLOTS } from '../domain/group-calendar.js';
 import { buildDailyGroupCourseSummary, aggregateGroupSessions } from '../domain/group-series.js';
 import groupProgram from '../data/group-course-program.js';
 import { playerTennisPage, playerUltimateCard, playerGameCardMarkup, playerMatchesPage, clubLifePage } from './player-experience.js';
@@ -425,6 +425,7 @@ function playerCoachPlanningPage() {
       const time=String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');
       const inSlot=events.filter(event=>toMinutes(event.start_time)>=slotStart&&toMinutes(event.start_time)<slotEnd);
       const blockedByGroup=groupBlocks.find(event=>event.start<slotEnd&&event.end>slotStart);
+      const holidayStageOverlap=hasHolidayStage&&isHolidayStageCourtBlocked(iso,time,60,1);
       const blockedStart=blockedByGroup?blockedByGroup.start:0;
       const blockedEnd=blockedByGroup?blockedByGroup.end:0;
       const occupiedStart=Boolean(blockedByGroup&&blockedStart>=slotStart&&blockedStart<slotEnd);
@@ -478,11 +479,13 @@ function playerCoachPlanningPage() {
       const capacityAvailable=supportsCourtCapacity
         ?Boolean(capacity)&&capacityKnown&&Number(capacity.available_courts)>0
         :supportsOtherCoachOccupancy&&!otherCoachAllCourtsBlocked;
-      const available=Boolean(rule&&!disabled&&!blockedByGroup&&!groupWindowBlocked&&!privateOccupied&&!playerAppointmentConflict&&!otherCoachUnknownBlock&&!blocked&&leadTimeOk&&isPrivateLessonDateAllowed(iso,{allowSchoolHolidays:true})&&capacityAvailable);
-      const allowedCourts=rule?.court_number?[Number(rule.court_number)]:[1,2,3,4];
+      const allowedCourts=(rule?.court_number?[Number(rule.court_number)]:[1,2,3,4]).filter(court=>!isHolidayStageCourtBlocked(iso,time,60,court));
+      const holidayStageCourtAvailable=!holidayStageOverlap||(!otherCoachUnknownBlock&&!otherCoachCourts.has(4));
+      const available=Boolean(rule&&allowedCourts.length&&!disabled&&!blockedByGroup&&!groupWindowBlocked&&!privateOccupied&&!playerAppointmentConflict&&!otherCoachUnknownBlock&&!blocked&&leadTimeOk&&isPrivateLessonDateAllowed(iso,{allowSchoolHolidays:true})&&capacityAvailable&&holidayStageCourtAvailable);
       const freeCourtLabel=supportsCourtCapacity&&capacity&&capacityKnown?Number(capacity.available_courts)+' terrain(s) libre(s)':'';
       const addButton=available?'<button type="button" class="calendar-hour-slot" data-book-slot data-coach="'+escapeHtml(selected.id)+'" data-date="'+iso+'" data-time="'+time+'" data-court="'+escapeHtml(String(allowedCourts[0]))+'" data-courts="'+escapeHtml(allowedCourts.join(','))+'" data-max-duration="'+Math.max(0,toMinutes(rule.end_time)-slotStart)+'" aria-label="Demander un cours à '+clock(time)+'" title="Demander un cours particulier'+(freeCourtLabel?' · '+freeCourtLabel:'')+'"></button>':'';
-      const groupFrame=blockedByGroup?'<div class="calendar-group-frame '+occupiedClass+'">'+groupLabel+'</div>':cards+addButton;
+      const stageLabel=holidayStageOverlap?'<div class="calendar-stage-block-label">STAGE ENFANTS · 09:30–16:30 · terrains 1 à 3</div>':'';
+      const groupFrame=blockedByGroup?'<div class="calendar-group-frame '+occupiedClass+'">'+groupLabel+'</div>':stageLabel+cards+addButton;
       return '<div class="calendar-hour-row '+(available?'calendar-hour-row-player-available':'')+' '+(blockedByGroup?'calendar-hour-row-group-occupied':'')+'"><span class="calendar-hour-label">'+clock(time)+'</span><div class="calendar-hour-content">'+groupFrame+'</div></div>';
     }).join('');
     const dayCount=events.filter(event=>!['cancelled','canceled','annulé','annulee'].includes(String(event.status||'').toLowerCase())).length;
