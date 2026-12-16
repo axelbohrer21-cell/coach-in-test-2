@@ -6,6 +6,29 @@ const url = process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) throw new Error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY');
 
+// Storage admin endpoints require the legacy project service_role JWT.
+ // Catch a wrong secret (for example an anon/publishable key or an sb_secret_ key)
+ // before making requests; never print the credential itself.
+function decodeJwtPayload(token) {
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts.some(part => !part)) {
+    throw new Error(
+      'SUPABASE_SERVICE_ROLE_KEY is not a three-part JWT. Set this GitHub Actions secret to the project legacy service_role JWT from Supabase Dashboard > Project Settings > API Keys (do not use anon/publishable or sb_secret_ keys).'
+    );
+  }
+  try {
+    return JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+  } catch {
+    throw new Error('SUPABASE_SERVICE_ROLE_KEY has an invalid JWT payload; replace it with the project legacy service_role JWT.');
+  }
+}
+const claims = decodeJwtPayload(key);
+if (claims.role !== 'service_role') {
+  throw new Error(
+    `SUPABASE_SERVICE_ROLE_KEY has role "${String(claims.role ?? 'missing')}", not "service_role". Set the legacy service_role JWT from the same Supabase project.`
+  );
+}
+
 const supabase = createClient(url, key, {
   auth: { persistSession: false, autoRefreshToken: false }
 });
