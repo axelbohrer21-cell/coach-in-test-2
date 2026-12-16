@@ -1,7 +1,6 @@
 -- Court 4 remains bookable during Zone B child stages when genuinely free.
 -- Stage rows occupy courts 1-3; the slot guard already rejects those courts.
 begin;
-
 CREATE OR REPLACE FUNCTION private.request_private_booking(p_coach_id uuid, p_session_date date, p_start_time time without time zone, p_duration_minutes integer, p_court_number smallint DEFAULT NULL::smallint)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -189,9 +188,7 @@ begin
 
   return v_id;
 end;
-$function$
-
-
+$function$;
 CREATE OR REPLACE FUNCTION private.review_private_booking(p_request_id uuid, p_decision text, p_coach_note text DEFAULT ''::text)
  RETURNS void
  LANGUAGE plpgsql
@@ -400,9 +397,7 @@ begin
     );
   end if;
 end;
-$function$
-
-
+$function$;
 CREATE OR REPLACE FUNCTION private.guard_coach_booking_overlap()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -567,7 +562,5 @@ begin
 
   return new;
 end;
-$function$
-
-
+$function$;
 commit;
