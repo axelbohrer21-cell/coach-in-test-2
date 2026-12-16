@@ -508,7 +508,7 @@ function planningPage() {
   const days = Array.from({length:7},(_,i)=>{
     const d=new Date(start);d.setDate(start.getDate()+i);const iso=toLocalISO(d);
     const schoolBreak=ZONE_B_HOLIDAYS.find(period=>iso>=period.start&&iso<=period.end);
-    const publicHoliday=isPublicHoliday(iso)&&iso!=='2027-05-08';
+    const publicHoliday=isPublicHoliday(iso)&&iso.slice(5)!=='05-08';
     const childCollectiveDay=[3,6].includes(d.getDay());
     const publicHolidayBlocks=publicHoliday&&!childCollectiveDay;
     const hasHolidayStage=Boolean(schoolBreak&&GROUP_SEASON.holidayStage.weekdays.includes(d.getDay()));
