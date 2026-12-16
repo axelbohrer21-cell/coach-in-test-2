@@ -111,6 +111,11 @@ jobs:
           supabase db dump --db-url "$SUPABASE_DB_URL" --schema public --data-only --use-copy -f backup/database/public-data.sql
           supabase db dump --db-url "$SUPABASE_DB_URL" --role-only -f backup/database/roles.sql
 
+      - name: Export application private schema functions
+        run: |
+          set -euo pipefail
+          supabase db dump --db-url "$SUPABASE_DB_URL" --schema private -f backup/database/private-schema.sql
+
       - name: Export Supabase Auth and Storage metadata
         run: |
           set -euo pipefail
@@ -144,6 +149,7 @@ jobs:
             --decrypt coach-in-backup.tar.gz.gpg | tar -tzf - > /tmp/backup-file-list.txt
           grep -q 'backup/database/public-schema.sql' /tmp/backup-file-list.txt
           grep -q 'backup/database/public-data.sql' /tmp/backup-file-list.txt
+          grep -q 'backup/database/private-schema.sql' /tmp/backup-file-list.txt
           grep -q 'backup/database/auth-storage-data.sql' /tmp/backup-file-list.txt
           grep -q 'backup/storage-manifest.json' /tmp/backup-file-list.txt
           echo "Encrypted archive integrity check passed."
