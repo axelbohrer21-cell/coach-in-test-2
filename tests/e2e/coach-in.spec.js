@@ -343,3 +343,111 @@ test('le 8 mai reste réservable malgré le jour férié', async ({ page }) => {
   expect(result.rpcCalls).toHaveLength(1);
 });
 
+
+
+test('un joueur lié à Axel et Margaux charge les deux plannings séparément et réserve auprès du coach choisi', async ({ page }) => {
+  await boot(page, 'player');
+  await signIn(page);
+
+  const result = await page.evaluate(async () => {
+    const { state } = await import('/src/core/state.js');
+    const { dataService } = await import('/src/services/data.js');
+    const { bookingService } = await import('/src/services/booking.js');
+
+    state.playerCoaches = [
+      { id: 'coach-a', first_name: 'Axel', last_name: 'Test' },
+      { id: 'coach-b', first_name: 'Margaux', last_name: 'Test' }
+    ];
+
+    const fixtures = {
+      booking_requests: [],
+      shared_court_occupancy: [
+        { id: 'occupancy-a', coach_id: 'coach-a', session_date: '2099-12-02', start_time: '09:00:00', end_time: '10:00:00', court_number: 1, status: 'scheduled' },
+        { id: 'occupancy-b', coach_id: 'coach-b', session_date: '2099-12-02', start_time: '11:00:00', end_time: '12:00:00', court_number: 2, status: 'scheduled' }
+      ],
+      coach_weekly_availability: [
+        { id: 'availability-a', coach_id: 'coach-a', weekday: 3, start_time: '08:00:00', end_time: '12:00:00', court_number: null, active: true },
+        { id: 'availability-b', coach_id: 'coach-b', weekday: 3, start_time: '12:00:00', end_time: '18:00:00', court_number: null, active: true }
+      ]
+    };
+    const queries = [];
+    window.supabase.from = (table) => {
+      const query = { table, filters: [] };
+      const builder = {
+        select() { return this; },
+        eq(column, value) { query.filters.push({ type: 'eq', column, value }); return this; },
+        in(column, values) { query.filters.push({ type: 'in', column, values: [...values] }); return this; },
+        order() { return this; },
+        then(resolve, reject) {
+          queries.push(query);
+          return Promise.resolve({ data: fixtures[table] || [], error: null }).then(resolve, reject);
+        }
+      };
+      return builder;
+    };
+    window.supabase.rpc = async (name, args) => {
+      if (name === 'get_club_court_capacity') {
+        return { data: null, error: { code: 'PGRST202', message: 'function not available in isolated test' } };
+      }
+      if (name === 'get_player_coach_unavailability' || name === 'get_player_coach_schedule_labels' || name === 'get_player_other_coach_occupancy') {
+        return { data: [], error: null };
+      }
+      window.__e2eRpcCalls.push({ name, args });
+      return { data: 'e2e-booking-id', error: null };
+    };
+
+    await dataService.refreshPlayerSchedule();
+    const loadedCoachIds = [...new Set([
+      ...state.weeklyAvailability.map(row => row.coach_id),
+      ...state.sharedCourtOccupancy.map(row => row.coach_id)
+    ])].sort();
+    const availabilityByCoach = Object.fromEntries(
+      ['coach-a', 'coach-b'].map(id => [id, state.weeklyAvailability.filter(row => row.coach_id === id).map(row => row.id)])
+    );
+    const occupancyByCoach = Object.fromEntries(
+      ['coach-a', 'coach-b'].map(id => [id, state.sharedCourtOccupancy.filter(row => row.coach_id === id).map(row => row.id)])
+    );
+
+    const id = await bookingService.request({
+      coachId: 'coach-b',
+      date: '2099-12-02',
+      time: '12:00',
+      duration: 60,
+      court: 3
+    });
+
+    return {
+      linkedCoachIds: state.playerCoaches.map(row => row.id).sort(),
+      loadedCoachIds,
+      availabilityByCoach,
+      occupancyByCoach,
+      coachIdFilter: queries.find(query => query.table === 'shared_court_occupancy' && query.filters.some(filter => filter.type === 'in'))?.filters.find(filter => filter.type === 'in'),
+      bookingId: id,
+      bookingRpc: window.__e2eRpcCalls.find(call => call.name === 'request_private_booking')
+    };
+  });
+
+  expect(result.linkedCoachIds).toEqual(['coach-a', 'coach-b']);
+  expect(result.loadedCoachIds).toEqual(['coach-a', 'coach-b']);
+  expect(result.availabilityByCoach).toEqual({
+    'coach-a': ['availability-a'],
+    'coach-b': ['availability-b']
+  });
+  expect(result.occupancyByCoach).toEqual({
+    'coach-a': ['occupancy-a'],
+    'coach-b': ['occupancy-b']
+  });
+  expect(result.coachIdFilter).toMatchObject({
+    type: 'in',
+    column: 'coach_id',
+    values: ['coach-a', 'coach-b']
+  });
+  expect(result.bookingId).toBe('e2e-booking-id');
+  expect(result.bookingRpc.args).toMatchObject({
+    p_coach_id: 'coach-b',
+    p_session_date: '2099-12-02',
+    p_start_time: '12:00',
+    p_duration_minutes: 60,
+    p_court_number: 3
+  });
+});
