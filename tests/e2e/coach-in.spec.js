@@ -270,6 +270,8 @@ test('coach peut gérer ses disponibilités depuis Planning et modifier un crén
   await page.locator('#page-content [name="date"]').fill('2099-12-08');
   await page.locator('#page-content [name="start_time"]').fill('14:00');
   await page.locator('#page-content [name="end_time"]').fill('15:00');
+  const blockActionsPosition=await page.locator('#page-content #unavailability-form .dialog-actions').evaluate(el=>getComputedStyle(el).position);
+  expect(blockActionsPosition).not.toBe('sticky');
   await page.locator('#page-content #unavailability-form button[type="submit"]').click({ force: true });
   let blocks = await page.evaluate(() => window.__e2eDbCalls.filter(call => call.table === 'coach_unavailability' && call.operation === 'insert').length);
   expect(blocks).toBe(0);
