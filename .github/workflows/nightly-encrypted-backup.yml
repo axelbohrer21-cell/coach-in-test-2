@@ -83,8 +83,24 @@ jobs:
               throw new Error('The shared pooler username must be project-scoped for the production project.');
             }
           }
-          appendFileSync(process.env.GITHUB_ENV, `SUPABASE_DB_URL=${url.toString()}\n`);
-          console.log('Database connection URL validated; credentials were not printed.');
+          if (url.hostname.endsWith('.pooler.supabase.com') && url.username !== expected) {
+            throw new Error('The normalized database role is not the expected project-scoped role.');
+          }
+          appendFileSync(process.env.GITHUB_ENV, "SUPABASE_DB_URL=" + url.toString() + "\n");
+          console.log('Validated Supabase database role:', url.username);
+          console.log('Database host:', url.hostname);
+          NODE
+
+      - name: Verify normalized Supabase database connection identity
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          const url = new URL(process.env.SUPABASE_DB_URL);
+          const expected = 'postgres.hniguulywwoakfqfxgrh';
+          if (url.hostname.endsWith('.pooler.supabase.com') && url.username !== expected) {
+            throw new Error('The effective database username is not project-scoped.');
+          }
+          console.log('Effective database role verified:', url.username);
           NODE
 
       - name: Set up Supabase CLI
