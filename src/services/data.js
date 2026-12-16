@@ -2,7 +2,7 @@ import { supabase } from '../core/supabase.js';
 import { state } from '../core/state.js';
 import { notificationService } from './notifications.js';
 import { OBJECTIVES } from '../domain/session-curriculum.js';
-import { getCoachSeason } from '../domain/seasons.js';
+import { getCoachSeason, isCoachSeasonRangeActive } from '../domain/seasons.js';
 
 async function unwrap(query) {
   const { data, error } = await query;
@@ -123,13 +123,13 @@ export const dataService = {
     const currentSeason = getCoachSeason(new Date());
     const links = await unwrap(supabase.from('coach_players').select('player_id').eq('coach_id', userId));
     const playerIds = links.map(link => link.player_id);
-    const [players, sessionRows, privateNotes, evaluations, groupSessions, groupSeries, groupCourseCancellations, bookingRequests, library, customSessionExercises, sessionObjectives, notifications, notificationPreferences, criteria, challenges, achievements, coachInvitations, coachPlayerShares, weeklyAvailability, messages, videoRows, clubCourtCapacityResult, coachUnavailability, playerCardSettings] = await Promise.all([
+    const [players, sessionRows, privateNotes, evaluations, groupSessions, groupSeriesRows, groupCourseCancellations, bookingRequests, library, customSessionExercises, sessionObjectives, notifications, notificationPreferences, criteria, challenges, achievements, coachInvitations, coachPlayerShares, weeklyAvailability, messages, videoRows, clubCourtCapacityResult, coachUnavailability, playerCardSettings] = await Promise.all([
       playerIds.length ? unwrap(supabase.from('profiles').select('*').in('id', playerIds).eq('role', 'player').order('last_name')) : Promise.resolve([]),
       playerIds.length ? unwrap(supabase.from('training_sessions').select('*').in('player_id', playerIds).eq('created_by', userId).order('session_date', { ascending: false })) : Promise.resolve([]),
       unwrap(supabase.from('coach_session_notes').select('session_id,note').eq('coach_id', userId)),
       playerIds.length ? unwrap(supabase.from('evaluations').select('id,player_id,session_id,evaluated_at,score,technical_score,tactical_score,physical_score,mental_score,player_visible_comment,created_by,created_at').in('player_id', playerIds).eq('created_by', userId).order('evaluated_at', { ascending: false })) : Promise.resolve([]),
       unwrap(supabase.from('group_sessions').select('*').eq('coach_id', userId).gte('session_date',currentSeason.start).lte('session_date',currentSeason.end).order('session_date')),
-      unwrap(supabase.from('group_course_series').select('*').eq('coach_id', userId).gte('season_start',currentSeason.start).lte('season_start',currentSeason.end).order('weekday').order('start_time')),
+      unwrap(supabase.from('group_course_series').select('*').eq('coach_id', userId).lte('season_start',currentSeason.end).gte('season_end',currentSeason.start).order('weekday').order('start_time')),
       unwrap(supabase.from('group_course_cancellations').select('*').eq('coach_id', userId).gte('session_date',currentSeason.start).lte('session_date',currentSeason.end).order('session_date')),
       unwrap(supabase.from('booking_requests').select('*').eq('coach_id', userId).order('session_date')),
       unwrap(supabase.from('session_library').select('*').eq('coach_id', userId).order('title')),
@@ -149,6 +149,7 @@ export const dataService = {
       unwrap(supabase.from('coach_unavailability').select('*').eq('coach_id',userId).order('starts_at')),
       playerIds.length ? unwrap(supabase.from('player_card_settings').select('*').in('player_id',playerIds)) : Promise.resolve([])
     ]);
+    const groupSeries=groupSeriesRows.filter(row=>isCoachSeasonRangeActive(row,currentSeason));
     const pendingBookingPlayerIds=[...new Set(bookingRequests.filter(row=>row.status==='pending').map(row=>row.player_id).filter(id=>id&&!playerIds.includes(id)))];
     const pendingBookingPlayers=pendingBookingPlayerIds.length
       ? await unwrap(supabase.from('profiles').select('*').in('id',pendingBookingPlayerIds).eq('role','player').order('last_name'))

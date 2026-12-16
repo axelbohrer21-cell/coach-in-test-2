@@ -2284,16 +2284,31 @@ $('#dialog-content').addEventListener('submit',async event=>{
        if(!allowed.includes(weekday)) throw new Error('Ce jour ne correspond pas au public choisi pour ce coach.');
       if(values.end_time<=values.start_time) throw new Error('L’heure de fin doit être après l’heure de début.');
       const currentSeason=getCoachSeason(new Date());
-      const seriesPayload={title:values.title.trim(),audience,weekday,start_time:values.start_time,end_time:values.end_time,season_start:currentSeason.start,season_end:currentSeason.end,court_number:null,court_count:Number(values.court_count),target_sessions:Number(values.target_sessions),theme:values.theme||''};
+      const seriesPayload={title:values.title.trim(),audience,weekday,start_time:values.start_time,end_time:values.end_time,court_number:null,court_count:Number(values.court_count),target_sessions:Number(values.target_sessions),theme:values.theme||''};
       const groupedIds=String(values.series_ids||values.id||'').split(',').filter(Boolean);
       if(groupedIds.length>1){
         for(const id of groupedIds){
           const existing=state.groupSeries.find(row=>row.id===id);
-          await dataService.updateGroupSeries(id,{...seriesPayload,court_count:existing?.court_count??null},state.user.id);
+          await dataService.updateGroupSeries(id,{
+            ...seriesPayload,
+            season_start:existing?.season_start||currentSeason.start,
+            season_end:existing?.season_end||currentSeason.end,
+            court_count:existing?.court_count??null
+          },state.user.id);
         }
         toast('Créneau collectif regroupé et séances futures actualisés.');
-      }else if(values.id){await dataService.updateGroupSeries(values.id,seriesPayload,state.user.id);toast('Créneau annuel et séances futures actualisés.');}
-      else{await dataService.createGroupSeries({coach_id:state.user.id,...seriesPayload});toast('Créneau annuel créé. Tu peux maintenant générer ses dates.');}
+      }else if(values.id){
+        const existing=state.groupSeries.find(row=>row.id===values.id);
+        await dataService.updateGroupSeries(values.id,{
+          ...seriesPayload,
+          season_start:existing?.season_start||currentSeason.start,
+          season_end:existing?.season_end||currentSeason.end
+        },state.user.id);
+        toast('Créneau annuel et séances futures actualisés.');
+      }else{
+        await dataService.createGroupSeries({coach_id:state.user.id,...seriesPayload,season_start:currentSeason.start,season_end:currentSeason.end});
+        toast('Créneau annuel créé. Tu peux maintenant générer ses dates.');
+      }
     } else if(form.id==='group-session-form'){
       if(values.end_time<=values.start_time) throw new Error('L’heure de fin doit être après l’heure de début.');
       const currentSeason=getCoachSeason(new Date());

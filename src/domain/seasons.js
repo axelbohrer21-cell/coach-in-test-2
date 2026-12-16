@@ -17,3 +17,10 @@ export function getCoachSeason(value=new Date()) {
  if(isoDate(date)<start){year-=1;start=secondMondayOfSeptember(year);}
  return {start,end:thirdSundayOfJune(year+1),year,label:year+'–'+(year+1)};
 }
+
+/** True when a recurring series' date window overlaps the selected season. */
+export function isCoachSeasonRangeActive(series, season) {
+ const start=String(series?.season_start||season.start);
+ const end=String(series?.season_end||season.end);
+ return start<=season.end && end>=season.start;
+}
