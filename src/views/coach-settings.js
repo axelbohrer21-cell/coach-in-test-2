@@ -54,11 +54,6 @@ export function coachSettingsPage() {
 
       <section class="panel">
         <div class="section-heading"><div><p class="eyebrow">PROFIL DU COACH</p><h3>Mes informations personnelles</h3></div></div>
-        <form id="coach-profile-name-form" class="settings-security-form">
-          <label class="field"><span>Prénom</span><input name="firstName" value="${escapeHtml(state.profile.first_name || '')}" maxlength="80" autocomplete="given-name" required></label>
-          <label class="field"><span>Nom</span><input name="lastName" value="${escapeHtml(state.profile.last_name || '')}" maxlength="80" autocomplete="family-name" required></label>
-          <button class="btn primary" type="submit">Enregistrer mon identité</button>
-        </form>
         <div class="section-heading"><div><h3>Mes coordonnées et ma présentation</h3><p class="muted">Ces informations restent privées dans ton espace coach.</p></div></div>
         <form id="coach-profile-details-form">
           <div class="form-grid">
