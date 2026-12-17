@@ -272,10 +272,12 @@ jobs:
           # The schema dump creates public itself; remove the empty default schema first.
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
             -c 'DROP SCHEMA public CASCADE;'
-          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
-            -f backup/database/public-schema.sql
+          # Public views depend on helper functions in the private schema.
+          # Restore private functions first; PostgreSQL can create the app views afterwards.
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
             -f backup/database/private-schema.sql
+          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
+            -f backup/database/public-schema.sql
 
       - name: Restore application data
         env:
