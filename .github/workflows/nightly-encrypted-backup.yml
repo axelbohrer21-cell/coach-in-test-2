@@ -167,7 +167,6 @@ jobs:
             --decrypt coach-in-backup.tar.gz.gpg | tar -tzf - > /tmp/backup-file-list.txt
           grep -q 'backup/database/application-schema.sql' /tmp/backup-file-list.txt
           grep -q 'backup/database/public-data.sql' /tmp/backup-file-list.txt
-          grep -q 'backup/database/application-schema.sql' /tmp/backup-file-list.txt
           grep -q 'backup/database/auth-storage-data.sql' /tmp/backup-file-list.txt
           grep -q 'backup/storage-manifest.json' /tmp/backup-file-list.txt
           echo "Encrypted archive integrity check passed."
