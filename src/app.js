@@ -2215,8 +2215,14 @@ $('#dialog-content').addEventListener('submit',async event=>{
       const baseSummary=String(session.player_visible_summary||'').split('\n\n'+marker)[0].trim();
       const playerVisibleSummary=[baseSummary,marker,reviewLines].filter(Boolean).join('\n\n');
       const {error:shareError}=await supabase.from('training_sessions').update({player_visible_summary:playerVisibleSummary}).eq('id',session.id).eq('created_by',state.user.id);
-      if(shareError)throw shareError;
-      toast('Bilan enregistré et partagé dans les séances du joueur. La prochaine séance sera adaptée à ces résultats.');
+      if(shareError){
+        // Le bilan coach est déjà enregistré dans les notes privées. Ne pas
+        // signaler un échec global ni pousser à recréer le même bilan.
+        console.error('Coach In · partage du bilan de séance non effectué',shareError);
+        toast('Bilan enregistré dans ton suivi coach, mais le partage au joueur a échoué. Rouvre ce bilan pour réessayer.');
+      }else{
+        toast('Bilan enregistré et partagé dans les séances du joueur. La prochaine séance sera adaptée à ces résultats.');
+      }
     } else if(form.id==='notification-preferences-form'){
       const preferences=Object.fromEntries(['booking_requests','booking_decisions','booking_changes','reminders_24h','messages','progress','session_changes'].map(key=>[key,form.elements[key].checked]));
       state.notificationPreferences=await notificationService.savePreferences(state.user.id,preferences);
