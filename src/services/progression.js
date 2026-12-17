@@ -46,15 +46,21 @@ try {
   console.error('Coach In · automatisation de progression après bilan', progressionError);
 }
 
+let notificationSent = null;
 if (notifyPlayer) {
   const { error: notificationError } = await supabase.rpc(
     'notify_player_existing_evaluation',
     { p_evaluation_id: evaluation.id }
   );
-  if (notificationError) throw notificationError;
+  notificationSent = !notificationError;
+  if (notificationError) {
+    // Le bilan est déjà enregistré : une panne de notification ne doit pas
+    // faire croire à l'utilisateur que la sauvegarde a échoué ni provoquer un doublon.
+    console.error('Coach In · notification du bilan non envoyée', notificationError);
+  }
 }
 
-return evaluation;
+return { ...evaluation, notification_sent: notificationSent };
 
   },
 
