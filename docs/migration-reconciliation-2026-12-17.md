@@ -123,3 +123,26 @@ Le répertoire contient aussi `supabase/migrations/018_combined_coach_admin_acco
 - Le fichier contient un `UPDATE` ciblant le compte administrateur principal. La ligne utilisateur n'a pas été lue ni modifiée pendant cet audit.
 
 Décision : conserver ce script et son historique. Ne pas le rejouer, ne pas le supprimer, et ne pas le renommer en migration timestampée sans une stratégie spécifique. La matrice le marque désormais comme alias historique dans les deux environnements.
+
+## Détail des signatures de schéma comparées
+
+Les signatures agrégées recalculées pendant la finalisation donnent :
+
+| Famille | Production | Test | Résultat |
+|---|---|---|---|
+| Politiques RLS | 80 / `d8b397452d302b77db46d0d6c5a8ee63` | 80 / même signature | Identiques |
+| Triggers non internes | 37 / `42319b6e6f2d05faf3100a153ef23c77` | 37 / même signature | Identiques |
+| Contraintes | 202 / `e90aa4a0c1b90aed1b277eb4c368efd2` | 202 / même signature | Identiques |
+| Index | 123 / `74468e4d3ce52314b5adfa2156f07d9f` | 123 / même signature | Identiques |
+| Fonctions | 98 / `aaa12fadd05b6cd01e1261feb9a45196` | 98 / `86f22070186a03063271484dc205d3b0` | Trois définitions différentes |
+
+Les trois fonctions différentes sont les gardes du planning de Coach B et de dates de planning :
+- `private.validate_coach_b_group_schedule()`
+- `private.validate_coach_b_group_session_schedule()`
+- `public.guard_coach_in_schedule_dates()`
+
+Elles conservent les identifiants locaux propres à chaque environnement. Aucune synchronisation de ces définitions n'est recommandée.
+
+La vue `public.player_sessions` est la seule définition de vue dont l'empreinte diffère ; ses colonnes et types sont les mêmes, seul l'ordre de `status` change. Les cinq vues ont `security_invoker=true`, et aucune n'est accessible à `anon`.
+
+**Lecture des compteurs de migrations :** les 20 fichiers « sans version exacte dans les deux ledgers » incluent le script historique sans timestamp `018_combined_coach_admin_account.sql`. Pour les 167 fichiers timestampés, 19 n'ont pas de version exacte dans l'un ou l'autre ledger ; leurs correspondances par nom/alias sont détaillées dans le CSV.
