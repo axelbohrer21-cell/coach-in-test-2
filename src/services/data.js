@@ -447,8 +447,22 @@ export const dataService = {
   async deleteUnavailability(id,coachId) { const {error}=await supabase.from('coach_unavailability').delete().eq('id',id).eq('coach_id',coachId); if(error)throw error; },
   async savePlayerCardSettings(playerId,changes) { const {data,error}=await supabase.rpc('save_player_card_settings',{p_player_id:playerId,p_tier:changes.tier??null,p_overall:changes.overall_override??null,p_stats:changes.stats_override||{}}); if(error)throw error; return data; },
   async updateGroupSeries(id,changes,coachId) {
-    const {error}=await supabase.from('group_course_series').update(changes).eq('id',id).eq('coach_id',coachId);if(error)throw error;
-    const {error:futureError}=await supabase.from('group_sessions').update({title:changes.title,theme:changes.theme,start_time:changes.start_time,end_time:changes.end_time,court_number:null,court_count:changes.court_count}).eq('series_id',id).eq('coach_id',coachId).eq('status','scheduled').gte('session_date',new Date().toISOString().slice(0,10)).not('session_date','in',`(${SPECIAL_VACATION_SATURDAYS.join(',')})`);if(futureError)throw futureError;
+    const {data:updatedSeries,error}=await supabase.from('group_course_series').update(changes)
+      .eq('id',id).eq('coach_id',coachId).select('id').maybeSingle();
+    if(error)throw error;
+    if(!updatedSeries)throw new Error('Ce créneau collectif est introuvable ou ne t’appartient pas.');
+    const {data:updatedSessions,error:futureError}=await supabase.from('group_sessions').update({
+      title:changes.title,theme:changes.theme,start_time:changes.start_time,end_time:changes.end_time,
+      court_number:null,court_count:changes.court_count
+    }).eq('series_id',id).eq('coach_id',coachId).eq('status','scheduled')
+      .gte('session_date',new Date().toISOString().slice(0,10))
+      .not('session_date','in',`(${SPECIAL_VACATION_SATURDAYS.join(',')})`).select('id');
+    if(futureError){
+      // La série est déjà enregistrée : signaler explicitement la synchronisation partielle.
+      console.error('Coach In · créneau collectif enregistré, séances futures non actualisées',futureError);
+      return {seriesUpdated:true,futureSessionsUpdated:false,futureSessionCount:0};
+    }
+    return {seriesUpdated:true,futureSessionsUpdated:true,futureSessionCount:(updatedSessions||[]).length};
   },
   async updateGroupSession(id,changes,coachId) { const {error}=await supabase.from('group_sessions').update(changes).eq('id',id).eq('coach_id',coachId);if(error)throw error; },
   async createGroupSession(payload) {
