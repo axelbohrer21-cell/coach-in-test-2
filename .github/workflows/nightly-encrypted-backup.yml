@@ -308,29 +308,30 @@ jobs:
           # 30-minute lead-time rule. These are write-time business guards, not backup
           # integrity checks, so disable only these booking guards during historical import.
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
-          DO $$
+          DO $
           DECLARE
-            trigger_name text;
+            trigger_row record;
+            disabled_count integer := 0;
           BEGIN
-            SELECT trigger_row.tgname INTO trigger_name
-            FROM pg_trigger AS trigger_row
-            JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_row.tgfoid
-            JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
-            WHERE function_schema.nspname = 'private'
-              AND trigger_function.proname IN (
-                'enforce_booking_current_season_availability',
-                'assert_private_booking_date_available'
-              )
-              AND trigger_row.tgrelid = 'public.booking_requests'::regclass
-              AND NOT trigger_row.tgisinternal
-            LIMIT 1;
-            IF trigger_name IS NOT NULL THEN
-              EXECUTE format('ALTER TABLE public.booking_requests DISABLE TRIGGER %I', trigger_name);
-              RAISE NOTICE 'Temporarily disabled historical booking guard trigger: %', trigger_name;
-            ELSE
-              RAISE NOTICE 'No historical booking write guards found; continuing.';
-            END IF;
-          END $$;
+            FOR trigger_row IN
+              SELECT trigger_catalog.tgname
+              FROM pg_trigger AS trigger_catalog
+              JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_catalog.tgfoid
+              JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
+              WHERE function_schema.nspname = 'private'
+                AND trigger_function.proname IN (
+                  'enforce_booking_current_season_availability',
+                  'assert_private_booking_date_available'
+                )
+                AND trigger_catalog.tgrelid = 'public.booking_requests'::regclass
+                AND NOT trigger_catalog.tgisinternal
+            LOOP
+              EXECUTE format('ALTER TABLE public.booking_requests DISABLE TRIGGER %I', trigger_row.tgname);
+              disabled_count := disabled_count + 1;
+              RAISE NOTICE 'Temporarily disabled historical booking guard trigger: %', trigger_row.tgname;
+            END LOOP;
+            RAISE NOTICE 'Disabled % historical booking guard trigger(s).', disabled_count;
+          END $;
           SQL
 
       - name: Restore application data
@@ -347,27 +348,30 @@ jobs:
         run: |
           set -euo pipefail
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
-          DO $$
+          DO $
           DECLARE
-            trigger_name text;
+            trigger_row record;
+            enabled_count integer := 0;
           BEGIN
-            SELECT trigger_row.tgname INTO trigger_name
-            FROM pg_trigger AS trigger_row
-            JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_row.tgfoid
-            JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
-            WHERE function_schema.nspname = 'private'
-              AND trigger_function.proname IN (
-                'enforce_booking_current_season_availability',
-                'assert_private_booking_date_available'
-              )
-              AND trigger_row.tgrelid = 'public.booking_requests'::regclass
-              AND NOT trigger_row.tgisinternal
-            LIMIT 1;
-            IF trigger_name IS NOT NULL THEN
-              EXECUTE format('ALTER TABLE public.booking_requests ENABLE TRIGGER %I', trigger_name);
-              RAISE NOTICE 'Re-enabled booking guard trigger: %', trigger_name;
-            END IF;
-          END $$;
+            FOR trigger_row IN
+              SELECT trigger_catalog.tgname
+              FROM pg_trigger AS trigger_catalog
+              JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_catalog.tgfoid
+              JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
+              WHERE function_schema.nspname = 'private'
+                AND trigger_function.proname IN (
+                  'enforce_booking_current_season_availability',
+                  'assert_private_booking_date_available'
+                )
+                AND trigger_catalog.tgrelid = 'public.booking_requests'::regclass
+                AND NOT trigger_catalog.tgisinternal
+            LOOP
+              EXECUTE format('ALTER TABLE public.booking_requests ENABLE TRIGGER %I', trigger_row.tgname);
+              enabled_count := enabled_count + 1;
+              RAISE NOTICE 'Re-enabled booking guard trigger: %', trigger_row.tgname;
+            END LOOP;
+            RAISE NOTICE 'Re-enabled % historical booking guard trigger(s).', enabled_count;
+          END $;
           SQL
 
       - name: Verify restored application database
