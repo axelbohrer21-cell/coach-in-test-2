@@ -29,8 +29,8 @@ Sur les 168 fichiers actifs :
 - 25 versions exactes sont enregistrées uniquement en Production ;
 - 43 versions exactes sont enregistrées uniquement en Test ;
 - 20 versions exactes ne sont enregistrées dans aucun des deux ledgers.
-- 111 fichiers ont une correspondance de nom dans les deux historiques.
-- Un seul fichier n'a ni correspondance exacte de version ni correspondance de nom : `20261213173000_player_shared_schedule_labels.sql`.
+- 112 fichiers ont une correspondance de nom ou d'alias dans les deux historiques.
+- Le dossier contient 167 migrations timestampées et un script historique sans timestamp (`018_combined_coach_admin_account.sql`), dont les alias de ledger sont réconciliés séparément. Un seul fichier timestampé n'a ni correspondance exacte de version ni correspondance de nom : `20261213173000_player_shared_schedule_labels.sql`.
 
 Ces écarts décrivent la divergence des historiques, pas nécessairement une divergence du schéma.
 
