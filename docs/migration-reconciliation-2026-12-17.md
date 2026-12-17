@@ -1,0 +1,99 @@
+# Réconciliation des migrations Coach In — 17 décembre 2026
+
+## Périmètre et méthode
+
+Audit en lecture seule des historiques Supabase et de l'arbre Git de la branche `chore/migration-cleanup-2026-12-17`. La branche contient 168 fichiers dans `supabase/migrations/`. Les historiques lus sont ceux de Production (`hniguulywwoakfqfxgrh`) et Test (`whyylgiscrpqoahdzdkv`).
+
+La matrice CSV associée fournit, pour chaque fichier, son Git blob SHA, son numéro de version, la correspondance de version exacte dans chaque ledger et les correspondances par nom.
+
+**Limite importante :** l'API Supabase utilisée pour lire `schema_migrations` ne renvoie pas de checksum du SQL enregistré. Un Git blob SHA ne peut donc pas être comparé à un checksum SQL historique absent. Les égalités de contenu des fichiers sont vérifiées côté Git ; les égalités d'effets sont contrôlées dans le schéma réel.
+
+## Résultats de l'inventaire
+
+| Élément | Production | Test |
+|---|---:|---:|
+| Entrées du ledger | 184 | 216 |
+| Tables de base (public/private) | 42 | 42 |
+| Colonnes | 482 | 482 |
+| Contraintes | 532 | 532 |
+| Index | 123 | 123 |
+| Politiques RLS | 80 | 80 |
+| Triggers | 68 | 68 |
+| Fonctions | 98 | 98 |
+| Vues | 5 | 5 |
+
+Sur les 168 fichiers actifs :
+- 80 versions exactes sont enregistrées dans les deux environnements ;
+- 25 versions exactes sont enregistrées uniquement en Production ;
+- 43 versions exactes sont enregistrées uniquement en Test ;
+- 20 versions exactes ne sont enregistrées dans aucun des deux ledgers.
+- 111 fichiers ont une correspondance de nom dans les deux historiques.
+- Un seul fichier n'a ni correspondance exacte de version ni correspondance de nom : `20261213173000_player_shared_schedule_labels.sql`.
+
+Ces écarts décrivent la divergence des historiques, pas nécessairement une divergence du schéma.
+
+## Éléments identifiés et décisions
+
+### Doublon de contenu exact
+
+Les deux fichiers suivants ont le même Git blob SHA `c1108185cf3ddace0f91dab0998d7390c1e7d4d0` :
+- `20261127234100_fix_shared_capacity_interval_boundaries.sql`
+- `20261127235500_fix_shared_capacity_interval_boundaries_final.sql`
+
+Les deux versions sont présentes dans le ledger Test. Elles restent donc dans le flux actif : ne pas les supprimer sur la seule base du doublon de contenu.
+
+### Migrations partageant des instructions SQL
+
+Les audits antérieurs des statement hashes ont identifié des répétitions dans les historiques Production et Test, notamment :
+- `use_real_paris_booking_lead_time` / `align_private_booking_rules_final` ;
+- dans Test, `planning_agent_profile_role_rls_fix` / `planning_agent_align_zone_b_holidays` ;
+- les deux migrations de capacité partagée ci-dessus.
+
+Une égalité de statement hash ne justifie pas la suppression d'une version déjà enregistrée dans un ledger.
+
+### Exception du 8 mai
+
+Conserver les deux migrations :
+- `20261210084712_restore_recurring_may_8_private_booking_exception.sql`
+- `20261210190100_restore_recurring_may_8_private_booking_exception.sql`
+
+La migration intermédiaire `20261210190000_harden_profiles_restore_dual_coach_conversations_and_reconcile_booking_rules.sql` retire l'exception du 8 mai ; la seconde migration la rétablit. Les deux fichiers sont nécessaires à une reconstruction fidèle de la séquence.
+
+### Labels de planning partagé
+
+`20261213173000_player_shared_schedule_labels.sql` :
+- aucune entrée correspondante dans les deux ledgers lors de l'audit ;
+- les fonctions privée et publique attendues existent déjà dans les deux bases ;
+- leurs définitions contrôlées correspondent à celles attendues.
+
+Décision : ne pas rejouer le SQL. Une réparation de métadonnées de migration peut être envisagée séparément, après vérification de la séquence et validation du versionnement.
+
+### Identifiants stables de Coach B
+
+`20261217110341_use_stable_coach_profile_ids_for_schedule_guards.sql` est enregistré en Production mais pas en Test. Les définitions de trois fonctions de garde diffèrent entre les environnements parce que les identifiants de profil de Margaux sont propres à chaque environnement.
+
+Décision : ne pas copier ni rejouer le fichier tel quel en Test. Toute adaptation doit conserver l'identifiant local approprié.
+
+## Schéma réel : comparaison
+
+Les signatures agrégées des politiques RLS, triggers, index et contraintes sont identiques entre Production et Test. Les comptes d'objets contrôlés sont également identiques.
+
+Les fonctions présentent trois différences connues :
+- `private.validate_coach_b_group_schedule()`
+- `private.validate_coach_b_group_session_schedule()`
+- `public.guard_coach_in_schedule_dates()`
+
+Elles correspondent aux protections de planning de Coach B et aux identifiants de profil propres à chaque base.
+
+La vue `public.player_sessions` a les mêmes colonnes et types, mais l'ordre de `status` diffère : Production place `status` en position 12, Test en position 15. Il s'agit d'une différence d'ordre de projection, pas d'une colonne ou d'un type manquant.
+
+## Archivage déjà préparé
+
+La PR #213 archive quatre migrations non enregistrées et documente les raisons dans `docs/migration-archive/README.md`. Elles restent conservées dans le dépôt et ne sont pas exécutables automatiquement.
+
+## État des modifications
+
+- Aucun reset, push global, replay de migration ou modification de données n'a été exécuté dans le cadre de cet audit.
+- Aucun changement de Production n'a été effectué.
+- Le CSV et ce rapport sont des documents de travail dans la branche de PR #213.
+- La réconciliation des ledgers, notamment pour `20261213173000`, reste distincte de l'archivage des fichiers et ne doit pas être faite par replay SQL.
