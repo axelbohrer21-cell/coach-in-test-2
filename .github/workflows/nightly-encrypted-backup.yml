@@ -124,19 +124,15 @@ jobs:
           mkdir -p backup/database
           # Use the PostgreSQL client directly so the project-scoped Supavisor username
           # is passed unchanged; the Supabase CLI wrapper was authenticating as "postgres".
-          pg_dump --dbname="$SUPABASE_DB_URL" --schema=public --no-owner --format=plain \
-            > backup/database/public-schema.sql
+          # Dump both app schemas together so pg_dump preserves dependencies between
+          # public types/tables, private helper functions and public views.
+          pg_dump --dbname="$SUPABASE_DB_URL" --schema=public --schema=private --no-owner --format=plain \
+            > backup/database/application-schema.sql
           pg_dump --dbname="$SUPABASE_DB_URL" --schema=public --data-only --no-owner --format=plain \
             > backup/database/public-data.sql
           # Supabase-managed global roles are not portable between projects.
           printf '%s\\n' '-- Supabase-managed roles are provisioned by the target project; table grants are in the schema dump.' \
             > backup/database/roles.sql
-
-      - name: Export application private schema functions
-        run: |
-          set -euo pipefail
-          pg_dump --dbname="$SUPABASE_DB_URL" --schema=private --no-owner --format=plain \
-            > backup/database/private-schema.sql
 
       - name: Export Supabase Auth and Storage metadata
         run: |
@@ -169,9 +165,9 @@ jobs:
           set -euo pipefail
           gpg --batch --pinentry-mode loopback --passphrase "$BACKUP_ENCRYPTION_PASSPHRASE" \
             --decrypt coach-in-backup.tar.gz.gpg | tar -tzf - > /tmp/backup-file-list.txt
-          grep -q 'backup/database/public-schema.sql' /tmp/backup-file-list.txt
+          grep -q 'backup/database/application-schema.sql' /tmp/backup-file-list.txt
           grep -q 'backup/database/public-data.sql' /tmp/backup-file-list.txt
-          grep -q 'backup/database/private-schema.sql' /tmp/backup-file-list.txt
+          grep -q 'backup/database/application-schema.sql' /tmp/backup-file-list.txt
           grep -q 'backup/database/auth-storage-data.sql' /tmp/backup-file-list.txt
           grep -q 'backup/storage-manifest.json' /tmp/backup-file-list.txt
           echo "Encrypted archive integrity check passed."
@@ -225,9 +221,9 @@ jobs:
           test -n "$BACKUP_ENCRYPTION_PASSPHRASE"
           gpg --batch --pinentry-mode loopback --passphrase "$BACKUP_ENCRYPTION_PASSPHRASE" \
             --decrypt restore-input/coach-in-backup.tar.gz.gpg | tar -xzf -
-          test -s backup/database/public-schema.sql
+          test -s backup/database/application-schema.sql
           test -s backup/database/public-data.sql
-          test -s backup/database/private-schema.sql
+          test -s backup/database/application-schema.sql
           test -s backup/database/auth-storage-data.sql
           test -s backup/storage-manifest.json
           echo "Backup decrypted and required payloads extracted."
@@ -270,15 +266,11 @@ jobs:
           PGPASSWORD: restore_test_only
         run: |
           set -euo pipefail
-          # The schema dump creates public itself; remove the empty default schema first.
+          # Restore both application schemas from one dependency-sorted pg_dump.
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
             -c 'DROP SCHEMA public CASCADE;'
-          # Public views depend on helper functions in the private schema.
-          # Restore private functions first; PostgreSQL can create the app views afterwards.
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
-            -f backup/database/private-schema.sql
-          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
-            -f backup/database/public-schema.sql
+            -f backup/database/application-schema.sql
 
       - name: Restore application data
         env:
