@@ -184,6 +184,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # Runs after each successful encrypted backup to validate database recoverability.
   restore-drill:
     name: Restore application database in disposable PostgreSQL
     needs: backup
