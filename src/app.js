@@ -2867,9 +2867,10 @@ $('#page-content').addEventListener('submit', async event => {
       const photoFile = form.querySelector('input[name="avatar_file"]')?.files?.[0] || null;
       const previousAvatar = String(state.profile.avatar_url || '');
       let uploadedPhoto = null;
+      let updatedProfile = null;
       try {
         if (photoFile) uploadedPhoto = await coachSettingsService.uploadProfilePhoto(photoFile);
-        const updatedProfile = await coachSettingsService.updateProfile({
+        updatedProfile = await coachSettingsService.updateProfile({
           firstName: values.first_name,
           lastName: values.last_name,
           avatarUrl: uploadedPhoto?.storageValue ?? (previousAvatar.startsWith('storage:coach-profile-photos:') ? previousAvatar : (previousAvatar.startsWith('https://') ? previousAvatar : null))
