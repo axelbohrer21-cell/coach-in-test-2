@@ -304,9 +304,9 @@ jobs:
           PGPASSWORD: restore_test_only
         run: |
           set -euo pipefail
-          # Historical booking rows may no longer match the coach's current-season
-          # availability. This business-rule trigger applies to new writes, not backup
-          # integrity, so disable only this trigger during the bulk historical import.
+          # Historical booking rows may violate current-season availability or the
+          # 30-minute lead-time rule. These are write-time business guards, not backup
+          # integrity checks, so disable only these booking guards during historical import.
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
           DO $$
           DECLARE
@@ -317,7 +317,10 @@ jobs:
             JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_row.tgfoid
             JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
             WHERE function_schema.nspname = 'private'
-              AND trigger_function.proname = 'enforce_booking_current_season_availability'
+              AND trigger_function.proname IN (
+                'enforce_booking_current_season_availability',
+                'assert_private_booking_date_available'
+              )
               AND trigger_row.tgrelid = 'public.booking_requests'::regclass
               AND NOT trigger_row.tgisinternal
             LIMIT 1;
@@ -325,7 +328,7 @@ jobs:
               EXECUTE format('ALTER TABLE public.booking_requests DISABLE TRIGGER %I', trigger_name);
               RAISE NOTICE 'Temporarily disabled historical booking guard trigger: %', trigger_name;
             ELSE
-              RAISE NOTICE 'No current-season booking guard trigger found; continuing.';
+              RAISE NOTICE 'No historical booking write guards found; continuing.';
             END IF;
           END $$;
           SQL
@@ -353,7 +356,10 @@ jobs:
             JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_row.tgfoid
             JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
             WHERE function_schema.nspname = 'private'
-              AND trigger_function.proname = 'enforce_booking_current_season_availability'
+              AND trigger_function.proname IN (
+                'enforce_booking_current_season_availability',
+                'assert_private_booking_date_available'
+              )
               AND trigger_row.tgrelid = 'public.booking_requests'::regclass
               AND NOT trigger_row.tgisinternal
             LIMIT 1;
