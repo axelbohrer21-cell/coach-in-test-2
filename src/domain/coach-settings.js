@@ -8,3 +8,11 @@ export function normalizeCoachTimeZone(value) {
   }
   return timeZone;
 }
+
+export function formatCoachDate(value, timeZone, options = { day: '2-digit', month: 'short', year: 'numeric' }) {
+  if (!value) return '—';
+  const date = new Date(`${String(value).slice(0, 10)}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return '—';
+  const safeTimeZone = normalizeCoachTimeZone(timeZone);
+  return new Intl.DateTimeFormat('fr-FR', { ...options, timeZone: safeTimeZone }).format(date);
+}
