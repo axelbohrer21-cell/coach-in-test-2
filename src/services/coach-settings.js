@@ -3,6 +3,7 @@ import { state } from '../core/state.js';
 import { normalizeCoachTimeZone, normalizeCoachProfileName, normalizeCoachProfileDetails } from '../domain/coach-settings.js';
 
 const DEFAULT_TIME_ZONE = 'Europe/Paris';
+const COACH_PHOTO_BUCKET = 'coach-profile-photos';
 const PROFILE_DETAILS_MIGRATION_MESSAGE = 'Les coordonnées et la présentation professionnelle seront disponibles après la mise à niveau sécurisée de la base. Le reste des paramètres reste utilisable.';
 
 function isMissingProfileDetailsColumns(error) {
@@ -55,6 +56,50 @@ export const coachSettingsService = {
       profile_details_available: true,
       profile_details_notice: null
     };
+  },
+
+  async uploadProfilePhoto(file) {
+    const coachId = requireCoach();
+    if (!(file instanceof File)) throw new Error('Choisis une photo avant de continuer.');
+    const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowed.includes(file.type)) throw new Error('Format accepté : JPG, PNG ou WEBP.');
+    if (file.size > 5 * 1024 * 1024) throw new Error('La photo ne doit pas dépasser 5 Mo.');
+    const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' })[file.type];
+    const path = coachId + '/' + crypto.randomUUID() + '.' + extension;
+    const { error } = await supabase.storage.from(COACH_PHOTO_BUCKET).upload(path, file, {
+      contentType: file.type,
+      upsert: false
+    });
+    if (error) throw error;
+    const { data, error: signedError } = await supabase.storage.from(COACH_PHOTO_BUCKET).createSignedUrl(path, 3600);
+    if (signedError) {
+      await supabase.storage.from(COACH_PHOTO_BUCKET).remove([path]);
+      throw signedError;
+    }
+    return { storageValue: 'storage:' + COACH_PHOTO_BUCKET + ':' + path, path, signedUrl: data.signedUrl };
+  },
+
+  async resolveProfilePhoto() {
+    requireCoach();
+    const value = String(state.profile?.avatar_url || '');
+    const prefix = 'storage:' + COACH_PHOTO_BUCKET + ':';
+    if (!value.startsWith(prefix)) {
+      state.profile.avatar_signed_url = value.startsWith('https://') ? value : null;
+      return state.profile.avatar_signed_url;
+    }
+    const path = value.slice(prefix.length);
+    if (!path.startsWith(state.user.id + '/')) throw new Error('La photo ne correspond pas au compte coach connecté.');
+    const { data, error } = await supabase.storage.from(COACH_PHOTO_BUCKET).createSignedUrl(path, 3600);
+    if (error) throw error;
+    state.profile.avatar_signed_url = data.signedUrl;
+    return data.signedUrl;
+  },
+
+  async removeProfilePhoto(path) {
+    const coachId = requireCoach();
+    if (!path || !path.startsWith(coachId + '/')) return;
+    const { error } = await supabase.storage.from(COACH_PHOTO_BUCKET).remove([path]);
+    if (error) throw error;
   },
 
   async updateProfile({ firstName, lastName, avatarUrl = null }) {
