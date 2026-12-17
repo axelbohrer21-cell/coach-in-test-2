@@ -29,25 +29,39 @@ export const progressionService = {
       criterion_type: item.criterion_type,
       measured_value: item.measured_value === '' || item.measured_value == null ? null : Number(item.measured_value)
     }));
+    let criteriaSaved = true;
     if (detailRows.length) {
       const { error: detailError } = await supabase.from('evaluation_criteria').insert(detailRows);
-      if (detailError) throw detailError;
+      if (detailError) {
+        // Si les critères échouent, tenter d'annuler le bilan principal pour
+        // permettre une nouvelle tentative sans créer de doublon.
+        const { data: removed, error: cleanupError } = await supabase.from('evaluations')
+          .delete().eq('id', evaluation.id).eq('created_by', coachId).select('id').maybeSingle();
+        if (!cleanupError && removed) throw detailError;
+        // La compensation n'a pas été confirmée : conserver le bilan et signaler
+        // explicitement son état partiel, sans relancer les automatisations.
+        criteriaSaved = false;
+        console.error('Coach In · bilan enregistré sans ses critères, suppression compensatoire impossible', {
+          detailError, cleanupError
+        });
+      }
     }
-
 
 // L'enregistrement du bilan est prioritaire : les automatisations de progression
 // ne doivent jamais faire échouer un bilan déjà sauvegardé.
-try {
-  if (detailRows.length) await this.refreshAchievements(playerId, coachId);
-  // Le suivi d'un défi avance aussi lorsqu'aucun critère n'est sélectionné.
-  const hadActiveChallenge = await this.updateActiveChallenge(playerId, coachId, detailRows);
-  if (!hadActiveChallenge) await this.createNextChallenge(playerId, coachId);
-} catch (progressionError) {
-  console.error('Coach In · automatisation de progression après bilan', progressionError);
+if (criteriaSaved) {
+  try {
+    if (detailRows.length) await this.refreshAchievements(playerId, coachId);
+    // Le suivi d'un défi avance aussi lorsqu'aucun critère n'est sélectionné.
+    const hadActiveChallenge = await this.updateActiveChallenge(playerId, coachId, detailRows);
+    if (!hadActiveChallenge) await this.createNextChallenge(playerId, coachId);
+  } catch (progressionError) {
+    console.error('Coach In · automatisation de progression après bilan', progressionError);
+  }
 }
 
 let notificationSent = null;
-if (notifyPlayer) {
+if (notifyPlayer && criteriaSaved) {
   const { error: notificationError } = await supabase.rpc(
     'notify_player_existing_evaluation',
     { p_evaluation_id: evaluation.id }
@@ -60,7 +74,7 @@ if (notifyPlayer) {
   }
 }
 
-return { ...evaluation, notification_sent: notificationSent };
+return { ...evaluation, criteria_saved: criteriaSaved, notification_sent: notificationSent };
 
   },
 
