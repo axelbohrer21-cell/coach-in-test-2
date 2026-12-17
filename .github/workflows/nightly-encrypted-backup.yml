@@ -299,6 +299,39 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
             -f /tmp/seed-auth-users.sql
 
+      - name: Temporarily disable automatic core-coach linking for historical import
+        env:
+          PGPASSWORD: restore_test_only
+        run: |
+          set -euo pipefail
+          # Player-profile insert triggers normally create the two core coach links.
+          # Historical restore imports those links from the backup, so suppress only
+          # this trigger in the disposable database to avoid duplicate primary keys.
+          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
+          DO $
+          DECLARE
+            trigger_row record;
+            disabled_count integer := 0;
+          BEGIN
+            FOR trigger_row IN
+              SELECT trigger_catalog.tgname
+              FROM pg_trigger AS trigger_catalog
+              JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_catalog.tgfoid
+              JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
+              WHERE trigger_catalog.tgrelid = 'public.profiles'::regclass
+                AND function_schema.nspname = 'private'
+                AND trigger_function.proname = 'sync_player_to_core_coaches'
+                AND NOT trigger_catalog.tgisinternal
+                AND trigger_catalog.tgenabled <> 'D'
+            LOOP
+              EXECUTE format('ALTER TABLE public.profiles DISABLE TRIGGER %I', trigger_row.tgname);
+              disabled_count := disabled_count + 1;
+              RAISE NOTICE 'Temporarily disabled historical profile-link trigger: %', trigger_row.tgname;
+            END LOOP;
+            RAISE NOTICE 'Disabled % automatic coach-link trigger(s).', disabled_count;
+          END $;
+          SQL
+
       - name: Temporarily disable current-season booking guard for historical restore
         env:
           PGPASSWORD: restore_test_only
@@ -373,7 +406,40 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
             -f backup/database/public-data.sql
 
+      - name: Re-enable automatic core-coach linking after historical import
+        if: always()
+        env:
+          PGPASSWORD: restore_test_only
+        run: |
+          set -euo pipefail
+          # Restore the disposable database trigger state even if the data import fails.
+          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
+          DO $
+          DECLARE
+            trigger_row record;
+            enabled_count integer := 0;
+          BEGIN
+            FOR trigger_row IN
+              SELECT trigger_catalog.tgname
+              FROM pg_trigger AS trigger_catalog
+              JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_catalog.tgfoid
+              JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
+              WHERE trigger_catalog.tgrelid = 'public.profiles'::regclass
+                AND function_schema.nspname = 'private'
+                AND trigger_function.proname = 'sync_player_to_core_coaches'
+                AND NOT trigger_catalog.tgisinternal
+                AND trigger_catalog.tgenabled <> 'O'
+            LOOP
+              EXECUTE format('ALTER TABLE public.profiles ENABLE TRIGGER %I', trigger_row.tgname);
+              enabled_count := enabled_count + 1;
+              RAISE NOTICE 'Re-enabled historical profile-link trigger: %', trigger_row.tgname;
+            END LOOP;
+            RAISE NOTICE 'Re-enabled % automatic coach-link trigger(s).', enabled_count;
+          END $;
+          SQL
+
       - name: Re-enable current-season booking guard after historical restore
+        if: always()
         env:
           PGPASSWORD: restore_test_only
         run: |
