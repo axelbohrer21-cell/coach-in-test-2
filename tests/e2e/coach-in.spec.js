@@ -157,6 +157,8 @@ test('un coach ne reçoit que la navigation coach', async ({ page }) => {
   await expect(page.locator('#navigation')).toContainText('Paramètres');
   await page.locator('#navigation [data-page="settings"]').click();
   await expect(page.locator('#page-title')).toHaveText('Paramètres et gestion');
+  await expect(page.locator('#coach-profile-name-form')).toBeVisible();
+  await expect(page.locator('#coach-profile-details-form')).toBeVisible();
   await expect(page.locator('#coach-timezone-form')).toBeVisible();
   await expect(page.locator('#coach-notification-preferences-form')).toBeVisible();
   await expect(page.locator('#coach-email-form')).toBeVisible();
