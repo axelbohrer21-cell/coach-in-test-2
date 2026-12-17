@@ -6,7 +6,7 @@ Base : `main` — `9ec46c9c188ff3ccbf2454c75671948fdacc8af7`
 
 ## Périmètre et garde-fous
 
-Audit du dépôt, de la navigation, des services, des migrations versionnées et du schéma Supabase de TEST uniquement. Aucun accès en écriture à Supabase n'a été effectué. Production, comptes, données historiques, réservations et plannings validés restent intacts.
+Audit du dépôt, de la navigation, des services, des migrations versionnées et du schéma Supabase de TEST uniquement. La migration de paramétrage décrite dans cette PR a ensuite été appliquée sur TEST ; aucun accès en écriture à Supabase PRODUCTION n'a été effectué. Comptes, données historiques, réservations et plannings validés restent intacts.
 
 Les PR #212 et #213 sont toujours ouvertes et ne sont ni fusionnées ni modifiées dans le cadre de cet audit.
 
@@ -66,4 +66,4 @@ Projet consulté : `whyylgiscrpqoahdzdkv` (statut ACTIVE_HEALTHY).
 
 ## État de cette étape
 
-Audit initial documenté. Aucun code applicatif ni schéma Supabase n'a encore été modifié dans cette branche. Le prochain lot de développement doit commencer par le centre de paramètres du coach, avec persistance typée et tests RLS, puis raccorder progressivement les écrans de gestion existants.
+Audit initial documenté. Premier lot livré dans la branche : centre de paramètres coach, fuseau horaire, préférences de notifications et opérations e-mail/mot de passe déléguées à Supabase Auth. La migration idempotente est appliquée sur TEST. Les tests de domaine et de syntaxe passent sous Node 20 et 22 ; les tests E2E navigateur sont en cours. Un test RLS transactionnel confirme que le coach propriétaire peut insérer sa ligne, qu'un autre coach ne la voit pas et qu'un joueur ne peut pas en insérer. La transaction est annulée et la table reste vide. La page n'est pas encore la totalité de l'administration demandée : les lots profil professionnel, réglages pédagogiques, gestion avancée des collectifs et paramètres de réservation restent à développer et tester.
