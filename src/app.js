@@ -7,6 +7,7 @@ import { pageMeta, renderPage, libraryItemsForCoach, libraryCard } from './views
 import { playerGameCardMarkup } from './views/player-experience.js';
 import { bookingService } from './services/booking.js';
 import { notificationService } from './services/notifications.js';
+import { coachSettingsService } from './services/coach-settings.js';
 import { pushService, getPushFunctionError } from './services/push.js';
 import { calculateAgeCategory, toLocalISO } from './domain/tennis.js';
 import { getCoachSeason } from './domain/seasons.js';
@@ -86,7 +87,7 @@ let messageRetryCount = 0;
 let videoCameraStream = null;
 let videoCameraRecorder = null;
 let videoCameraChunks = [];
-const coachNav = [ ['dashboard','Vue d’ensemble','⌂'], ['players','Joueurs','♙'], ['planning','Planning','▦'], ['group-calendar','Cours collectifs','◷'], ['sessions','Séances','◎'], ['physical','Prépa physique','↗'], ['videos','Analyse vidéo','▣'], ['notifications','Notifications','♧'], ['messages','Messages','✉'], ['club','Vie du club','♧'] ];
+const coachNav = [ ['dashboard','Vue d’ensemble','⌂'], ['players','Joueurs','♙'], ['planning','Planning','▦'], ['group-calendar','Cours collectifs','◷'], ['sessions','Séances','◎'], ['physical','Prépa physique','↗'], ['videos','Analyse vidéo','▣'], ['notifications','Notifications','♧'], ['messages','Messages','✉'], ['club','Vie du club','♧'], ['settings','Paramètres','⚙'] ];
 const adminNav = [ ['coaches','Gestion des coachs','♙'] ];
 const playerNav = [ ['dashboard','Accueil','⌂'], ['planning','Planning des coachs','▦'], ['sessions','Séances','◎'], ['bookings','Mes réservations','◷'], ['notifications','Notifications','♢'], ['messages','Messages','✉'], ['videos','Vidéos','▣'], ['club','Mon club','♧'] ];
 
@@ -154,7 +155,10 @@ async function loadWorkspace() {
       });
     }
     const isAdmin = state.profile.is_admin === true || state.profile.role === 'admin';
-    if (state.profile.role === 'coach') await dataService.loadCoachWorkspace(user.id);
+    if (state.profile.role === 'coach') {
+      await dataService.loadCoachWorkspace(user.id);
+      state.coachSettings = await coachSettingsService.load();
+    }
     else if (!isAdmin) await dataService.loadPlayerWorkspace();
     if (isAdmin) await dataService.loadAdminWorkspace();
     if (!isAdmin) subscribeToWorkspaceData();
