@@ -52,15 +52,18 @@ export function coachSettingsPage() {
         <div class="settings-identity"><span class="settings-avatar">${escapeHtml((name || 'C').slice(0,1).toUpperCase())}</span><span><strong>${escapeHtml(name || 'Coach')}</strong><small>${escapeHtml(email)}</small></span></div>
       </section>
 
-      <form id="coach-settings-form" class="panel">
+      <form id="coach-timezone-form" class="panel">
         <div class="section-heading"><div><p class="eyebrow">PERSONNALISATION</p><h3>Préférences de mon espace</h3></div></div>
         <div class="form-grid">
           <label class="field"><span>Fuseau horaire</span><select name="timezone" required>${timezoneOptions}</select><small>Utilisé pour afficher les dates et heures de ton espace.</small></label>
         </div>
-        <div class="settings-subsection"><h4>Notifications que je souhaite recevoir</h4><p>Les alertes indispensables à la sécurité et à la fiabilité des réservations restent actives côté système.</p>
-          <div class="settings-toggle-list">${notifications}</div>
-        </div>
-        <div class="form-actions"><button class="btn primary" type="submit">Enregistrer mes préférences</button></div>
+        <div class="form-actions"><button class="btn primary" type="submit">Enregistrer le fuseau horaire</button></div>
+      </form>
+      <form id="coach-notification-preferences-form" class="panel">
+        <div class="section-heading"><div><p class="eyebrow">NOTIFICATIONS</p><h3>Préférences de réception</h3></div></div>
+        <p>Les alertes indispensables à la sécurité et à la fiabilité des réservations restent actives côté système.</p>
+        <div class="settings-toggle-list">${notifications}</div>
+        <div class="form-actions"><button class="btn primary" type="submit">Enregistrer les notifications</button></div>
       </form>
 
       <section class="panel">
