@@ -2342,10 +2342,14 @@ $('#dialog-content').addEventListener('submit',async event=>{
         const skippedConflicts=validDates.length-available.length;
         if(!available.length)throw new Error('Aucune date disponible dans cette répétition : tous les créneaux sont exclus par les règles du calendrier ou déjà occupés.');
         const recurrenceId=crypto.randomUUID();
-        await dataService.createSessionSeries(available.map(date=>({...payload,session_date:date,recurrence_group_id:recurrenceId})));
+        const createdSeries=await dataService.createSessionSeries(available.map(date=>({...payload,session_date:date,recurrence_group_id:recurrenceId})));
         const skipped=skippedRules+skippedConflicts;
-        toast(available.length+' séance(s) créée(s)'+(skipped?' · '+skipped+' date(s) ignorée(s) (indisponibilité ou conflit)':'')+'.');
-      }else{await dataService.createSession(payload);toast('Séance enregistrée.');}
+        const noteWarning=createdSeries.private_notes_saved===false?' Attention : les séances sont créées, mais les notes privées n’ont pas été enregistrées. Ne relance pas la création.':'';
+        toast(available.length+' séance(s) créée(s)'+(skipped?' · '+skipped+' date(s) ignorée(s) (indisponibilité ou conflit)':'')+'.'+noteWarning,createdSeries.private_notes_saved===false?'error':undefined);
+      }else{
+        const createdSession=await dataService.createSession(payload);
+        toast(createdSession.private_notes_saved===false?'Séance créée, mais la note privée n’a pas été enregistrée. Ne relance pas la création.':'Séance enregistrée.',createdSession.private_notes_saved===false?'error':undefined);
+      }
     } else if(form.id==='evaluation-form'){
       const keys=['technical_score','tactical_score','physical_score','mental_score'];
       const scores=Object.fromEntries(keys.map(k=>[k,values[k]===''?null:Number(values[k])]));
@@ -2357,9 +2361,11 @@ $('#dialog-content').addEventListener('submit',async event=>{
       if(selected.length && form.dataset.criteriaConfirmed!=='true') throw new Error('Valide ta sélection de critères avant d’enregistrer le bilan.');
       if(!hasEvaluationContent(scores,selected)) throw new Error('Renseigne au moins une note ou sélectionne un critère observé.');
       const savedEvaluation=await progressionService.saveEvaluation({playerId:values.player_id,coachId:state.user.id,scores,selectedCriteria:selected,sessionId:values.session_id||null,playerVisibleComment:values.player_visible_comment||'',notifyPlayer:true});
-      toast(savedEvaluation.notification_sent===false
-        ? 'Bilan enregistré, mais la notification n’a pas pu être envoyée. Tu peux réessayer depuis la fiche du joueur.'
-        : (values.session_id?'Bilan enregistré et rattaché à la séance. Le joueur sera notifié.':'Bilan enregistré sur la fiche du joueur. Le joueur sera notifié.'));
+      toast(savedEvaluation.criteria_saved===false
+        ? 'Bilan enregistré, mais les critères n’ont pas été associés. Ne recommence pas le bilan : il est déjà présent sur la fiche.'
+        : (savedEvaluation.notification_sent===false
+          ? 'Bilan enregistré, mais la notification n’a pas pu être envoyée. Tu peux réessayer depuis la fiche du joueur.'
+          : (values.session_id?'Bilan enregistré et rattaché à la séance. Le joueur sera notifié.':'Bilan enregistré sur la fiche du joueur. Le joueur sera notifié.')),savedEvaluation.criteria_saved===false?'error':undefined);
       const returnToPlayerSheet=form.dataset.returnToPlayerSheet||values.player_id;
       closeDialog();
       try{
