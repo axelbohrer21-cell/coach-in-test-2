@@ -161,7 +161,7 @@ async function loadWorkspace() {
         state.coachSettings = await coachSettingsService.load();
       } catch (error) {
         if (!['PGRST205', '42P01'].includes(error.code)) throw error;
-        state.coachSettings = { timezone: 'Europe/Paris' };
+        state.coachSettings = { timezone: 'Europe/Paris', profile_details_available: false, profile_details_notice: 'Les coordonnées et la présentation professionnelle seront disponibles après la mise à niveau sécurisée de la base.' };
         console.warn('Coach In: table coach_settings absente ; paramètres par défaut affichés jusqu’à migration.', error);
       }
     }
