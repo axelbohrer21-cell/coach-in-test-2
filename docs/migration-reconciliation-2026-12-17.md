@@ -12,7 +12,7 @@ La matrice CSV associée fournit, pour chaque fichier, son Git blob SHA, son num
 
 | Élément | Production | Test |
 |---|---:|---:|
-| Entrées du ledger | 184 | 216* |
+| Entrées du ledger après sécurisation | 186 | 216* |
 | Tables de base (public/private) | 42 | 42 |
 | Colonnes | 482 | 482 |
 | Contraintes PostgreSQL | 202 | 202 |
@@ -22,7 +22,7 @@ La matrice CSV associée fournit, pour chaque fichier, son Git blob SHA, son num
 | Fonctions | 98 | 98 |
 | Vues | 5 | 5 |
 
-*Le ledger Test comptait 215 entrées lors de la génération du CSV. Il en compte maintenant 216 après l'application en Test de la migration de sécurité `20261217171403`, qui se trouve sur la branche de PR #212 et ne fait pas partie des 168 fichiers de cette branche de nettoyage. Les correspondances des 168 fichiers ne changent pas.
+*Le ledger Test comptait 215 entrées lors de la génération du CSV. Il en compte maintenant 216 après l'application des deux migrations de sécurité de la PR #212. Le ledger Production comptait 184 entrées avant cette sécurisation et en compte maintenant 186. Les correspondances des 168 fichiers analysés dans cette PR de nettoyage ne changent pas.
 
 Sur les 168 fichiers actifs :
 - 80 versions exactes sont enregistrées dans les deux environnements ;
@@ -95,8 +95,8 @@ La PR #213 archive quatre migrations non enregistrées et documente les raisons 
 
 ## État des modifications
 
-- Aucun reset, push global, replay de migration ou modification de données n'a été exécuté dans le cadre de cet audit.
-- Aucun changement de Production n'a été effectué.
+- Aucun reset, push global, replay SQL ou modification de données n'a été exécuté dans le cadre de cet audit de nettoyage.
+- La PR #213 n'a pas modifié les bases. Séparément, la PR #212 a appliqué les deux corrections de droits des fonctions trigger-only en Production et en Test.
 - Le CSV et ce rapport sont des documents de travail dans la branche de PR #213.
 - La réconciliation des ledgers, notamment pour `20261213173000`, reste distincte de l'archivage des fichiers et ne doit pas être faite par replay SQL.
 
@@ -146,3 +146,21 @@ Elles conservent les identifiants locaux propres à chaque environnement. Aucune
 La vue `public.player_sessions` est la seule définition de vue dont l'empreinte diffère ; ses colonnes et types sont les mêmes, seul l'ordre de `status` change. Les cinq vues ont `security_invoker=true`, et aucune n'est accessible à `anon`.
 
 **Lecture des compteurs de migrations :** les 20 fichiers « sans version exacte dans les deux ledgers » incluent le script historique sans timestamp `018_combined_coach_admin_account.sql`. Pour les 167 fichiers timestampés, 19 n'ont pas de version exacte dans l'un ou l'autre ledger ; leurs correspondances par nom/alias sont détaillées dans le CSV.
+
+
+## Addendum après sécurisation Production — 17 décembre 2026
+
+Les deux migrations de sécurité de la PR #212 sont désormais appliquées et vérifiées dans les deux environnements :
+
+| Environnement | Entrées ledger | Première migration | Seconde migration |
+|---|---:|---|---|
+| Production | 186 | `20261217173030` | `20261217173034` |
+| Test | 216 | `20261217163030` | `20261217171403` |
+
+Les cinq fonctions trigger-only renvoient `anon_execute=false` et `authenticated_execute=false`, et chacune conserve un trigger attaché.
+
+L'outil d'application MCP a créé des versions Production différentes des préfixes des fichiers Git. La correction SQL n'est pas à rejouer. Il reste à régulariser les métadonnées Production avec Supabase CLI : marquer `20261217173030` et `20261217173034` reverted, puis `20261217163030` et `20261217171403` applied, en vérifiant le ledger après chaque opération. Cette action CLI n'a pas pu être lancée dans cette session ; aucune modification manuelle de la table interne du ledger n'a été faite.
+
+Le point antérieur `20261213173000_player_shared_schedule_labels.sql` reste également à réparer en métadonnées seulement, séparément sur Production et Test, après contrôle de ses effets déjà présents. Ne pas rejouer son SQL.
+
+Les PR #212 et #213 restent ouvertes et non fusionnées. Leur fusion Git n'est pas incluse dans cette régularisation des bases.
