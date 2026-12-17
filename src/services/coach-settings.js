@@ -108,7 +108,7 @@ export const coachSettingsService = {
     const first = profile.firstName;
     const last = profile.lastName;
     const avatar = String(avatarUrl || '').trim() || null;
-    if (avatar && (!avatar.startsWith('https://') || avatar.length > 2048)) {
+    if (avatar && (avatar.length > 2048 || (!avatar.startsWith('https://') && !avatar.startsWith('storage:' + COACH_PHOTO_BUCKET + ':' + coachId + '/')))) {
       throw new Error('La photo doit utiliser une adresse HTTPS valide.');
     }
     const { data, error } = await supabase.rpc('update_coach_profile', {
