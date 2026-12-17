@@ -2840,3 +2840,69 @@ function subscribeToMessages(){
   }
  });
 }
+
+
+// Centre de paramètres du coach : toutes les écritures restent limitées au compte connecté.
+$('#page-content').addEventListener('submit', async event => {
+  const form = event.target;
+  if (form?.id === 'coach-settings-form') {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(form).entries());
+    const notificationKeys = ['booking_requests','booking_decisions','booking_changes','reminders_24h','messages','progress','session_changes','club_news'];
+    const preferences = Object.fromEntries(notificationKeys.map(key => [key, form.elements[key]?.checked === true]));
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit) { submit.disabled = true; submit.textContent = 'Enregistrement…'; }
+    try {
+      const [settings, savedPreferences] = await Promise.all([
+        coachSettingsService.save({ timezone: values.timezone }),
+        notificationService.savePreferences(state.user.id, preferences)
+      ]);
+      state.coachSettings = settings;
+      state.notificationPreferences = savedPreferences;
+      render('settings');
+      toast('Tes paramètres ont été enregistrés.');
+    } catch (error) {
+      toast(error.message || 'Impossible d’enregistrer tes paramètres.', 'error');
+      if (submit) { submit.disabled = false; submit.textContent = 'Enregistrer mes préférences'; }
+    }
+    return;
+  }
+  if (form?.id === 'coach-email-form') {
+    event.preventDefault();
+    const email = String(new FormData(form).get('email') || '').trim();
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit) submit.disabled = true;
+    try {
+      await authService.updateEmail(email);
+      toast('Demande de changement envoyée. Suis les instructions de confirmation reçues par e-mail.');
+      form.reset();
+    } catch (error) {
+      toast(error.message || 'Impossible de modifier l’adresse e-mail.', 'error');
+    } finally {
+      if (submit) submit.disabled = false;
+    }
+    return;
+  }
+  if (form?.id === 'coach-password-form') {
+    event.preventDefault();
+    const password = String(new FormData(form).get('password') || '');
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit) submit.disabled = true;
+    try {
+      await authService.updatePassword(password);
+      form.reset();
+      toast('Mot de passe mis à jour.');
+    } catch (error) {
+      toast(error.message || 'Impossible de modifier le mot de passe.', 'error');
+    } finally {
+      if (submit) submit.disabled = false;
+    }
+  }
+});
+
+$('#page-content').addEventListener('click', event => {
+  const shortcut = event.target.closest('[data-settings-go]');
+  if (!shortcut) return;
+  const destination = shortcut.dataset.settingsGo;
+  if (['planning','group-calendar','sessions','notifications'].includes(destination)) render(destination);
+});
