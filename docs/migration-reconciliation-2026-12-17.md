@@ -12,7 +12,7 @@ La matrice CSV associée fournit, pour chaque fichier, son Git blob SHA, son num
 
 | Élément | Production | Test |
 |---|---:|---:|
-| Entrées du ledger | 184 | 216 |
+| Entrées du ledger | 184 | 216* |
 | Tables de base (public/private) | 42 | 42 |
 | Colonnes | 482 | 482 |
 | Contraintes | 532 | 532 |
@@ -21,6 +21,8 @@ La matrice CSV associée fournit, pour chaque fichier, son Git blob SHA, son num
 | Triggers | 68 | 68 |
 | Fonctions | 98 | 98 |
 | Vues | 5 | 5 |
+
+*Le ledger Test comptait 215 entrées lors de la génération du CSV. Il en compte maintenant 216 après l'application en Test de la migration de sécurité `20261217171403`, qui se trouve sur la branche de PR #212 et ne fait pas partie des 168 fichiers de cette branche de nettoyage. Les correspondances des 168 fichiers ne changent pas.
 
 Sur les 168 fichiers actifs :
 - 80 versions exactes sont enregistrées dans les deux environnements ;
