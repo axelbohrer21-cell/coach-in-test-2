@@ -87,8 +87,7 @@ jobs:
             throw new Error('The normalized database role is not the expected project-scoped role.');
           }
           appendFileSync(process.env.GITHUB_ENV, "SUPABASE_DB_URL=" + url.toString() + "\n");
-          console.log('Validated Supabase database role:', url.username);
-          console.log('Database host:', url.hostname);
+          console.log('Supabase database connection identity validated.');
           NODE
 
       - name: Verify normalized Supabase database connection identity
