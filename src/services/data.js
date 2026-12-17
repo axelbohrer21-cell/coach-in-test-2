@@ -4,6 +4,7 @@ import { notificationService } from './notifications.js';
 import { OBJECTIVES } from '../domain/session-curriculum.js';
 import { getCoachSeason, isCoachSeasonRangeActive } from '../domain/seasons.js';
 import { SPECIAL_VACATION_SATURDAYS } from '../domain/group-calendar.js';
+import { privateNoteChange } from '../domain/session-notes.js';
 
 async function unwrap(query) {
   const { data, error } = await query;
@@ -338,17 +339,20 @@ export const dataService = {
     return data;
   },
   async updateSession(id, changes, coachId) {
-    const { coach_private_notes = '', ...sessionChanges } = changes;
+    const { coach_private_notes, ...sessionChanges } = changes;
+    const noteChange = privateNoteChange(changes);
     const { data, error } = await supabase.from('training_sessions').update(sessionChanges).eq('id', id).eq('created_by', coachId).select().single();
     if (error) throw error;
+    // Une mise à jour de statut (ex. annulation) ne doit jamais effacer les notes privées.
+    // Les notes ne sont modifiées que si le formulaire les a explicitement fournies.
+    if (!noteChange.shouldSave) return data;
     const { data: existing, error: readError } = await supabase.from('coach_session_notes').select('session_id,note').eq('session_id',id).eq('coach_id',coachId).maybeSingle();
     if (readError) throw readError;
-    const note=String(coach_private_notes||'').trim();
     if(existing){
-      const {error:noteError}=await supabase.from('coach_session_notes').update({note}).eq('session_id',id).eq('coach_id',coachId);
+      const {error:noteError}=await supabase.from('coach_session_notes').update({note:noteChange.note}).eq('session_id',id).eq('coach_id',coachId);
       if(noteError)throw noteError;
-    }else if(note){
-      const {error:noteError}=await supabase.from('coach_session_notes').insert({session_id:id,coach_id:coachId,note});
+    }else if(noteChange.note){
+      const {error:noteError}=await supabase.from('coach_session_notes').insert({session_id:id,coach_id:coachId,note:noteChange.note});
       if(noteError)throw noteError;
     }
     return data;
