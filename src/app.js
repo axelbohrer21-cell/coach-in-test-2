@@ -2345,7 +2345,8 @@ $('#dialog-content').addEventListener('submit',async event=>{
         const createdSeries=await dataService.createSessionSeries(available.map(date=>({...payload,session_date:date,recurrence_group_id:recurrenceId})));
         const skipped=skippedRules+skippedConflicts;
         const noteWarning=createdSeries.private_notes_saved===false?' Attention : les séances sont créées, mais les notes privées n’ont pas été enregistrées. Ne relance pas la création.':'';
-        toast(available.length+' séance(s) créée(s)'+(skipped?' · '+skipped+' date(s) ignorée(s) (indisponibilité ou conflit)':'')+'.'+noteWarning,createdSeries.private_notes_saved===false?'error':undefined);
+        const createdCount=createdSeries.sessions?.length??available.length;
+        toast(createdCount+' séance(s) créée(s)'+(skipped?' · '+skipped+' date(s) ignorée(s) (indisponibilité ou conflit)':'')+'.'+noteWarning,createdSeries.private_notes_saved===false?'error':undefined);
       }else{
         const createdSession=await dataService.createSession(payload);
         toast(createdSession.private_notes_saved===false?'Séance créée, mais la note privée n’a pas été enregistrée. Ne relance pas la création.':'Séance enregistrée.',createdSession.private_notes_saved===false?'error':undefined);
