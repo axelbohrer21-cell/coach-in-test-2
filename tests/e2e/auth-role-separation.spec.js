@@ -86,6 +86,8 @@ test('invalid credentials are reported without opening an authenticated workspac
 
 test('player self-signup requires choosing a primary coach and saves that preference', async ({ page }) => {
   await page.goto('/');
+  // The app is dynamically imported by the mocked bootstrap module; wait for its startup network work before clicking.
+  await page.waitForLoadState('networkidle');
   await page.locator('#auth-toggle').click();
 
   await expect(page.locator('#auth-title')).toHaveText('Créer mon compte joueur');
