@@ -269,6 +269,9 @@ jobs:
           PGPASSWORD: restore_test_only
         run: |
           set -euo pipefail
+          # The schema dump creates public itself; remove the empty default schema first.
+          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
+            -c 'DROP SCHEMA public CASCADE;'
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
             -f backup/database/public-schema.sql
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
