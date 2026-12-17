@@ -65,6 +65,12 @@ Projet consulté en lecture seule : `hniguulywwoakfqfxgrh` (statut ACTIVE_HEALTH
 7. Étendre le paramétrage par lots fonctionnels : compte/préférences, planning, collectifs, réservations, pédagogie. Chaque lot doit avoir des tests de persistance et d'isolation.
 8. Avant toute migration supplémentaire, clarifier la provenance et la présence de `coach_settings` dans les deux environnements ; aucune synchronisation aveugle du registre de migrations.
 
+## Migration de paramétrage — rapprochement du registre TEST
+
+La migration a été appliquée sur TEST par l'outil Supabase le 17 décembre 2026. Le registre a attribué la version `20261217180326` et le nom `version_coach_settings_owner_preferences`. Le fichier de migration de la branche a été renommé en conséquence : `supabase/migrations/20261217180326_version_coach_settings_owner_preferences.sql`.
+
+Aucun SQL n'a été rejoué lors de ce renommage. Le fichier et la version du registre TEST sont maintenant alignés. Le registre PRODUCTION n'a pas été modifié.
+
 ## Points de preuve à obtenir pendant le développement
 
 - La valeur sauvegardée est encore présente après navigation, actualisation et reconnexion.
