@@ -36,6 +36,16 @@ Projet consulté : `whyylgiscrpqoahdzdkv` (statut ACTIVE_HEALTHY).
 - `notification_preferences` contient actuellement 0 ligne.
 - Le schéma de TEST contient donc déjà une amorce de paramétrage, mais l'origine de `coach_settings` n'est pas présente dans les migrations actuellement versionnées. Ne pas supposer que TEST et PRODUCTION ont exactement la même structure sans vérification indépendante.
 
+## Comparaison PRODUCTION — lecture seule
+
+Projet consulté en lecture seule : `hniguulywwoakfqfxgrh` (statut ACTIVE_HEALTHY). Aucune migration, écriture ni modification de données n'a été effectuée en PRODUCTION.
+
+- Les colonnes de `coach_settings` et `notification_preferences` correspondent à celles observées en TEST.
+- Les deux politiques propriétaires attendues sont présentes.
+- `coach_settings` contient 0 ligne en PRODUCTION.
+- `notification_preferences` contient 1 ligne en PRODUCTION.
+- La migration ajoutée à cette PR est donc une mise en version idempotente du schéma existant, pas une demande de transformation de données. Elle n'a été appliquée que sur TEST.
+
 ## Navigation et persistance
 
 - La navigation coach actuelle ne contient pas de page de paramètres.
