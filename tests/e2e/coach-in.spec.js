@@ -154,6 +154,12 @@ test('un coach ne reçoit que la navigation coach', async ({ page }) => {
   await expect(page.locator('#navigation')).toContainText('Planning');
   await expect(page.locator('#navigation')).not.toContainText('Réservations');
   await expect(page.locator('#navigation')).not.toContainText('Journal de match');
+  await expect(page.locator('#navigation')).toContainText('Paramètres');
+  await page.locator('#navigation [data-page="settings"]').click();
+  await expect(page.locator('#page-title')).toHaveText('Paramètres et gestion');
+  await expect(page.locator('#coach-settings-form')).toBeVisible();
+  await expect(page.locator('#coach-email-form')).toBeVisible();
+  await expect(page.locator('#coach-password-form')).toBeVisible();
 });
 
 test('un joueur voit son planning et ses réservations, sans les outils privés du coach', async ({ page }) => {
@@ -166,6 +172,7 @@ test('un joueur voit son planning et ses réservations, sans les outils privés 
   await expect(page.locator('#navigation')).not.toContainText('Cours collectifs');
   await expect(page.locator('#navigation')).not.toContainText('Bibliothèque');
   await expect(page.locator('#navigation')).not.toContainText('Analyse vidéo');
+  await expect(page.locator('#navigation')).not.toContainText('Paramètres');
 });
 
 
