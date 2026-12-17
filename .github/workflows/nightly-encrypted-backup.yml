@@ -335,6 +335,36 @@ jobs:
           END $$;
           SQL
 
+      - name: Temporarily disable push enqueue trigger for isolated historical import
+        env:
+          PGPASSWORD: restore_test_only
+        run: |
+          set -euo pipefail
+          # Push delivery depends on Supabase Vault secrets, which do not exist in
+          # disposable PostgreSQL. Suppress only the enqueue trigger during COPY.
+          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
+          DO $
+          DECLARE
+            trigger_row record;
+            disabled_count integer := 0;
+          BEGIN
+            FOR trigger_row IN
+              SELECT trigger_catalog.tgrelid::regclass AS table_name, trigger_catalog.tgname
+              FROM pg_trigger AS trigger_catalog
+              JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_catalog.tgfoid
+              JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
+              WHERE function_schema.nspname = 'public'
+                AND trigger_function.proname = 'enqueue_coach_in_push'
+                AND NOT trigger_catalog.tgisinternal
+            LOOP
+              EXECUTE format('ALTER TABLE %s DISABLE TRIGGER %I', trigger_row.table_name, trigger_row.tgname);
+              disabled_count := disabled_count + 1;
+              RAISE NOTICE 'Temporarily disabled push enqueue trigger: %.%', trigger_row.table_name, trigger_row.tgname;
+            END LOOP;
+            RAISE NOTICE 'Disabled % push enqueue trigger(s) for isolated restore.', disabled_count;
+          END $;
+          SQL
+
       - name: Restore application data
         env:
           PGPASSWORD: restore_test_only
@@ -374,6 +404,37 @@ jobs:
             END LOOP;
             RAISE NOTICE 'Re-enabled % historical booking guard trigger(s).', enabled_count;
           END $$;
+          SQL
+
+      - name: Re-enable push enqueue trigger after isolated historical import
+        if: always()
+        env:
+          PGPASSWORD: restore_test_only
+        run: |
+          set -euo pipefail
+          # Restore trigger state in the disposable database even if the data import fails.
+          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
+          DO $
+          DECLARE
+            trigger_row record;
+            enabled_count integer := 0;
+          BEGIN
+            FOR trigger_row IN
+              SELECT trigger_catalog.tgrelid::regclass AS table_name, trigger_catalog.tgname
+              FROM pg_trigger AS trigger_catalog
+              JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_catalog.tgfoid
+              JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
+              WHERE function_schema.nspname = 'public'
+                AND trigger_function.proname = 'enqueue_coach_in_push'
+                AND NOT trigger_catalog.tgisinternal
+                AND trigger_catalog.tgenabled <> 'O'
+            LOOP
+              EXECUTE format('ALTER TABLE %s ENABLE TRIGGER %I', trigger_row.table_name, trigger_row.tgname);
+              enabled_count := enabled_count + 1;
+              RAISE NOTICE 'Re-enabled push enqueue trigger: %.%', trigger_row.table_name, trigger_row.tgname;
+            END LOOP;
+            RAISE NOTICE 'Re-enabled % push enqueue trigger(s).', enabled_count;
+          END $;
           SQL
 
       - name: Verify restored application database
