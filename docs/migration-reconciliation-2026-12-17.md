@@ -15,10 +15,10 @@ La matrice CSV associée fournit, pour chaque fichier, son Git blob SHA, son num
 | Entrées du ledger | 184 | 216* |
 | Tables de base (public/private) | 42 | 42 |
 | Colonnes | 482 | 482 |
-| Contraintes | 532 | 532 |
+| Contraintes PostgreSQL | 202 | 202 |
 | Index | 123 | 123 |
 | Politiques RLS | 80 | 80 |
-| Triggers | 68 | 68 |
+| Triggers utilisateur (hors triggers internes) | 37 | 37 |
 | Fonctions | 98 | 98 |
 | Vues | 5 | 5 |
 
@@ -78,7 +78,7 @@ Décision : ne pas copier ni rejouer le fichier tel quel en Test. Toute adaptati
 
 ## Schéma réel : comparaison
 
-Les signatures agrégées des politiques RLS, triggers, index et contraintes sont identiques entre Production et Test. Les comptes d'objets contrôlés sont également identiques.
+Les signatures agrégées des politiques RLS, triggers, index et contraintes sont identiques entre Production et Test. Les comptes d'objets contrôlés sont également identiques. Les comptes sont calculés directement depuis `pg_constraint` et les triggers non internes de `pg_trigger` (et non depuis les vues information_schema qui peuvent compter différemment).
 
 Les fonctions présentent trois différences connues :
 - `private.validate_coach_b_group_schedule()`
