@@ -16,7 +16,7 @@ test('un joueur ou un coach non référencé ne reçoit aucun planning coach par
 
 test('les gardes SQL du planning Coach B utilisent le même UUID stable que l’application',()=>{
  const appSource=readFileSync(new URL('./coach-schedule.js',import.meta.url),'utf8');
- const sqlSource=readFileSync(new URL('../../supabase/migrations/20261217100000_use_stable_coach_profile_ids_for_schedule_guards.sql',import.meta.url),'utf8');
+ const sqlSource=readFileSync(new URL('../../supabase/migrations/20261217110341_use_stable_coach_profile_ids_for_schedule_guards.sql',import.meta.url),'utf8');
  const coachBId='e9aae5ee-3731-4a28-a023-85567724b674';
  assert.ok(appSource.includes(coachBId));
  assert.ok(sqlSource.includes(coachBId));
