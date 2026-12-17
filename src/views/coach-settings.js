@@ -62,13 +62,14 @@ export function coachSettingsPage() {
         </form>
         <p class="tiny muted">La photo est renseignée par une adresse HTTPS. Le rôle, les droits administrateur, l’e-mail et les liens coach-joueur restent protégés.</p>
         <div class="section-heading"><div><h3>Mes coordonnées et ma présentation</h3><p class="muted">Ces informations restent privées dans ton espace coach.</p></div></div>
+        ${settings.profile_details_available === false ? '<p class="settings-migration-notice" role="status">' + escapeHtml(settings.profile_details_notice || 'Ces champs seront activés après la mise à niveau de la base.') + '</p>' : ''}
         <form id="coach-profile-details-form">
           <div class="form-grid">
-            <label class="field"><span>Téléphone</span><input name="phone" type="tel" value="${escapeHtml(settings.phone || '')}" maxlength="40" autocomplete="tel" placeholder="06 00 00 00 00"></label>
-            <label class="field"><span>Présentation professionnelle</span><input name="professionalTitle" value="${escapeHtml(settings.professional_title || '')}" maxlength="100" placeholder="Ex. Enseignant diplômé d’État"></label>
+            <label class="field"><span>Téléphone</span><input name="phone" type="tel" value="${escapeHtml(settings.phone || '')}" maxlength="40" autocomplete="tel" placeholder="06 00 00 00 00" ${settings.profile_details_available === false ? 'disabled' : ''}></label>
+            <label class="field"><span>Présentation professionnelle</span><input name="professionalTitle" value="${escapeHtml(settings.professional_title || '')}" maxlength="100" placeholder="Ex. Enseignant diplômé d’État" ${settings.profile_details_available === false ? 'disabled' : ''}></label>
           </div>
-          <label class="field"><span>Présentation / biographie</span><textarea name="bio" rows="4" maxlength="1000" placeholder="Présente ton expérience et ton approche pédagogique…">${escapeHtml(settings.bio || '')}</textarea></label>
-          <div class="form-actions"><button class="btn primary" type="submit">Enregistrer mes informations</button></div>
+          <label class="field"><span>Présentation / biographie</span><textarea name="bio" rows="4" maxlength="1000" placeholder="Présente ton expérience et ton approche pédagogique…" ${settings.profile_details_available === false ? 'disabled' : ''}>${escapeHtml(settings.bio || '')}</textarea></label>
+          <div class="form-actions"><button class="btn primary" type="submit" ${settings.profile_details_available === false ? 'disabled' : ''}>Enregistrer mes informations</button></div>
         </form>
       </section>
 
