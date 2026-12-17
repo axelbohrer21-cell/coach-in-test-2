@@ -2851,6 +2851,46 @@ function subscribeToMessages(){
 // Centre de paramètres du coach : toutes les écritures restent limitées au compte connecté.
 $('#page-content').addEventListener('submit', async event => {
   const form = event.target;
+  if (form?.id === 'coach-profile-name-form') {
+    event.preventDefault();
+    if (state.profile?.role !== 'coach') { toast('Cette action est réservée au compte coach.', 'error'); return; }
+    const values = Object.fromEntries(new FormData(form).entries());
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit) { submit.disabled = true; submit.textContent = 'Enregistrement…'; }
+    try {
+      const updatedProfile = await coachSettingsService.updateProfileName({
+        firstName: values.firstName,
+        lastName: values.lastName
+      });
+      state.profile = { ...state.profile, ...updatedProfile };
+      render('settings');
+      toast('Identité du compte mise à jour.');
+    } catch (error) {
+      toast(error.message || 'Impossible de modifier ton identité.', 'error');
+      if (submit) { submit.disabled = false; submit.textContent = 'Enregistrer mon identité'; }
+    }
+    return;
+  }
+  if (form?.id === 'coach-profile-details-form') {
+    event.preventDefault();
+    if (state.profile?.role !== 'coach') { toast('Cette action est réservée au compte coach.', 'error'); return; }
+    const values = Object.fromEntries(new FormData(form).entries());
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit) { submit.disabled = true; submit.textContent = 'Enregistrement…'; }
+    try {
+      state.coachSettings = await coachSettingsService.saveProfileDetails({
+        phone: values.phone,
+        professionalTitle: values.professionalTitle,
+        bio: values.bio
+      });
+      render('settings');
+      toast('Coordonnées et présentation enregistrées.');
+    } catch (error) {
+      toast(error.message || 'Impossible d’enregistrer ta présentation.', 'error');
+      if (submit) { submit.disabled = false; submit.textContent = 'Enregistrer mes informations'; }
+    }
+    return;
+  }
   if (form?.id === 'coach-timezone-form') {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(form).entries());
