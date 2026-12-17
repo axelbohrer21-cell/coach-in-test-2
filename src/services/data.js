@@ -341,8 +341,10 @@ export const dataService = {
         const {data:removed,error:cleanupError}=await supabase.from('training_sessions').delete()
           .in('id',data.map(row=>row.id)).eq('created_by',payloads[0].created_by).select('id');
         if(!cleanupError && removed?.length===data.length)throw noteError;
-        console.error('Coach In · série créée sans notes privées, suppression compensatoire incomplète', { noteError, cleanupError, removedCount:removed?.length||0, expectedCount:data.length });
-        return { sessions:data, private_notes_saved:false };
+        const removedIds=new Set((removed||[]).map(row=>row.id));
+        const remainingSessions=data.filter(row=>!removedIds.has(row.id));
+        console.error('Coach In · série créée sans notes privées, suppression compensatoire incomplète', { noteError, cleanupError, removedCount:removedIds.size, remainingCount:remainingSessions.length, expectedCount:data.length });
+        return { sessions:remainingSessions, private_notes_saved:false };
       }
     }
     return { sessions:data, private_notes_saved:true };
