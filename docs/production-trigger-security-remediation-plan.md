@@ -60,3 +60,13 @@ Ne pas rétablir EXECUTE à `PUBLIC`, `anon` ou `authenticated`. Si une anomalie
 ## Autorisation requise
 
 Ce plan n'a pas été exécuté. L'application en Production modifie les droits de fonctions dans la base Production et nécessite une autorisation explicite. La PR #212 n'est pas fusionnée.
+
+## Contrôles complémentaires des fonctions et politiques
+
+- Toutes les fonctions `SECURITY DEFINER` examinées en Production et Test ont un `search_path` explicitement fixé dans `proconfig`. Aucune fonction SECURITY DEFINER sans ce réglage n'a été trouvée.
+- Les politiques RLS comparées sont identiques entre Production et Test.
+- Les politiques de `coach_players`, `training_sessions`, `coach_player_messages`, `profiles` et `booking_requests` utilisent `auth.uid()`, le rôle et la relation coach-joueur. Les accès aux messages et aux séances contrôlent la relation du coach connecté au joueur concerné.
+- Les cinq tables signalées par le lint RLS sans politique (`coach_referral_invites`, `coach_referral_links`, `coach_referrals`, `push_delivery_log`, `push_delivery_receipts`) ont RLS activé et aucun droit direct SELECT/INSERT pour `anon` ou `authenticated` dans les deux environnements. Elles restent donc fermées aux rôles clients ; aucune politique permissive ne doit être ajoutée pour faire disparaître artificiellement l'alerte.
+- `private.resolve_coach_referral_link(uuid)` reste la seule fonction SECURITY DEFINER identifiée comme accessible à `anon` pour la résolution d'un lien de parrainage. Sa définition fixe `search_path` à vide et ne retourne le jeton que si le lien pointe vers une invitation non utilisée et non expirée d'un coach non archivé. Ce comportement est conservé.
+- Les alertes « unused index » (20 en Production, 26 en Test) ne sont pas une preuve suffisante qu'un index est inutile : les compteurs d'utilisation peuvent être réinitialisés et les index peuvent servir lors de charges peu fréquentes. Aucun index n'a été supprimé.
+- Le lint signale aussi « Leaked Password Protection Disabled » dans les deux environnements. Le paramètre Auth n'a pas été modifié.
