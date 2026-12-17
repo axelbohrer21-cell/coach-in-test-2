@@ -26,11 +26,10 @@ export const coachSettingsService = {
 
   async updateProfile({ firstName, lastName, avatarUrl = null }) {
     const coachId = requireCoach();
-    const first = String(firstName || '').trim();
-    const last = String(lastName || '').trim();
+    const profile = normalizeCoachProfileName({ firstName, lastName });
+    const first = profile.firstName;
+    const last = profile.lastName;
     const avatar = String(avatarUrl || '').trim() || null;
-    if (!first || !last) throw new Error('Le prénom et le nom sont obligatoires.');
-    if (first.length > 80 || last.length > 80) throw new Error('Le prénom et le nom ne doivent pas dépasser 80 caractères.');
     if (avatar && (!avatar.startsWith('https://') || avatar.length > 2048)) {
       throw new Error('La photo doit utiliser une adresse HTTPS valide.');
     }
@@ -60,17 +59,6 @@ export const coachSettingsService = {
       .upsert(payload, { onConflict: 'coach_id' })
       .select('coach_id,timezone,phone,professional_title,bio,updated_at')
       .single();
-    if (error) throw error;
-    return data;
-  },
-
-  async updateProfileName({ firstName, lastName }) {
-    requireCoach();
-    const profile = normalizeCoachProfileName({ firstName, lastName });
-    const { data, error } = await supabase.rpc('update_own_coach_profile', {
-      p_first_name: profile.firstName,
-      p_last_name: profile.lastName
-    });
     if (error) throw error;
     return data;
   },
