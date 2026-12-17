@@ -299,6 +299,37 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
             -f /tmp/seed-auth-users.sql
 
+      - name: Temporarily disable current-season booking guard for historical restore
+        env:
+          PGPASSWORD: restore_test_only
+        run: |
+          set -euo pipefail
+          # Historical booking rows may no longer match the coach's current-season
+          # availability. This business-rule trigger applies to new writes, not backup
+          # integrity, so disable only this trigger during the bulk historical import.
+          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
+          DO $
+          DECLARE
+            trigger_name text;
+          BEGIN
+            SELECT trigger_row.tgname INTO trigger_name
+            FROM pg_trigger AS trigger_row
+            JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_row.tgfoid
+            JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
+            WHERE function_schema.nspname = 'private'
+              AND trigger_function.proname = 'enforce_booking_current_season_availability'
+              AND trigger_row.tgrelid = 'public.booking_requests'::regclass
+              AND NOT trigger_row.tgisinternal
+            LIMIT 1;
+            IF trigger_name IS NOT NULL THEN
+              EXECUTE format('ALTER TABLE public.booking_requests DISABLE TRIGGER %I', trigger_name);
+              RAISE NOTICE 'Temporarily disabled historical booking guard trigger: %', trigger_name;
+            ELSE
+              RAISE NOTICE 'No current-season booking guard trigger found; continuing.';
+            END IF;
+          END $;
+          SQL
+
       - name: Restore application data
         env:
           PGPASSWORD: restore_test_only
@@ -306,6 +337,32 @@ jobs:
           set -euo pipefail
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
             -f backup/database/public-data.sql
+
+      - name: Re-enable current-season booking guard after historical restore
+        env:
+          PGPASSWORD: restore_test_only
+        run: |
+          set -euo pipefail
+          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
+          DO $
+          DECLARE
+            trigger_name text;
+          BEGIN
+            SELECT trigger_row.tgname INTO trigger_name
+            FROM pg_trigger AS trigger_row
+            JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_row.tgfoid
+            JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
+            WHERE function_schema.nspname = 'private'
+              AND trigger_function.proname = 'enforce_booking_current_season_availability'
+              AND trigger_row.tgrelid = 'public.booking_requests'::regclass
+              AND NOT trigger_row.tgisinternal
+            LIMIT 1;
+            IF trigger_name IS NOT NULL THEN
+              EXECUTE format('ALTER TABLE public.booking_requests ENABLE TRIGGER %I', trigger_name);
+              RAISE NOTICE 'Re-enabled booking guard trigger: %', trigger_name;
+            END IF;
+          END $;
+          SQL
 
       - name: Verify restored application database
         env:
