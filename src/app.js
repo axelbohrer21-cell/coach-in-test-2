@@ -158,6 +158,12 @@ async function loadWorkspace() {
     if (state.profile.role === 'coach') {
       await dataService.loadCoachWorkspace(user.id);
       try {
+        await coachSettingsService.resolveProfilePhoto();
+      } catch (photoError) {
+        console.warn('Coach In: photo de profil privée indisponible', photoError);
+        state.profile.avatar_signed_url = null;
+      }
+      try {
         state.coachSettings = await coachSettingsService.load();
       } catch (error) {
         if (!['PGRST205', '42P01'].includes(error.code)) throw error;
@@ -2858,12 +2864,25 @@ $('#page-content').addEventListener('submit', async event => {
     const submit = form.querySelector('button[type="submit"]');
     if (submit) { submit.disabled = true; submit.textContent = 'Enregistrement…'; }
     try {
-      const updatedProfile = await coachSettingsService.updateProfile({
-        firstName: values.first_name,
-        lastName: values.last_name,
-        avatarUrl: values.avatar_url
-      });
-      state.profile = { ...state.profile, ...updatedProfile };
+      const photoFile = form.querySelector('input[name="avatar_file"]')?.files?.[0] || null;
+      const previousAvatar = String(state.profile.avatar_url || '');
+      let uploadedPhoto = null;
+      try {
+        if (photoFile) uploadedPhoto = await coachSettingsService.uploadProfilePhoto(photoFile);
+        const updatedProfile = await coachSettingsService.updateProfile({
+          firstName: values.first_name,
+          lastName: values.last_name,
+          avatarUrl: uploadedPhoto?.storageValue ?? (previousAvatar.startsWith('storage:coach-profile-photos:') ? previousAvatar : (previousAvatar.startsWith('https://') ? previousAvatar : null))
+        });
+        state.profile = { ...state.profile, ...updatedProfile, avatar_signed_url: uploadedPhoto?.signedUrl ?? state.profile.avatar_signed_url ?? null };
+        if (uploadedPhoto && previousAvatar.startsWith('storage:coach-profile-photos:')) {
+          const oldPath = previousAvatar.slice('storage:coach-profile-photos:'.length);
+          if (oldPath !== uploadedPhoto.path) coachSettingsService.removeProfilePhoto(oldPath).catch(error => console.warn('Ancienne photo conservée temporairement', error));
+        }
+      } catch (error) {
+        if (uploadedPhoto?.path) await coachSettingsService.removeProfilePhoto(uploadedPhoto.path).catch(() => {});
+        throw error;
+      }
       const accountLabel = $('#account-label');
       if (accountLabel) accountLabel.textContent = [updatedProfile.first_name, updatedProfile.last_name].filter(Boolean).join(' ') + ' · Coach';
       render('settings');
