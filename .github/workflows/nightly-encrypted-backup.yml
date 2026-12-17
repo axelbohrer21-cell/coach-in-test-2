@@ -308,7 +308,7 @@ jobs:
           # 30-minute lead-time rule. These are write-time business guards, not backup
           # integrity checks, so disable only these booking guards during historical import.
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
+          DO $$
           DECLARE
             trigger_row record;
             disabled_count integer := 0;
@@ -348,7 +348,7 @@ jobs:
         run: |
           set -euo pipefail
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
+          DO $$
           DECLARE
             trigger_row record;
             enabled_count integer := 0;
