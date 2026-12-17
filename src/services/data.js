@@ -4,6 +4,7 @@ import { notificationService } from './notifications.js';
 import { OBJECTIVES } from '../domain/session-curriculum.js';
 import { getCoachSeason, isCoachSeasonRangeActive } from '../domain/seasons.js';
 import { SPECIAL_VACATION_SATURDAYS } from '../domain/group-calendar.js';
+import { privateNoteChange } from '../domain/session-notes.js';
 
 async function unwrap(query) {
   const { data, error } = await query;
@@ -319,11 +320,14 @@ export const dataService = {
     if (coach_private_notes.trim()) {
       const { error: noteError } = await supabase.from('coach_session_notes').insert({ session_id: data.id, coach_id: payload.created_by, note: coach_private_notes.trim() });
       if (noteError) {
-        await supabase.from('training_sessions').delete().eq('id', data.id);
-        throw noteError;
+        const { data: removed, error: cleanupError } = await supabase.from('training_sessions')
+          .delete().eq('id', data.id).eq('created_by', payload.created_by).select('id').maybeSingle();
+        if (!cleanupError && removed) throw noteError;
+        console.error('Coach In · séance créée sans note privée, suppression compensatoire impossible', { noteError, cleanupError });
+        return { ...data, private_notes_saved: false };
       }
     }
-    return data;
+    return { ...data, private_notes_saved: true };
   },
   async createSessionSeries(payloads) {
     if (!Array.isArray(payloads) || !payloads.length) throw new Error('Aucune séance à créer.');
@@ -333,25 +337,45 @@ export const dataService = {
     if(error)throw error;
     if(notes){
       const {error:noteError}=await supabase.from('coach_session_notes').insert(data.map(row=>({session_id:row.id,coach_id:payloads[0].created_by,note:notes})));
-      if(noteError){await supabase.from('training_sessions').delete().in('id',data.map(row=>row.id)).eq('created_by',payloads[0].created_by);throw noteError;}
+      if(noteError){
+        const {data:removed,error:cleanupError}=await supabase.from('training_sessions').delete()
+          .in('id',data.map(row=>row.id)).eq('created_by',payloads[0].created_by).select('id');
+        if(!cleanupError && removed?.length===data.length)throw noteError;
+        const removedIds=new Set((removed||[]).map(row=>row.id));
+        const remainingSessions=data.filter(row=>!removedIds.has(row.id));
+        console.error('Coach In · série créée sans notes privées, suppression compensatoire incomplète', { noteError, cleanupError, removedCount:removedIds.size, remainingCount:remainingSessions.length, expectedCount:data.length });
+        return { sessions:remainingSessions, private_notes_saved:false };
+      }
     }
-    return data;
+    return { sessions:data, private_notes_saved:true };
   },
   async updateSession(id, changes, coachId) {
-    const { coach_private_notes = '', ...sessionChanges } = changes;
+    const { coach_private_notes, ...sessionChanges } = changes;
+    const noteChange = privateNoteChange(changes);
     const { data, error } = await supabase.from('training_sessions').update(sessionChanges).eq('id', id).eq('created_by', coachId).select().single();
     if (error) throw error;
+    // Une mise à jour de statut (ex. annulation) ne doit jamais effacer les notes privées.
+    // Les notes ne sont modifiées que si le formulaire les a explicitement fournies.
+    if (!noteChange.shouldSave) return { ...data, private_notes_saved:true };
     const { data: existing, error: readError } = await supabase.from('coach_session_notes').select('session_id,note').eq('session_id',id).eq('coach_id',coachId).maybeSingle();
-    if (readError) throw readError;
-    const note=String(coach_private_notes||'').trim();
-    if(existing){
-      const {error:noteError}=await supabase.from('coach_session_notes').update({note}).eq('session_id',id).eq('coach_id',coachId);
-      if(noteError)throw noteError;
-    }else if(note){
-      const {error:noteError}=await supabase.from('coach_session_notes').insert({session_id:id,coach_id:coachId,note});
-      if(noteError)throw noteError;
+    if (readError) {
+      console.error('Coach In · séance modifiée, lecture de la note privée impossible', readError);
+      return { ...data, private_notes_saved:false };
     }
-    return data;
+    if(existing){
+      const {error:noteError}=await supabase.from('coach_session_notes').update({note:noteChange.note}).eq('session_id',id).eq('coach_id',coachId);
+      if(noteError) {
+        console.error('Coach In · séance modifiée, note privée non actualisée', noteError);
+        return { ...data, private_notes_saved:false };
+      }
+    }else if(noteChange.note){
+      const {error:noteError}=await supabase.from('coach_session_notes').insert({session_id:id,coach_id:coachId,note:noteChange.note});
+      if(noteError) {
+        console.error('Coach In · séance modifiée, note privée non enregistrée', noteError);
+        return { ...data, private_notes_saved:false };
+      }
+    }
+    return { ...data, private_notes_saved:true };
   },
   async saveSessionReview(sessionId, coachId, review) {
     const marker = '<!--COACH_IN_PROGRESS:' + btoa(unescape(encodeURIComponent(JSON.stringify(review)))) + '-->';
@@ -443,10 +467,24 @@ export const dataService = {
   async deleteUnavailability(id,coachId) { const {error}=await supabase.from('coach_unavailability').delete().eq('id',id).eq('coach_id',coachId); if(error)throw error; },
   async savePlayerCardSettings(playerId,changes) { const {data,error}=await supabase.rpc('save_player_card_settings',{p_player_id:playerId,p_tier:changes.tier??null,p_overall:changes.overall_override??null,p_stats:changes.stats_override||{}}); if(error)throw error; return data; },
   async updateGroupSeries(id,changes,coachId) {
-    const {error}=await supabase.from('group_course_series').update(changes).eq('id',id).eq('coach_id',coachId);if(error)throw error;
-    const {error:futureError}=await supabase.from('group_sessions').update({title:changes.title,theme:changes.theme,start_time:changes.start_time,end_time:changes.end_time,court_number:null,court_count:changes.court_count}).eq('series_id',id).eq('coach_id',coachId).eq('status','scheduled').gte('session_date',new Date().toISOString().slice(0,10)).not('session_date','in',`(${SPECIAL_VACATION_SATURDAYS.join(',')})`);if(futureError)throw futureError;
+    const {data:updatedSeries,error}=await supabase.from('group_course_series').update(changes)
+      .eq('id',id).eq('coach_id',coachId).select('id').maybeSingle();
+    if(error)throw error;
+    if(!updatedSeries)throw new Error('Ce créneau collectif est introuvable ou ne t’appartient pas.');
+    const {data:updatedSessions,error:futureError}=await supabase.from('group_sessions').update({
+      title:changes.title,theme:changes.theme,start_time:changes.start_time,end_time:changes.end_time,
+      court_number:null,court_count:changes.court_count
+    }).eq('series_id',id).eq('coach_id',coachId).eq('status','scheduled')
+      .gte('session_date',new Date().toISOString().slice(0,10))
+      .not('session_date','in',`(${SPECIAL_VACATION_SATURDAYS.join(',')})`).select('id');
+    if(futureError){
+      // La série est déjà enregistrée : signaler explicitement la synchronisation partielle.
+      console.error('Coach In · créneau collectif enregistré, séances futures non actualisées',futureError);
+      return {seriesUpdated:true,futureSessionsUpdated:false,futureSessionCount:0};
+    }
+    return {seriesUpdated:true,futureSessionsUpdated:true,futureSessionCount:(updatedSessions||[]).length};
   },
-  async updateGroupSession(id,changes,coachId) { const {error}=await supabase.from('group_sessions').update(changes).eq('id',id).eq('coach_id',coachId);if(error)throw error; },
+  async updateGroupSession(id,changes,coachId) { const {data,error}=await supabase.from('group_sessions').update(changes).eq('id',id).eq('coach_id',coachId).select('id').maybeSingle();if(error)throw error;if(!data)throw new Error('Ce cours collectif est introuvable ou ne t’appartient pas.');return data; },
   async createGroupSession(payload) {
     const { data, error } = await supabase.from('group_sessions').insert(payload).select().single();
     if (error) throw error;

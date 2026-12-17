@@ -66,3 +66,18 @@ Migration 013 : `013_coach_player_messaging.sql` crée les conversations privée
 Migration 014 : `014_messages_realtime_publication.sql` ajoute la table des messages à la publication `supabase_realtime` pour actualiser les conversations à la réception d'un nouveau message.
 
 Migration 015 : `015_seed_confirmed_partial_criteria.sql` importe les 94 critères dont les libellés exacts ont été retrouvés dans les validations précédentes, séparément pour Coach A et Coach B. Le catalogue reste explicitement partiel : Service, Retour de service, Volée, Jeu de jambes/déplacements, Mental et les critères à améliorer du Revers attendent les listes exactes validées. Aucun critère manquant n'est inventé. Les doublons sont conservés lorsqu'ils appartiennent à des sous-thèmes différents.
+
+
+## Migration corrective — identité coach stable (17/12/2026)
+
+Pour une base Coach In existante ayant déjà reçu les migrations de planning jusqu'à `20261216210000_allow_court_four_during_child_stages.sql`, appliquer ensuite une seule fois :
+
+`20261217100000_use_stable_coach_profile_ids_for_schedule_guards.sql`
+
+Cette migration :
+- vérifie que l'UUID stable de Margaux est présent et actif avant toute modification ;
+- aligne les trois gardes SQL des séries et séances collectives sur le même UUID que `src/domain/coach-schedule.js` ;
+- ne modifie aucune réservation, séance, série, relation coach-joueur ou donnée de joueur ;
+- annule toute son exécution si le profil attendu est absent.
+
+Conserver l'UUID synchronisé entre le code, la migration et le test `src/domain/coach-schedule.test.js`. Exécuter d'abord sur un environnement de validation, puis séparément en production après sauvegarde et autorisation explicite. Ne pas lancer cette migration sur un projet neuf avant d'avoir appliqué les migrations précédentes.

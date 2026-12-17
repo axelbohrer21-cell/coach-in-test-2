@@ -41,6 +41,7 @@ test.beforeEach(async ({ page }) => {
           };
           try {
             await import('./app.js');
+            window.__coachInAppLoaded = true;
           } catch (error) {
             const box = document.getElementById('auth-error');
             if (box) {
@@ -86,6 +87,8 @@ test('invalid credentials are reported without opening an authenticated workspac
 
 test('player self-signup requires choosing a primary coach and saves that preference', async ({ page }) => {
   await page.goto('/');
+  // The mocked bootstrap exposes readiness only after app.js has installed its event handlers.
+  await expect.poll(() => page.evaluate(() => window.__coachInAppLoaded)).toBe(true);
   await page.locator('#auth-toggle').click();
 
   await expect(page.locator('#auth-title')).toHaveText('Créer mon compte joueur');

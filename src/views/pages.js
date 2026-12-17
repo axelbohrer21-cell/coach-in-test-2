@@ -14,6 +14,7 @@ import { buildDailyGroupCourseSummary, aggregateGroupSessions } from '../domain/
 import groupProgram from '../data/group-course-program.js';
 import { playerTennisPage, playerUltimateCard, playerGameCardMarkup, playerMatchesPage, clubLifePage } from './player-experience.js';
 import { PLAYER_COLORS } from '../domain/player-colors.js';
+import { getCoachScheduleType } from '../domain/coach-schedule.js';
 import { normalizeVideoTimestampNotes, formatVideoTimestamp, videoPhaseLabel } from '../domain/video-notes.js';
 import { normalizeVideoAnnotations, renderVideoAnnotationSvg } from '../domain/video-annotations.js';
 import { findVideoCurriculumMatches } from '../domain/video-pedagogy.js';
@@ -33,11 +34,7 @@ function timeToMinutes(value) {
 }
 
 function currentCoachScheduleType() {
-  const email = String(state.profile?.email || state.user?.email || '').trim().toLowerCase();
-  const firstName = String(state.profile?.first_name || '').trim().toLowerCase();
-  if (email === 'coachb@gmail.com' || firstName === 'margaux') return 'coach_b';
-  if (email === 'coacha@gmail.com' || firstName === 'axel') return 'coach_a';
-  return null;
+  return getCoachScheduleType(state.profile, state.user);
 }
 
 function currentCoachCounterSlots() {
@@ -505,7 +502,7 @@ function playerCoachPlanningPage() {
 function planningPage() {
   if(state.profile?.role!=='coach') return playerCoachPlanningPage();
   const coachId=state.user?.id||state.profile?.id;
-  const counterSlots=currentCoachCounterSlots();
+  const counterSlots=currentCoachCounterSlots() || [];
   const clock = value => formatTime(value).replace(':','h');
   const start = new Date(); start.setHours(12,0,0,0); start.setDate(start.getDate() - ((start.getDay()+6)%7) + (state.planningWeekOffset||0)*7);
   const days = Array.from({length:7},(_,i)=>{

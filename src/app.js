@@ -23,6 +23,7 @@ import { isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, GRO
 import { groupCriteria, recommendChallenge, hasEvaluationContent, selectRecentObservationDays } from './domain/progression.js';
 import { buildSeriesOccurrences } from './domain/group-series.js';
 import { buildPrivateSessionOccurrences } from './domain/private-session-series.js';
+import { summarizeGroupSeriesUpdate } from './domain/group-series-update.js';
 import { progressionService } from './services/progression.js';
 import { recommendSessionExercises, buildMatchTransfer, buildSessionCoachingPlan } from './domain/session-recommendations.js';
 import { generateOriginalSession } from './domain/session-generator.js';
@@ -31,17 +32,14 @@ import { buildPhysicalProgram, buildTemplateSession } from './domain/physical-tr
 const coachObjectives=()=>state.sessionObjectives?.length?state.sessionObjectives:OBJECTIVES;
 import { buildSessionProgression } from './domain/session-progression.js';
 import { buildAdaptiveTrainingProgram } from './domain/intelligence.js';
+import { getCoachScheduleType } from './domain/coach-schedule.js';
 import { analyzeVideoPose, comparePoseMetricSummaries } from './domain/video-pose.js';
 import { solveCourtHomography, calibratedFootDistances } from './domain/court-calibration.js';
 const courtCalibrationSelections=new Map();
 const videoAnnotationDrafts=new Map();
 
 function currentCoachScheduleType() {
-  const email = String(state.profile?.email || state.user?.email || '').trim().toLowerCase();
-  const firstName = String(state.profile?.first_name || '').trim().toLowerCase();
-  if (email === 'coachb@gmail.com' || firstName === 'margaux') return 'coach_b';
-  if (email === 'coacha@gmail.com' || firstName === 'axel') return 'coach_a';
-  return null;
+  return getCoachScheduleType(state.profile, state.user);
 }
 
 const stableInviteMatch = window.location.pathname.match(/^\/invitation\/([0-9a-f-]{36})\/?$/i);
@@ -2218,8 +2216,14 @@ $('#dialog-content').addEventListener('submit',async event=>{
       const baseSummary=String(session.player_visible_summary||'').split('\n\n'+marker)[0].trim();
       const playerVisibleSummary=[baseSummary,marker,reviewLines].filter(Boolean).join('\n\n');
       const {error:shareError}=await supabase.from('training_sessions').update({player_visible_summary:playerVisibleSummary}).eq('id',session.id).eq('created_by',state.user.id);
-      if(shareError)throw shareError;
-      toast('Bilan enregistré et partagé dans les séances du joueur. La prochaine séance sera adaptée à ces résultats.');
+      if(shareError){
+        // Le bilan coach est déjà enregistré dans les notes privées. Ne pas
+        // signaler un échec global ni pousser à recréer le même bilan.
+        console.error('Coach In · partage du bilan de séance non effectué',shareError);
+        toast('Bilan enregistré dans ton suivi coach, mais le partage au joueur a échoué. Rouvre ce bilan pour réessayer.');
+      }else{
+        toast('Bilan enregistré et partagé dans les séances du joueur. La prochaine séance sera adaptée à ces résultats.');
+      }
     } else if(form.id==='notification-preferences-form'){
       const preferences=Object.fromEntries(['booking_requests','booking_decisions','booking_changes','reminders_24h','messages','progress','session_changes'].map(key=>[key,form.elements[key].checked]));
       state.notificationPreferences=await notificationService.savePreferences(state.user.id,preferences);
@@ -2279,24 +2283,33 @@ $('#dialog-content').addEventListener('submit',async event=>{
       const seriesPayload={title:values.title.trim(),audience,weekday,start_time:values.start_time,end_time:values.end_time,court_number:null,court_count:Number(values.court_count),target_sessions:Number(values.target_sessions),theme:values.theme||''};
       const groupedIds=String(values.series_ids||values.id||'').split(',').filter(Boolean);
       if(groupedIds.length>1){
+        const outcomes=[];
         for(const id of groupedIds){
           const existing=state.groupSeries.find(row=>row.id===id);
-          await dataService.updateGroupSeries(id,{
-            ...seriesPayload,
-            season_start:existing?.season_start||currentSeason.start,
-            season_end:existing?.season_end||currentSeason.end,
-            court_count:existing?.court_count??null
-          },state.user.id);
+          try{
+            outcomes.push(await dataService.updateGroupSeries(id,{
+              ...seriesPayload,
+              season_start:existing?.season_start||currentSeason.start,
+              season_end:existing?.season_end||currentSeason.end,
+              court_count:existing?.court_count??null
+            },state.user.id));
+          }catch(error){
+            console.error('Coach In · mise à jour du créneau collectif',id,error);
+            outcomes.push({seriesUpdated:false,futureSessionsUpdated:false});
+          }
         }
-        toast('Créneau collectif regroupé et séances futures actualisés.');
+        const summary=summarizeGroupSeriesUpdate(outcomes);
+        if(summary.kind==='failure')throw new Error('Aucun créneau collectif n’a pu être enregistré.');
+        toast(summary.message,summary.kind==='warning'?'error':undefined);
       }else if(values.id){
         const existing=state.groupSeries.find(row=>row.id===values.id);
-        await dataService.updateGroupSeries(values.id,{
+        const outcome=await dataService.updateGroupSeries(values.id,{
           ...seriesPayload,
           season_start:existing?.season_start||currentSeason.start,
           season_end:existing?.season_end||currentSeason.end
         },state.user.id);
-        toast('Créneau annuel et séances futures actualisés.');
+        const summary=summarizeGroupSeriesUpdate([outcome]);
+        toast(summary.message,summary.kind==='warning'?'error':undefined);
       }else{
         await dataService.createGroupSeries({coach_id:state.user.id,...seriesPayload,season_start:currentSeason.start,season_end:currentSeason.end});
         toast('Créneau annuel créé. Tu peux maintenant générer ses dates.');
@@ -2319,7 +2332,10 @@ $('#dialog-content').addEventListener('submit',async event=>{
       const conflict=findScheduleConflict({session_date:values.session_date,session_time:values.session_time,duration_minutes:Number(values.duration_minutes),excludeSessionId:values.id||null});
       if(conflict)throw new Error('Ce créneau chevauche déjà '+conflict+'. Choisis un autre horaire.');
       const payload={...values,player_id:values.player_id,created_by:state.user.id,duration_minutes:Number(values.duration_minutes),court_number:Number(values.court_number),status:'Prévue'};
-      if(values.id){await dataService.updateSession(values.id,payload,state.user.id);toast('Séance modifiée.');}
+      if(values.id){
+        const updatedSession=await dataService.updateSession(values.id,payload,state.user.id);
+        toast(updatedSession.private_notes_saved===false?'Séance modifiée, mais la note privée n’a pas été enregistrée.':'Séance modifiée.',updatedSession.private_notes_saved===false?'error':undefined);
+      }
       else if(values.repeat_session==='yes'){
         const dates=buildPrivateSessionOccurrences({startDate:values.session_date,endDate:values.repeat_until||GROUP_SEASON.end,frequency:values.repeat_frequency||'weekly'});
         if(dates.length>80)throw new Error('La répétition dépasse 80 séances. Raccourcis la période.');
@@ -2329,10 +2345,15 @@ $('#dialog-content').addEventListener('submit',async event=>{
         const skippedConflicts=validDates.length-available.length;
         if(!available.length)throw new Error('Aucune date disponible dans cette répétition : tous les créneaux sont exclus par les règles du calendrier ou déjà occupés.');
         const recurrenceId=crypto.randomUUID();
-        await dataService.createSessionSeries(available.map(date=>({...payload,session_date:date,recurrence_group_id:recurrenceId})));
+        const createdSeries=await dataService.createSessionSeries(available.map(date=>({...payload,session_date:date,recurrence_group_id:recurrenceId})));
         const skipped=skippedRules+skippedConflicts;
-        toast(available.length+' séance(s) créée(s)'+(skipped?' · '+skipped+' date(s) ignorée(s) (indisponibilité ou conflit)':'')+'.');
-      }else{await dataService.createSession(payload);toast('Séance enregistrée.');}
+        const noteWarning=createdSeries.private_notes_saved===false?' Attention : les séances sont créées, mais les notes privées n’ont pas été enregistrées. Ne relance pas la création.':'';
+        const createdCount=createdSeries.sessions?.length??available.length;
+        toast(createdCount+' séance(s) créée(s)'+(skipped?' · '+skipped+' date(s) ignorée(s) (indisponibilité ou conflit)':'')+'.'+noteWarning,createdSeries.private_notes_saved===false?'error':undefined);
+      }else{
+        const createdSession=await dataService.createSession(payload);
+        toast(createdSession.private_notes_saved===false?'Séance créée, mais la note privée n’a pas été enregistrée. Ne relance pas la création.':'Séance enregistrée.',createdSession.private_notes_saved===false?'error':undefined);
+      }
     } else if(form.id==='evaluation-form'){
       const keys=['technical_score','tactical_score','physical_score','mental_score'];
       const scores=Object.fromEntries(keys.map(k=>[k,values[k]===''?null:Number(values[k])]));
@@ -2344,7 +2365,11 @@ $('#dialog-content').addEventListener('submit',async event=>{
       if(selected.length && form.dataset.criteriaConfirmed!=='true') throw new Error('Valide ta sélection de critères avant d’enregistrer le bilan.');
       if(!hasEvaluationContent(scores,selected)) throw new Error('Renseigne au moins une note ou sélectionne un critère observé.');
       const savedEvaluation=await progressionService.saveEvaluation({playerId:values.player_id,coachId:state.user.id,scores,selectedCriteria:selected,sessionId:values.session_id||null,playerVisibleComment:values.player_visible_comment||'',notifyPlayer:true});
-      toast(values.session_id?'Bilan enregistré et rattaché à la séance. Le joueur sera notifié.':'Bilan enregistré sur la fiche du joueur. Le joueur sera notifié.');
+      toast(savedEvaluation.criteria_saved===false
+        ? 'Bilan enregistré, mais les critères n’ont pas été associés. Ne recommence pas le bilan : il est déjà présent sur la fiche.'
+        : (savedEvaluation.notification_sent===false
+          ? 'Bilan enregistré, mais la notification n’a pas pu être envoyée. Tu peux réessayer depuis la fiche du joueur.'
+          : (values.session_id?'Bilan enregistré et rattaché à la séance. Le joueur sera notifié.':'Bilan enregistré sur la fiche du joueur. Le joueur sera notifié.')),savedEvaluation.criteria_saved===false?'error':undefined);
       const returnToPlayerSheet=form.dataset.returnToPlayerSheet||values.player_id;
       closeDialog();
       try{

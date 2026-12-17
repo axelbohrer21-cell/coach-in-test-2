@@ -19,14 +19,27 @@ const supabaseStub = `(() => {
     builder = new Proxy({}, {
       get(_target, property) {
         if (property === 'single') {
-          return async () => ({ data: table === 'profiles' ? profile : table === 'coach_weekly_availability' ? window.__e2eAvailabilityRow : null, error: null });
+          return async () => {
+            const inserted = [...window.__e2eDbCalls].reverse().find(call => call.table === table && call.operation === 'insert');
+            const evaluation = table === 'evaluations' && inserted
+              ? { ...inserted.payload, id: 'evaluation-e2e', evaluated_at: '2026-12-17T09:00:00Z', created_at: '2026-12-17T09:00:00Z' }
+              : null;
+            const session = table === 'training_sessions' && inserted
+              ? { ...inserted.payload, id: 'session-e2e' }
+              : null;
+            return { data: table === 'profiles' ? profile : table === 'coach_weekly_availability' ? window.__e2eAvailabilityRow : evaluation || session, error: null };
+          };
         }
         if (property === 'maybeSingle') {
           return async () => ({ data: null, error: null });
         }
         if (property === 'then') {
           const rows = table === 'coach_weekly_availability' && role === 'coach' ? [window.__e2eAvailabilityRow] : [];
-          return (resolve, reject) => Promise.resolve({ data: rows, error: null }).then(resolve, reject);
+          const error = (table === 'evaluation_criteria' && window.__e2eFailEvaluationCriteria)
+            || (table === 'coach_session_notes' && window.__e2eFailPrivateSessionNote)
+            ? { message: 'related record insert unavailable' }
+            : null;
+          return (resolve, reject) => Promise.resolve({ data: rows, error }).then(resolve, reject);
         }
         if (['insert', 'update', 'delete'].includes(property)) {
           return (payload) => { window.__e2eDbCalls.push({ table, operation: property, payload }); if (property === 'update' && table === 'coach_weekly_availability') window.__e2eAvailabilityRow = { ...window.__e2eAvailabilityRow, ...payload }; return builder; };
@@ -49,6 +62,9 @@ const supabaseStub = `(() => {
     from: query,
     rpc: async (name, args) => {
       window.__e2eRpcCalls.push({ name, args });
+      if (name === 'notify_player_existing_evaluation' && window.__e2eFailEvaluationNotification) {
+        return { data: null, error: { message: 'notification service unavailable' } };
+      }
       return { data: name === 'request_private_booking' ? 'e2e-booking-id' : [], error: null };
     },
     storage: {
@@ -392,4 +408,103 @@ test('un message est enregistré sans seconde insertion client de notification',
 
   expect(calls.messages).toHaveLength(1);
   expect(calls.notifications).toHaveLength(0);
+});
+
+
+test('un échec de notification ne transforme pas un bilan déjà enregistré en échec de sauvegarde', async ({ page }) => {
+  await boot(page, 'coach');
+  await signIn(page);
+
+  const result = await page.evaluate(async () => {
+    window.__e2eFailEvaluationNotification = true;
+    const { progressionService } = await import('/src/services/progression.js');
+    const evaluation = await progressionService.saveEvaluation({
+      playerId: 'player-a',
+      coachId: 'coach-a',
+      scores: { technical_score: 15, tactical_score: null, physical_score: null, mental_score: null },
+      selectedCriteria: [],
+      notifyPlayer: true
+    });
+    return {
+      id: evaluation.id,
+      notificationSent: evaluation.notification_sent,
+      evaluationInserts: window.__e2eDbCalls.filter(call => call.table === 'evaluations' && call.operation === 'insert').length
+    };
+  });
+
+  expect(result.id).toBe('evaluation-e2e');
+  expect(result.notificationSent).toBe(false);
+  expect(result.evaluationInserts).toBe(1);
+});
+
+test('un échec des critères ne provoque pas un doublon de bilan si la compensation est impossible', async ({ page }) => {
+  await boot(page, 'coach');
+  await signIn(page);
+
+  const result = await page.evaluate(async () => {
+    window.__e2eFailEvaluationCriteria = true;
+    const { progressionService } = await import('/src/services/progression.js');
+    const evaluation = await progressionService.saveEvaluation({
+      playerId: 'player-a',
+      coachId: 'coach-a',
+      scores: { technical_score: 15, tactical_score: null, physical_score: null, mental_score: null },
+      selectedCriteria: [{
+        criterion_id: 'criterion-a',
+        main_theme: 'Technique',
+        subtheme: 'Coup droit',
+        criterion: 'Régularité',
+        criterion_type: 'positive',
+        measured_value: ''
+      }],
+      notifyPlayer: true
+    });
+    return {
+      id: evaluation.id,
+      criteriaSaved: evaluation.criteria_saved,
+      notificationSent: evaluation.notification_sent,
+      evaluationInserts: window.__e2eDbCalls.filter(call => call.table === 'evaluations' && call.operation === 'insert').length,
+      evaluationDeletes: window.__e2eDbCalls.filter(call => call.table === 'evaluations' && call.operation === 'delete').length,
+      notifications: window.__e2eRpcCalls.filter(call => call.name === 'notify_player_existing_evaluation').length
+    };
+  });
+
+  expect(result.id).toBe('evaluation-e2e');
+  expect(result.criteriaSaved).toBe(false);
+  expect(result.notificationSent).toBe(null);
+  expect(result.evaluationInserts).toBe(1);
+  expect(result.evaluationDeletes).toBe(1);
+  expect(result.notifications).toBe(0);
+});
+
+test('une séance créée sans note privée reste signalée comme partielle sans relance créatrice de doublon', async ({ page }) => {
+  await boot(page, 'coach');
+  await signIn(page);
+
+  const result = await page.evaluate(async () => {
+    window.__e2eFailPrivateSessionNote = true;
+    const { dataService } = await import('/src/services/data.js');
+    const session = await dataService.createSession({
+      player_id: 'player-a',
+      created_by: 'coach-a',
+      session_date: '2026-12-18',
+      session_time: '10:00',
+      duration_minutes: 60,
+      court_number: 1,
+      status: 'Prévue',
+      coach_private_notes: 'Note privée de test'
+    });
+    return {
+      id: session.id,
+      privateNotesSaved: session.private_notes_saved,
+      sessionInserts: window.__e2eDbCalls.filter(call => call.table === 'training_sessions' && call.operation === 'insert').length,
+      noteInserts: window.__e2eDbCalls.filter(call => call.table === 'coach_session_notes' && call.operation === 'insert').length,
+      sessionDeletes: window.__e2eDbCalls.filter(call => call.table === 'training_sessions' && call.operation === 'delete').length
+    };
+  });
+
+  expect(result.id).toBe('session-e2e');
+  expect(result.privateNotesSaved).toBe(false);
+  expect(result.sessionInserts).toBe(1);
+  expect(result.noteInserts).toBe(1);
+  expect(result.sessionDeletes).toBe(1);
 });
