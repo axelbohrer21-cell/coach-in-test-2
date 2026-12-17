@@ -2864,6 +2864,8 @@ $('#page-content').addEventListener('submit', async event => {
         avatarUrl: values.avatar_url
       });
       state.profile = { ...state.profile, ...updatedProfile };
+      const accountLabel = $('#account-label');
+      if (accountLabel) accountLabel.textContent = [updatedProfile.first_name, updatedProfile.last_name].filter(Boolean).join(' ') + ' · Coach';
       render('settings');
       toast('Profil du coach mis à jour.');
     } catch (error) {
