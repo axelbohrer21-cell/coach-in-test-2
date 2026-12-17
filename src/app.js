@@ -157,7 +157,13 @@ async function loadWorkspace() {
     const isAdmin = state.profile.is_admin === true || state.profile.role === 'admin';
     if (state.profile.role === 'coach') {
       await dataService.loadCoachWorkspace(user.id);
-      state.coachSettings = await coachSettingsService.load();
+      try {
+        state.coachSettings = await coachSettingsService.load();
+      } catch (error) {
+        if (!['PGRST205', '42P01'].includes(error.code)) throw error;
+        state.coachSettings = { timezone: 'Europe/Paris' };
+        console.warn('Coach In: table coach_settings absente ; paramètres par défaut affichés jusqu’à migration.', error);
+      }
     }
     else if (!isAdmin) await dataService.loadPlayerWorkspace();
     if (isAdmin) await dataService.loadAdminWorkspace();
@@ -2845,25 +2851,34 @@ function subscribeToMessages(){
 // Centre de paramètres du coach : toutes les écritures restent limitées au compte connecté.
 $('#page-content').addEventListener('submit', async event => {
   const form = event.target;
-  if (form?.id === 'coach-settings-form') {
+  if (form?.id === 'coach-timezone-form') {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(form).entries());
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit) { submit.disabled = true; submit.textContent = 'Enregistrement…'; }
+    try {
+      state.coachSettings = await coachSettingsService.save({ timezone: values.timezone });
+      render('settings');
+      toast('Fuseau horaire enregistré.');
+    } catch (error) {
+      toast(error.message || 'Impossible d’enregistrer le fuseau horaire.', 'error');
+      if (submit) { submit.disabled = false; submit.textContent = 'Enregistrer le fuseau horaire'; }
+    }
+    return;
+  }
+  if (form?.id === 'coach-notification-preferences-form') {
+    event.preventDefault();
     const notificationKeys = ['booking_requests','booking_decisions','booking_changes','reminders_24h','messages','progress','session_changes','club_news'];
     const preferences = Object.fromEntries(notificationKeys.map(key => [key, form.elements[key]?.checked === true]));
     const submit = form.querySelector('button[type="submit"]');
     if (submit) { submit.disabled = true; submit.textContent = 'Enregistrement…'; }
     try {
-      const [settings, savedPreferences] = await Promise.all([
-        coachSettingsService.save({ timezone: values.timezone }),
-        notificationService.savePreferences(state.user.id, preferences)
-      ]);
-      state.coachSettings = settings;
-      state.notificationPreferences = savedPreferences;
+      state.notificationPreferences = await notificationService.savePreferences(state.user.id, preferences);
       render('settings');
-      toast('Tes paramètres ont été enregistrés.');
+      toast('Préférences de notifications enregistrées.');
     } catch (error) {
-      toast(error.message || 'Impossible d’enregistrer tes paramètres.', 'error');
-      if (submit) { submit.disabled = false; submit.textContent = 'Enregistrer mes préférences'; }
+      toast(error.message || 'Impossible d’enregistrer les notifications.', 'error');
+      if (submit) { submit.disabled = false; submit.textContent = 'Enregistrer les notifications'; }
     }
     return;
   }
