@@ -3,7 +3,6 @@ import { coachSettingsPage } from './coach-settings.js';
 import { getCoachSeason } from '../domain/seasons.js';
 import { escapeHtml, formatDate, formatTime } from '../core/dom.js';
 import { emptyState, playerName, sessionCard, statCard } from './shared.js';
-import { coachSettingsPage } from './coach-settings.js';
 import { toLocalISO, countDistinctValidations } from '../domain/tennis.js';
 import { canCancelBookingInParis } from '../domain/booking-availability.js';
 import { recommendChallenge, radarPoints, selectRecentObservationDays, aggregateDailyScores } from '../domain/progression.js';
@@ -56,7 +55,6 @@ function playerAccent(playerId) {
 
 export const pageMeta = {
   dashboard: ['Vue d’ensemble', 'Tableau de bord', 'Le résumé de ton activité tennis.'],
-  settings: ['Mon compte', 'Paramètres et gestion', 'Gère tes préférences et ton espace coach.'],
   players: ['Effectif', 'Mes joueurs', 'Retrouve les profils et les informations de ton effectif.'],
   planning: ['Organisation', 'Planning des coachs', ''],
   'group-calendar': ['Saison en cours', 'Cours collectifs', 'Calendrier annuel, objectifs de séances et programme pédagogique.'],
@@ -93,7 +91,6 @@ export function renderPage(page) {
   if (page === 'reports') return reportsPage(isCoach);
   if (page === 'bookings') return bookingsPage(isCoach);
   if (page === 'notifications') return notificationsPage(isCoach);
-  if (page === 'settings' && isCoach) return coachSettingsPage();
   return emptyState('Page inconnue');
 }
 
