@@ -321,7 +321,7 @@ jobs:
               WHERE function_schema.nspname = 'private'
                 AND trigger_function.proname IN (
                   'enforce_booking_current_season_availability',
-                  'assert_private_booking_date_available',
+                  'assert_private_booking_date_available'
                 'guard_booking_start_time_half_hour'
                 )
                 AND trigger_catalog.tgrelid = 'public.booking_requests'::regclass
@@ -343,7 +343,7 @@ jobs:
           # Push delivery depends on Supabase Vault secrets, which do not exist in
           # disposable PostgreSQL. Suppress only the enqueue trigger during COPY.
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
+          DO $$
           DECLARE
             trigger_row record;
             disabled_count integer := 0;
@@ -362,7 +362,7 @@ jobs:
               RAISE NOTICE 'Temporarily disabled push enqueue trigger: %.%', trigger_row.table_name, trigger_row.tgname;
             END LOOP;
             RAISE NOTICE 'Disabled % push enqueue trigger(s) for isolated restore.', disabled_count;
-          END $;
+          END $$;
           SQL
 
       - name: Restore application data
@@ -392,7 +392,7 @@ jobs:
               WHERE function_schema.nspname = 'private'
                 AND trigger_function.proname IN (
                   'enforce_booking_current_season_availability',
-                  'assert_private_booking_date_available',
+                  'assert_private_booking_date_available'
                 'guard_booking_start_time_half_hour'
                 )
                 AND trigger_catalog.tgrelid = 'public.booking_requests'::regclass
@@ -414,7 +414,7 @@ jobs:
           set -euo pipefail
           # Restore trigger state in the disposable database even if the data import fails.
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
+          DO $$
           DECLARE
             trigger_row record;
             enabled_count integer := 0;
@@ -434,7 +434,7 @@ jobs:
               RAISE NOTICE 'Re-enabled push enqueue trigger: %.%', trigger_row.table_name, trigger_row.tgname;
             END LOOP;
             RAISE NOTICE 'Re-enabled % push enqueue trigger(s).', enabled_count;
-          END $;
+          END $$;
           SQL
 
       - name: Verify restored application database
