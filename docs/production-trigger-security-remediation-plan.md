@@ -36,11 +36,12 @@ Leur SQL est limité aux droits EXECUTE des cinq fonctions listées. Elles ne ch
 
 ## Procédure de régularisation du ledger Production — en attente du CLI
 
-1. Avec Supabase CLI authentifié et lié au projet Production `hniguulywwoakfqfxgrh`, vérifier les quatre versions concernées.
-2. Marquer les deux versions générées par l'outil comme `reverted` (métadonnées uniquement) : `20261217173030` et `20261217173034`.
-3. Marquer les versions canoniques des fichiers comme `applied` (métadonnées uniquement) : `20261217163030` et `20261217171403`.
-4. Ne pas exécuter `db push`, `db reset` ni rejouer le SQL. Les droits sont déjà corrigés.
-5. Vérifier immédiatement les droits :
+1. Avec Supabase CLI authentifié, lier le projet Production : `supabase link --project-ref hniguulywwoakfqfxgrh`.
+2. Vérifier les quatre versions concernées avec `supabase migration list`.
+3. Retirer les deux identifiants générés en Production (métadonnées uniquement) : `supabase migration repair 20261217173030 --status reverted`, puis `supabase migration repair 20261217173034 --status reverted`.
+4. Enregistrer les versions canoniques des fichiers (métadonnées uniquement) : `supabase migration repair 20261217163030 --status applied`, puis `supabase migration repair 20261217171403 --status applied`.
+5. Ne pas exécuter `db push`, `db reset` ni rejouer le SQL. Les droits sont déjà corrigés.
+6. Vérifier immédiatement les droits :
    ```sql
    select p.proname,
           has_function_privilege('anon', p.oid, 'EXECUTE') as anon_exec,
@@ -62,7 +63,7 @@ Leur SQL est limité aux droits EXECUTE des cinq fonctions listées. Elles ne ch
    order by p.proname;
    ```
 4. Résultat attendu : cinq lignes avec `anon_exec=false`, `authenticated_exec=false`, `trigger_attached=true`.
-6. Relancer `supabase migration list`, les contrôles Supabase security et les tests de flux de réservation / planning.
+7. Relancer `supabase migration list`, les contrôles Supabase security et les tests de flux de réservation / planning.
 
 ## Retour arrière
 
