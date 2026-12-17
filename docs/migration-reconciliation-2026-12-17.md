@@ -118,7 +118,7 @@ Le répertoire contient aussi `supabase/migrations/018_combined_coach_admin_acco
 
 - Production l'a enregistré sous la version `20261115235517`, nom `018_combined_coach_admin_account`.
 - Test l'a enregistré sous la version `20261119074216`, nom `combined_coach_admin_account` (alias sans le préfixe `018_`).
-- Les deux entrées contiennent une seule instruction de migration. Le SQL Test correspond au fichier ; le SQL Production est identique après retrait du commentaire initial.
+- Les deux entrées contiennent une seule instruction de migration. Après retrait du commentaire initial et des espaces de fin, les deux textes SQL enregistrés ont la même empreinte MD5 normalisée : `182747b13be459b065292c3b37720ab6`. Le SQL Test correspond au fichier ; le SQL Production ne diffère que par le commentaire initial.
 - La colonne `profiles.is_admin` et la fonction `public.is_admin()` existent dans les deux bases. La fonction actuelle a ensuite été durcie avec un `search_path` vide et des droits plus restrictifs.
 - Le fichier contient un `UPDATE` ciblant le compte administrateur principal. La ligne utilisateur n'a pas été lue ni modifiée pendant cet audit.
 
