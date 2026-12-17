@@ -126,7 +126,7 @@ jobs:
           # is passed unchanged; the Supabase CLI wrapper was authenticating as "postgres".
           # Dump both app schemas together so pg_dump preserves dependencies between
           # public types/tables, private helper functions and public views.
-          pg_dump --dbname="$SUPABASE_DB_URL" --schema=public --schema=private --no-owner --format=plain \
+          pg_dump --dbname="$SUPABASE_DB_URL" --schema=public --schema=private --schema-only --no-owner --format=plain \
             > backup/database/application-schema.sql
           pg_dump --dbname="$SUPABASE_DB_URL" --schema=public --data-only --no-owner --format=plain \
             > backup/database/public-data.sql
@@ -265,11 +265,37 @@ jobs:
           PGPASSWORD: restore_test_only
         run: |
           set -euo pipefail
-          # Restore both application schemas from one dependency-sorted pg_dump.
+          # Restore both application schemas from one dependency-sorted schema-only dump.
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
             -c 'DROP SCHEMA public CASCADE;'
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
             -f backup/database/application-schema.sql
+
+      - name: Seed disposable Auth users required by profile foreign keys
+        env:
+          PGPASSWORD: restore_test_only
+        run: |
+          set -euo pipefail
+          # The isolated drill does not import managed Auth users. Seed only their UUIDs
+          # from the public profile dump so the application's FK can be validated.
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const dump = readFileSync('backup/database/public-data.sql', 'utf8');
+          const match = dump.match(/^COPY public\.profiles \(([^)]+)\) FROM stdin;\r?\n([\s\S]*?)\r?\n\\\.\r?\n/m);
+          if (!match) throw new Error('Could not locate COPY data for public.profiles in public-data.sql');
+          const columns = match[1].split(',').map(value => value.trim().replace(/^"|"$/g, ''));
+          const idIndex = columns.indexOf('id');
+          if (idIndex < 0) throw new Error('public.profiles dump has no id column');
+          const ids = match[2].split(/\r?\n/).filter(Boolean).map(line => line.split('\t')[idIndex]);
+          const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+          const uniqueIds = [...new Set(ids)];
+          if (uniqueIds.some(id => !uuid.test(id))) throw new Error('Unexpected profile UUID in public-data.sql');
+          const sql = uniqueIds.map(id => "INSERT INTO auth.users(id) VALUES ('" + id + "') ON CONFLICT DO NOTHING;").join('\n');
+          writeFileSync('/tmp/seed-auth-users.sql', sql + '\n');
+          console.log(`Prepared ${uniqueIds.length} disposable Auth UUID placeholders for FK validation.`);
+          NODE
+          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
+            -f /tmp/seed-auth-users.sql
 
       - name: Restore application data
         env:
