@@ -289,3 +289,23 @@ test('une nouvelle saison sans série ni séance affiche un planning collectif r
  const days=buildDailyGroupCourseSummary({groupSessions:[],groupSeries:[],now:'2027-09-13',counterSlots:null});
  assert.deepEqual(days,[]);
 });
+
+
+test('compteurs Coach B : les créneaux mardi enfants et samedi adultes démarrent au début de saison',()=>{
+ const tuesday=COACH_B_COUNTER_SLOTS.find(row=>row.key==='b-mar-enf-1730');
+ const saturday=COACH_B_COUNTER_SLOTS.find(row=>row.key==='b-sam-adu-0930');
+ assert.ok(tuesday);
+ assert.ok(saturday);
+ assert.equal(tuesday.season_start,undefined);
+ assert.equal(saturday.season_start,undefined);
+ const days=buildDailyGroupCourseSummary({
+  counterSlots:[tuesday,saturday],groupSessions:[],groupSeries:[],
+  now:'2026-09-20',coachId:'coach-b',coachType:'coach_b'
+ });
+ const tuesdayCourse=days.find(day=>day.weekday===2)?.courses.find(row=>row.start==='17:30');
+ const saturdayCourse=days.find(day=>day.weekday===6)?.courses.find(row=>row.start==='09:30');
+ assert.ok(tuesdayCourse.eligibleDates.includes('2026-09-15'));
+ assert.ok(saturdayCourse.eligibleDates.includes('2026-09-19'));
+ assert.equal(tuesdayCourse.completed,1);
+ assert.equal(saturdayCourse.completed,1);
+});
