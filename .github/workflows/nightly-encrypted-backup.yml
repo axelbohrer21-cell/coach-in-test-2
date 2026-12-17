@@ -223,7 +223,6 @@ jobs:
             --decrypt restore-input/coach-in-backup.tar.gz.gpg | tar -xzf -
           test -s backup/database/application-schema.sql
           test -s backup/database/public-data.sql
-          test -s backup/database/application-schema.sql
           test -s backup/database/auth-storage-data.sql
           test -s backup/storage-manifest.json
           echo "Backup decrypted and required payloads extracted."
