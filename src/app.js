@@ -23,6 +23,7 @@ import { isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, GRO
 import { groupCriteria, recommendChallenge, hasEvaluationContent, selectRecentObservationDays } from './domain/progression.js';
 import { buildSeriesOccurrences } from './domain/group-series.js';
 import { buildPrivateSessionOccurrences } from './domain/private-session-series.js';
+import { summarizeGroupSeriesUpdate } from './domain/group-series-update.js';
 import { progressionService } from './services/progression.js';
 import { recommendSessionExercises, buildMatchTransfer, buildSessionCoachingPlan } from './domain/session-recommendations.js';
 import { generateOriginalSession } from './domain/session-generator.js';
@@ -2282,24 +2283,33 @@ $('#dialog-content').addEventListener('submit',async event=>{
       const seriesPayload={title:values.title.trim(),audience,weekday,start_time:values.start_time,end_time:values.end_time,court_number:null,court_count:Number(values.court_count),target_sessions:Number(values.target_sessions),theme:values.theme||''};
       const groupedIds=String(values.series_ids||values.id||'').split(',').filter(Boolean);
       if(groupedIds.length>1){
+        const outcomes=[];
         for(const id of groupedIds){
           const existing=state.groupSeries.find(row=>row.id===id);
-          await dataService.updateGroupSeries(id,{
-            ...seriesPayload,
-            season_start:existing?.season_start||currentSeason.start,
-            season_end:existing?.season_end||currentSeason.end,
-            court_count:existing?.court_count??null
-          },state.user.id);
+          try{
+            outcomes.push(await dataService.updateGroupSeries(id,{
+              ...seriesPayload,
+              season_start:existing?.season_start||currentSeason.start,
+              season_end:existing?.season_end||currentSeason.end,
+              court_count:existing?.court_count??null
+            },state.user.id));
+          }catch(error){
+            console.error('Coach In · mise à jour du créneau collectif',id,error);
+            outcomes.push({seriesUpdated:false,futureSessionsUpdated:false});
+          }
         }
-        toast('Créneau collectif regroupé et séances futures actualisés.');
+        const summary=summarizeGroupSeriesUpdate(outcomes);
+        if(summary.kind==='failure')throw new Error('Aucun créneau collectif n’a pu être enregistré.');
+        toast(summary.message,summary.kind==='warning'?'error':undefined);
       }else if(values.id){
         const existing=state.groupSeries.find(row=>row.id===values.id);
-        await dataService.updateGroupSeries(values.id,{
+        const outcome=await dataService.updateGroupSeries(values.id,{
           ...seriesPayload,
           season_start:existing?.season_start||currentSeason.start,
           season_end:existing?.season_end||currentSeason.end
         },state.user.id);
-        toast('Créneau annuel et séances futures actualisés.');
+        const summary=summarizeGroupSeriesUpdate([outcome]);
+        toast(summary.message,summary.kind==='warning'?'error':undefined);
       }else{
         await dataService.createGroupSeries({coach_id:state.user.id,...seriesPayload,season_start:currentSeason.start,season_end:currentSeason.end});
         toast('Créneau annuel créé. Tu peux maintenant générer ses dates.');
