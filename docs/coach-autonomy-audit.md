@@ -71,6 +71,23 @@ La migration a été appliquée sur TEST par l'outil Supabase le 17 décembre 20
 
 Aucun SQL n'a été rejoué lors de ce renommage. Le fichier et la version du registre TEST sont maintenant alignés. Le registre PRODUCTION n'a pas été modifié.
 
+## Profil coach administrable — TEST
+
+Le centre de paramètres inclut maintenant :
+- Modification du prénom, du nom et de l'adresse HTTPS de la photo via le RPC `public.update_coach_profile`.
+- Modification du téléphone, du titre professionnel et de la biographie dans `coach_settings`, avec limites de longueur validées côté base.
+- L'e-mail et le mot de passe restent gérés exclusivement par Supabase Auth.
+- Les rôles, droits administrateur, identifiants, relations coach-joueur et données pédagogiques ne sont pas modifiables par ces formulaires.
+
+Le RPC de profil est `SECURITY DEFINER`, possède un `search_path` vide, vérifie l'identité authentifiée et exige `profiles.role = 'coach'`. Seul le rôle `authenticated` peut l'appeler ; `anon` et `service_role` ne disposent pas du droit EXECUTE. Un appel avec un compte joueur a été refusé. Un appel de test avec un compte coach a été exécuté dans une transaction puis annulé ; aucune modification de nom ou photo n'a été conservée.
+
+Les migrations TEST sont alignées sur le registre :
+- `20261217181753_secure_coach_profile_details`
+- `20261217181846_update_coach_profile_securely`
+- `20261217182145_drop_unused_coach_profile_rpc`
+
+La photo est actuellement configurée par une URL HTTPS ; le téléversement direct d'un fichier dans un espace de stockage privé reste à développer et tester.
+
 ## Points de preuve à obtenir pendant le développement
 
 - La valeur sauvegardée est encore présente après navigation, actualisation et reconnexion.
