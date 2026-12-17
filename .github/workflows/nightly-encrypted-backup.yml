@@ -180,6 +180,7 @@ jobs:
           retention-days: 30
 
   # Runs after each successful encrypted backup to validate database recoverability.
+  # The drill uses an ephemeral PostgreSQL service and never connects to Supabase.
   restore-drill:
     name: Restore application database in disposable PostgreSQL
     needs: backup
