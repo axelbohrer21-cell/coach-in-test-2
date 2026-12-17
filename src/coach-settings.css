@@ -19,3 +19,6 @@
 .settings-shortcut>span:nth-child(2){flex:1}
 .settings-shortcut-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--surface-muted,rgba(120,140,170,.12));font-size:20px}
 @media(max-width:680px){.settings-toggle-list,.settings-shortcuts{grid-template-columns:1fr}.settings-intro{align-items:flex-start}.settings-security-form{align-items:stretch}.settings-security-form .btn{width:100%}}
+
+
+.coach-profile-photo-preview{display:block;width:112px;height:112px;object-fit:cover;border-radius:50%;border:3px solid rgba(255,255,255,.18);margin:.75rem 0 1rem}.settings-security-form input[type=file]{max-width:100%;padding:.65rem;border:1px dashed var(--border,#526174);border-radius:12px;background:rgba(255,255,255,.03)}
