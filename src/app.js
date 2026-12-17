@@ -2868,8 +2868,10 @@ $('#page-content').addEventListener('submit', async event => {
   }
   if (form?.id === 'coach-notification-preferences-form') {
     event.preventDefault();
+    if (state.profile?.role !== 'coach') { toast('Ces préférences sont réservées au compte coach.', 'error'); return; }
     const notificationKeys = ['booking_requests','booking_decisions','booking_changes','reminders_24h','messages','progress','session_changes','club_news'];
-    const preferences = Object.fromEntries(notificationKeys.map(key => [key, form.elements[key]?.checked === true]));
+    const protectedKeys = new Set(['booking_requests','booking_decisions','booking_changes','reminders_24h']);
+    const preferences = Object.fromEntries(notificationKeys.map(key => [key, protectedKeys.has(key) || form.elements[key]?.checked === true]));
     const submit = form.querySelector('button[type="submit"]');
     if (submit) { submit.disabled = true; submit.textContent = 'Enregistrement…'; }
     try {
