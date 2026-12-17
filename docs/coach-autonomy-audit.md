@@ -92,7 +92,7 @@ Une seconde migration a été appliquée uniquement sur Supabase TEST : `2026121
 - Un trigger BEFORE INSERT/UPDATE sur `notification_preferences` force à `true`, pour les comptes coach, `booking_requests`, `booking_decisions`, `booking_changes` et `reminders_24h`.
 - Les quatre alertes restent donc actives même si un client tente une écriture directe avec `false`.
 - La fonction de trigger est inaccessible directement aux rôles `anon`, `authenticated` et `service_role`.
-- Vérification transactionnelle sur un compte coach de TEST : une tentative d'insertion/mise à jour des quatre champs à `false` a retourné les quatre valeurs à `true`.
+- Vérification sous le rôle PostgreSQL `authenticated` avec l'identité d'un coach de TEST : une insertion réelle via RLS avec les quatre champs à `false` a été acceptée, mais la lecture administrateur a confirmé que les quatre valeurs étaient `true`. La ligne temporaire a ensuite été supprimée.
 - La transaction a été annulée ; `coach_settings` et `notification_preferences` contiennent toujours zéro ligne.
 - Aucune migration ni donnée n'a été modifiée en PRODUCTION.
 
