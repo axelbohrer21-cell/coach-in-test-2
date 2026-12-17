@@ -183,3 +183,146 @@ jobs:
           path: coach-in-backup.tar.gz.gpg
           if-no-files-found: error
           retention-days: 30
+
+  restore-drill:
+    name: Restore application database in disposable PostgreSQL
+    needs: backup
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: restore_test_only
+          POSTGRES_DB: coach_in_restore
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d coach_in_restore"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Download encrypted backup from this workflow run
+        uses: actions/download-artifact@v4
+        with:
+          name: coach-in-backup-${{ github.run_id }}
+          path: restore-input
+
+      - name: Install PostgreSQL client and GnuPG
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client gnupg
+
+      - name: Decrypt backup into isolated runner workspace
+        env:
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          test -n "$BACKUP_ENCRYPTION_PASSPHRASE"
+          gpg --batch --pinentry-mode loopback --passphrase "$BACKUP_ENCRYPTION_PASSPHRASE" \
+            --decrypt restore-input/coach-in-backup.tar.gz.gpg | tar -xzf -
+          test -s backup/database/public-schema.sql
+          test -s backup/database/public-data.sql
+          test -s backup/database/private-schema.sql
+          test -s backup/database/auth-storage-data.sql
+          test -s backup/storage-manifest.json
+          echo "Backup decrypted and required payloads extracted."
+
+      - name: Prepare disposable PostgreSQL compatibility objects
+        env:
+          PGPASSWORD: restore_test_only
+        run: |
+          set -euo pipefail
+          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          CREATE SCHEMA IF NOT EXISTS auth;
+          CREATE TABLE IF NOT EXISTS auth.users (id uuid PRIMARY KEY);
+          CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid
+          LANGUAGE sql STABLE AS $$
+            SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid
+          $$;
+          CREATE SCHEMA IF NOT EXISTS storage;
+          CREATE TABLE IF NOT EXISTS storage.buckets (
+            id text PRIMARY KEY, name text, owner uuid, created_at timestamptz,
+            updated_at timestamptz, public boolean, avif_autodetection boolean,
+            file_size_limit bigint, allowed_mime_types text, owner_id text
+          );
+          CREATE TABLE IF NOT EXISTS storage.objects (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id text, name text,
+            owner uuid, created_at timestamptz, updated_at timestamptz,
+            last_accessed_at timestamptz, metadata jsonb, path_tokens text[],
+            version text, owner_id text, user_metadata jsonb
+          );
+          CREATE OR REPLACE FUNCTION storage.foldername(name text)
+          RETURNS text[] LANGUAGE sql IMMUTABLE AS $$
+            SELECT string_to_array(name, '/')
+          $$;
+          SQL
+
+      - name: Restore public schema and private functions
+        env:
+          PGPASSWORD: restore_test_only
+        run: |
+          set -euo pipefail
+          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
+            -f backup/database/public-schema.sql
+          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
+            -f backup/database/private-schema.sql
+
+      - name: Restore application data
+        env:
+          PGPASSWORD: restore_test_only
+        run: |
+          set -euo pipefail
+          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
+            -f backup/database/public-data.sql
+
+      - name: Verify restored application database
+        env:
+          PGPASSWORD: restore_test_only
+        run: |
+          set -euo pipefail
+          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          DECLARE
+            public_tables integer;
+            private_functions integer;
+            profile_rows bigint := 0;
+            session_rows bigint := 0;
+          BEGIN
+            SELECT count(*) INTO public_tables
+            FROM information_schema.tables
+            WHERE table_schema = 'public' AND table_type = 'BASE TABLE';
+            SELECT count(*) INTO private_functions
+            FROM information_schema.routines
+            WHERE routine_schema = 'private' AND routine_type = 'FUNCTION';
+            IF public_tables = 0 THEN
+              RAISE EXCEPTION 'No public application tables were restored';
+            END IF;
+            IF to_regclass('public.profiles') IS NOT NULL THEN
+              EXECUTE 'SELECT count(*) FROM public.profiles' INTO profile_rows;
+            END IF;
+            IF to_regclass('public.training_sessions') IS NOT NULL THEN
+              EXECUTE 'SELECT count(*) FROM public.training_sessions' INTO session_rows;
+            END IF;
+            RAISE NOTICE 'Restore verification: public_tables=%, private_functions=%, profiles=%, training_sessions=%',
+              public_tables, private_functions, profile_rows, session_rows;
+          END $$;
+          SELECT schemaname, count(*) AS table_count
+          FROM pg_tables
+          WHERE schemaname IN ('public', 'private')
+          GROUP BY schemaname
+          ORDER BY schemaname;
+          SQL
+          echo "Application database restore completed in disposable PostgreSQL."
+
+      - name: Report managed Supabase components requiring a separate restore path
+        run: |
+          set -euo pipefail
+          echo "::notice::Auth/Storage metadata SQL and Storage object files were recovered and checked for presence."
+          echo "::notice::This disposable PostgreSQL drill does not claim to restore Supabase-managed Auth users or Storage objects. Those require a Supabase-compatible target and a separate verified import procedure."
