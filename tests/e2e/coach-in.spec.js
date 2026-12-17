@@ -24,7 +24,10 @@ const supabaseStub = `(() => {
             const evaluation = table === 'evaluations' && inserted
               ? { ...inserted.payload, id: 'evaluation-e2e', evaluated_at: '2026-12-17T09:00:00Z', created_at: '2026-12-17T09:00:00Z' }
               : null;
-            return { data: table === 'profiles' ? profile : table === 'coach_weekly_availability' ? window.__e2eAvailabilityRow : evaluation, error: null };
+            const session = table === 'training_sessions' && inserted
+              ? { ...inserted.payload, id: 'session-e2e' }
+              : null;
+            return { data: table === 'profiles' ? profile : table === 'coach_weekly_availability' ? window.__e2eAvailabilityRow : evaluation || session, error: null };
           };
         }
         if (property === 'maybeSingle') {
@@ -32,8 +35,9 @@ const supabaseStub = `(() => {
         }
         if (property === 'then') {
           const rows = table === 'coach_weekly_availability' && role === 'coach' ? [window.__e2eAvailabilityRow] : [];
-          const error = table === 'evaluation_criteria' && window.__e2eFailEvaluationCriteria
-            ? { message: 'evaluation criteria insert unavailable' }
+          const error = (table === 'evaluation_criteria' && window.__e2eFailEvaluationCriteria)
+            || (table === 'coach_session_notes' && window.__e2eFailPrivateSessionNote)
+            ? { message: 'related record insert unavailable' }
             : null;
           return (resolve, reject) => Promise.resolve({ data: rows, error }).then(resolve, reject);
         }
@@ -470,4 +474,37 @@ test('un échec des critères ne provoque pas un doublon de bilan si la compensa
   expect(result.evaluationInserts).toBe(1);
   expect(result.evaluationDeletes).toBe(1);
   expect(result.notifications).toBe(0);
+});
+
+test('une séance créée sans note privée reste signalée comme partielle sans relance créatrice de doublon', async ({ page }) => {
+  await boot(page, 'coach');
+  await signIn(page);
+
+  const result = await page.evaluate(async () => {
+    window.__e2eFailPrivateSessionNote = true;
+    const { dataService } = await import('/src/services/data.js');
+    const session = await dataService.createSession({
+      player_id: 'player-a',
+      created_by: 'coach-a',
+      session_date: '2026-12-18',
+      session_time: '10:00',
+      duration_minutes: 60,
+      court_number: 1,
+      status: 'Prévue',
+      coach_private_notes: 'Note privée de test'
+    });
+    return {
+      id: session.id,
+      privateNotesSaved: session.private_notes_saved,
+      sessionInserts: window.__e2eDbCalls.filter(call => call.table === 'training_sessions' && call.operation === 'insert').length,
+      noteInserts: window.__e2eDbCalls.filter(call => call.table === 'coach_session_notes' && call.operation === 'insert').length,
+      sessionDeletes: window.__e2eDbCalls.filter(call => call.table === 'training_sessions' && call.operation === 'delete').length
+    };
+  });
+
+  expect(result.id).toBe('session-e2e');
+  expect(result.privateNotesSaved).toBe(false);
+  expect(result.sessionInserts).toBe(1);
+  expect(result.noteInserts).toBe(1);
+  expect(result.sessionDeletes).toBe(1);
 });
