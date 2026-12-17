@@ -1,0 +1,69 @@
+# Coach In — audit de l'autonomie administrable
+
+Date : 17 décembre 2026  
+Branche : `feat/coach-autonomous-settings-2026-12-17`  
+Base : `main` — `9ec46c9c188ff3ccbf2454c75671948fdacc8af7`
+
+## Périmètre et garde-fous
+
+Audit du dépôt, de la navigation, des services, des migrations versionnées et du schéma Supabase de TEST uniquement. Aucun accès en écriture à Supabase n'a été effectué. Production, comptes, données historiques, réservations et plannings validés restent intacts.
+
+Les PR #212 et #213 sont toujours ouvertes et ne sont ni fusionnées ni modifiées dans le cadre de cet audit.
+
+## Constat fonctionnel
+
+| Domaine | Existant observé | Limite pour l'administration quotidienne |
+|---|---|---|
+| Compte coach | Profil chargé depuis `profiles`; Auth géré par Supabase | Pas d'entrée de navigation « Paramètres et gestion de mon compte » ; pas de formulaire coach dédié pour modifier les informations de profil |
+| Préférences | `notification_preferences` et écran Notifications ; sauvegarde via `notificationService.savePreferences` | Pas de centre de préférences unifié ; les notifications transactionnelles critiques doivent rester protégées |
+| Fuseau horaire | Table `coach_settings` présente en TEST | Table limitée à `coach_id`, `timezone`, `updated_at`; aucune ligne en TEST ; aucune migration correspondante trouvée dans le dossier de migrations versionné |
+| Planning | Disponibilités hebdomadaires et indisponibilités chargées depuis Supabase ; services CRUD présents | Administration répartie dans le module Planning, pas centralisée dans un centre de gestion |
+| Cours collectifs | Séries, séances, annulations et compteurs stockés par coach ; service de mise à jour de série présent | Les réglages sont dans les écrans métier ; il faut préserver l'édition ciblée d'une série et ne pas modifier les séries voisines |
+| Réservations | Service de demandes et décisions via RPC PostgreSQL ; contrôles métier côté serveur | Les règles de sécurité et d'intégrité ne doivent pas devenir des préférences librement éditables |
+| Bibliothèque | Bibliothèque, exercices, objectifs et favoris chargés par coach ; services de création/modification présents | Plusieurs valeurs par défaut et catalogues sont encore initialisés depuis le code |
+| Bilans / critères / progression | Critères, évaluations, défis et réussites stockés dans Supabase et isolés par coach | L'administration est répartie entre les écrans pédagogiques ; les données historiques doivent rester immuables ou archivées |
+| Interface | `src/app.js` ≈ 283 Ko ; `src/views/pages.js` ≈ 219 Ko | Forte centralisation : toute nouvelle fonctionnalité doit être ajoutée en modules dédiés plutôt que d'augmenter ces fichiers |
+
+## Constat Supabase TEST
+
+Projet consulté : `whyylgiscrpqoahdzdkv` (statut ACTIVE_HEALTHY).
+
+- `coach_settings` existe et possède les colonnes `coach_id` (UUID, non nul), `timezone` (TEXT, défaut Europe/Paris) et `updated_at`.
+- La table `coach_settings` a une politique RLS propriétaire : `coach_id = auth.uid()` et `private.is_coach()`.
+- `coach_settings` contient actuellement 0 ligne.
+- `notification_preferences` possède huit préférences booléennes et `updated_at`.
+- Sa politique RLS limite chaque ligne à `user_id = auth.uid()`.
+- `notification_preferences` contient actuellement 0 ligne.
+- Le schéma de TEST contient donc déjà une amorce de paramétrage, mais l'origine de `coach_settings` n'est pas présente dans les migrations actuellement versionnées. Ne pas supposer que TEST et PRODUCTION ont exactement la même structure sans vérification indépendante.
+
+## Navigation et persistance
+
+- La navigation coach actuelle ne contient pas de page de paramètres.
+- La page Notifications permet de modifier les préférences et appelle bien le service de sauvegarde.
+- Le service de données charge déjà les disponibilités, indisponibilités, cours collectifs, séries, bibliothèque, exercices, objectifs, critères et préférences.
+- Les services de disponibilité disposent déjà d'opérations de création, modification et suppression limitées au coach propriétaire.
+- La présence d'une table ou d'un service ne prouve pas qu'un réglage est exposé dans une interface utilisable ni qu'il est correctement répercuté sur les autres écrans.
+
+## Décisions d'architecture proposées
+
+1. Créer une page dédiée « Paramètres et gestion de mon compte » dans un module de vue séparé.
+2. Créer un service dédié aux paramètres du coach ; ne pas disperser les lectures/écritures dans les gestionnaires DOM.
+3. Garder des colonnes typées et validées pour les préférences simples ; ne pas introduire un JSON générique capable de modifier les règles métier ou les droits.
+4. Utiliser `profiles` pour les champs de profil autorisés et Supabase Auth pour les opérations d'authentification.
+5. Réutiliser les services existants pour renvoyer vers la gestion du planning, des cours, des réservations, de la bibliothèque et des bilans, au lieu de créer une seconde implémentation.
+6. Garder les règles de réservation, de sécurité, les identifiants de coach, les liens coach-joueur et les contraintes de calendrier protégés côté base.
+7. Étendre le paramétrage par lots fonctionnels : compte/préférences, planning, collectifs, réservations, pédagogie. Chaque lot doit avoir des tests de persistance et d'isolation.
+8. Avant toute migration supplémentaire, clarifier la provenance et la présence de `coach_settings` dans les deux environnements ; aucune synchronisation aveugle du registre de migrations.
+
+## Points de preuve à obtenir pendant le développement
+
+- La valeur sauvegardée est encore présente après navigation, actualisation et reconnexion.
+- Un coach ne peut lire ou modifier les paramètres d'un autre coach, y compris par appel direct à l'API.
+- Un compte joueur ne peut pas accéder au centre de paramètres coach.
+- Les modifications de paramètres ne changent jamais les rôles, les liens coach-joueur ou les règles de réservation protégées.
+- Les plannings validés d'Axel et Margaux sont conservés sans reconstruction ni normalisation.
+- Les tests échoués sont reproduits, corrigés puis relancés avec la suite de non-régression.
+
+## État de cette étape
+
+Audit initial documenté. Aucun code applicatif ni schéma Supabase n'a encore été modifié dans cette branche. Le prochain lot de développement doit commencer par le centre de paramètres du coach, avec persistance typée et tests RLS, puis raccorder progressivement les écrans de gestion existants.
