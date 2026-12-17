@@ -102,7 +102,8 @@ export const coachSettingsService = {
     const coachId = requireCoach();
     if (state.coachSettings?.profile_details_available !== true) {
       throw new Error(PROFILE_DETAILS_MIGRATION_MESSAGE);
-    }\n    const normalized = normalizeCoachProfileDetails(details);
+    }
+    const normalized = normalizeCoachProfileDetails(details);
     const payload = {
       coach_id: coachId,
       timezone: state.coachSettings?.timezone || DEFAULT_TIME_ZONE,
