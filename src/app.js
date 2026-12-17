@@ -2341,7 +2341,9 @@ $('#dialog-content').addEventListener('submit',async event=>{
       if(selected.length && form.dataset.criteriaConfirmed!=='true') throw new Error('Valide ta sélection de critères avant d’enregistrer le bilan.');
       if(!hasEvaluationContent(scores,selected)) throw new Error('Renseigne au moins une note ou sélectionne un critère observé.');
       const savedEvaluation=await progressionService.saveEvaluation({playerId:values.player_id,coachId:state.user.id,scores,selectedCriteria:selected,sessionId:values.session_id||null,playerVisibleComment:values.player_visible_comment||'',notifyPlayer:true});
-      toast(values.session_id?'Bilan enregistré et rattaché à la séance. Le joueur sera notifié.':'Bilan enregistré sur la fiche du joueur. Le joueur sera notifié.');
+      toast(savedEvaluation.notification_sent===false
+        ? 'Bilan enregistré, mais la notification n’a pas pu être envoyée. Tu peux réessayer depuis la fiche du joueur.'
+        : (values.session_id?'Bilan enregistré et rattaché à la séance. Le joueur sera notifié.':'Bilan enregistré sur la fiche du joueur. Le joueur sera notifié.'));
       const returnToPlayerSheet=form.dataset.returnToPlayerSheet||values.player_id;
       closeDialog();
       try{
