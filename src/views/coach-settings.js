@@ -53,6 +53,24 @@ export function coachSettingsPage() {
       </section>
 
       <section class="panel">
+        <div class="section-heading"><div><p class="eyebrow">PROFIL DU COACH</p><h3>Mes informations personnelles</h3></div></div>
+        <form id="coach-profile-name-form" class="settings-security-form">
+          <label class="field"><span>Prénom</span><input name="firstName" value="${escapeHtml(state.profile.first_name || '')}" maxlength="80" autocomplete="given-name" required></label>
+          <label class="field"><span>Nom</span><input name="lastName" value="${escapeHtml(state.profile.last_name || '')}" maxlength="80" autocomplete="family-name" required></label>
+          <button class="btn primary" type="submit">Enregistrer mon identité</button>
+        </form>
+        <div class="section-heading"><div><h3>Mes coordonnées et ma présentation</h3><p class="muted">Ces informations restent privées dans ton espace coach.</p></div></div>
+        <form id="coach-profile-details-form">
+          <div class="form-grid">
+            <label class="field"><span>Téléphone</span><input name="phone" type="tel" value="${escapeHtml(settings.phone || '')}" maxlength="40" autocomplete="tel" placeholder="06 00 00 00 00"></label>
+            <label class="field"><span>Présentation professionnelle</span><input name="professionalTitle" value="${escapeHtml(settings.professional_title || '')}" maxlength="100" placeholder="Ex. Enseignant diplômé d’État"></label>
+          </div>
+          <label class="field"><span>Présentation / biographie</span><textarea name="bio" rows="4" maxlength="1000" placeholder="Présente ton expérience et ton approche pédagogique…">${escapeHtml(settings.bio || '')}</textarea></label>
+          <div class="form-actions"><button class="btn primary" type="submit">Enregistrer mes informations</button></div>
+        </form>
+      </section>
+
+      <section class="panel">
         <div class="section-heading"><div><p class="eyebrow">PERSONNALISATION</p><h3>Préférences de mon espace</h3></div></div>
         <form id="coach-timezone-form">
           <label class="field"><span>Fuseau horaire de référence</span><select name="timezone" required>${timezoneOptions}</select><small>Ce réglage est enregistré pour ton compte coach. Les règles de réservation restent inchangées.</small></label>
