@@ -1,1 +1,0 @@
-drop function if exists public.update_own_coach_profile(text, text);
