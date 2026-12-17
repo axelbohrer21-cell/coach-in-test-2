@@ -2886,7 +2886,9 @@ $('#page-content').addEventListener('submit', async event => {
   }
   if (form?.id === 'coach-email-form') {
     event.preventDefault();
-    const email = String(new FormData(form).get('email') || '').trim();
+    if (state.profile?.role !== 'coach') { toast('Cette action est réservée au compte coach.', 'error'); return; }
+    const email = String(new FormData(form).get('email') || '').trim().toLowerCase();
+    if (email === String(state.user?.email || '').trim().toLowerCase()) { toast('Cette adresse e-mail est déjà celle de ton compte.'); return; }
     const submit = form.querySelector('button[type="submit"]');
     if (submit) submit.disabled = true;
     try {
@@ -2902,6 +2904,7 @@ $('#page-content').addEventListener('submit', async event => {
   }
   if (form?.id === 'coach-password-form') {
     event.preventDefault();
+    if (state.profile?.role !== 'coach') { toast('Cette action est réservée au compte coach.', 'error'); return; }
     const password = String(new FormData(form).get('password') || '');
     const submit = form.querySelector('button[type="submit"]');
     if (submit) submit.disabled = true;
