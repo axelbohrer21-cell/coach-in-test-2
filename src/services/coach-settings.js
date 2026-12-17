@@ -19,15 +19,43 @@ function requireCoach() {
 export const coachSettingsService = {
   async load() {
     const coachId = requireCoach();
-    const { data, error } = await supabase
+    // Read stable columns first: the production app remains usable while
+    // additive professional-profile columns are awaiting their migration.
+    const { data: base, error: baseError } = await supabase
       .from('coach_settings')
-      .select('coach_id,timezone,phone,professional_title,bio,updated_at')
+      .select('coach_id,timezone,updated_at')
       .eq('coach_id', coachId)
       .maybeSingle();
-    if (error) throw error;
-    return data || { coach_id: coachId, timezone: DEFAULT_TIME_ZONE, phone: null, professional_title: null, bio: null };
-  },
+    if (baseError) throw baseError;
 
+    const defaults = base || { coach_id: coachId, timezone: DEFAULT_TIME_ZONE, updated_at: null };
+    const { data: details, error: detailsError } = await supabase
+      .from('coach_settings')
+      .select('phone,professional_title,bio')
+      .eq('coach_id', coachId)
+      .maybeSingle();
+
+    if (detailsError) {
+      if (!isMissingProfileDetailsColumns(detailsError)) throw detailsError;
+      return {
+        ...defaults,
+        phone: null,
+        professional_title: null,
+        bio: null,
+        profile_details_available: false,
+        profile_details_notice: PROFILE_DETAILS_MIGRATION_MESSAGE
+      };
+    }
+
+    return {
+      ...defaults,
+      phone: details?.phone ?? null,
+      professional_title: details?.professional_title ?? null,
+      bio: details?.bio ?? null,
+      profile_details_available: true,
+      profile_details_notice: null
+    };
+  },
 
   async updateProfile({ firstName, lastName, avatarUrl = null }) {
     const coachId = requireCoach();
@@ -51,26 +79,28 @@ export const coachSettingsService = {
 
   async save({ timezone }) {
     const coachId = requireCoach();
-    const payload = {
-      coach_id: coachId,
-      timezone: normalizeCoachTimeZone(timezone),
-      phone: state.coachSettings?.phone ?? null,
-      professional_title: state.coachSettings?.professional_title ?? null,
-      bio: state.coachSettings?.bio ?? null,
-      updated_at: new Date().toISOString()
-    };
+    // Timezone is part of the original schema; do not write newer columns
+    // before the professional-profile migration is applied.
     const { data, error } = await supabase
       .from('coach_settings')
-      .upsert(payload, { onConflict: 'coach_id' })
-      .select('coach_id,timezone,phone,professional_title,bio,updated_at')
+      .upsert({
+        coach_id: coachId,
+        timezone: normalizeCoachTimeZone(timezone),
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'coach_id' })
+      .select('coach_id,timezone,updated_at')
       .single();
     if (error) throw error;
-    return data;
+    return {
+      ...state.coachSettings,
+      ...data,
+      profile_details_available: state.coachSettings?.profile_details_available === true
+    };
   },
 
   async saveProfileDetails(details) {
     const coachId = requireCoach();
-    const normalized = normalizeCoachProfileDetails(details);
+    if (state.coachSettings?.profile_details_available !== true) {\n      throw new Error(PROFILE_DETAILS_MIGRATION_MESSAGE);\n    }\n    const normalized = normalizeCoachProfileDetails(details);
     const payload = {
       coach_id: coachId,
       timezone: state.coachSettings?.timezone || DEFAULT_TIME_ZONE,
