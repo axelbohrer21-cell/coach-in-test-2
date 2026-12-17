@@ -19,7 +19,13 @@ const supabaseStub = `(() => {
     builder = new Proxy({}, {
       get(_target, property) {
         if (property === 'single') {
-          return async () => ({ data: table === 'profiles' ? profile : table === 'coach_weekly_availability' ? window.__e2eAvailabilityRow : null, error: null });
+          return async () => {
+            const inserted = [...window.__e2eDbCalls].reverse().find(call => call.table === table && call.operation === 'insert');
+            const evaluation = table === 'evaluations' && inserted
+              ? { ...inserted.payload, id: 'evaluation-e2e', evaluated_at: '2026-12-17T09:00:00Z', created_at: '2026-12-17T09:00:00Z' }
+              : null;
+            return { data: table === 'profiles' ? profile : table === 'coach_weekly_availability' ? window.__e2eAvailabilityRow : evaluation, error: null };
+          };
         }
         if (property === 'maybeSingle') {
           return async () => ({ data: null, error: null });
@@ -49,6 +55,9 @@ const supabaseStub = `(() => {
     from: query,
     rpc: async (name, args) => {
       window.__e2eRpcCalls.push({ name, args });
+      if (name === 'notify_player_existing_evaluation' && window.__e2eFailEvaluationNotification) {
+        return { data: null, error: { message: 'notification service unavailable' } };
+      }
       return { data: name === 'request_private_booking' ? 'e2e-booking-id' : [], error: null };
     },
     storage: {
@@ -392,4 +401,31 @@ test('un message est enregistré sans seconde insertion client de notification',
 
   expect(calls.messages).toHaveLength(1);
   expect(calls.notifications).toHaveLength(0);
+});
+
+
+test('un échec de notification ne transforme pas un bilan déjà enregistré en échec de sauvegarde', async ({ page }) => {
+  await boot(page, 'coach');
+  await signIn(page);
+
+  const result = await page.evaluate(async () => {
+    window.__e2eFailEvaluationNotification = true;
+    const { progressionService } = await import('/src/services/progression.js');
+    const evaluation = await progressionService.saveEvaluation({
+      playerId: 'player-a',
+      coachId: 'coach-a',
+      scores: { technical_score: 15, tactical_score: null, physical_score: null, mental_score: null },
+      selectedCriteria: [],
+      notifyPlayer: true
+    });
+    return {
+      id: evaluation.id,
+      notificationSent: evaluation.notification_sent,
+      evaluationInserts: window.__e2eDbCalls.filter(call => call.table === 'evaluations' && call.operation === 'insert').length
+    };
+  });
+
+  expect(result.id).toBe('evaluation-e2e');
+  expect(result.notificationSent).toBe(false);
+  expect(result.evaluationInserts).toBe(1);
 });
