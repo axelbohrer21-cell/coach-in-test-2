@@ -55,7 +55,7 @@ export function coachSettingsPage() {
       <form id="coach-timezone-form" class="panel">
         <div class="section-heading"><div><p class="eyebrow">PERSONNALISATION</p><h3>Préférences de mon espace</h3></div></div>
         <div class="form-grid">
-          <label class="field"><span>Fuseau horaire</span><select name="timezone" required>${timezoneOptions}</select><small>Utilisé pour afficher les dates et heures de ton espace.</small></label>
+          <label class="field"><span>Fuseau horaire</span><select name="timezone" required>${timezoneOptions}</select><small>Utilisé pour afficher les dates de ton espace. Les horaires de réservation restent exprimés selon l’heure du club (Europe/Paris).</small></label>
         </div>
         <div class="form-actions"><button class="btn primary" type="submit">Enregistrer le fuseau horaire</button></div>
       </form>
