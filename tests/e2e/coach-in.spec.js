@@ -32,7 +32,10 @@ const supabaseStub = `(() => {
         }
         if (property === 'then') {
           const rows = table === 'coach_weekly_availability' && role === 'coach' ? [window.__e2eAvailabilityRow] : [];
-          return (resolve, reject) => Promise.resolve({ data: rows, error: null }).then(resolve, reject);
+          const error = table === 'evaluation_criteria' && window.__e2eFailEvaluationCriteria
+            ? { message: 'evaluation criteria insert unavailable' }
+            : null;
+          return (resolve, reject) => Promise.resolve({ data: rows, error }).then(resolve, reject);
         }
         if (['insert', 'update', 'delete'].includes(property)) {
           return (payload) => { window.__e2eDbCalls.push({ table, operation: property, payload }); if (property === 'update' && table === 'coach_weekly_availability') window.__e2eAvailabilityRow = { ...window.__e2eAvailabilityRow, ...payload }; return builder; };
@@ -428,4 +431,43 @@ test('un échec de notification ne transforme pas un bilan déjà enregistré en
   expect(result.id).toBe('evaluation-e2e');
   expect(result.notificationSent).toBe(false);
   expect(result.evaluationInserts).toBe(1);
+});
+
+test('un échec des critères ne provoque pas un doublon de bilan si la compensation est impossible', async ({ page }) => {
+  await boot(page, 'coach');
+  await signIn(page);
+
+  const result = await page.evaluate(async () => {
+    window.__e2eFailEvaluationCriteria = true;
+    const { progressionService } = await import('/src/services/progression.js');
+    const evaluation = await progressionService.saveEvaluation({
+      playerId: 'player-a',
+      coachId: 'coach-a',
+      scores: { technical_score: 15, tactical_score: null, physical_score: null, mental_score: null },
+      selectedCriteria: [{
+        criterion_id: 'criterion-a',
+        main_theme: 'Technique',
+        subtheme: 'Coup droit',
+        criterion: 'Régularité',
+        criterion_type: 'positive',
+        measured_value: ''
+      }],
+      notifyPlayer: true
+    });
+    return {
+      id: evaluation.id,
+      criteriaSaved: evaluation.criteria_saved,
+      notificationSent: evaluation.notification_sent,
+      evaluationInserts: window.__e2eDbCalls.filter(call => call.table === 'evaluations' && call.operation === 'insert').length,
+      evaluationDeletes: window.__e2eDbCalls.filter(call => call.table === 'evaluations' && call.operation === 'delete').length,
+      notifications: window.__e2eRpcCalls.filter(call => call.name === 'notify_player_existing_evaluation').length
+    };
+  });
+
+  expect(result.id).toBe('evaluation-e2e');
+  expect(result.criteriaSaved).toBe(false);
+  expect(result.notificationSent).toBe(null);
+  expect(result.evaluationInserts).toBe(1);
+  expect(result.evaluationDeletes).toBe(1);
+  expect(result.notifications).toBe(0);
 });
