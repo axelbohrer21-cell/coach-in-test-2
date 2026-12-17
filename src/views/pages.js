@@ -1,4 +1,5 @@
 import { state } from '../core/state.js';
+import { coachSettingsPage } from './coach-settings.js';
 import { getCoachSeason } from '../domain/seasons.js';
 import { escapeHtml, formatDate, formatTime } from '../core/dom.js';
 import { emptyState, playerName, sessionCard, statCard } from './shared.js';
@@ -55,6 +56,7 @@ function playerAccent(playerId) {
 
 export const pageMeta = {
   dashboard: ['Vue d’ensemble', 'Tableau de bord', 'Le résumé de ton activité tennis.'],
+  settings: ['Mon compte', 'Paramètres et gestion', 'Gère tes préférences et ton espace coach.'],
   players: ['Effectif', 'Mes joueurs', 'Retrouve les profils et les informations de ton effectif.'],
   planning: ['Organisation', 'Planning des coachs', ''],
   'group-calendar': ['Saison en cours', 'Cours collectifs', 'Calendrier annuel, objectifs de séances et programme pédagogique.'],
@@ -76,6 +78,7 @@ export function renderPage(page) {
   const isCoach = state.profile.role === 'coach';
   const isAdmin = state.profile.is_admin === true || state.profile.role === 'admin';
   if (isAdmin && page === 'coaches') return adminCoachesPage();
+  if (isCoach && page === 'settings') return coachSettingsPage();
   if (page === 'dashboard') return dashboard(isCoach);
   if (page === 'matches' && !isCoach) return playerMatchesPage();
   if (page === 'club') return clubLifePage(isCoach);
