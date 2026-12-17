@@ -331,7 +331,7 @@ jobs:
               RAISE NOTICE 'Temporarily disabled historical booking guard trigger: %', trigger_row.tgname;
             END LOOP;
             RAISE NOTICE 'Disabled % historical booking guard trigger(s).', disabled_count;
-          END $;
+          END $$;
           SQL
 
       - name: Restore application data
@@ -371,7 +371,7 @@ jobs:
               RAISE NOTICE 'Re-enabled booking guard trigger: %', trigger_row.tgname;
             END LOOP;
             RAISE NOTICE 'Re-enabled % historical booking guard trigger(s).', enabled_count;
-          END $;
+          END $$;
           SQL
 
       - name: Verify restored application database
