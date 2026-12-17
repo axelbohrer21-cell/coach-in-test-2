@@ -3,9 +3,18 @@
 Date de l'audit : 17 décembre 2026  
 Projet : Coach In — Supabase Production
 
-## État constaté
+## État après application — 17 décembre 2026
 
-La comparaison en lecture seule de Production et Test montre que cinq fonctions trigger-only `SECURITY DEFINER` sont encore exécutables directement par les rôles `anon` et `authenticated` en Production. Les mêmes fonctions sont déjà corrigées en Test.
+Les deux migrations ont maintenant été exécutées en Production et en Test. La vérification SQL confirme, pour les cinq fonctions, `anon_execute=false`, `authenticated_execute=false` et `attached_trigger_count=1`.
+
+| Environnement | Entrées ledger | Version 1 | Version 2 |
+|---|---:|---|---|
+| Production | 186 | `20261217173030` | `20261217173034` |
+| Test | 216 | `20261217163030` | `20261217171403` |
+
+**Écart de versionnement à régulariser :** l'outil `apply_migration` a généré en Production les versions `20261217173030` et `20261217173034`, tandis que les fichiers du dépôt et le ledger Test utilisent `20261217163030` et `20261217171403`. Les noms des migrations Production sont corrects fonctionnellement, mais les versions ne correspondent pas aux préfixes des fichiers Git.
+
+Les définitions SQL et les effets sont appliqués dans les deux environnements. Il ne faut surtout pas rejouer le SQL pour corriger cet écart de métadonnées.
 
 Fonctions concernées :
 
@@ -25,11 +34,13 @@ Les deux migrations déjà présentes dans la PR #212 sont :
 
 Leur SQL est limité aux droits EXECUTE des cinq fonctions listées. Elles ne changent aucune définition de fonction, table, relation, réservation, séance, évaluation ou donnée utilisateur.
 
-## Procédure Production proposée — non exécutée
+## Procédure de régularisation du ledger Production — en attente du CLI
 
-1. Vérifier une nouvelle fois que les versions `20261217163030` et `20261217171403` ne sont pas dans le ledger Production.
-2. Appliquer les deux migrations dans l'ordre, via le mécanisme de migration Supabase, en utilisant les versions et le SQL exacts des fichiers de la PR #212.
-3. Vérifier immédiatement les droits :
+1. Avec Supabase CLI authentifié et lié au projet Production `hniguulywwoakfqfxgrh`, vérifier les quatre versions concernées.
+2. Marquer les deux versions générées par l'outil comme `reverted` (métadonnées uniquement) : `20261217173030` et `20261217173034`.
+3. Marquer les versions canoniques des fichiers comme `applied` (métadonnées uniquement) : `20261217163030` et `20261217171403`.
+4. Ne pas exécuter `db push`, `db reset` ni rejouer le SQL. Les droits sont déjà corrigés.
+5. Vérifier immédiatement les droits :
    ```sql
    select p.proname,
           has_function_privilege('anon', p.oid, 'EXECUTE') as anon_exec,
@@ -51,15 +62,18 @@ Leur SQL est limité aux droits EXECUTE des cinq fonctions listées. Elles ne ch
    order by p.proname;
    ```
 4. Résultat attendu : cinq lignes avec `anon_exec=false`, `authenticated_exec=false`, `trigger_attached=true`.
-5. Relancer les contrôles Supabase security et les tests de flux de réservation / planning.
+6. Relancer `supabase migration list`, les contrôles Supabase security et les tests de flux de réservation / planning.
 
 ## Retour arrière
 
 Ne pas rétablir EXECUTE à `PUBLIC`, `anon` ou `authenticated`. Si une anomalie exceptionnelle empêche les triggers de fonctionner, arrêter le déploiement et diagnostiquer le problème. Le retrait des droits d'appel direct n'empêche pas PostgreSQL d'exécuter un trigger déjà attaché. Toute réattribution ciblée à un rôle propriétaire doit faire l'objet d'une analyse spécifique.
 
-## Autorisation requise
+## État de l'exécution
 
-Ce plan n'a pas été exécuté. L'application en Production modifie les droits de fonctions dans la base Production et nécessite une autorisation explicite. La PR #212 n'est pas fusionnée.
+- Les deux changements de droits ont été exécutés en Production et en Test.
+- Les cinq fonctions ont été vérifiées : aucun EXECUTE direct pour `anon` ou `authenticated`, et chaque trigger reste attaché.
+- La régularisation des quatre identifiants de ledger Production reste en attente : l'interface MCP disponible ne fournit pas la commande Supabase CLI `migration repair`. Aucune écriture manuelle dans `supabase_migrations.schema_migrations` n'a été effectuée.
+- La PR #212 reste ouverte et non fusionnée ; la fusion Git est une opération distincte.
 
 ## Contrôles complémentaires des fonctions et politiques
 
