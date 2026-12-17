@@ -362,7 +362,7 @@ jobs:
               RAISE NOTICE 'Temporarily disabled push enqueue trigger: %.%', trigger_row.table_name, trigger_row.tgname;
             END LOOP;
             RAISE NOTICE 'Disabled % push enqueue trigger(s) for isolated restore.', disabled_count;
-          END $;
+          END $$;
           SQL
 
       - name: Restore application data
@@ -434,7 +434,7 @@ jobs:
               RAISE NOTICE 'Re-enabled push enqueue trigger: %.%', trigger_row.table_name, trigger_row.tgname;
             END LOOP;
             RAISE NOTICE 'Re-enabled % push enqueue trigger(s).', enabled_count;
-          END $;
+          END $$;
           SQL
 
       - name: Verify restored application database
