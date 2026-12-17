@@ -20,7 +20,7 @@ with check (
   bucket_id='coach-profile-photos'
   and coalesce(array_length(storage.foldername(name),1),0)=1
   and (storage.foldername(name))[1]=(select auth.uid())::text
-  and (storage.filename(name) ~* '^[0-9a-f-]{36}\\.(jpg|jpeg|png|webp)$')
+  and (storage.filename(name) ~* '^[0-9a-f-]{36}\.(jpg|jpeg|png|webp)$')
   and exists (
     select 1 from public.profiles p
     where p.id=(select auth.uid()) and p.role='coach' and p.archived_at is null
@@ -86,7 +86,7 @@ begin
     pg_catalog.char_length(v_avatar_url) > 2048
     or (
       v_avatar_url !~ '^https://'
-      and v_avatar_url !~ ('^storage:coach-profile-photos:' || auth.uid()::text || '/[0-9a-f-]{36}\\.(jpg|jpeg|png|webp)$')
+      and v_avatar_url !~ ('^storage:coach-profile-photos:' || auth.uid()::text || '/[0-9a-f-]{36}\.(jpg|jpeg|png|webp)$')
     )
   ) then
     raise exception 'La photo doit être une adresse HTTPS ou un fichier privé du compte coach.' using errcode = '22023';
