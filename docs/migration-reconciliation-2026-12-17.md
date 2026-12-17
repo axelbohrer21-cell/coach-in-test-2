@@ -111,3 +111,15 @@ La documentation Supabase actuelle précise que `supabase migration repair <vers
 5. relire `supabase migration list` et le ledger pour confirmer une seule entrée.
 
 La procédure doit être exécutée séparément pour Test et Production. Elle n'a pas été exécutée dans cet audit : l'interface disponible ici permet de lire les historiques et d'appliquer du SQL, mais ne fournit pas la commande CLI de réparation. Une écriture manuelle directe dans la table interne du ledger n'est pas utilisée en remplacement.
+
+## Script historique d'administration — fichier sans timestamp
+
+Le répertoire contient aussi `supabase/migrations/018_combined_coach_admin_account.sql`, qui n'a pas le préfixe timestamp de 14 chiffres des migrations récentes. Il ne faut toutefois pas le traiter comme un fichier orphelin :
+
+- Production l'a enregistré sous la version `20261115235517`, nom `018_combined_coach_admin_account`.
+- Test l'a enregistré sous la version `20261119074216`, nom `combined_coach_admin_account` (alias sans le préfixe `018_`).
+- Les deux entrées contiennent une seule instruction de migration. Le SQL Test correspond au fichier ; le SQL Production est identique après retrait du commentaire initial.
+- La colonne `profiles.is_admin` et la fonction `public.is_admin()` existent dans les deux bases. La fonction actuelle a ensuite été durcie avec un `search_path` vide et des droits plus restrictifs.
+- Le fichier contient un `UPDATE` ciblant le compte administrateur principal. La ligne utilisateur n'a pas été lue ni modifiée pendant cet audit.
+
+Décision : conserver ce script et son historique. Ne pas le rejouer, ne pas le supprimer, et ne pas le renommer en migration timestampée sans une stratégie spécifique. La matrice le marque désormais comme alias historique dans les deux environnements.
