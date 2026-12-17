@@ -99,3 +99,15 @@ La PR #213 archive quatre migrations non enregistrées et documente les raisons 
 - Aucun changement de Production n'a été effectué.
 - Le CSV et ce rapport sont des documents de travail dans la branche de PR #213.
 - La réconciliation des ledgers, notamment pour `20261213173000`, reste distincte de l'archivage des fichiers et ne doit pas être faite par replay SQL.
+
+## Réparation du ledger pour les labels de planning
+
+La documentation Supabase actuelle précise que `supabase migration repair <version> --status applied` ajoute uniquement une entrée au registre distant ; cette commande ne rejoue pas le SQL de la migration. Pour le fichier `20261213173000_player_shared_schedule_labels.sql`, la procédure sûre est donc :
+
+1. vérifier une dernière fois que les fonctions privées/publiques et leurs ACL sont présentes dans l'environnement ciblé ;
+2. vérifier que la version `20261213173000` est absente de son ledger ;
+3. lier le CLI à un seul projet à la fois ;
+4. exécuter `supabase migration repair 20261213173000 --status applied` pour ce projet ;
+5. relire `supabase migration list` et le ledger pour confirmer une seule entrée.
+
+La procédure doit être exécutée séparément pour Test et Production. Elle n'a pas été exécutée dans cet audit : l'interface disponible ici permet de lire les historiques et d'appliquer du SQL, mais ne fournit pas la commande CLI de réparation. Une écriture manuelle directe dans la table interne du ledger n'est pas utilisée en remplacement.
