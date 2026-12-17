@@ -83,3 +83,17 @@ Aucun SQL n'a été rejoué lors de ce renommage. Le fichier et la version du re
 ## État de cette étape
 
 Audit initial documenté. Premier lot livré dans la branche : centre de paramètres coach, fuseau horaire, préférences de notifications et opérations e-mail/mot de passe déléguées à Supabase Auth. La migration idempotente est appliquée sur TEST. Les tests de domaine et de syntaxe passent sous Node 20 et 22 ; les tests E2E navigateur sont en cours. Un test RLS transactionnel confirme que le coach propriétaire peut insérer sa ligne, qu'un autre coach ne la voit pas et qu'un joueur ne peut pas en insérer. La transaction est annulée et la table reste vide. La page n'est pas encore la totalité de l'administration demandée : les lots profil professionnel, réglages pédagogiques, gestion avancée des collectifs et paramètres de réservation restent à développer et tester.
+
+
+## Protection serveur des alertes de réservation — TEST
+
+Une seconde migration a été appliquée uniquement sur Supabase TEST : `20261217181250_enforce_coach_booking_notification_preferences`.
+
+- Un trigger BEFORE INSERT/UPDATE sur `notification_preferences` force à `true`, pour les comptes coach, `booking_requests`, `booking_decisions`, `booking_changes` et `reminders_24h`.
+- Les quatre alertes restent donc actives même si un client tente une écriture directe avec `false`.
+- La fonction de trigger est inaccessible directement aux rôles `anon`, `authenticated` et `service_role`.
+- Vérification transactionnelle sur un compte coach de TEST : une tentative d'insertion/mise à jour des quatre champs à `false` a retourné les quatre valeurs à `true`.
+- La transaction a été annulée ; `coach_settings` et `notification_preferences` contiennent toujours zéro ligne.
+- Aucune migration ni donnée n'a été modifiée en PRODUCTION.
+
+Le fichier de migration de la branche est aligné sur la version réellement créée par Supabase : `supabase/migrations/20261217181250_enforce_coach_booking_notification_preferences.sql`.
