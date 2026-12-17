@@ -299,14 +299,14 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
             -f /tmp/seed-auth-users.sql
 
-      - name: Temporarily disable automatic core-coach linking for historical import
+      - name: Temporarily disable application triggers for historical import
         env:
           PGPASSWORD: restore_test_only
         run: |
           set -euo pipefail
-          # Player-profile insert triggers normally create the two core coach links.
-          # Historical restore imports those links from the backup, so suppress only
-          # this trigger in the disposable database to avoid duplicate primary keys.
+          # The backup already contains derived rows (coach links, court occupancy, notifications).
+          # Disable only user-defined triggers in this disposable database during historical COPY;
+          # PostgreSQL internal FK/constraint triggers remain enabled and continue checking integrity.
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
           DO $$
           DECLARE
@@ -314,90 +314,21 @@ jobs:
             disabled_count integer := 0;
           BEGIN
             FOR trigger_row IN
-              SELECT trigger_catalog.tgname
+              SELECT table_schema.nspname AS schema_name, table_catalog.relname AS table_name, trigger_catalog.tgname
               FROM pg_trigger AS trigger_catalog
-              JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_catalog.tgfoid
-              JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
-              WHERE trigger_catalog.tgrelid = 'public.profiles'::regclass
-                AND function_schema.nspname = 'private'
-                AND trigger_function.proname = 'sync_player_to_core_coaches'
+              JOIN pg_class AS table_catalog ON table_catalog.oid = trigger_catalog.tgrelid
+              JOIN pg_namespace AS table_schema ON table_schema.oid = table_catalog.relnamespace
+              WHERE table_schema.nspname = 'public'
+                AND table_catalog.relkind IN ('r','p')
                 AND NOT trigger_catalog.tgisinternal
                 AND trigger_catalog.tgenabled <> 'D'
             LOOP
-              EXECUTE format('ALTER TABLE public.profiles DISABLE TRIGGER %I', trigger_row.tgname);
+              EXECUTE format('ALTER TABLE %I.%I DISABLE TRIGGER %I', trigger_row.schema_name, trigger_row.table_name, trigger_row.tgname);
               disabled_count := disabled_count + 1;
-              RAISE NOTICE 'Temporarily disabled historical profile-link trigger: %', trigger_row.tgname;
             END LOOP;
-            RAISE NOTICE 'Disabled % automatic coach-link trigger(s).', disabled_count;
+            RAISE NOTICE 'Disabled % application trigger(s) for historical import.', disabled_count;
           END $$;
           SQL
-
-      - name: Temporarily disable current-season booking guard for historical restore
-        env:
-          PGPASSWORD: restore_test_only
-        run: |
-          set -euo pipefail
-          # Historical booking rows may violate current-season availability or the
-          # 30-minute lead-time rule. These are write-time business guards, not backup
-          # integrity checks, so disable only these booking guards during historical import.
-          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
-          DO $$
-          DECLARE
-            trigger_row record;
-            disabled_count integer := 0;
-          BEGIN
-            FOR trigger_row IN
-              SELECT trigger_catalog.tgname
-              FROM pg_trigger AS trigger_catalog
-              JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_catalog.tgfoid
-              JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
-              WHERE function_schema.nspname = 'private'
-                AND trigger_function.proname IN (
-                  'enforce_booking_current_season_availability',
-                  'assert_private_booking_date_available',
-                  'guard_booking_start_time_half_hour'
-                )
-                AND trigger_catalog.tgrelid = 'public.booking_requests'::regclass
-                AND NOT trigger_catalog.tgisinternal
-            LOOP
-              EXECUTE format('ALTER TABLE public.booking_requests DISABLE TRIGGER %I', trigger_row.tgname);
-              disabled_count := disabled_count + 1;
-              RAISE NOTICE 'Temporarily disabled historical booking guard trigger: %', trigger_row.tgname;
-            END LOOP;
-            RAISE NOTICE 'Disabled % historical booking guard trigger(s).', disabled_count;
-          END $$;
-          SQL
-
-      - name: Temporarily disable push enqueue trigger for isolated historical import
-        env:
-          PGPASSWORD: restore_test_only
-        run: |
-          set -euo pipefail
-          # Push delivery depends on Supabase Vault secrets, which do not exist in
-          # disposable PostgreSQL. Suppress only the enqueue trigger during COPY.
-          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
-          DO $$
-          DECLARE
-            trigger_row record;
-            disabled_count integer := 0;
-          BEGIN
-            FOR trigger_row IN
-              SELECT trigger_catalog.tgrelid::regclass AS table_name, trigger_catalog.tgname
-              FROM pg_trigger AS trigger_catalog
-              JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_catalog.tgfoid
-              JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
-              WHERE function_schema.nspname = 'public'
-                AND trigger_function.proname = 'enqueue_coach_in_push'
-                AND NOT trigger_catalog.tgisinternal
-            LOOP
-              EXECUTE format('ALTER TABLE %s DISABLE TRIGGER %I', trigger_row.table_name, trigger_row.tgname);
-              disabled_count := disabled_count + 1;
-              RAISE NOTICE 'Temporarily disabled push enqueue trigger: %.%', trigger_row.table_name, trigger_row.tgname;
-            END LOOP;
-            RAISE NOTICE 'Disabled % push enqueue trigger(s) for isolated restore.', disabled_count;
-          END $$;
-          SQL
-
       - name: Restore application data
         env:
           PGPASSWORD: restore_test_only
@@ -406,13 +337,13 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
             -f backup/database/public-data.sql
 
-      - name: Re-enable automatic core-coach linking after historical import
+      - name: Re-enable application triggers after historical import
         if: always()
         env:
           PGPASSWORD: restore_test_only
         run: |
           set -euo pipefail
-          # Restore the disposable database trigger state even if the data import fails.
+          # Restore all user-defined trigger states even if the historical import fails.
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
           DO $$
           DECLARE
@@ -420,89 +351,21 @@ jobs:
             enabled_count integer := 0;
           BEGIN
             FOR trigger_row IN
-              SELECT trigger_catalog.tgname
+              SELECT table_schema.nspname AS schema_name, table_catalog.relname AS table_name, trigger_catalog.tgname
               FROM pg_trigger AS trigger_catalog
-              JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_catalog.tgfoid
-              JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
-              WHERE trigger_catalog.tgrelid = 'public.profiles'::regclass
-                AND function_schema.nspname = 'private'
-                AND trigger_function.proname = 'sync_player_to_core_coaches'
+              JOIN pg_class AS table_catalog ON table_catalog.oid = trigger_catalog.tgrelid
+              JOIN pg_namespace AS table_schema ON table_schema.oid = table_catalog.relnamespace
+              WHERE table_schema.nspname = 'public'
+                AND table_catalog.relkind IN ('r','p')
                 AND NOT trigger_catalog.tgisinternal
                 AND trigger_catalog.tgenabled <> 'O'
             LOOP
-              EXECUTE format('ALTER TABLE public.profiles ENABLE TRIGGER %I', trigger_row.tgname);
+              EXECUTE format('ALTER TABLE %I.%I ENABLE TRIGGER %I', trigger_row.schema_name, trigger_row.table_name, trigger_row.tgname);
               enabled_count := enabled_count + 1;
-              RAISE NOTICE 'Re-enabled historical profile-link trigger: %', trigger_row.tgname;
             END LOOP;
-            RAISE NOTICE 'Re-enabled % automatic coach-link trigger(s).', enabled_count;
+            RAISE NOTICE 'Re-enabled % application trigger(s).', enabled_count;
           END $$;
           SQL
-
-      - name: Re-enable current-season booking guard after historical restore
-        if: always()
-        env:
-          PGPASSWORD: restore_test_only
-        run: |
-          set -euo pipefail
-          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
-          DO $$
-          DECLARE
-            trigger_row record;
-            enabled_count integer := 0;
-          BEGIN
-            FOR trigger_row IN
-              SELECT trigger_catalog.tgname
-              FROM pg_trigger AS trigger_catalog
-              JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_catalog.tgfoid
-              JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
-              WHERE function_schema.nspname = 'private'
-                AND trigger_function.proname IN (
-                  'enforce_booking_current_season_availability',
-                  'assert_private_booking_date_available',
-                  'guard_booking_start_time_half_hour'
-                )
-                AND trigger_catalog.tgrelid = 'public.booking_requests'::regclass
-                AND NOT trigger_catalog.tgisinternal
-            LOOP
-              EXECUTE format('ALTER TABLE public.booking_requests ENABLE TRIGGER %I', trigger_row.tgname);
-              enabled_count := enabled_count + 1;
-              RAISE NOTICE 'Re-enabled booking guard trigger: %', trigger_row.tgname;
-            END LOOP;
-            RAISE NOTICE 'Re-enabled % historical booking guard trigger(s).', enabled_count;
-          END $$;
-          SQL
-
-      - name: Re-enable push enqueue trigger after isolated historical import
-        if: always()
-        env:
-          PGPASSWORD: restore_test_only
-        run: |
-          set -euo pipefail
-          # Restore trigger state in the disposable database even if the data import fails.
-          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
-          DO $$
-          DECLARE
-            trigger_row record;
-            enabled_count integer := 0;
-          BEGIN
-            FOR trigger_row IN
-              SELECT trigger_catalog.tgrelid::regclass AS table_name, trigger_catalog.tgname
-              FROM pg_trigger AS trigger_catalog
-              JOIN pg_proc AS trigger_function ON trigger_function.oid = trigger_catalog.tgfoid
-              JOIN pg_namespace AS function_schema ON function_schema.oid = trigger_function.pronamespace
-              WHERE function_schema.nspname = 'public'
-                AND trigger_function.proname = 'enqueue_coach_in_push'
-                AND NOT trigger_catalog.tgisinternal
-                AND trigger_catalog.tgenabled <> 'O'
-            LOOP
-              EXECUTE format('ALTER TABLE %s ENABLE TRIGGER %I', trigger_row.table_name, trigger_row.tgname);
-              enabled_count := enabled_count + 1;
-              RAISE NOTICE 'Re-enabled push enqueue trigger: %.%', trigger_row.table_name, trigger_row.tgname;
-            END LOOP;
-            RAISE NOTICE 'Re-enabled % push enqueue trigger(s).', enabled_count;
-          END $$;
-          SQL
-
       - name: Verify restored application database
         env:
           PGPASSWORD: restore_test_only
