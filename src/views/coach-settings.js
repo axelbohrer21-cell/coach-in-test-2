@@ -57,10 +57,10 @@ export function coachSettingsPage() {
         <form id="coach-profile-form" class="settings-security-form">
           <label class="field"><span>Prénom</span><input type="text" name="first_name" maxlength="80" value="${escapeHtml(state.profile.first_name || '')}" autocomplete="given-name" required></label>
           <label class="field"><span>Nom</span><input type="text" name="last_name" maxlength="80" value="${escapeHtml(state.profile.last_name || '')}" autocomplete="family-name" required></label>
-          <label class="field"><span>Adresse HTTPS de ma photo</span><input type="url" name="avatar_url" maxlength="2048" value="${escapeHtml(state.profile.avatar_url || '')}" placeholder="https://…" autocomplete="url"></label>
+          <label class="field"><span>Photo de profil</span><input type="file" name="avatar_file" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG ou WEBP · 5 Mo maximum. Photo stockée dans un espace privé.</small></label>${state.profile.avatar_signed_url ? '<img class="coach-profile-photo-preview" src="' + escapeHtml(state.profile.avatar_signed_url) + '" alt="Photo de profil du coach">' : ''}
           <button class="btn primary" type="submit">Enregistrer mon profil</button>
         </form>
-        <p class="tiny muted">La photo est renseignée par une adresse HTTPS. Le rôle, les droits administrateur, l’e-mail et les liens coach-joueur restent protégés.</p>
+        <p class="tiny muted">Ta photo est stockée en privé et accessible uniquement à ton compte coach. Le rôle, les droits administrateur, l’e-mail et les liens coach-joueur restent protégés.</p>
         <div class="section-heading"><div><h3>Mes coordonnées et ma présentation</h3><p class="muted">Ces informations restent privées dans ton espace coach.</p></div></div>
         ${settings.profile_details_available === false ? '<p class="settings-migration-notice" role="status">' + escapeHtml(settings.profile_details_notice || 'Ces champs seront activés après la mise à niveau de la base.') + '</p>' : ''}
         <form id="coach-profile-details-form">
