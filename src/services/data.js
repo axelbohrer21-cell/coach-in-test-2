@@ -356,17 +356,26 @@ export const dataService = {
     if (error) throw error;
     // Une mise à jour de statut (ex. annulation) ne doit jamais effacer les notes privées.
     // Les notes ne sont modifiées que si le formulaire les a explicitement fournies.
-    if (!noteChange.shouldSave) return data;
+    if (!noteChange.shouldSave) return { ...data, private_notes_saved:true };
     const { data: existing, error: readError } = await supabase.from('coach_session_notes').select('session_id,note').eq('session_id',id).eq('coach_id',coachId).maybeSingle();
-    if (readError) throw readError;
+    if (readError) {
+      console.error('Coach In · séance modifiée, lecture de la note privée impossible', readError);
+      return { ...data, private_notes_saved:false };
+    }
     if(existing){
       const {error:noteError}=await supabase.from('coach_session_notes').update({note:noteChange.note}).eq('session_id',id).eq('coach_id',coachId);
-      if(noteError)throw noteError;
+      if(noteError) {
+        console.error('Coach In · séance modifiée, note privée non actualisée', noteError);
+        return { ...data, private_notes_saved:false };
+      }
     }else if(noteChange.note){
       const {error:noteError}=await supabase.from('coach_session_notes').insert({session_id:id,coach_id:coachId,note:noteChange.note});
-      if(noteError)throw noteError;
+      if(noteError) {
+        console.error('Coach In · séance modifiée, note privée non enregistrée', noteError);
+        return { ...data, private_notes_saved:false };
+      }
     }
-    return data;
+    return { ...data, private_notes_saved:true };
   },
   async saveSessionReview(sessionId, coachId, review) {
     const marker = '<!--COACH_IN_PROGRESS:' + btoa(unescape(encodeURIComponent(JSON.stringify(review)))) + '-->';
