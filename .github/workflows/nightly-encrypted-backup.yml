@@ -308,7 +308,7 @@ jobs:
           # availability. This business-rule trigger applies to new writes, not backup
           # integrity, so disable only this trigger during the bulk historical import.
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
+          DO $$
           DECLARE
             trigger_name text;
           BEGIN
@@ -327,7 +327,7 @@ jobs:
             ELSE
               RAISE NOTICE 'No current-season booking guard trigger found; continuing.';
             END IF;
-          END $;
+          END $$;
           SQL
 
       - name: Restore application data
@@ -344,7 +344,7 @@ jobs:
         run: |
           set -euo pipefail
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
+          DO $$
           DECLARE
             trigger_name text;
           BEGIN
@@ -361,7 +361,7 @@ jobs:
               EXECUTE format('ALTER TABLE public.booking_requests ENABLE TRIGGER %I', trigger_name);
               RAISE NOTICE 'Re-enabled booking guard trigger: %', trigger_name;
             END IF;
-          END $;
+          END $$;
           SQL
 
       - name: Verify restored application database
