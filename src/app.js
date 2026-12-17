@@ -2851,23 +2851,24 @@ function subscribeToMessages(){
 // Centre de paramètres du coach : toutes les écritures restent limitées au compte connecté.
 $('#page-content').addEventListener('submit', async event => {
   const form = event.target;
-  if (form?.id === 'coach-profile-name-form') {
+  if (form?.id === 'coach-profile-form') {
     event.preventDefault();
     if (state.profile?.role !== 'coach') { toast('Cette action est réservée au compte coach.', 'error'); return; }
     const values = Object.fromEntries(new FormData(form).entries());
     const submit = form.querySelector('button[type="submit"]');
     if (submit) { submit.disabled = true; submit.textContent = 'Enregistrement…'; }
     try {
-      const updatedProfile = await coachSettingsService.updateProfileName({
-        firstName: values.firstName,
-        lastName: values.lastName
+      const updatedProfile = await coachSettingsService.updateProfile({
+        firstName: values.first_name,
+        lastName: values.last_name,
+        avatarUrl: values.avatar_url
       });
       state.profile = { ...state.profile, ...updatedProfile };
       render('settings');
-      toast('Identité du compte mise à jour.');
+      toast('Profil du coach mis à jour.');
     } catch (error) {
-      toast(error.message || 'Impossible de modifier ton identité.', 'error');
-      if (submit) { submit.disabled = false; submit.textContent = 'Enregistrer mon identité'; }
+      toast(error.message || 'Impossible de modifier ton profil.', 'error');
+      if (submit) { submit.disabled = false; submit.textContent = 'Enregistrer mon profil'; }
     }
     return;
   }
