@@ -3,6 +3,11 @@ import { state } from '../core/state.js';
 import { normalizeCoachTimeZone, normalizeCoachProfileName, normalizeCoachProfileDetails } from '../domain/coach-settings.js';
 
 const DEFAULT_TIME_ZONE = 'Europe/Paris';
+const PROFILE_DETAILS_MIGRATION_MESSAGE = 'Les coordonnées et la présentation professionnelle seront disponibles après la mise à niveau sécurisée de la base. Le reste des paramètres reste utilisable.';
+
+function isMissingProfileDetailsColumns(error) {
+  return ['PGRST204', '42703'].includes(error?.code);
+}
 
 function requireCoach() {
   if (!state.user?.id || state.profile?.role !== 'coach') {
