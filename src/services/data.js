@@ -320,11 +320,14 @@ export const dataService = {
     if (coach_private_notes.trim()) {
       const { error: noteError } = await supabase.from('coach_session_notes').insert({ session_id: data.id, coach_id: payload.created_by, note: coach_private_notes.trim() });
       if (noteError) {
-        await supabase.from('training_sessions').delete().eq('id', data.id);
-        throw noteError;
+        const { data: removed, error: cleanupError } = await supabase.from('training_sessions')
+          .delete().eq('id', data.id).eq('created_by', payload.created_by).select('id').maybeSingle();
+        if (!cleanupError && removed) throw noteError;
+        console.error('Coach In · séance créée sans note privée, suppression compensatoire impossible', { noteError, cleanupError });
+        return { ...data, private_notes_saved: false };
       }
     }
-    return data;
+    return { ...data, private_notes_saved: true };
   },
   async createSessionSeries(payloads) {
     if (!Array.isArray(payloads) || !payloads.length) throw new Error('Aucune séance à créer.');
@@ -334,9 +337,15 @@ export const dataService = {
     if(error)throw error;
     if(notes){
       const {error:noteError}=await supabase.from('coach_session_notes').insert(data.map(row=>({session_id:row.id,coach_id:payloads[0].created_by,note:notes})));
-      if(noteError){await supabase.from('training_sessions').delete().in('id',data.map(row=>row.id)).eq('created_by',payloads[0].created_by);throw noteError;}
+      if(noteError){
+        const {data:removed,error:cleanupError}=await supabase.from('training_sessions').delete()
+          .in('id',data.map(row=>row.id)).eq('created_by',payloads[0].created_by).select('id');
+        if(!cleanupError && removed?.length===data.length)throw noteError;
+        console.error('Coach In · série créée sans notes privées, suppression compensatoire incomplète', { noteError, cleanupError, removedCount:removed?.length||0, expectedCount:data.length });
+        return { sessions:data, private_notes_saved:false };
+      }
     }
-    return data;
+    return { sessions:data, private_notes_saved:true };
   },
   async updateSession(id, changes, coachId) {
     const { coach_private_notes, ...sessionChanges } = changes;
@@ -464,7 +473,7 @@ export const dataService = {
     }
     return {seriesUpdated:true,futureSessionsUpdated:true,futureSessionCount:(updatedSessions||[]).length};
   },
-  async updateGroupSession(id,changes,coachId) { const {error}=await supabase.from('group_sessions').update(changes).eq('id',id).eq('coach_id',coachId);if(error)throw error; },
+  async updateGroupSession(id,changes,coachId) { const {data,error}=await supabase.from('group_sessions').update(changes).eq('id',id).eq('coach_id',coachId).select('id').maybeSingle();if(error)throw error;if(!data)throw new Error('Ce cours collectif est introuvable ou ne t’appartient pas.');return data; },
   async createGroupSession(payload) {
     const { data, error } = await supabase.from('group_sessions').insert(payload).select().single();
     if (error) throw error;
