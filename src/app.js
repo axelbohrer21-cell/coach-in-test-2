@@ -31,17 +31,14 @@ import { buildPhysicalProgram, buildTemplateSession } from './domain/physical-tr
 const coachObjectives=()=>state.sessionObjectives?.length?state.sessionObjectives:OBJECTIVES;
 import { buildSessionProgression } from './domain/session-progression.js';
 import { buildAdaptiveTrainingProgram } from './domain/intelligence.js';
+import { getCoachScheduleType } from './domain/coach-schedule.js';
 import { analyzeVideoPose, comparePoseMetricSummaries } from './domain/video-pose.js';
 import { solveCourtHomography, calibratedFootDistances } from './domain/court-calibration.js';
 const courtCalibrationSelections=new Map();
 const videoAnnotationDrafts=new Map();
 
 function currentCoachScheduleType() {
-  const email = String(state.profile?.email || state.user?.email || '').trim().toLowerCase();
-  const firstName = String(state.profile?.first_name || '').trim().toLowerCase();
-  if (email === 'coachb@gmail.com' || firstName === 'margaux') return 'coach_b';
-  if (email === 'coacha@gmail.com' || firstName === 'axel') return 'coach_a';
-  return null;
+  return getCoachScheduleType(state.profile, state.user);
 }
 
 const stableInviteMatch = window.location.pathname.match(/^\/invitation\/([0-9a-f-]{36})\/?$/i);
