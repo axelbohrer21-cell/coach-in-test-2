@@ -115,3 +115,17 @@ Une seconde migration a été appliquée uniquement sur Supabase TEST : `2026121
 - Aucune migration ni donnée n'a été modifiée en PRODUCTION.
 
 Le fichier de migration de la branche est aligné sur la version réellement créée par Supabase : `supabase/migrations/20261217181250_enforce_coach_booking_notification_preferences.sql`.
+
+
+## Champs professionnels du profil coach — migration et contrôles TEST
+
+Une migration versionnée supplémentaire a été ajoutée et appliquée uniquement sur Supabase TEST : `20261217183000_add_coach_professional_profile_fields`.
+
+- Elle ajoute de manière idempotente `phone`, `professional_title` et `bio` à `public.coach_settings`.
+- TEST possédait déjà ces colonnes hors de la migration versionnée ; la migration les formalise pour les environnements futurs sans toucher aux valeurs existantes.
+- La comparaison en lecture seule a montré que PRODUCTION ne possède encore que `coach_id`, `timezone` et `updated_at`. La migration est donc nécessaire avant tout futur déploiement de cette version en production. Elle n'a pas été appliquée en production.
+- Vérification transactionnelle sous le rôle `authenticated` : le coach connecté peut insérer et relire ses propres coordonnées et sa présentation via la politique RLS. La transaction a été annulée ; aucune donnée de compte n'a été conservée.
+- La RPC `update_coach_profile(text,text,text)` est SECURITY DEFINER avec `search_path` vide ; elle ne met à jour que la ligne du compte authentifié dont le rôle est coach. Exécution autorisée à `authenticated`, refusée à `anon` et à `public`.
+- Un doublon de gestionnaire de formulaire pour le profil coach a été supprimé ; le nom affiché dans l'en-tête est désormais actualisé après sauvegarde.
+
+La migration de schéma est additive : aucune réservation, séance, évaluation, relation coach-joueur ni planning n'est modifié.
