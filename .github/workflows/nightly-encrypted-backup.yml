@@ -321,7 +321,8 @@ jobs:
               WHERE function_schema.nspname = 'private'
                 AND trigger_function.proname IN (
                   'enforce_booking_current_season_availability',
-                  'assert_private_booking_date_available'
+                  'assert_private_booking_date_available',
+                'guard_booking_start_time_half_hour'
                 )
                 AND trigger_catalog.tgrelid = 'public.booking_requests'::regclass
                 AND NOT trigger_catalog.tgisinternal
@@ -361,7 +362,8 @@ jobs:
               WHERE function_schema.nspname = 'private'
                 AND trigger_function.proname IN (
                   'enforce_booking_current_season_availability',
-                  'assert_private_booking_date_available'
+                  'assert_private_booking_date_available',
+                'guard_booking_start_time_half_hour'
                 )
                 AND trigger_catalog.tgrelid = 'public.booking_requests'::regclass
                 AND NOT trigger_catalog.tgisinternal
