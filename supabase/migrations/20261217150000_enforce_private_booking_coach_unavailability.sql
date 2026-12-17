@@ -42,9 +42,9 @@ $function$;
 
 revoke all on function private.enforce_coach_unavailability_for_booking() from public, anon, authenticated;
 
-drop trigger if exists booking_requests_coach_unavailability_guard on public.booking_requests;
+drop trigger if exists booking_requests_00_coach_unavailability_guard on public.booking_requests;
 
-create trigger booking_requests_coach_unavailability_guard
+create trigger booking_requests_00_coach_unavailability_guard
 before insert or update of coach_id, session_date, start_time, duration_minutes, status
 on public.booking_requests
 for each row
