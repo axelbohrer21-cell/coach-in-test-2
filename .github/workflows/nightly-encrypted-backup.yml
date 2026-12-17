@@ -308,7 +308,7 @@ jobs:
           # Historical restore imports those links from the backup, so suppress only
           # this trigger in the disposable database to avoid duplicate primary keys.
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
+          DO $$
           DECLARE
             trigger_row record;
             disabled_count integer := 0;
@@ -329,7 +329,7 @@ jobs:
               RAISE NOTICE 'Temporarily disabled historical profile-link trigger: %', trigger_row.tgname;
             END LOOP;
             RAISE NOTICE 'Disabled % automatic coach-link trigger(s).', disabled_count;
-          END $;
+          END $$;
           SQL
 
       - name: Temporarily disable current-season booking guard for historical restore
@@ -414,7 +414,7 @@ jobs:
           set -euo pipefail
           # Restore the disposable database trigger state even if the data import fails.
           psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
+          DO $$
           DECLARE
             trigger_row record;
             enabled_count integer := 0;
@@ -435,7 +435,7 @@ jobs:
               RAISE NOTICE 'Re-enabled historical profile-link trigger: %', trigger_row.tgname;
             END LOOP;
             RAISE NOTICE 'Re-enabled % automatic coach-link trigger(s).', enabled_count;
-          END $;
+          END $$;
           SQL
 
       - name: Re-enable current-season booking guard after historical restore
