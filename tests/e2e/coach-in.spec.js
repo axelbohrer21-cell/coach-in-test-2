@@ -21,13 +21,15 @@ const supabaseStub = `(() => {
         if (property === 'single') {
           return async () => {
             const inserted = [...window.__e2eDbCalls].reverse().find(call => call.table === table && call.operation === 'insert');
+            const upserted = [...window.__e2eDbCalls].reverse().find(call => call.table === table && call.operation === 'upsert');
             const evaluation = table === 'evaluations' && inserted
               ? { ...inserted.payload, id: 'evaluation-e2e', evaluated_at: '2026-12-17T09:00:00Z', created_at: '2026-12-17T09:00:00Z' }
               : null;
             const session = table === 'training_sessions' && inserted
               ? { ...inserted.payload, id: 'session-e2e' }
               : null;
-            return { data: table === 'profiles' ? profile : table === 'coach_weekly_availability' ? window.__e2eAvailabilityRow : evaluation || session, error: null };
+            const coachSettings = table === 'coach_settings' && upserted ? { ...upserted.payload } : null;
+            return { data: table === 'profiles' ? profile : table === 'coach_weekly_availability' ? window.__e2eAvailabilityRow : coachSettings || evaluation || session, error: null };
           };
         }
         if (property === 'maybeSingle') {
@@ -41,7 +43,7 @@ const supabaseStub = `(() => {
             : null;
           return (resolve, reject) => Promise.resolve({ data: rows, error }).then(resolve, reject);
         }
-        if (['insert', 'update', 'delete'].includes(property)) {
+        if (['insert', 'update', 'delete', 'upsert'].includes(property)) {
           return (payload) => { window.__e2eDbCalls.push({ table, operation: property, payload }); if (property === 'update' && table === 'coach_weekly_availability') window.__e2eAvailabilityRow = { ...window.__e2eAvailabilityRow, ...payload }; return builder; };
         }
         return () => builder;
@@ -62,6 +64,11 @@ const supabaseStub = `(() => {
     from: query,
     rpc: async (name, args) => {
       window.__e2eRpcCalls.push({ name, args });
+      if (name === 'update_coach_profile') {
+        const updated = { ...profile, first_name: args.p_first_name, last_name: args.p_last_name, avatar_url: args.p_avatar_url };
+        Object.assign(profile, updated);
+        return { data: [updated], error: null };
+      }
       if (name === 'notify_player_existing_evaluation' && window.__e2eFailEvaluationNotification) {
         return { data: null, error: { message: 'notification service unavailable' } };
       }
@@ -163,6 +170,30 @@ test('un coach ne reçoit que la navigation coach', async ({ page }) => {
   await expect(page.locator('#coach-notification-preferences-form')).toBeVisible();
   await expect(page.locator('#coach-email-form')).toBeVisible();
   await expect(page.locator('#coach-password-form')).toBeVisible();
+});
+
+test('un coach peut enregistrer son profil et ses coordonnées personnelles', async ({ page }) => {
+  await boot(page, 'coach');
+  await signIn(page);
+  await page.locator('#navigation [data-page="settings"]').click();
+
+  await page.locator('#coach-profile-form input[name="first_name"]').fill('Axel');
+  await page.locator('#coach-profile-form input[name="last_name"]').fill('Coach');
+  await page.locator('#coach-profile-form input[name="avatar_url"]').fill('https://example.com/coach.png');
+  await page.locator('#coach-profile-form button[type="submit"]').click();
+  await expect.poll(async () => page.evaluate(() => window.__e2eRpcCalls.some(call =>
+    call.name === 'update_coach_profile' && call.args.p_first_name === 'Axel' && call.args.p_last_name === 'Coach'
+  ))).toBe(true);
+
+  await page.locator('#coach-profile-details-form input[name="phone"]').fill('06 00 00 00 00');
+  await page.locator('#coach-profile-details-form input[name="professionalTitle"]').fill('Coach tennis');
+  await page.locator('#coach-profile-details-form textarea[name="bio"]').fill('Présentation de test');
+  await page.locator('#coach-profile-details-form button[type="submit"]').click();
+  await expect.poll(async () => page.evaluate(() => window.__e2eDbCalls.some(call =>
+    call.table === 'coach_settings' && call.operation === 'upsert'
+      && call.payload.phone === '06 00 00 00 00'
+      && call.payload.professional_title === 'Coach tennis'
+  ))).toBe(true);
 });
 
 test('un joueur voit son planning et ses réservations, sans les outils privés du coach', async ({ page }) => {
