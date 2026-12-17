@@ -2,6 +2,7 @@ import { state } from '../core/state.js';
 import { getCoachSeason } from '../domain/seasons.js';
 import { escapeHtml, formatDate, formatTime } from '../core/dom.js';
 import { emptyState, playerName, sessionCard, statCard } from './shared.js';
+import { coachSettingsPage } from './coach-settings.js';
 import { toLocalISO, countDistinctValidations } from '../domain/tennis.js';
 import { canCancelBookingInParis } from '../domain/booking-availability.js';
 import { recommendChallenge, radarPoints, selectRecentObservationDays, aggregateDailyScores } from '../domain/progression.js';
@@ -63,6 +64,7 @@ export const pageMeta = {
   reports: ['Progression', 'Évaluations', 'Observe les compétences travaillées et les progrès.'],
   bookings: ['Réservations', 'Demandes de cours', 'Consulte les demandes et les cours réservés.'],
   notifications: ['Actualités', 'Notifications', 'Retrouve les informations liées à ton activité.'],
+  settings: ['Mon compte', 'Paramètres et gestion', 'Gère tes préférences et les paramètres de ton espace coach.'],
   coaches: ['Administration', 'Gestion des coachs', 'Consulte les comptes coachs et leur statut.'],
   availability: ['Organisation', 'Mes disponibilités', 'Définis les plages pendant lesquelles les joueurs peuvent demander un cours.'],
   messages: ['Communication', 'Messages', 'Échange des messages, photos, vidéos et documents avec tes coachs ou tes joueurs.'],
@@ -88,6 +90,7 @@ export function renderPage(page) {
   if (page === 'reports') return reportsPage(isCoach);
   if (page === 'bookings') return bookingsPage(isCoach);
   if (page === 'notifications') return notificationsPage(isCoach);
+  if (page === 'settings' && isCoach) return coachSettingsPage();
   return emptyState('Page inconnue');
 }
 
