@@ -72,7 +72,7 @@ Migration 015 : `015_seed_confirmed_partial_criteria.sql` importe les 94 critèr
 
 Pour une base Coach In existante ayant déjà reçu les migrations de planning jusqu'à `20261216210000_allow_court_four_during_child_stages.sql`, appliquer ensuite une seule fois :
 
-`20261217100000_use_stable_coach_profile_ids_for_schedule_guards.sql`
+`20261217110341_use_stable_coach_profile_ids_for_schedule_guards.sql`
 
 Cette migration :
 - vérifie que l'UUID stable de Margaux est présent et actif avant toute modification ;
@@ -80,4 +80,4 @@ Cette migration :
 - ne modifie aucune réservation, séance, série, relation coach-joueur ou donnée de joueur ;
 - annule toute son exécution si le profil attendu est absent.
 
-Conserver l'UUID synchronisé entre le code, la migration et le test `src/domain/coach-schedule.test.js`. Exécuter d'abord sur un environnement de validation, puis séparément en production après sauvegarde et autorisation explicite. Ne pas lancer cette migration sur un projet neuf avant d'avoir appliqué les migrations précédentes.
+Conserver l'UUID synchronisé entre le code, la migration et le test `src/domain/coach-schedule.test.js`. La migration a été appliquée en production le 17/12/2026 sous la version Supabase `20261217110341` après vérification du profil Coach B, des trois fonctions et des quatre déclencheurs. Elle n'a pas été appliquée au projet de préproduction, qui ne contient pas ce profil. Ne pas lancer cette migration sur un projet neuf avant d'avoir appliqué les migrations précédentes et confirmé la présence du profil attendu.
