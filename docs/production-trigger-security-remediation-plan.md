@@ -70,3 +70,7 @@ Ce plan n'a pas été exécuté. L'application en Production modifie les droits 
 - `private.resolve_coach_referral_link(uuid)` reste la seule fonction SECURITY DEFINER identifiée comme accessible à `anon` pour la résolution d'un lien de parrainage. Sa définition fixe `search_path` à vide et ne retourne le jeton que si le lien pointe vers une invitation non utilisée et non expirée d'un coach non archivé. Ce comportement est conservé.
 - Les alertes « unused index » (20 en Production, 26 en Test) ne sont pas une preuve suffisante qu'un index est inutile : les compteurs d'utilisation peuvent être réinitialisés et les index peuvent servir lors de charges peu fréquentes. Aucun index n'a été supprimé.
 - Le lint signale aussi « Leaked Password Protection Disabled » dans les deux environnements. Le paramètre Auth n'a pas été modifié.
+
+## Vues et exposition Data API
+
+Les cinq vues publiques examinées (`coach_player_invitation_inbox`, `player_evaluation_criteria`, `player_evaluations`, `player_sessions`, `player_video_analyses`) ont toutes l'option `security_invoker=true` dans les deux environnements. Quatre ont également `security_barrier=true`. Aucune n'est accessible à `anon`; toutes sont accessibles à `authenticated` et leurs contrôles s'appuient donc sur les politiques RLS des tables sous-jacentes. Aucun changement de vue n'est nécessaire.
