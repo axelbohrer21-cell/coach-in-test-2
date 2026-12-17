@@ -23,6 +23,28 @@ export const coachSettingsService = {
     return data || { coach_id: coachId, timezone: DEFAULT_TIME_ZONE, phone: null, professional_title: null, bio: null };
   },
 
+
+  async updateProfile({ firstName, lastName, avatarUrl = null }) {
+    const coachId = requireCoach();
+    const first = String(firstName || '').trim();
+    const last = String(lastName || '').trim();
+    const avatar = String(avatarUrl || '').trim() || null;
+    if (!first || !last) throw new Error('Le prénom et le nom sont obligatoires.');
+    if (first.length > 80 || last.length > 80) throw new Error('Le prénom et le nom ne doivent pas dépasser 80 caractères.');
+    if (avatar && (!avatar.startsWith('https://') || avatar.length > 2048)) {
+      throw new Error('La photo doit utiliser une adresse HTTPS valide.');
+    }
+    const { data, error } = await supabase.rpc('update_coach_profile', {
+      p_first_name: first,
+      p_last_name: last,
+      p_avatar_url: avatar
+    });
+    if (error) throw error;
+    const updated = Array.isArray(data) ? data[0] : data;
+    if (!updated || updated.id !== coachId) throw new Error('La mise à jour du profil n’a pas été confirmée.');
+    return updated;
+  },
+
   async save({ timezone }) {
     const coachId = requireCoach();
     const payload = {
