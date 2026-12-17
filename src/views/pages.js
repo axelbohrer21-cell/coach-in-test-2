@@ -1,4 +1,5 @@
 import { state } from '../core/state.js';
+import { coachSettingsPage } from './coach-settings.js';
 import { getCoachSeason } from '../domain/seasons.js';
 import { escapeHtml, formatDate, formatTime } from '../core/dom.js';
 import { emptyState, playerName, sessionCard, statCard } from './shared.js';
@@ -63,6 +64,7 @@ export const pageMeta = {
   reports: ['Progression', 'Évaluations', 'Observe les compétences travaillées et les progrès.'],
   bookings: ['Réservations', 'Demandes de cours', 'Consulte les demandes et les cours réservés.'],
   notifications: ['Actualités', 'Notifications', 'Retrouve les informations liées à ton activité.'],
+  settings: ['Mon compte', 'Paramètres et gestion', 'Gère tes préférences et les paramètres de ton espace coach.'],
   coaches: ['Administration', 'Gestion des coachs', 'Consulte les comptes coachs et leur statut.'],
   availability: ['Organisation', 'Mes disponibilités', 'Définis les plages pendant lesquelles les joueurs peuvent demander un cours.'],
   messages: ['Communication', 'Messages', 'Échange des messages, photos, vidéos et documents avec tes coachs ou tes joueurs.'],
@@ -74,6 +76,7 @@ export function renderPage(page) {
   const isCoach = state.profile.role === 'coach';
   const isAdmin = state.profile.is_admin === true || state.profile.role === 'admin';
   if (isAdmin && page === 'coaches') return adminCoachesPage();
+  if (isCoach && page === 'settings') return coachSettingsPage();
   if (page === 'dashboard') return dashboard(isCoach);
   if (page === 'matches' && !isCoach) return playerMatchesPage();
   if (page === 'club') return clubLifePage(isCoach);

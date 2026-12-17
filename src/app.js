@@ -7,6 +7,7 @@ import { pageMeta, renderPage, libraryItemsForCoach, libraryCard } from './views
 import { playerGameCardMarkup } from './views/player-experience.js';
 import { bookingService } from './services/booking.js';
 import { notificationService } from './services/notifications.js';
+import { coachSettingsService } from './services/coach-settings.js';
 import { pushService, getPushFunctionError } from './services/push.js';
 import { calculateAgeCategory, toLocalISO } from './domain/tennis.js';
 import { getCoachSeason } from './domain/seasons.js';
@@ -86,7 +87,7 @@ let messageRetryCount = 0;
 let videoCameraStream = null;
 let videoCameraRecorder = null;
 let videoCameraChunks = [];
-const coachNav = [ ['dashboard','Vue d’ensemble','⌂'], ['players','Joueurs','♙'], ['planning','Planning','▦'], ['group-calendar','Cours collectifs','◷'], ['sessions','Séances','◎'], ['physical','Prépa physique','↗'], ['videos','Analyse vidéo','▣'], ['notifications','Notifications','♧'], ['messages','Messages','✉'], ['club','Vie du club','♧'] ];
+const coachNav = [ ['dashboard','Vue d’ensemble','⌂'], ['players','Joueurs','♙'], ['planning','Planning','▦'], ['group-calendar','Cours collectifs','◷'], ['sessions','Séances','◎'], ['physical','Prépa physique','↗'], ['videos','Analyse vidéo','▣'], ['notifications','Notifications','♧'], ['messages','Messages','✉'], ['club','Vie du club','♧'], ['settings','Paramètres','⚙'] ];
 const adminNav = [ ['coaches','Gestion des coachs','♙'] ];
 const playerNav = [ ['dashboard','Accueil','⌂'], ['planning','Planning des coachs','▦'], ['sessions','Séances','◎'], ['bookings','Mes réservations','◷'], ['notifications','Notifications','♢'], ['messages','Messages','✉'], ['videos','Vidéos','▣'], ['club','Mon club','♧'] ];
 
@@ -154,7 +155,16 @@ async function loadWorkspace() {
       });
     }
     const isAdmin = state.profile.is_admin === true || state.profile.role === 'admin';
-    if (state.profile.role === 'coach') await dataService.loadCoachWorkspace(user.id);
+    if (state.profile.role === 'coach') {
+      await dataService.loadCoachWorkspace(user.id);
+      try {
+        state.coachSettings = await coachSettingsService.load();
+      } catch (error) {
+        if (!['PGRST205', '42P01'].includes(error.code)) throw error;
+        state.coachSettings = { timezone: 'Europe/Paris', profile_details_available: false, profile_details_notice: 'Les coordonnées et la présentation professionnelle seront disponibles après la mise à niveau sécurisée de la base.' };
+        console.warn('Coach In: table coach_settings absente ; paramètres par défaut affichés jusqu’à migration.', error);
+      }
+    }
     else if (!isAdmin) await dataService.loadPlayerWorkspace();
     if (isAdmin) await dataService.loadAdminWorkspace();
     if (!isAdmin) subscribeToWorkspaceData();
@@ -2836,3 +2846,126 @@ function subscribeToMessages(){
   }
  });
 }
+
+
+// Centre de paramètres du coach : toutes les écritures restent limitées au compte connecté.
+$('#page-content').addEventListener('submit', async event => {
+  const form = event.target;
+  if (form?.id === 'coach-profile-form') {
+    event.preventDefault();
+    if (state.profile?.role !== 'coach') { toast('Cette action est réservée au compte coach.', 'error'); return; }
+    const values = Object.fromEntries(new FormData(form).entries());
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit) { submit.disabled = true; submit.textContent = 'Enregistrement…'; }
+    try {
+      const updatedProfile = await coachSettingsService.updateProfile({
+        firstName: values.first_name,
+        lastName: values.last_name,
+        avatarUrl: values.avatar_url
+      });
+      state.profile = { ...state.profile, ...updatedProfile };
+      const accountLabel = $('#account-label');
+      if (accountLabel) accountLabel.textContent = [updatedProfile.first_name, updatedProfile.last_name].filter(Boolean).join(' ') + ' · Coach';
+      render('settings');
+      toast('Profil du coach mis à jour.');
+    } catch (error) {
+      toast(error.message || 'Impossible de modifier ton profil.', 'error');
+      if (submit) { submit.disabled = false; submit.textContent = 'Enregistrer mon profil'; }
+    }
+    return;
+  }
+  if (form?.id === 'coach-profile-details-form') {
+    event.preventDefault();
+    if (state.profile?.role !== 'coach') { toast('Cette action est réservée au compte coach.', 'error'); return; }
+    const values = Object.fromEntries(new FormData(form).entries());
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit) { submit.disabled = true; submit.textContent = 'Enregistrement…'; }
+    try {
+      state.coachSettings = await coachSettingsService.saveProfileDetails({
+        phone: values.phone,
+        professionalTitle: values.professionalTitle,
+        bio: values.bio
+      });
+      render('settings');
+      toast('Coordonnées et présentation enregistrées.');
+    } catch (error) {
+      toast(error.message || 'Impossible d’enregistrer ta présentation.', 'error');
+      if (submit) { submit.disabled = false; submit.textContent = 'Enregistrer mes informations'; }
+    }
+    return;
+  }
+  if (form?.id === 'coach-timezone-form') {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(form).entries());
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit) { submit.disabled = true; submit.textContent = 'Enregistrement…'; }
+    try {
+      state.coachSettings = await coachSettingsService.save({ timezone: values.timezone });
+      render('settings');
+      toast('Fuseau horaire enregistré.');
+    } catch (error) {
+      toast(error.message || 'Impossible d’enregistrer le fuseau horaire.', 'error');
+      if (submit) { submit.disabled = false; submit.textContent = 'Enregistrer le fuseau horaire'; }
+    }
+    return;
+  }
+  if (form?.id === 'coach-notification-preferences-form') {
+    event.preventDefault();
+    if (state.profile?.role !== 'coach') { toast('Ces préférences sont réservées au compte coach.', 'error'); return; }
+    const notificationKeys = ['booking_requests','booking_decisions','booking_changes','reminders_24h','messages','progress','session_changes','club_news'];
+    const protectedKeys = new Set(['booking_requests','booking_decisions','booking_changes','reminders_24h']);
+    const preferences = Object.fromEntries(notificationKeys.map(key => [key, protectedKeys.has(key) || form.elements[key]?.checked === true]));
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit) { submit.disabled = true; submit.textContent = 'Enregistrement…'; }
+    try {
+      state.notificationPreferences = await notificationService.savePreferences(state.user.id, preferences);
+      render('settings');
+      toast('Préférences de notifications enregistrées.');
+    } catch (error) {
+      toast(error.message || 'Impossible d’enregistrer les notifications.', 'error');
+      if (submit) { submit.disabled = false; submit.textContent = 'Enregistrer les notifications'; }
+    }
+    return;
+  }
+  if (form?.id === 'coach-email-form') {
+    event.preventDefault();
+    if (state.profile?.role !== 'coach') { toast('Cette action est réservée au compte coach.', 'error'); return; }
+    const email = String(new FormData(form).get('email') || '').trim().toLowerCase();
+    if (email === String(state.user?.email || '').trim().toLowerCase()) { toast('Cette adresse e-mail est déjà celle de ton compte.'); return; }
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit) submit.disabled = true;
+    try {
+      await authService.updateEmail(email);
+      toast('Demande de changement envoyée. Suis les instructions de confirmation reçues par e-mail.');
+      form.reset();
+    } catch (error) {
+      toast(error.message || 'Impossible de modifier l’adresse e-mail.', 'error');
+    } finally {
+      if (submit) submit.disabled = false;
+    }
+    return;
+  }
+  if (form?.id === 'coach-password-form') {
+    event.preventDefault();
+    if (state.profile?.role !== 'coach') { toast('Cette action est réservée au compte coach.', 'error'); return; }
+    const password = String(new FormData(form).get('password') || '');
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit) submit.disabled = true;
+    try {
+      await authService.updatePassword(password);
+      form.reset();
+      toast('Mot de passe mis à jour.');
+    } catch (error) {
+      toast(error.message || 'Impossible de modifier le mot de passe.', 'error');
+    } finally {
+      if (submit) submit.disabled = false;
+    }
+  }
+});
+
+$('#page-content').addEventListener('click', event => {
+  const shortcut = event.target.closest('[data-settings-go]');
+  if (!shortcut) return;
+  const destination = shortcut.dataset.settingsGo;
+  if (['planning','group-calendar','sessions','notifications'].includes(destination)) render(destination);
+});

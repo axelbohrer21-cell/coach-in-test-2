@@ -1,3 +1,5 @@
+import { state } from './state.js';
+import { formatCoachDate } from '../domain/coach-settings.js';
 export const $ = (selector, root = document) => root.querySelector(selector);
 export const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
@@ -8,6 +10,8 @@ export function escapeHtml(value = '') {
 }
 
 export function formatDate(value, options = { day: '2-digit', month: 'short', year: 'numeric' }) {
+  const timeZone = state.profile?.role === 'coach' ? state.coachSettings?.timezone : null;
+  if (timeZone) return formatCoachDate(value, timeZone, options);
   if (!value) return '—';
   const date = new Date(`${String(value).slice(0, 10)}T12:00:00`);
   return Number.isNaN(date.getTime()) ? '—' : new Intl.DateTimeFormat('fr-FR', options).format(date);
