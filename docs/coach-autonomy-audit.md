@@ -84,6 +84,7 @@ Le RPC de profil est `SECURITY DEFINER`, possède un `search_path` vide, vérifi
 Les migrations TEST sont alignées sur le registre :
 - `20261217181753_secure_coach_profile_details`
 - `20261217181846_update_coach_profile_securely`
+- `20261217182019_update_coach_profile_securely` (contenu SQL strictement identique ; conservé pour correspondre à la seconde entrée du registre TEST, sans rejouer le SQL)
 - `20261217182145_drop_unused_coach_profile_rpc`
 
 La photo est actuellement configurée par une URL HTTPS ; le téléversement direct d'un fichier dans un espace de stockage privé reste à développer et tester.
