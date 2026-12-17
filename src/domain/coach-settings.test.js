@@ -13,3 +13,12 @@ test('rejects an empty coach timezone', () => {
 test('rejects an unknown coach timezone', () => {
   assert.throws(() => normalizeCoachTimeZone('Mars/Olympus'), /n’est pas reconnu/);
 });
+
+import { formatCoachDate } from './coach-settings.js';
+
+test('formats coach calendar dates in the selected timezone', () => {
+  assert.equal(
+    formatCoachDate('2026-12-17', 'UTC', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+    '17/12/2026'
+  );
+});
