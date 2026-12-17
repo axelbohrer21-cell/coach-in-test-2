@@ -2891,6 +2891,29 @@ $('#page-content').addEventListener('submit', async event => {
     }
     return;
   }
+  if (form?.id === 'coach-profile-form') {
+    event.preventDefault();
+    if (state.profile?.role !== 'coach') { toast('Cette action est réservée au compte coach.', 'error'); return; }
+    const values = Object.fromEntries(new FormData(form).entries());
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit) { submit.disabled = true; submit.textContent = 'Enregistrement…'; }
+    try {
+      const updated = await coachSettingsService.updateProfile({
+        firstName: values.first_name,
+        lastName: values.last_name,
+        avatarUrl: values.avatar_url
+      });
+      state.profile = { ...state.profile, ...updated };
+      const label = $('#account-label');
+      if (label) label.textContent = [updated.first_name, updated.last_name].filter(Boolean).join(' ') + ' · Coach';
+      render('settings');
+      toast('Profil coach mis à jour.');
+    } catch (error) {
+      toast(error.message || 'Impossible d’enregistrer le profil.', 'error');
+      if (submit) { submit.disabled = false; submit.textContent = 'Enregistrer mon profil'; }
+    }
+    return;
+  }
   if (form?.id === 'coach-timezone-form') {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(form).entries());
