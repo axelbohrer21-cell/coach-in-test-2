@@ -2332,7 +2332,10 @@ $('#dialog-content').addEventListener('submit',async event=>{
       const conflict=findScheduleConflict({session_date:values.session_date,session_time:values.session_time,duration_minutes:Number(values.duration_minutes),excludeSessionId:values.id||null});
       if(conflict)throw new Error('Ce créneau chevauche déjà '+conflict+'. Choisis un autre horaire.');
       const payload={...values,player_id:values.player_id,created_by:state.user.id,duration_minutes:Number(values.duration_minutes),court_number:Number(values.court_number),status:'Prévue'};
-      if(values.id){await dataService.updateSession(values.id,payload,state.user.id);toast('Séance modifiée.');}
+      if(values.id){
+        const updatedSession=await dataService.updateSession(values.id,payload,state.user.id);
+        toast(updatedSession.private_notes_saved===false?'Séance modifiée, mais la note privée n’a pas été enregistrée.':'Séance modifiée.',updatedSession.private_notes_saved===false?'error':undefined);
+      }
       else if(values.repeat_session==='yes'){
         const dates=buildPrivateSessionOccurrences({startDate:values.session_date,endDate:values.repeat_until||GROUP_SEASON.end,frequency:values.repeat_frequency||'weekly'});
         if(dates.length>80)throw new Error('La répétition dépasse 80 séances. Raccourcis la période.');
