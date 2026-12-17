@@ -71,6 +71,17 @@ export function coachSettingsPage() {
       </section>
 
       <section class="panel">
+        <div class="section-heading"><div><p class="eyebrow">PROFIL PROFESSIONNEL</p><h3>Mes informations de présentation</h3></div></div>
+        <form id="coach-profile-form" class="settings-security-form">
+          <label class="field"><span>Prénom</span><input type="text" name="first_name" maxlength="80" value="${escapeHtml(state.profile.first_name || '')}" autocomplete="given-name" required></label>
+          <label class="field"><span>Nom</span><input type="text" name="last_name" maxlength="80" value="${escapeHtml(state.profile.last_name || '')}" autocomplete="family-name" required></label>
+          <label class="field"><span>Adresse HTTPS de ma photo</span><input type="url" name="avatar_url" maxlength="2048" value="${escapeHtml(state.profile.avatar_url || '')}" placeholder="https://…" autocomplete="url"></label>
+          <button class="btn primary" type="submit">Enregistrer mon profil</button>
+        </form>
+        <p class="tiny muted">Seuls ton prénom, ton nom et l’adresse de ta photo sont modifiables ici. Le rôle, les droits administrateur, l’e-mail et les liens coach-joueur sont protégés.</p>
+      </section>
+
+      <section class="panel">
         <div class="section-heading"><div><p class="eyebrow">PERSONNALISATION</p><h3>Préférences de mon espace</h3></div></div>
         <form id="coach-timezone-form">
           <label class="field"><span>Fuseau horaire de référence</span><select name="timezone" required>${timezoneOptions}</select><small>Ce réglage est enregistré pour ton compte coach. Les règles de réservation restent inchangées.</small></label>
