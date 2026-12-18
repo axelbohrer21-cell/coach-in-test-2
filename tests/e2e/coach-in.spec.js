@@ -14,6 +14,11 @@ const supabaseStub = `(() => {
 
   window.__e2eAvailabilityRow = { id: 'availability-a', coach_id: 'coach-a', weekday: 1, start_time: '08:00:00', end_time: '12:00:00', court_number: 1, active: true };
   window.__e2eDbCalls = [];
+  const savedCoachSettingsKey = 'coach-in-e2e-settings:' + user.id;
+  const readSavedCoachSettings = () => {
+    try { return JSON.parse(localStorage.getItem(savedCoachSettingsKey) || 'null'); }
+    catch { return null; }
+  };
   const query = (table) => {
     let builder;
     builder = new Proxy({}, {
@@ -28,14 +33,16 @@ const supabaseStub = `(() => {
             const session = table === 'training_sessions' && inserted
               ? { ...inserted.payload, id: 'session-e2e' }
               : null;
-            const coachSettings = table === 'coach_settings' && upserted ? { ...upserted.payload } : null;
+            const coachSettings = table === 'coach_settings'
+              ? (upserted ? { ...upserted.payload } : readSavedCoachSettings())
+              : null;
             return { data: table === 'profiles' ? profile : table === 'coach_weekly_availability' ? window.__e2eAvailabilityRow : coachSettings || evaluation || session, error: null };
           };
         }
         if (property === 'maybeSingle') {
           return async () => {
             const saved = [...window.__e2eDbCalls].reverse().find(call => call.table === table && call.operation === 'upsert');
-            return { data: table === 'coach_settings' && saved ? saved.payload : null, error: null };
+            return { data: table === 'coach_settings' ? (saved?.payload || readSavedCoachSettings()) : null, error: null };
           };
         }
         if (property === 'then') {
@@ -47,7 +54,12 @@ const supabaseStub = `(() => {
           return (resolve, reject) => Promise.resolve({ data: rows, error }).then(resolve, reject);
         }
         if (['insert', 'update', 'delete', 'upsert'].includes(property)) {
-          return (payload) => { window.__e2eDbCalls.push({ table, operation: property, payload }); if (property === 'update' && table === 'coach_weekly_availability') window.__e2eAvailabilityRow = { ...window.__e2eAvailabilityRow, ...payload }; return builder; };
+          return (payload) => {
+            window.__e2eDbCalls.push({ table, operation: property, payload });
+            if (property === 'upsert' && table === 'coach_settings') localStorage.setItem(savedCoachSettingsKey, JSON.stringify(payload));
+            if (property === 'update' && table === 'coach_weekly_availability') window.__e2eAvailabilityRow = { ...window.__e2eAvailabilityRow, ...payload };
+            return builder;
+          };
         }
         return () => builder;
       }
