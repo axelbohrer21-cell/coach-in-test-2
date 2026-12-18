@@ -49,12 +49,12 @@ test('normalizes editable planning, collective counters, session defaults and co
     slot_activation: 'manual', block_display: 'compact',
     counter_start: '2026-09-14', counter_end: '2027-06-20',
     children_goal: '32', adult_goal: '28',
-    counter_include_dates: '2026-11-11\\n2026-12-24\\ninvalid',
+    counter_include_dates: '2026-11-11\n2026-12-24\ninvalid',
     counter_exclude_dates: ['2026-12-25'],
     default_session_profile: 'adult', default_session_level: 'competition',
     session_balance: 'tactical', session_duration: '90',
     equipment: ['plots', 'balles', 'unknown'],
-    favorite_themes: 'Construction\\nAttaque',
+    favorite_themes: 'Construction\nAttaque',
     color_pending: '#123456'
   });
   assert.equal(value.planning_start, '07:30');
