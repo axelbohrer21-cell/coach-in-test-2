@@ -1,6 +1,6 @@
 import { supabase } from '../core/supabase.js';
 import { state } from '../core/state.js';
-import { normalizeCoachTimeZone, normalizeCoachProfileName, normalizeCoachProfileDetails } from '../domain/coach-settings.js';
+import { normalizeCoachTimeZone, normalizeCoachProfileName, normalizeCoachProfileDetails, normalizeCoachAppPreferences } from '../domain/coach-settings.js';
 
 const DEFAULT_TIME_ZONE = 'Europe/Paris';
 const COACH_PHOTO_BUCKET = 'coach-profile-photos';
@@ -30,6 +30,10 @@ export const coachSettingsService = {
     if (baseError) throw baseError;
 
     const defaults = base || { coach_id: coachId, timezone: DEFAULT_TIME_ZONE, updated_at: null };
+    const { data: prefRow, error: prefError } = await supabase.from('coach_settings').select('preferences').eq('coach_id', coachId).maybeSingle();
+    if (prefError && !isMissingProfileDetailsColumns(prefError)) throw prefError;
+    const appPrefs = normalizeCoachAppPreferences(prefRow?.preferences);
+    const prefsAvailable = !prefError;
     const { data: details, error: detailsError } = await supabase
       .from('coach_settings')
       .select('phone,professional_title,bio')
@@ -39,7 +43,7 @@ export const coachSettingsService = {
     if (detailsError) {
       if (!isMissingProfileDetailsColumns(detailsError)) throw detailsError;
       return {
-        ...defaults,
+        ...defaults, ...appPrefs, app_preferences_available: prefsAvailable,
         phone: null,
         professional_title: null,
         bio: null,
@@ -49,7 +53,7 @@ export const coachSettingsService = {
     }
 
     return {
-      ...defaults,
+      ...defaults, ...appPrefs, app_preferences_available: prefsAvailable,
       phone: details?.phone ?? null,
       professional_title: details?.professional_title ?? null,
       bio: details?.bio ?? null,
@@ -141,6 +145,18 @@ export const coachSettingsService = {
       ...data,
       profile_details_available: state.coachSettings?.profile_details_available === true
     };
+  },
+
+  async saveAppPreferences(preferences) {
+    const coachId = requireCoach();
+    if (state.coachSettings?.app_preferences_available !== true) throw new Error('La personnalisation sera disponible après la mise à niveau sécurisée de la base.');
+    const normalized = normalizeCoachAppPreferences(preferences);
+    const { data, error } = await supabase.from('coach_settings').upsert({
+      coach_id: coachId, timezone: state.coachSettings?.timezone || DEFAULT_TIME_ZONE,
+      preferences: normalized, updated_at: new Date().toISOString()
+    }, { onConflict: 'coach_id' }).select('coach_id,timezone,preferences,updated_at').single();
+    if (error) throw error;
+    return { ...state.coachSettings, ...normalized, app_preferences_available: true, ...data };
   },
 
   async saveProfileDetails(details) {
