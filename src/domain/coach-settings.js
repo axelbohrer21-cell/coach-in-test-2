@@ -47,19 +47,19 @@ const HOME = new Set(['dashboard','planning','players','sessions','notifications
 const AGES = new Set(['4-6','7-10','11-14','15-17','adult']);
 const LEVELS = new Set(['debutant','intermediaire','competition']);
 const GEAR = new Set(['basic','club','minimal']);
-const DATE_RE = /^\\d{4}-\\d{2}-\\d{2}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 function dateList(value) {
- const rows=Array.isArray(value)?value:String(value||'').split(/[\\n,;]+/);
+ const rows=Array.isArray(value)?value:String(value||'').split(/[\n,;]+/);
  return [...new Set(rows.map(x=>String(x).trim()).filter(x=>DATE_RE.test(x)))].sort();
 }
 export function normalizeCoachAppPreferences(v = {}) {
  const x=v&&typeof v==='object'&&!Array.isArray(v)?v:{};
- const validTime=value=>/^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(value||''));
+ const validTime=value=>/^([01]\d|2[0-3]):[0-5]\d$/.test(String(value||''));
  const validDate=value=>DATE_RE.test(String(value||''));
  const number=(value,fallback,min,max)=>{const n=Number(value);return Number.isInteger(n)&&n>=min&&n<=max?n:fallback;};
  const color=value=>/^#[0-9a-f]{6}$/i.test(String(value||''))?String(value):null;
  const equipment=Array.isArray(x.equipment)?x.equipment.filter(v=>['plots','échelle de coordination','haies','cordes à sauter','élastiques','haltères','médecine-ball','balles'].includes(v)):[];
- const themes=Array.isArray(x.favorite_themes)?x.favorite_themes:String(x.favorite_themes||'').split(/[\\n,;]+/);
+ const themes=Array.isArray(x.favorite_themes)?x.favorite_themes:String(x.favorite_themes||'').split(/[\n,;]+/);
  return {
   home_page:HOME.has(x.home_page)?x.home_page:'dashboard',
   physical_age_group:AGES.has(x.physical_age_group)?x.physical_age_group:'11-14',
