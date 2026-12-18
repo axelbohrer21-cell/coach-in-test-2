@@ -179,7 +179,7 @@ test('un coach peut enregistrer son profil et ses coordonnées personnelles', as
 
   await page.locator('#coach-profile-form input[name="first_name"]').fill('Axel');
   await page.locator('#coach-profile-form input[name="last_name"]').fill('Coach');
-  await page.locator('#coach-profile-form input[name="avatar_url"]').fill('https://example.com/coach.png');
+  // Le champ URL a été remplacé par un téléversement privé ; ce test vérifie l'enregistrement du profil sans changer la photo.
   await page.locator('#coach-profile-form button[type="submit"]').click();
   await expect.poll(async () => page.evaluate(() => window.__e2eRpcCalls.some(call =>
     call.name === 'update_coach_profile' && call.args.p_first_name === 'Axel' && call.args.p_last_name === 'Coach'
