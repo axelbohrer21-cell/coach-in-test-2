@@ -52,7 +52,7 @@ export function coachSettingsPage() {
         <div class="settings-identity"><span class="settings-avatar">${escapeHtml((name || 'C').slice(0,1).toUpperCase())}</span><span><strong>${escapeHtml(name || 'Coach')}</strong><small>${escapeHtml(email)}</small></span></div>
       </section>
 
-      <section class="panel">
+      <section class="panel settings-section settings-section--profile">
         <div class="section-heading"><div><p class="eyebrow">PROFIL DU COACH</p><h3>Mes informations personnelles et professionnelles</h3></div></div>
         <form id="coach-profile-form" class="settings-security-form">
           <label class="field"><span>Prénom</span><input type="text" name="first_name" maxlength="80" value="${escapeHtml(state.profile.first_name || '')}" autocomplete="given-name" required></label>
@@ -73,7 +73,7 @@ export function coachSettingsPage() {
         </form>
       </section>
 
-      <section class="panel">
+      <section class="panel settings-section settings-section--timezone">
         <div class="section-heading"><div><p class="eyebrow">PERSONNALISATION</p><h3>Préférences de mon espace</h3></div></div>
         <form id="coach-timezone-form">
           <label class="field"><span>Fuseau horaire de référence</span><select name="timezone" required>${timezoneOptions}</select><small>Ce réglage est enregistré pour ton compte coach. Les règles de réservation restent inchangées.</small></label>
@@ -81,7 +81,7 @@ export function coachSettingsPage() {
         </form>
       </section>
 
-      <section class="panel">
+      <section class="panel settings-section settings-section--preferences">
         <div class="section-heading"><div><p class="eyebrow">MON ESPACE ET MON FONCTIONNEMENT</p><h3>Personnaliser mon application</h3><p class="muted">Ces préférences sont propres à ton compte coach. Elles ne changent ni les règles de réservation ni le planning d’un autre coach.</p></div></div>
         ${settings.app_preferences_available === false ? '<p class="settings-migration-notice" role="status">La personnalisation sera activée après la mise à niveau sécurisée de la base.</p>' : ''}
         <form id="coach-app-preferences-form" class="settings-preferences-form">
@@ -98,7 +98,7 @@ export function coachSettingsPage() {
         </form>
       </section>
 
-      <section class="panel">
+      <section class="panel settings-section settings-section--security">
         <div class="section-heading"><div><p class="eyebrow">SÉCURITÉ</p><h3>Identifiants de connexion</h3></div></div>
         <p class="settings-help">Les modifications d’adresse e-mail et de mot de passe passent directement par Supabase Auth. Aucun rôle ni droit d’accès n’est modifiable ici.</p>
         <form id="coach-email-form" class="settings-security-form">
@@ -111,7 +111,7 @@ export function coachSettingsPage() {
         </form>
       </section>
 
-      <section class="panel">
+      <section class="panel settings-section settings-section--notifications">
         <div class="section-heading"><div><p class="eyebrow">NOTIFICATIONS</p><h3>Préférences de réception</h3></div></div>
         <p>Les alertes essentielles aux réservations restent actives pour garantir la fiabilité des demandes, décisions, changements et rappels.</p>
         <form id="coach-notification-preferences-form">
