@@ -179,6 +179,6 @@ export const coachSettingsService = {
       .select('coach_id,timezone,phone,professional_title,bio,updated_at')
       .single();
     if (error) throw error;
-    return data;
+    return { ...state.coachSettings, ...data, app_preferences_available: state.coachSettings?.app_preferences_available === true };
   }
 };
