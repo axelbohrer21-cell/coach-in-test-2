@@ -82,6 +82,23 @@ export function coachSettingsPage() {
       </section>
 
       <section class="panel">
+        <div class="section-heading"><div><p class="eyebrow">MON ESPACE ET MON FONCTIONNEMENT</p><h3>Personnaliser mon application</h3><p class="muted">Ces préférences sont propres à ton compte coach. Elles ne changent ni les règles de réservation ni le planning d’un autre coach.</p></div></div>
+        ${settings.app_preferences_available === false ? '<p class="settings-migration-notice" role="status">La personnalisation sera activée après la mise à niveau sécurisée de la base.</p>' : ''}
+        <form id="coach-app-preferences-form" class="settings-preferences-form">
+          <label class="field"><span>Page affichée à ma connexion</span><select name="home_page" ${settings.app_preferences_available === false ? 'disabled' : ''}>
+            ${[['dashboard','Vue d’ensemble'],['planning','Mon planning'],['players','Mes joueurs'],['sessions','Mes séances'],['notifications','Mes notifications']].map(([v,l])=>'<option value="'+v+'" '+((settings.home_page||'dashboard')===v?'selected':'')+'>'+l+'</option>').join('')}
+          </select><small>Cette rubrique s’ouvrira automatiquement à ta prochaine connexion.</small></label>
+          <div class="settings-preferences-divider"><strong>Préparation physique</strong><small>Ces choix seront préremplis dans le générateur. Tu pourras les modifier à chaque séance.</small></div>
+          <div class="form-grid">
+            <label class="field"><span>Public habituel</span><select name="physical_age_group" ${settings.app_preferences_available === false ? 'disabled' : ''}>${[['4-6','4–6 ans'],['7-10','7–10 ans'],['11-14','11–14 ans'],['15-17','15–17 ans'],['adult','Adultes']].map(([v,l])=>'<option value="'+v+'" '+((settings.physical_age_group||'11-14')===v?'selected':'')+'>'+l+'</option>').join('')}</select></label>
+            <label class="field"><span>Niveau habituel</span><select name="physical_level" ${settings.app_preferences_available === false ? 'disabled' : ''}>${[['debutant','Débutant / loisir'],['intermediaire','Intermédiaire'],['competition','Compétition']].map(([v,l])=>'<option value="'+v+'" '+((settings.physical_level||'intermediaire')===v?'selected':'')+'>'+l+'</option>').join('')}</select></label>
+            <label class="field"><span>Matériel par défaut</span><select name="physical_equipment" ${settings.app_preferences_available === false ? 'disabled' : ''}>${[['basic','Plots, balles, cerceaux'],['club','Matériel complet du club'],['minimal','Plots et balles uniquement']].map(([v,l])=>'<option value="'+v+'" '+((settings.physical_equipment||'basic')===v?'selected':'')+'>'+l+'</option>').join('')}</select></label>
+          </div>
+          <div class="form-actions"><button class="btn primary" type="submit" ${settings.app_preferences_available === false ? 'disabled' : ''}>Enregistrer mes préférences</button></div>
+        </form>
+      </section>
+
+      <section class="panel">
         <div class="section-heading"><div><p class="eyebrow">SÉCURITÉ</p><h3>Identifiants de connexion</h3></div></div>
         <p class="settings-help">Les modifications d’adresse e-mail et de mot de passe passent directement par Supabase Auth. Aucun rôle ni droit d’accès n’est modifiable ici.</p>
         <form id="coach-email-form" class="settings-security-form">
