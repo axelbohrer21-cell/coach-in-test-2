@@ -180,7 +180,7 @@ async function loadWorkspace() {
     const roleLabel = state.profile.role === 'coach' && isAdmin ? 'Coach · Administrateur' : state.profile.role === 'admin' ? 'Administrateur' : state.profile.role === 'coach' ? 'Coach' : 'Joueur';
     $('#account-label').textContent = `${state.profile.first_name || ''} ${state.profile.last_name || ''} · ${roleLabel}`;
     const pushDestination = new URLSearchParams(window.location.search).get('open');
-    render(['bookings','notifications','messages','planning'].includes(pushDestination) ? pushDestination : 'dashboard');
+    render(['bookings','notifications','messages','planning'].includes(pushDestination) ? pushDestination : (state.profile.role === 'coach' ? (state.coachSettings?.home_page || 'dashboard') : 'dashboard'));
   })();
   try {
     return await workspaceLoadPromise;
@@ -2944,6 +2944,22 @@ $('#page-content').addEventListener('submit', async event => {
     } catch (error) {
       toast(error.message || 'Impossible d’enregistrer les notifications.', 'error');
       if (submit) { submit.disabled = false; submit.textContent = 'Enregistrer les notifications'; }
+    }
+    return;
+  }
+  if (form?.id === 'coach-app-preferences-form') {
+    event.preventDefault();
+    if (state.profile?.role !== 'coach') { toast('Ces préférences sont réservées au compte coach.', 'error'); return; }
+    const values = Object.fromEntries(new FormData(form).entries());
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit) { submit.disabled = true; submit.textContent = 'Enregistrement…'; }
+    try {
+      state.coachSettings = await coachSettingsService.saveAppPreferences(values);
+      render('settings');
+      toast('Préférences de ton application enregistrées.');
+    } catch (error) {
+      toast(error.message || 'Impossible d’enregistrer tes préférences.', 'error');
+      if (submit) { submit.disabled = false; submit.textContent = 'Enregistrer mes préférences'; }
     }
     return;
   }
