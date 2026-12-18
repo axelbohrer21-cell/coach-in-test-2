@@ -309,3 +309,19 @@ test('compteurs Coach B : les créneaux mardi enfants et samedi adultes démarre
  assert.equal(tuesdayCourse.completed,1);
  assert.equal(saturdayCourse.completed,1);
 });
+
+test('paramètres coach : période, objectif et exceptions pilotent son compteur sans toucher aux autres coaches', () => {
+ const slots=COACH_A_COUNTER_SLOTS.filter(row=>row.weekday===1&&row.audience==='adultes').slice(0,1);
+ const days=buildDailyGroupCourseSummary({
+  groupSessions:[],groupSeries:[],coachId:'coach-a',counterSlots:slots,coachType:'coach_a',now:'2027-01-01',
+  counterPreferences:{
+   counter_start:'2026-09-14',counter_end:'2026-09-28',
+   adult_goal:7,children_goal:31,
+   counter_include_dates:['2026-10-05'],counter_exclude_dates:['2026-09-21']
+  }
+ });
+ const row=days.find(day=>day.weekday===1).courses[0];
+ assert.equal(row.target,7);
+ assert.deepEqual(row.eligibleDates,['2026-09-14','2026-09-28']);
+ assert.equal(row.completed,2);
+});
