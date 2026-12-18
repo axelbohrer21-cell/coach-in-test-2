@@ -209,7 +209,8 @@ function dashboard(isCoach) {
     now:today,
     coachId:state.user?.id||null,
     counterSlots,
-    coachType:coachScheduleType
+    coachType:coachScheduleType,
+    counterPreferences:state.coachSettings?.preferences||{}
   });
   const dayLabels = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
   const seriesHtml = dailyGroupSummary.length ? dailyGroupSummary.map(day => {
@@ -618,7 +619,8 @@ function groupCalendarPage() {
     now:todayKey,
     coachId:null,
     counterSlots,
-    coachType:coachScheduleType
+    coachType:coachScheduleType,
+    counterPreferences:state.coachSettings?.preferences||{}
   });
   const totalTarget = dailySummary.reduce((sum,day)=>sum+day.target,0);
   const totalCompleted = dailySummary.reduce((sum,day)=>sum+day.completed,0);
