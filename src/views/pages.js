@@ -531,8 +531,8 @@ function planningPage() {
     const coachDisplayPreferences=state.coachSettings?.preferences||{};
     const configuredStart=timeToMinutes(coachDisplayPreferences.planning_start||'08:00');
     const configuredEnd=timeToMinutes(coachDisplayPreferences.planning_end||'22:00');
-    const gridStart=Math.min(8*60,configuredStart);
-    const gridEnd=Math.max((d.getDay()===0||d.getDay()===6)?20*60:22*60,Math.min(configuredEnd,(d.getDay()===0||d.getDay()===6)?20*60:22*60),
+    const gridStart=Math.min(configuredStart,...events.map(event=>timeToMinutes(event.time)));
+    const gridEnd=Math.max(Math.min(configuredEnd,(d.getDay()===0||d.getDay()===6)?20*60:22*60),
       ...events.map(event=>timeToMinutes(event.time)+Math.max(30,Number(event.duration||60))));
 
     const slotCount=(gridEnd-gridStart)/30;
