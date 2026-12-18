@@ -2983,6 +2983,45 @@ $('#page-content').addEventListener('submit', async event => {
   }
 });
 
+
+// Aperçu local immédiat de la photo coach sélectionnée (avant toute sauvegarde).
+let coachPhotoPreviewUrl = null;
+document.addEventListener('change', event => {
+  const input = event.target;
+  if (!input.matches('#coach-profile-form input[name="avatar_file"]')) return;
+  const file = input.files?.[0];
+  const container = input.form?.querySelector('[data-coach-photo-preview]');
+  if (!container) return;
+  const filename = container.querySelector('[data-photo-filename]');
+  if (!file) return;
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    input.value = '';
+    if (filename) filename.textContent = 'Format refusé. Choisis un fichier JPG, PNG ou WEBP.';
+    toast('Format photo non accepté. Utilise JPG, PNG ou WEBP.', 'error');
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    input.value = '';
+    if (filename) filename.textContent = 'Fichier trop volumineux : 5 Mo maximum.';
+    toast('La photo doit faire 5 Mo maximum.', 'error');
+    return;
+  }
+  if (coachPhotoPreviewUrl) URL.revokeObjectURL(coachPhotoPreviewUrl);
+  coachPhotoPreviewUrl = URL.createObjectURL(file);
+  let image = container.querySelector('img.coach-profile-photo-preview');
+  if (!image) {
+    image = document.createElement('img');
+    image.className = 'coach-profile-photo-preview';
+    image.alt = 'Aperçu de la nouvelle photo de profil';
+    container.prepend(image);
+  }
+  image.src = coachPhotoPreviewUrl;
+  image.dataset.localPreview = 'true';
+  const placeholder = container.querySelector('[data-photo-placeholder]');
+  if (placeholder) placeholder.remove();
+  if (filename) filename.textContent = file.name + ' · ' + (file.size / 1024 / 1024).toFixed(2) + ' Mo · prêt à être enregistré';
+});
+
 $('#page-content').addEventListener('click', event => {
   const shortcut = event.target.closest('[data-settings-go]');
   if (!shortcut) return;
