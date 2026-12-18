@@ -158,6 +158,12 @@ async function loadWorkspace() {
     if (state.profile.role === 'coach') {
       await dataService.loadCoachWorkspace(user.id);
       try {
+        await coachSettingsService.resolveProfilePhoto();
+      } catch (photoError) {
+        console.warn('Coach In: photo de profil privée indisponible', photoError);
+        state.profile.avatar_signed_url = null;
+      }
+      try {
         state.coachSettings = await coachSettingsService.load();
       } catch (error) {
         if (!['PGRST205', '42P01'].includes(error.code)) throw error;
@@ -174,7 +180,7 @@ async function loadWorkspace() {
     const roleLabel = state.profile.role === 'coach' && isAdmin ? 'Coach · Administrateur' : state.profile.role === 'admin' ? 'Administrateur' : state.profile.role === 'coach' ? 'Coach' : 'Joueur';
     $('#account-label').textContent = `${state.profile.first_name || ''} ${state.profile.last_name || ''} · ${roleLabel}`;
     const pushDestination = new URLSearchParams(window.location.search).get('open');
-    render(['bookings','notifications','messages','planning'].includes(pushDestination) ? pushDestination : 'dashboard');
+    render(['bookings','notifications','messages','planning'].includes(pushDestination) ? pushDestination : (state.profile.role === 'coach' ? (state.coachSettings?.home_page || 'dashboard') : 'dashboard'));
   })();
   try {
     return await workspaceLoadPromise;
@@ -2858,12 +2864,26 @@ $('#page-content').addEventListener('submit', async event => {
     const submit = form.querySelector('button[type="submit"]');
     if (submit) { submit.disabled = true; submit.textContent = 'Enregistrement…'; }
     try {
-      const updatedProfile = await coachSettingsService.updateProfile({
-        firstName: values.first_name,
-        lastName: values.last_name,
-        avatarUrl: values.avatar_url
-      });
-      state.profile = { ...state.profile, ...updatedProfile };
+      const photoFile = form.querySelector('input[name="avatar_file"]')?.files?.[0] || null;
+      const previousAvatar = String(state.profile.avatar_url || '');
+      let uploadedPhoto = null;
+      let updatedProfile = null;
+      try {
+        if (photoFile) uploadedPhoto = await coachSettingsService.uploadProfilePhoto(photoFile);
+        updatedProfile = await coachSettingsService.updateProfile({
+          firstName: values.first_name,
+          lastName: values.last_name,
+          avatarUrl: uploadedPhoto?.storageValue ?? (previousAvatar.startsWith('storage:coach-profile-photos:') ? previousAvatar : (previousAvatar.startsWith('https://') ? previousAvatar : null))
+        });
+        state.profile = { ...state.profile, ...updatedProfile, avatar_signed_url: uploadedPhoto?.signedUrl ?? state.profile.avatar_signed_url ?? null };
+        if (uploadedPhoto && previousAvatar.startsWith('storage:coach-profile-photos:')) {
+          const oldPath = previousAvatar.slice('storage:coach-profile-photos:'.length);
+          if (oldPath !== uploadedPhoto.path) coachSettingsService.removeProfilePhoto(oldPath).catch(error => console.warn('Ancienne photo conservée temporairement', error));
+        }
+      } catch (error) {
+        if (uploadedPhoto?.path) await coachSettingsService.removeProfilePhoto(uploadedPhoto.path).catch(() => {});
+        throw error;
+      }
       const accountLabel = $('#account-label');
       if (accountLabel) accountLabel.textContent = [updatedProfile.first_name, updatedProfile.last_name].filter(Boolean).join(' ') + ' · Coach';
       render('settings');
@@ -2927,6 +2947,22 @@ $('#page-content').addEventListener('submit', async event => {
     }
     return;
   }
+  if (form?.id === 'coach-app-preferences-form') {
+    event.preventDefault();
+    if (state.profile?.role !== 'coach') { toast('Ces préférences sont réservées au compte coach.', 'error'); return; }
+    const values = Object.fromEntries(new FormData(form).entries());
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit) { submit.disabled = true; submit.textContent = 'Enregistrement…'; }
+    try {
+      state.coachSettings = await coachSettingsService.saveAppPreferences(values);
+      render('settings');
+      toast('Préférences de ton application enregistrées.');
+    } catch (error) {
+      toast(error.message || 'Impossible d’enregistrer tes préférences.', 'error');
+      if (submit) { submit.disabled = false; submit.textContent = 'Enregistrer mes préférences'; }
+    }
+    return;
+  }
   if (form?.id === 'coach-email-form') {
     event.preventDefault();
     if (state.profile?.role !== 'coach') { toast('Cette action est réservée au compte coach.', 'error'); return; }
@@ -2961,6 +2997,45 @@ $('#page-content').addEventListener('submit', async event => {
       if (submit) submit.disabled = false;
     }
   }
+});
+
+
+// Aperçu local immédiat de la photo coach sélectionnée (avant toute sauvegarde).
+let coachPhotoPreviewUrl = null;
+document.addEventListener('change', event => {
+  const input = event.target;
+  if (!input.matches('#coach-profile-form input[name="avatar_file"]')) return;
+  const file = input.files?.[0];
+  const container = input.form?.querySelector('[data-coach-photo-preview]');
+  if (!container) return;
+  const filename = container.querySelector('[data-photo-filename]');
+  if (!file) return;
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    input.value = '';
+    if (filename) filename.textContent = 'Format refusé. Choisis un fichier JPG, PNG ou WEBP.';
+    toast('Format photo non accepté. Utilise JPG, PNG ou WEBP.', 'error');
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    input.value = '';
+    if (filename) filename.textContent = 'Fichier trop volumineux : 5 Mo maximum.';
+    toast('La photo doit faire 5 Mo maximum.', 'error');
+    return;
+  }
+  if (coachPhotoPreviewUrl) URL.revokeObjectURL(coachPhotoPreviewUrl);
+  coachPhotoPreviewUrl = URL.createObjectURL(file);
+  let image = container.querySelector('img.coach-profile-photo-preview');
+  if (!image) {
+    image = document.createElement('img');
+    image.className = 'coach-profile-photo-preview';
+    image.alt = 'Aperçu de la nouvelle photo de profil';
+    container.prepend(image);
+  }
+  image.src = coachPhotoPreviewUrl;
+  image.dataset.localPreview = 'true';
+  const placeholder = container.querySelector('[data-photo-placeholder]');
+  if (placeholder) placeholder.remove();
+  if (filename) filename.textContent = file.name + ' · ' + (file.size / 1024 / 1024).toFixed(2) + ' Mo · prêt à être enregistré';
 });
 
 $('#page-content').addEventListener('click', event => {

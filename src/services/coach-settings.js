@@ -1,8 +1,9 @@
 import { supabase } from '../core/supabase.js';
 import { state } from '../core/state.js';
-import { normalizeCoachTimeZone, normalizeCoachProfileName, normalizeCoachProfileDetails } from '../domain/coach-settings.js';
+import { normalizeCoachTimeZone, normalizeCoachProfileName, normalizeCoachProfileDetails, normalizeCoachAppPreferences } from '../domain/coach-settings.js';
 
 const DEFAULT_TIME_ZONE = 'Europe/Paris';
+const COACH_PHOTO_BUCKET = 'coach-profile-photos';
 const PROFILE_DETAILS_MIGRATION_MESSAGE = 'Les coordonnées et la présentation professionnelle seront disponibles après la mise à niveau sécurisée de la base. Le reste des paramètres reste utilisable.';
 
 function isMissingProfileDetailsColumns(error) {
@@ -29,6 +30,10 @@ export const coachSettingsService = {
     if (baseError) throw baseError;
 
     const defaults = base || { coach_id: coachId, timezone: DEFAULT_TIME_ZONE, updated_at: null };
+    const { data: prefRow, error: prefError } = await supabase.from('coach_settings').select('preferences').eq('coach_id', coachId).maybeSingle();
+    if (prefError && !isMissingProfileDetailsColumns(prefError)) throw prefError;
+    const appPrefs = normalizeCoachAppPreferences(prefRow?.preferences);
+    const prefsAvailable = !prefError;
     const { data: details, error: detailsError } = await supabase
       .from('coach_settings')
       .select('phone,professional_title,bio')
@@ -38,7 +43,7 @@ export const coachSettingsService = {
     if (detailsError) {
       if (!isMissingProfileDetailsColumns(detailsError)) throw detailsError;
       return {
-        ...defaults,
+        ...defaults, ...appPrefs, app_preferences_available: prefsAvailable,
         phone: null,
         professional_title: null,
         bio: null,
@@ -48,7 +53,7 @@ export const coachSettingsService = {
     }
 
     return {
-      ...defaults,
+      ...defaults, ...appPrefs, app_preferences_available: prefsAvailable,
       phone: details?.phone ?? null,
       professional_title: details?.professional_title ?? null,
       bio: details?.bio ?? null,
@@ -57,13 +62,57 @@ export const coachSettingsService = {
     };
   },
 
+  async uploadProfilePhoto(file) {
+    const coachId = requireCoach();
+    if (!(file instanceof File)) throw new Error('Choisis une photo avant de continuer.');
+    const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowed.includes(file.type)) throw new Error('Format accepté : JPG, PNG ou WEBP.');
+    if (file.size > 5 * 1024 * 1024) throw new Error('La photo ne doit pas dépasser 5 Mo.');
+    const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' })[file.type];
+    const path = coachId + '/' + crypto.randomUUID() + '.' + extension;
+    const { error } = await supabase.storage.from(COACH_PHOTO_BUCKET).upload(path, file, {
+      contentType: file.type,
+      upsert: false
+    });
+    if (error) throw error;
+    const { data, error: signedError } = await supabase.storage.from(COACH_PHOTO_BUCKET).createSignedUrl(path, 3600);
+    if (signedError) {
+      await supabase.storage.from(COACH_PHOTO_BUCKET).remove([path]);
+      throw signedError;
+    }
+    return { storageValue: 'storage:' + COACH_PHOTO_BUCKET + ':' + path, path, signedUrl: data.signedUrl };
+  },
+
+  async resolveProfilePhoto() {
+    requireCoach();
+    const value = String(state.profile?.avatar_url || '');
+    const prefix = 'storage:' + COACH_PHOTO_BUCKET + ':';
+    if (!value.startsWith(prefix)) {
+      state.profile.avatar_signed_url = value.startsWith('https://') ? value : null;
+      return state.profile.avatar_signed_url;
+    }
+    const path = value.slice(prefix.length);
+    if (!path.startsWith(state.user.id + '/')) throw new Error('La photo ne correspond pas au compte coach connecté.');
+    const { data, error } = await supabase.storage.from(COACH_PHOTO_BUCKET).createSignedUrl(path, 3600);
+    if (error) throw error;
+    state.profile.avatar_signed_url = data.signedUrl;
+    return data.signedUrl;
+  },
+
+  async removeProfilePhoto(path) {
+    const coachId = requireCoach();
+    if (!path || !path.startsWith(coachId + '/')) return;
+    const { error } = await supabase.storage.from(COACH_PHOTO_BUCKET).remove([path]);
+    if (error) throw error;
+  },
+
   async updateProfile({ firstName, lastName, avatarUrl = null }) {
     const coachId = requireCoach();
     const profile = normalizeCoachProfileName({ firstName, lastName });
     const first = profile.firstName;
     const last = profile.lastName;
     const avatar = String(avatarUrl || '').trim() || null;
-    if (avatar && (!avatar.startsWith('https://') || avatar.length > 2048)) {
+    if (avatar && (avatar.length > 2048 || (!avatar.startsWith('https://') && !avatar.startsWith('storage:' + COACH_PHOTO_BUCKET + ':' + coachId + '/')))) {
       throw new Error('La photo doit utiliser une adresse HTTPS valide.');
     }
     const { data, error } = await supabase.rpc('update_coach_profile', {
@@ -96,6 +145,18 @@ export const coachSettingsService = {
       ...data,
       profile_details_available: state.coachSettings?.profile_details_available === true
     };
+  },
+
+  async saveAppPreferences(preferences) {
+    const coachId = requireCoach();
+    if (state.coachSettings?.app_preferences_available !== true) throw new Error('La personnalisation sera disponible après la mise à niveau sécurisée de la base.');
+    const normalized = normalizeCoachAppPreferences(preferences);
+    const { data, error } = await supabase.from('coach_settings').upsert({
+      coach_id: coachId, timezone: state.coachSettings?.timezone || DEFAULT_TIME_ZONE,
+      preferences: normalized, updated_at: new Date().toISOString()
+    }, { onConflict: 'coach_id' }).select('coach_id,timezone,preferences,updated_at').single();
+    if (error) throw error;
+    return { ...state.coachSettings, ...normalized, app_preferences_available: true, ...data };
   },
 
   async saveProfileDetails(details) {
