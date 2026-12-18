@@ -42,3 +42,12 @@ export function normalizeCoachProfileDetails({ phone, professionalTitle, bio } =
     bio: normalizedBio || null
   };
 }
+
+const HOME = new Set(['dashboard','planning','players','sessions','notifications']);
+const AGES = new Set(['4-6','7-10','11-14','15-17','adult']);
+const LEVELS = new Set(['debutant','intermediaire','competition']);
+const GEAR = new Set(['basic','club','minimal']);
+export function normalizeCoachAppPreferences(v = {}) {
+ const x = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+ return {home_page:HOME.has(x.home_page)?x.home_page:'dashboard', physical_age_group:AGES.has(x.physical_age_group)?x.physical_age_group:'11-14', physical_level:LEVELS.has(x.physical_level)?x.physical_level:'intermediaire', physical_equipment:GEAR.has(x.physical_equipment)?x.physical_equipment:'basic'};
+}
