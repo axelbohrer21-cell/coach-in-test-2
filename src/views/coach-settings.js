@@ -2,127 +2,61 @@ import { escapeHtml } from '../core/dom.js';
 import { state } from '../core/state.js';
 
 const notificationOptions = [
-  ['booking_requests', 'Demandes de réservation', 'Indispensable au traitement des demandes.', true],
-  ['booking_decisions', 'Réponses aux demandes', 'Indispensable au suivi des décisions.', true],
-  ['booking_changes', 'Annulations et changements', 'Indispensable à la synchronisation des réservations.', true],
-  ['reminders_24h', 'Rappels avant les cours', 'Rappel utile à la bonne tenue des cours.', true],
-  ['messages', 'Nouveaux messages', 'Quand un joueur t’écrit.', false],
-  ['progress', 'Défis et réussites', 'Quand une progression est enregistrée.', false],
-  ['session_changes', 'Modifications de séances', 'Quand une séance suivie est modifiée.', false],
-  ['club_news', 'Actualités du club', 'Informations et événements du club.', false]
+  ['messages','Nouveaux messages','Quand un joueur t’écrit.',false],
+  ['progress','Défis et réussites','Quand une progression est enregistrée.',false],
+  ['session_changes','Modifications de séances','Quand une séance suivie est modifiée.',false],
+  ['club_news','Actualités du club','Informations et événements du club.',false]
 ];
-
-const timeZones = [
-  ['Europe/Paris', 'France métropolitaine (Paris)'],
-  ['Europe/Brussels', 'Belgique (Bruxelles)'],
-  ['Europe/London', 'Royaume-Uni (Londres)'],
-  ['Europe/Madrid', 'Espagne (Madrid)'],
-  ['Europe/Rome', 'Italie (Rome)'],
-  ['UTC', 'UTC']
-];
-
-export function coachSettingsPage() {
-  if (state.profile?.role !== 'coach') {
-    return '<section class="panel"><h2>Accès réservé</h2><p>Les paramètres de gestion sont réservés aux coachs.</p></section>';
-  }
-  const settings = state.coachSettings || { timezone: 'Europe/Paris' };
-  const preferences = state.notificationPreferences || {};
-  const name = [state.profile.first_name, state.profile.last_name].filter(Boolean).join(' ');
-  const email = state.user?.email || state.profile.email || '';
-  const timezoneOptions = timeZones.map(([value, label]) =>
-    '<option value="' + value + '" ' + (settings.timezone === value ? 'selected' : '') + '>' + label + '</option>'
-  ).join('');
-  const notifications = notificationOptions.map(([key, label, description, required]) =>
-    '<label class="setting-toggle"><span><strong>' + label + '</strong><small>' + description + '</small></span><input type="checkbox" name="' + key + '" ' + (required ? 'checked disabled' : (preferences[key] !== false ? 'checked' : '')) + '></label>'
-  ).join('');
-  const shortcuts = [
-    ['planning', 'Planning et disponibilités', 'Gérer mes plages réservables et mes indisponibilités', '▦'],
-    ['group-calendar', 'Cours collectifs', 'Gérer mes groupes, séries et compteurs', '◷'],
-    ['sessions', 'Séances et bibliothèque', 'Gérer mes contenus et mes séances', '◎'],
-    ['notifications', 'Réservations et notifications', 'Traiter les demandes et consulter les alertes', '♧']
-  ].map(([page, title, description, icon]) =>
-    '<button type="button" class="panel settings-shortcut" data-settings-go="' + page + '"><span class="settings-shortcut-icon">' + icon + '</span><span><strong>' + title + '</strong><small>' + description + '</small></span><span aria-hidden="true">→</span></button>'
-  ).join('');
-
-  return `
-    <div class="settings-page">
-      <section class="panel settings-intro">
-        <div><p class="eyebrow">ESPACE PERSONNEL</p><h2>Paramètres et gestion de mon compte</h2>
-        <p>Centralise tes préférences et accède directement aux outils de gestion de ton activité.</p></div>
-        <div class="settings-identity"><span class="settings-avatar">${escapeHtml((name || 'C').slice(0,1).toUpperCase())}</span><span><strong>${escapeHtml(name || 'Coach')}</strong><small>${escapeHtml(email)}</small></span></div>
-      </section>
-
-      <section class="panel settings-section settings-section--profile">
-        <div class="section-heading"><div><p class="eyebrow">PROFIL DU COACH</p><h3>Mes informations personnelles et professionnelles</h3></div></div>
-        <form id="coach-profile-form" class="settings-security-form">
-          <label class="field"><span>Prénom</span><input type="text" name="first_name" maxlength="80" value="${escapeHtml(state.profile.first_name || '')}" autocomplete="given-name" required></label>
-          <label class="field"><span>Nom</span><input type="text" name="last_name" maxlength="80" value="${escapeHtml(state.profile.last_name || '')}" autocomplete="family-name" required></label>
-          <label class="field"><span>Photo de profil</span><input type="file" name="avatar_file" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG ou WEBP · 5 Mo maximum. Photo stockée dans un espace privé. La photo choisie apparaît immédiatement ci-dessous ; elle sera conservée après « Enregistrer mon profil ».</small></label><div class="coach-photo-selection-preview" data-coach-photo-preview aria-live="polite">${state.profile.avatar_signed_url ? '<img class="coach-profile-photo-preview" src="' + escapeHtml(state.profile.avatar_signed_url) + '" alt="Photo de profil du coach">' : '<p class="tiny muted" data-photo-placeholder>Aucune nouvelle photo sélectionnée.</p>'}<p class="tiny muted" data-photo-filename></p></div>
-          <button class="btn primary" type="submit">Enregistrer mon profil</button>
-        </form>
-        <p class="tiny muted">Ta photo est stockée en privé et accessible uniquement à ton compte coach. Le rôle, les droits administrateur, l’e-mail et les liens coach-joueur restent protégés.</p>
-        <div class="section-heading"><div><h3>Mes coordonnées et ma présentation</h3><p class="muted">Ces informations restent privées dans ton espace coach.</p></div></div>
-        ${settings.profile_details_available === false ? '<p class="settings-migration-notice" role="status">' + escapeHtml(settings.profile_details_notice || 'Ces champs seront activés après la mise à niveau de la base.') + '</p>' : ''}
-        <form id="coach-profile-details-form">
-          <div class="form-grid">
-            <label class="field"><span>Téléphone</span><input name="phone" type="tel" value="${escapeHtml(settings.phone || '')}" maxlength="40" autocomplete="tel" placeholder="06 00 00 00 00" ${settings.profile_details_available === false ? 'disabled' : ''}></label>
-            <label class="field"><span>Présentation professionnelle</span><input name="professionalTitle" value="${escapeHtml(settings.professional_title || '')}" maxlength="100" placeholder="Ex. Enseignant diplômé d’État" ${settings.profile_details_available === false ? 'disabled' : ''}></label>
-          </div>
-          <label class="field"><span>Présentation / biographie</span><textarea name="bio" rows="4" maxlength="1000" placeholder="Présente ton expérience et ton approche pédagogique…" ${settings.profile_details_available === false ? 'disabled' : ''}>${escapeHtml(settings.bio || '')}</textarea></label>
-          <div class="form-actions"><button class="btn primary" type="submit" ${settings.profile_details_available === false ? 'disabled' : ''}>Enregistrer mes informations</button></div>
-        </form>
-      </section>
-
-      <section class="panel settings-section settings-section--timezone">
-        <div class="section-heading"><div><p class="eyebrow">PERSONNALISATION</p><h3>Préférences de mon espace</h3></div></div>
-        <form id="coach-timezone-form">
-          <label class="field"><span>Fuseau horaire de référence</span><select name="timezone" required>${timezoneOptions}</select><small>Ce réglage est enregistré pour ton compte coach. Les règles de réservation restent inchangées.</small></label>
-          <div class="form-actions"><button class="btn primary" type="submit">Enregistrer le fuseau horaire</button></div>
-        </form>
-      </section>
-
-      <section class="panel settings-section settings-section--preferences">
-        <div class="section-heading"><div><p class="eyebrow">MON ESPACE ET MON FONCTIONNEMENT</p><h3>Personnaliser mon application</h3><p class="muted">Ces préférences sont propres à ton compte coach. Elles ne changent ni les règles de réservation ni le planning d’un autre coach.</p></div></div>
-        ${settings.app_preferences_available === false ? '<p class="settings-migration-notice" role="status">La personnalisation sera activée après la mise à niveau sécurisée de la base.</p>' : ''}
-        <form id="coach-app-preferences-form" class="settings-preferences-form">
-          <label class="field"><span>Page affichée à ma connexion</span><select name="home_page" ${settings.app_preferences_available === false ? 'disabled' : ''}>
-            ${[['dashboard','Vue d’ensemble'],['planning','Mon planning'],['players','Mes joueurs'],['sessions','Mes séances'],['notifications','Mes notifications']].map(([v,l])=>'<option value="'+v+'" '+((settings.home_page||'dashboard')===v?'selected':'')+'>'+l+'</option>').join('')}
-          </select><small>Cette rubrique s’ouvrira automatiquement à ta prochaine connexion.</small></label>
-          <div class="settings-preferences-divider"><strong>Préparation physique</strong><small>Ces choix seront préremplis dans le générateur. Tu pourras les modifier à chaque séance.</small></div>
-          <div class="form-grid">
-            <label class="field"><span>Public habituel</span><select name="physical_age_group" ${settings.app_preferences_available === false ? 'disabled' : ''}>${[['4-6','4–6 ans'],['7-10','7–10 ans'],['11-14','11–14 ans'],['15-17','15–17 ans'],['adult','Adultes']].map(([v,l])=>'<option value="'+v+'" '+((settings.physical_age_group||'11-14')===v?'selected':'')+'>'+l+'</option>').join('')}</select></label>
-            <label class="field"><span>Niveau habituel</span><select name="physical_level" ${settings.app_preferences_available === false ? 'disabled' : ''}>${[['debutant','Débutant / loisir'],['intermediaire','Intermédiaire'],['competition','Compétition']].map(([v,l])=>'<option value="'+v+'" '+((settings.physical_level||'intermediaire')===v?'selected':'')+'>'+l+'</option>').join('')}</select></label>
-            <label class="field"><span>Matériel par défaut</span><select name="physical_equipment" ${settings.app_preferences_available === false ? 'disabled' : ''}>${[['basic','Plots, balles, cerceaux'],['club','Matériel complet du club'],['minimal','Plots et balles uniquement']].map(([v,l])=>'<option value="'+v+'" '+((settings.physical_equipment||'basic')===v?'selected':'')+'>'+l+'</option>').join('')}</select></label>
-          </div>
-          <div class="form-actions"><button class="btn primary" type="submit" ${settings.app_preferences_available === false ? 'disabled' : ''}>Enregistrer mes préférences</button></div>
-        </form>
-      </section>
-
-      <section class="panel settings-section settings-section--security">
-        <div class="section-heading"><div><p class="eyebrow">SÉCURITÉ</p><h3>Identifiants de connexion</h3></div></div>
-        <p class="settings-help">Les modifications d’adresse e-mail et de mot de passe passent directement par Supabase Auth. Aucun rôle ni droit d’accès n’est modifiable ici.</p>
-        <form id="coach-email-form" class="settings-security-form">
-          <label class="field"><span>Nouvelle adresse e-mail</span><input type="email" name="email" value="${escapeHtml(email)}" autocomplete="email" required></label>
-          <button class="btn subtle" type="submit">Mettre à jour l’e-mail</button>
-        </form>
-        <form id="coach-password-form" class="settings-security-form">
-          <label class="field"><span>Nouveau mot de passe</span><input type="password" name="password" minlength="8" autocomplete="new-password" placeholder="8 caractères minimum" required></label>
-          <button class="btn subtle" type="submit">Modifier le mot de passe</button>
-        </form>
-      </section>
-
-      <section class="panel settings-section settings-section--notifications">
-        <div class="section-heading"><div><p class="eyebrow">NOTIFICATIONS</p><h3>Préférences de réception</h3></div></div>
-        <p>Les alertes essentielles aux réservations restent actives pour garantir la fiabilité des demandes, décisions, changements et rappels.</p>
-        <form id="coach-notification-preferences-form">
-          <div class="settings-toggle-list">${notifications}</div>
-          <div class="form-actions"><button class="btn primary" type="submit">Enregistrer les notifications</button></div>
-        </form>
-      </section>
-
-      <section>
-        <div class="section-heading"><div><p class="eyebrow">GESTION QUOTIDIENNE</p><h3>Administrer mon activité</h3><p>Ces rubriques utilisent les données propres à ton compte coach.</p></div></div>
-        <div class="settings-shortcuts">${shortcuts}</div>
-      </section>
-    </div>`;
+const timeZones=[['Europe/Paris','France métropolitaine (Paris)'],['Europe/Brussels','Belgique (Bruxelles)'],['Europe/London','Royaume-Uni (Londres)'],['Europe/Madrid','Espagne (Madrid)'],['Europe/Rome','Italie (Rome)'],['UTC','UTC']];
+const select=(name,label,values,current,help='')=>'<label class="field"><span>'+label+'</span><select name="'+name+'">'+values.map(([v,l])=>'<option value="'+v+'" '+(String(current)===v?'selected':'')+'>'+l+'</option>').join('')+'</select>'+(help?'<small>'+help+'</small>':'')+'</label>';
+const field=(name,label,value,type='text',help='')=>'<label class="field"><span>'+label+'</span><input name="'+name+'" type="'+type+'" value="'+escapeHtml(String(value??''))+'">'+(help?'<small>'+help+'</small>':'')+'</label>';
+export function coachSettingsPage(){
+ if(state.profile?.role!=='coach')return '<section class="panel"><h2>Accès réservé</h2><p>Les paramètres sont réservés aux coachs.</p></section>';
+ const s=state.coachSettings||{}, p=s.preferences||{}, n=state.notificationPreferences||{};
+ const name=[state.profile.first_name,state.profile.last_name].filter(Boolean).join(' '),email=state.user?.email||state.profile.email||'';
+ const nav=[['profile','Profil et espace','Identité, coordonnées et connexion','♙'],['planning','Planning et disponibilités','Horaires, activation et blocages','▦'],['groups','Cours collectifs et compteurs','Périodes, dates et objectifs','◷'],['sessions','Séances et bibliothèque','Contenus, matériel et structure','◎'],['visual','Réservations et notifications','Couleurs et alertes','♧']];
+ const navHtml=nav.map(([id,t,d,i],idx)=>'<button type="button" class="settings-category '+(idx===0?'is-active':'')+'" data-settings-tab="'+id+'"><span class="settings-category-icon">'+i+'</span><span><strong>'+t+'</strong><small>'+d+'</small></span><span>›</span></button>').join('');
+ const notificationHtml=notificationOptions.map(([key,label,desc])=>'<label class="setting-toggle"><span><strong>'+label+'</strong><small>'+desc+'</small></span><input type="checkbox" name="'+key+'" '+(n[key]!==false?'checked':'')+'></label>').join('');
+ return `<div class="settings-page settings-hub">
+ <section class="panel settings-intro"><div><p class="eyebrow">ESPACE COACH</p><h2>Paramètres</h2><p>Configure ton espace et tes habitudes de travail. Chaque réglage est enregistré pour ton compte coach.</p></div><div class="settings-identity"><span class="settings-avatar">${escapeHtml((name||'C').slice(0,1).toUpperCase())}</span><span><strong>${escapeHtml(name||'Coach')}</strong><small>${escapeHtml(email)}</small></span></div></section>
+ <div class="settings-hub-layout"><nav class="settings-category-list" aria-label="Rubriques des paramètres">${navHtml}</nav>
+ <section class="panel settings-editor">
+ <form id="coach-settings-hub-form">
+ <section class="settings-pane is-active" data-settings-pane="profile"><p class="eyebrow">MON ESPACE</p><h3>Profil et espace personnel</h3>
+ <div class="form-grid">${field('first_name','Prénom',state.profile.first_name)}${field('last_name','Nom',state.profile.last_name)}</div>
+ <label class="field"><span>Photo de profil</span><input type="file" name="avatar_file" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG ou WEBP · 5 Mo maximum. La photo est enregistrée dans ton espace privé.</small></label>
+ <div class="coach-photo-selection-preview" data-coach-photo-preview>${state.profile.avatar_signed_url?'<img class="coach-profile-photo-preview" src="'+escapeHtml(state.profile.avatar_signed_url)+'" alt="Photo du coach">':'<p class="tiny muted" data-photo-placeholder>Aucune nouvelle photo sélectionnée.</p>'}<p class="tiny muted" data-photo-filename></p></div>
+ <div class="form-grid">${field('phone','Téléphone',s.phone,'tel')}${field('professionalTitle','Présentation professionnelle',s.professional_title)}</div>
+ <label class="field"><span>Biographie</span><textarea name="bio" rows="3" maxlength="1000">${escapeHtml(s.bio||'')}</textarea></label>
+ ${select('timezone','Fuseau horaire',timeZones,s.timezone||'Europe/Paris')}
+ <div class="settings-subheading">Connexion sécurisée</div><p class="settings-help">L’adresse e-mail et le mot de passe restent gérés par Supabase Auth. Les rôles et les liens coach-joueur ne sont pas modifiables ici.</p>
+ <div class="form-grid">${field('email','Adresse e-mail',email,'email')}${field('password','Nouveau mot de passe','','password','8 caractères minimum')}</div>
+ </section>
+ <section class="settings-pane" data-settings-pane="planning"><p class="eyebrow">ORGANISATION</p><h3>Planning et disponibilités</h3><p class="settings-help">Définis tes préférences de présentation et de période. Les horaires déjà validés, les cours collectifs verrouillés et le planning de l’autre coach ne sont jamais écrasés par ces réglages.</p>
+ <div class="form-grid">${field('planning_start','Début de journée',p.planning_start||'08:00','time')}${field('planning_end','Fin de journée',p.planning_end||'22:00','time')}</div>
+ <div class="form-grid">${field('season_start','Début de saison',p.season_start||'2026-09-14','date')}${field('season_end','Fin de saison',p.season_end||'2027-06-20','date')}</div>
+ <div class="form-grid">${select('slot_activation','Activation des créneaux',[['manual','Activation manuelle'],['season','Sur toute la période de saison']],p.slot_activation||'season')}${select('block_display','Affichage des blocages',[['visible','Afficher les créneaux bloqués'],['compact','Afficher en mode compact']],p.block_display||'visible')}</div>
+ <div class="settings-notice">Les préférences sont enregistrées ici. Elles ne modifient pas automatiquement les disponibilités réelles tant que tu ne les appliques pas dans le planning.</div>
+ </section>
+ <section class="settings-pane" data-settings-pane="groups"><p class="eyebrow">SUIVI ANNUEL</p><h3>Cours collectifs et compteurs</h3><p class="settings-help">Les compteurs sont indépendants pour chaque coach. Modifier une période ou une exception ne supprime aucune séance historique.</p>
+ <div class="form-grid">${field('counter_start','Début du compteur',p.counter_start||'2026-09-14','date')}${field('counter_end','Fin du compteur',p.counter_end||'2027-06-20','date')}</div>
+ <div class="form-grid">${field('children_goal','Objectif cours enfants',p.children_goal??30,'number')}${field('adult_goal','Objectif autres cours collectifs',p.adult_goal??28,'number')}</div>
+ <label class="field"><span>Dates à ajouter au compteur (une date par ligne, AAAA-MM-JJ)</span><textarea name="counter_include_dates" rows="3" placeholder="2026-11-11">${escapeHtml((p.counter_include_dates||[]).join('\n'))}</textarea></label>
+ <label class="field"><span>Dates à exclure du compteur (une date par ligne, AAAA-MM-JJ)</span><textarea name="counter_exclude_dates" rows="3" placeholder="2026-12-25">${escapeHtml((p.counter_exclude_dates||[]).join('\n'))}</textarea></label>
+ <div class="settings-notice">Les compteurs enfants et autres collectifs restent séparés. Les dates ajoutées ou exclues sont des exceptions de calcul, pas des suppressions de cours.</div>
+ </section>
+ <section class="settings-pane" data-settings-pane="sessions"><p class="eyebrow">PÉDAGOGIE</p><h3>Séances et bibliothèque</h3><p class="settings-help">Ces préférences servent de base aux propositions de séances. Chaque séance peut toujours être adaptée manuellement.</p>
+ <div class="form-grid">${select('default_session_profile','Public habituel',[['child','Enfants'],['teen','Adolescents'],['adult','Adultes']],p.default_session_profile||'teen')}${select('default_session_level','Niveau habituel',[['beginner','Débutant / loisir'],['intermediate','Intermédiaire'],['competition','Compétition']],p.default_session_level||'intermediate')}</div>
+ <div class="form-grid">${select('session_balance','Orientation des séances',[['balanced','Équilibrée'],['technique','Priorité technique'],['tactical','Priorité tactique'],['physical','Priorité physique']],p.session_balance||'balanced')}${select('session_duration','Durée par défaut',[['60','1 heure'],['90','1 h 30'],['120','2 heures']],String(p.session_duration||'60'))}</div>
+ <div class="settings-subheading">Matériel à proposer</div>
+ ${['plots','échelle de coordination','haies','cordes à sauter','élastiques','haltères','médecine-ball','balles'].map((v)=>'<label class="setting-toggle"><span><strong>'+v[0].toUpperCase()+v.slice(1)+'</strong></span><input type="checkbox" name="equipment" value="'+v+'" '+((p.equipment||['plots','balles','échelle de coordination']).includes(v)?'checked':'')+'></label>').join('')}
+ <label class="field"><span>Thèmes favoris (un par ligne)</span><textarea name="favorite_themes" rows="3">${escapeHtml((p.favorite_themes||['Construction','Attaque','Défense']).join('\n'))}</textarea></label>
+ </section>
+ <section class="settings-pane" data-settings-pane="visual"><p class="eyebrow">EXPÉRIENCE</p><h3>Réservations et notifications</h3><p class="settings-help">Les couleurs personnalisent uniquement l’affichage : elles ne changent jamais le statut réel d’une réservation.</p>
+ <div class="form-grid">${field('color_pending','Couleur en attente',p.color_pending||'#e5a23b','color')}${field('color_confirmed','Couleur confirmée',p.color_confirmed||'#2f9e72','color')}${field('color_cancelled','Couleur annulée',p.color_cancelled||'#9b5962','color')}${field('color_blocked','Couleur créneau bloqué',p.color_blocked||'#65758b','color')}</div>
+ <div class="settings-subheading">Notifications facultatives</div><div class="settings-toggle-list">${notificationHtml}</div>
+ <p class="settings-notice">Les alertes indispensables aux demandes, décisions, annulations, changements et rappels de réservation restent actives pour protéger le bon fonctionnement des réservations.</p>
+ </section>
+ <div class="settings-form-actions"><button class="btn primary" type="submit">Enregistrer les réglages</button></div>
+ </form></section></div></div>`;
 }
