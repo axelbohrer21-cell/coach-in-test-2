@@ -65,6 +65,7 @@ const supabaseStub = `(() => {
     rpc: async (name, args) => {
       window.__e2eRpcCalls.push({ name, args });
       if (name === 'update_coach_profile') {
+        if (window.__e2eFailProfileRpc) return { data: null, error: { message: 'profile update failed' } };
         const updated = { ...profile, first_name: args.p_first_name, last_name: args.p_last_name, avatar_url: args.p_avatar_url };
         Object.assign(profile, updated);
         return { data: [updated], error: null };
@@ -75,9 +76,29 @@ const supabaseStub = `(() => {
       return { data: name === 'request_private_booking' ? 'e2e-booking-id' : [], error: null };
     },
     storage: {
-      from: () => ({
+      from: (bucket) => ({
+        upload: async (path, file, options) => {
+          window.__e2eStorageCalls ||= [];
+          window.__e2eStorageCalls.push({ operation: 'upload', bucket, path, fileType: file.type, fileSize: file.size, options });
+          if (window.__e2eFailStorageUpload) return { error: { message: 'upload failed' } };
+          window.__e2eStoredPhotos ||= [];
+          window.__e2eStoredPhotos.push({ bucket, path });
+          return { data: { path }, error: null };
+        },
         createSignedUrls: async () => ({ data: [], error: null }),
-        createSignedUrl: async () => ({ data: { signedUrl: null }, error: null })
+        createSignedUrl: async (path, expiresIn) => {
+          window.__e2eStorageCalls ||= [];
+          window.__e2eStorageCalls.push({ operation: 'sign', bucket, path, expiresIn });
+          if (window.__e2eFailSignedUrl) return { data: null, error: { message: 'sign failed' } };
+          return { data: { signedUrl: 'https://signed.coach-in.test/' + encodeURIComponent(path) }, error: null };
+        },
+        remove: async (paths) => {
+          window.__e2eStorageCalls ||= [];
+          window.__e2eStorageCalls.push({ operation: 'remove', bucket, paths });
+          if (window.__e2eFailStorageRemove) return { data: null, error: { message: 'remove failed' } };
+          window.__e2eStoredPhotos = (window.__e2eStoredPhotos || []).filter(photo => !paths.includes(photo.path));
+          return { data: paths.map(path => ({ name: path })), error: null };
+        }
       })
     },
     channel: () => ({ on() { return this; }, subscribe() { return this; } }),
@@ -548,4 +569,126 @@ test('une séance créée sans note privée reste signalée comme partielle sans
   expect(result.sessionInserts).toBe(1);
   expect(result.noteInserts).toBe(1);
   expect(result.sessionDeletes).toBe(1);
+});
+
+
+test('photo coach : téléversement JPG/PNG/WEBP, URL signée et référence privée', async ({ page }) => {
+  await boot(page, 'coach');
+  await signIn(page);
+  const result = await page.evaluate(async () => {
+    const { state } = await import('/src/core/state.js');
+    const { coachSettingsService } = await import('/src/services/coach-settings.js');
+    const files = [
+      new File(['jpg'], 'portrait.jpg', { type: 'image/jpeg' }),
+      new File(['png'], 'portrait.png', { type: 'image/png' }),
+      new File(['webp'], 'portrait.webp', { type: 'image/webp' })
+    ];
+    const uploaded = [];
+    for (const file of files) uploaded.push(await coachSettingsService.uploadProfilePhoto(file));
+    state.profile.avatar_url = uploaded[0].storageValue;
+    const resolved = await coachSettingsService.resolveProfilePhoto();
+    return { uploaded, resolved, calls: window.__e2eStorageCalls };
+  });
+  expect(result.uploaded).toHaveLength(3);
+  for (const item of result.uploaded) {
+    expect(item.path).toMatch(/^coach-a\\/[0-9a-f-]{36}\\.(jpg|png|webp)$/);
+    expect(item.storageValue).toContain('storage:coach-profile-photos:coach-a/');
+    expect(item.signedUrl).toContain('https://signed.coach-in.test/');
+  }
+  expect(result.resolved).toContain('https://signed.coach-in.test/');
+  expect(result.calls.filter(call => call.operation === 'upload')).toHaveLength(3);
+  expect(result.calls.filter(call => call.operation === 'sign')).toHaveLength(4);
+});
+
+test('photo coach : formats interdits et fichiers de plus de 5 Mo refusés avant upload', async ({ page }) => {
+  await boot(page, 'coach');
+  await signIn(page);
+  const result = await page.evaluate(async () => {
+    const { coachSettingsService } = await import('/src/services/coach-settings.js');
+    const invalid = new File(['x'], 'script.svg', { type: 'image/svg+xml' });
+    const oversized = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'large.jpg', { type: 'image/jpeg' });
+    const errors = [];
+    for (const file of [invalid, oversized]) {
+      try { await coachSettingsService.uploadProfilePhoto(file); } catch (error) { errors.push(error.message); }
+    }
+    return { errors, uploads: (window.__e2eStorageCalls || []).filter(call => call.operation === 'upload').length };
+  });
+  expect(result.errors).toHaveLength(2);
+  expect(result.errors[0]).toContain('JPG, PNG ou WEBP');
+  expect(result.errors[1]).toContain('5 Mo');
+  expect(result.uploads).toBe(0);
+});
+
+test('photo coach : échec de génération du lien signé supprime le fichier téléversé', async ({ page }) => {
+  await boot(page, 'coach');
+  await signIn(page);
+  const result = await page.evaluate(async () => {
+    window.__e2eFailSignedUrl = true;
+    const { coachSettingsService } = await import('/src/services/coach-settings.js');
+    try {
+      await coachSettingsService.uploadProfilePhoto(new File(['photo'], 'portrait.jpg', { type: 'image/jpeg' }));
+      return { failed: false, calls: window.__e2eStorageCalls };
+    } catch (error) {
+      return { failed: true, message: error.message, calls: window.__e2eStorageCalls, stored: window.__e2eStoredPhotos || [] };
+    }
+  });
+  expect(result.failed).toBe(true);
+  expect(result.calls.map(call => call.operation)).toEqual(['upload', 'sign', 'remove']);
+  expect(result.stored).toHaveLength(0);
+});
+
+test('photo coach : échec de sauvegarde du profil compense le nouveau téléversement', async ({ page }) => {
+  await boot(page, 'coach');
+  await signIn(page);
+  const result = await page.evaluate(async () => {
+    window.__e2eFailProfileRpc = true;
+    const { coachSettingsService } = await import('/src/services/coach-settings.js');
+    const uploaded = await coachSettingsService.uploadProfilePhoto(new File(['photo'], 'portrait.png', { type: 'image/png' }));
+    try {
+      await coachSettingsService.updateProfile({ firstName: 'Axel', lastName: 'Test', avatarUrl: uploaded.storageValue });
+      return { failed: false, uploaded, calls: window.__e2eStorageCalls };
+    } catch (error) {
+      await coachSettingsService.removeProfilePhoto(uploaded.path);
+      return { failed: true, uploaded, calls: window.__e2eStorageCalls, stored: window.__e2eStoredPhotos || [] };
+    }
+  });
+  expect(result.failed).toBe(true);
+  expect(result.calls.some(call => call.operation === 'remove' && call.paths.includes(result.uploaded.path))).toBe(true);
+  expect(result.stored).toHaveLength(0);
+});
+
+test('photo coach : un coach ne peut pas résoudre ni supprimer le fichier privé d’un autre coach', async ({ page }) => {
+  await boot(page, 'coach');
+  await signIn(page);
+  const result = await page.evaluate(async () => {
+    const { state } = await import('/src/core/state.js');
+    const { coachSettingsService } = await import('/src/services/coach-settings.js');
+    state.profile.avatar_url = 'storage:coach-profile-photos:coach-b/11111111-2222-3333-4444-555555555555.jpg';
+    let resolveRejected = false;
+    try { await coachSettingsService.resolveProfilePhoto(); } catch { resolveRejected = true; }
+    await coachSettingsService.removeProfilePhoto('coach-b/11111111-2222-3333-4444-555555555555.jpg');
+    return { resolveRejected, calls: window.__e2eStorageCalls || [] };
+  });
+  expect(result.resolveRejected).toBe(true);
+  expect(result.calls).toHaveLength(0);
+});
+
+test('photo coach : un joueur ne peut utiliser aucun service de photo coach', async ({ page }) => {
+  await boot(page, 'player');
+  await signIn(page);
+  const result = await page.evaluate(async () => {
+    const { coachSettingsService } = await import('/src/services/coach-settings.js');
+    const file = new File(['photo'], 'portrait.jpg', { type: 'image/jpeg' });
+    const outcomes = [];
+    for (const action of [
+      () => coachSettingsService.uploadProfilePhoto(file),
+      () => coachSettingsService.resolveProfilePhoto(),
+      () => coachSettingsService.removeProfilePhoto('player-a/11111111-2222-3333-4444-555555555555.jpg')
+    ]) {
+      try { await action(); outcomes.push('allowed'); } catch { outcomes.push('denied'); }
+    }
+    return { outcomes, calls: window.__e2eStorageCalls || [] };
+  });
+  expect(result.outcomes).toEqual(['denied', 'denied', 'denied']);
+  expect(result.calls).toHaveLength(0);
 });
