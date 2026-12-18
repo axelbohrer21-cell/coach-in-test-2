@@ -740,3 +740,19 @@ test('parcours complet interface photo coach : première photo, aperçu, remplac
   expect(replacement.rpc.args.p_avatar_url).toBe('storage:coach-profile-photos:' + replacement.uploads[1].path);
   expect(replacement.preview).toContain('https://signed.coach-in.test/');
 });
+
+
+test('la photo coach sélectionnée reste visible immédiatement avant enregistrement', async ({ page }) => {
+  await boot(page, 'coach');
+  await signIn(page);
+  await page.locator('#navigation [data-page="settings"]').click();
+  const form = page.locator('#coach-profile-form');
+  const picker = form.locator('input[name="avatar_file"]');
+  await picker.setInputFiles({ name: 'portrait-preview.png', mimeType: 'image/png', buffer: Buffer.from([137,80,78,71,13,10,26,10,0,0,0,0]) });
+  const preview = form.locator('[data-coach-photo-preview] img.coach-profile-photo-preview');
+  await expect(preview).toBeVisible();
+  await expect(preview).toHaveAttribute('src', /^blob:/);
+  await expect(form.locator('[data-photo-filename]')).toContainText('portrait-preview.png');
+  await expect(form.locator('[data-photo-filename]')).toContainText('prêt à être enregistré');
+  await expect.poll(() => page.evaluate(() => (window.__e2eStorageCalls || []).filter(call => call.operation === 'upload').length)).toBe(0);
+});
