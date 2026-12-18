@@ -33,7 +33,10 @@ const supabaseStub = `(() => {
           };
         }
         if (property === 'maybeSingle') {
-          return async () => ({ data: null, error: null });
+          return async () => {
+            const saved = [...window.__e2eDbCalls].reverse().find(call => call.table === table && call.operation === 'upsert');
+            return { data: table === 'coach_settings' && saved ? saved.payload : null, error: null };
+          };
         }
         if (property === 'then') {
           const rows = table === 'coach_weekly_availability' && role === 'coach' ? [window.__e2eAvailabilityRow] : [];
@@ -755,4 +758,27 @@ test('la photo coach sélectionnée reste visible immédiatement avant enregistr
   await expect(form.locator('[data-photo-filename]')).toContainText('portrait-preview.png');
   await expect(form.locator('[data-photo-filename]')).toContainText('prêt à être enregistré');
   await expect.poll(() => page.evaluate(() => (window.__e2eStorageCalls || []).filter(call => call.operation === 'upload').length)).toBe(0);
+});
+
+test('un coach personnalise son accueil et les valeurs par défaut de sa préparation physique', async ({ page }) => {
+  await boot(page, 'coach');
+  await signIn(page);
+  await page.locator('#navigation [data-page="settings"]').click();
+  const form = page.locator('#coach-app-preferences-form');
+  await expect(form).toBeVisible();
+  await form.locator('[name="home_page"]').selectOption('planning');
+  await form.locator('[name="physical_age_group"]').selectOption('adult');
+  await form.locator('[name="physical_level"]').selectOption('competition');
+  await form.locator('[name="physical_equipment"]').selectOption('club');
+  await form.locator('button[type="submit"]').click();
+  await expect(page.getByText('Préférences de ton application enregistrées.')).toBeVisible();
+  const saved = await page.evaluate(() => [...window.__e2eDbCalls].reverse().find(call => call.table === 'coach_settings' && call.operation === 'upsert')?.payload);
+  expect(saved.preferences).toEqual({home_page:'planning',physical_age_group:'adult',physical_level:'competition',physical_equipment:'club'});
+  await page.locator('#navigation [data-page="physical"]').click();
+  await expect(page.locator('#physical-training-form [name="ageGroup"]')).toHaveValue('adult');
+  await expect(page.locator('#physical-training-form [name="level"]')).toHaveValue('competition');
+  await expect(page.locator('#physical-training-form [name="equipment"]')).toHaveValue('club');
+  await page.reload();
+  await signIn(page);
+  await expect(page.locator('#page-title')).toHaveText('Planning des coachs');
 });
