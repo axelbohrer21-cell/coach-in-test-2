@@ -22,3 +22,5 @@
 
 
 .coach-profile-photo-preview{display:block;width:112px;height:112px;object-fit:cover;border-radius:50%;border:3px solid rgba(255,255,255,.18);margin:.75rem 0 1rem}.settings-security-form input[type=file]{max-width:100%;padding:.65rem;border:1px dashed var(--border,#526174);border-radius:12px;background:rgba(255,255,255,.03)}
+
+.settings-preferences-form{display:grid;gap:16px}.settings-preferences-divider{display:grid;gap:4px;padding-top:12px;border-top:1px solid var(--border,#d9e1eb)}.settings-preferences-divider small{opacity:.72}.settings-migration-notice{padding:12px 14px;border:1px solid var(--border,#d9e1eb);border-radius:12px}
