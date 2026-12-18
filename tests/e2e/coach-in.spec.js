@@ -692,3 +692,51 @@ test('photo coach : un joueur ne peut utiliser aucun service de photo coach', as
   expect(result.outcomes).toEqual(['denied', 'denied', 'denied']);
   expect(result.calls).toHaveLength(0);
 });
+
+
+test('parcours complet interface photo coach : première photo, aperçu, remplacement et suppression de l’ancienne', async ({ page }) => {
+  await boot(page, 'coach');
+  await signIn(page);
+  await page.locator('#navigation [data-page="settings"]').click();
+  const form = page.locator('#coach-profile-form');
+  await expect(form.locator('input[name="avatar_file"]')).toBeVisible();
+  await expect(form).toContainText('Photo stockée dans un espace privé');
+
+  await form.locator('input[name="first_name"]').fill('Axel');
+  await form.locator('input[name="last_name"]').fill('Bohrer');
+  await form.locator('input[name="avatar_file"]').setInputFiles({
+    name: 'portrait-1.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xd9])
+  });
+  await form.locator('button[type="submit"]').click();
+  await expect(page.getByText('Profil du coach mis à jour.')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window.__e2eStorageCalls || []).filter(call => call.operation === 'upload').length)).toBe(1);
+  const first = await page.evaluate(() => ({
+    upload: window.__e2eStorageCalls.find(call => call.operation === 'upload'),
+    rpc: [...window.__e2eRpcCalls].reverse().find(call => call.name === 'update_coach_profile'),
+    preview: document.querySelector('#coach-profile-form .coach-profile-photo-preview')?.getAttribute('src')
+  }));
+  expect(first.upload.bucket).toBe('coach-profile-photos');
+  expect(first.upload.path).toMatch(/^coach-a\/[0-9a-f-]{36}\.jpg$/);
+  expect(first.rpc.args.p_avatar_url).toBe('storage:coach-profile-photos:' + first.upload.path);
+  expect(first.preview).toContain('https://signed.coach-in.test/');
+
+  await page.locator('#navigation [data-page="settings"]').click();
+  const replacementForm = page.locator('#coach-profile-form');
+  await replacementForm.locator('input[name="avatar_file"]').setInputFiles({
+    name: 'portrait-2.webp', mimeType: 'image/webp', buffer: Buffer.from('RIFF0000WEBP')
+  });
+  await replacementForm.locator('button[type="submit"]').click();
+  await expect(page.getByText('Profil du coach mis à jour.')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window.__e2eStorageCalls || []).filter(call => call.operation === 'remove').length)).toBe(1);
+  const replacement = await page.evaluate(() => ({
+    uploads: window.__e2eStorageCalls.filter(call => call.operation === 'upload'),
+    removal: window.__e2eStorageCalls.find(call => call.operation === 'remove'),
+    rpc: [...window.__e2eRpcCalls].reverse().find(call => call.name === 'update_coach_profile'),
+    preview: document.querySelector('#coach-profile-form .coach-profile-photo-preview')?.getAttribute('src')
+  }));
+  expect(replacement.uploads).toHaveLength(2);
+  expect(replacement.uploads[1].path).toMatch(/^coach-a\/[0-9a-f-]{36}\.webp$/);
+  expect(replacement.removal.paths).toEqual([first.upload.path]);
+  expect(replacement.rpc.args.p_avatar_url).toBe('storage:coach-profile-photos:' + replacement.uploads[1].path);
+  expect(replacement.preview).toContain('https://signed.coach-in.test/');
+});
