@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeCoachTimeZone, formatCoachDate, normalizeCoachProfileName, normalizeCoachProfileDetails } from './coach-settings.js';
+import { normalizeCoachTimeZone, formatCoachDate, normalizeCoachProfileName, normalizeCoachProfileDetails, normalizeCoachAppPreferences } from './coach-settings.js';
 
 test('normalizes a valid coach timezone', () => {
   assert.equal(normalizeCoachTimeZone(' Europe/Paris '), 'Europe/Paris');
@@ -41,3 +41,5 @@ test('normalizes optional coach contact and presentation fields', () => {
   });
   assert.throws(() => normalizeCoachProfileDetails({ bio: 'x'.repeat(1001) }), /1 000/);
 });
+
+test('validates coach app preferences',()=> { assert.deepEqual(normalizeCoachAppPreferences({home_page:'planning',physical_age_group:'adult',physical_level:'competition',physical_equipment:'club'}),{home_page:'planning',physical_age_group:'adult',physical_level:'competition',physical_equipment:'club'}); assert.equal(normalizeCoachAppPreferences({home_page:'admin'}).home_page,'dashboard'); });
