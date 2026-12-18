@@ -591,7 +591,7 @@ test('photo coach : téléversement JPG/PNG/WEBP, URL signée et référence pri
   });
   expect(result.uploaded).toHaveLength(3);
   for (const item of result.uploaded) {
-    expect(item.path).toMatch(/^coach-a\\/[0-9a-f-]{36}\\.(jpg|png|webp)$/);
+    expect(item.path).toMatch(/^coach-a\/[0-9a-f-]{36}\.(jpg|png|webp)$/);
     expect(item.storageValue).toContain('storage:coach-profile-photos:coach-a/');
     expect(item.signedUrl).toContain('https://signed.coach-in.test/');
   }
