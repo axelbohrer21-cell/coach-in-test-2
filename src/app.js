@@ -43,6 +43,18 @@ function currentCoachScheduleType() {
   return getCoachScheduleType(state.profile, state.user, state.coachSettings);
 }
 
+function createRequestUuid() {
+  const cryptoApi = globalThis.crypto;
+  if (typeof cryptoApi?.randomUUID === 'function') return cryptoApi.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (typeof cryptoApi?.getRandomValues === 'function') cryptoApi.getRandomValues(bytes);
+  else for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+  return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
+}
+
 const stableInviteMatch = window.location.pathname.match(/^\/invitation\/([0-9a-f-]{36})\/?$/i);
 let coachInviteToken = new URLSearchParams(window.location.search).get('coach_invite');
 let coachInviteError = '';
@@ -2350,7 +2362,7 @@ $('#dialog-content').addEventListener('submit',async event=>{
         const capacityConflicts=coachAvailable.length-available.length;
         const pastOccurrences=occurrences.length-futureOccurrences.length;
         if(!available.length)throw new Error('Aucune date future ne dispose à la fois du créneau coach et du nombre de terrains demandé. Vérifie les conflits et la capacité du club.');
-        const requestId=form.dataset.creationRequestId||(form.dataset.creationRequestId=crypto.randomUUID());
+        const requestId=form.dataset.creationRequestId||(form.dataset.creationRequestId=createRequestUuid());
         const creation=await dataService.createGroupSeriesWithSessions(
           {coach_id:state.user.id,...seriesPayload,season_start:currentSeason.start,season_end:currentSeason.end},
           available.map(row=>({...row,series_id:null,coach_id:state.user.id})),
@@ -2494,6 +2506,7 @@ toast('Joueur associé à ton effectif.');
     closeDialog();await refreshAndRender();
     if(returnToPlayerSheet)playerSheetDialog(returnToPlayerSheet);
   }catch(error){
+    if(form.id==='group-series-form')console.error('Coach In · création du cours collectif',error);
     form.dataset.submitting='false';
     submitButtons.forEach(button=>{button.disabled=false;button.classList.remove('is-saving','is-saved');button.textContent=button.dataset.originalText||'Enregistrer';button.removeAttribute('aria-label');});
     if(form.id==='booking-form'){
