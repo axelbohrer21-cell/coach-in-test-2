@@ -291,7 +291,7 @@ export const dataService = {
       }
       const prefix='storage:coach-profile-photos:';
       if(!value.startsWith(prefix))return;
-      const path=value.slice(prefix.length).replace(/^\\/+/, '');
+      const path=value.slice(prefix.length).replace(/^\/+/, '');
       // Ne signer que le fichier placé dans le dossier du coach lié au joueur.
       if(!path.startsWith(String(coach.id)+'/'))return;
       try{
