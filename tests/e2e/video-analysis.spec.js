@@ -5,11 +5,40 @@ import { readFile } from 'node:fs/promises';
 // Source: Wikimedia Commons, "Federer v. Clilic Practice with Crowd.webm", JC,
 // CC BY-SA 2.0: https://commons.wikimedia.org/wiki/File:Federer_v._Clilic_Practice_with_Crowd.webm
 
-test('analyse un vrai clip de tennis et produit des repères ciblés sur le coude', async ({ page, browserName }) => {
+test('décode un vrai clip de tennis et produit des annotations ciblées avec un runtime de pose déterministe', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Le test MediaPipe lourd est exécuté une fois sur Chromium.');
   test.setTimeout(180_000);
 
   const video = await readFile(new URL('./fixtures/tennis-practice.webm', import.meta.url));
+  // Le vrai clip est décodé par Chromium ; le runtime MediaPipe est simulé pour rendre
+  // le test déterministe même lorsque le navigateur CI n'a pas d'accès aux CDN externes.
+  const fakeLandmarks = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0 }));
+  const visible = {
+    0:[0.50,0.12], 11:[0.42,0.28], 12:[0.58,0.28],
+    13:[0.32,0.40], 14:[0.68,0.42], 15:[0.25,0.48], 16:[0.80,0.32],
+    23:[0.45,0.52], 24:[0.55,0.52], 25:[0.43,0.68], 26:[0.57,0.68],
+    27:[0.41,0.86], 28:[0.59,0.86], 29:[0.39,0.88], 30:[0.61,0.88],
+    31:[0.45,0.89], 32:[0.63,0.89]
+  };
+  for (const [index, point] of Object.entries(visible)) {
+    fakeLandmarks[Number(index)] = { x: point[0], y: point[1], z: 0, visibility: 0.98, presence: 0.98 };
+  }
+  await page.route('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs', route => route.fulfill({
+    status: 200,
+    contentType: 'text/javascript',
+    headers: { 'access-control-allow-origin': '*' },
+    body: `
+      const points = ${JSON.stringify(fakeLandmarks)};
+      export const FilesetResolver = { forVisionTasks: async () => ({}) };
+      export const PoseLandmarker = {
+        createFromOptions: async () => ({
+          detectForVideo: () => ({ landmarks: [points.map(point => ({ ...point }))] }),
+          close: () => {}
+        })
+      };
+    `
+  }));
+
   await page.goto('/');
   await page.locator('body').evaluate(body => {
     const input = document.createElement('input');
