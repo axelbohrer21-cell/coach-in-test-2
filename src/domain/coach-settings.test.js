@@ -51,7 +51,7 @@ test('normalizes editable planning, collective counters, session defaults and co
     children_goal: '32', adult_goal: '28',
     counter_include_dates: '2026-11-11\n2026-12-24\ninvalid',
     counter_exclude_dates: ['2026-12-25'],
-    counter_recurring_slots: '1|17:30|18:30|adultes\\n6|09:30|11:00|enfants',
+    counter_recurring_slots: '1|17:30|18:30|adultes\n6|09:30|11:00|enfants',
     default_session_profile: 'adult', default_session_level: 'competition',
     session_balance: 'tactical', session_duration: '90',
     equipment: ['plots', 'balles', 'unknown'],
