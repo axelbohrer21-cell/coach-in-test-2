@@ -150,7 +150,7 @@ export const coachSettingsService = {
   async saveAppPreferences(preferences) {
     const coachId = requireCoach();
     if (state.coachSettings?.app_preferences_available !== true) throw new Error('La personnalisation sera disponible après la mise à niveau sécurisée de la base.');
-    const normalized = normalizeCoachAppPreferences(preferences);
+    const normalized = normalizeCoachAppPreferences({ ...state.coachSettings, ...preferences });
     const { data, error } = await supabase.from('coach_settings').upsert({
       coach_id: coachId, timezone: state.coachSettings?.timezone || DEFAULT_TIME_ZONE,
       preferences: normalized, updated_at: new Date().toISOString()

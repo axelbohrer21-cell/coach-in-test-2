@@ -147,18 +147,28 @@ export function isHolidayStageCourtBlocked(dateISO, startTime, durationMinutes =
 }
 
 export function isWithinTeachingWindow(dateISO, startTime, endTime, audience = 'enfants', coachType = null) {
-  const day = parseISO(dateISO).getUTCDay();
-  const start = String(startTime || '').slice(0,5);
-  const end = String(endTime || '').slice(0,5);
+  // Les fenêtres horaires ne sont plus codées en dur par coach : chaque coach
+  // gère librement ses cours collectifs dans l'amplitude du club (08 h–22 h).
+  // Les jours autorisés, vacances Zone B et jours fériés restent contrôlés séparément.
+  const toMinutes = value => {
+    const match = String(value || '').slice(0,5).match(/^(\d{2}):(\d{2})$/);
+    if (!match) return null;
+    const hours = Number(match[1]);
+    const minutes = Number(match[2]);
+    if (hours > 23 || minutes > 59) return null;
+    return hours * 60 + minutes;
+  };
+  const start = toMinutes(startTime);
+  const end = toMinutes(endTime);
+  if (start === null || end === null || end <= start || start < 8 * 60 || end > 22 * 60) return false;
   if (coachType === 'coach_b') {
-    return COACH_B_GROUP_BLOCKS.some(row => row.audience === audience && row.weekday === day
-      && start === row.start && end === row.end);
+    const weekday = parseISO(dateISO).getUTCDay();
+    return COACH_B_GROUP_BLOCKS.some(row =>
+      row.audience === audience && row.weekday === weekday
+      && toMinutes(row.start) === start && toMinutes(row.end) === end
+    );
   }
-  const windows = audience === 'adultes'
-    ? GROUP_SEASON.weeklySchedule.filter(row => row.audience === 'adultes' && row.weekday === day).map(row => [row.start, row.end])
-    : GROUP_SEASON.availabilityWindows[day];
-  if (!windows?.length) return false;
-  return windows.some(([windowStart, windowEnd]) => start >= windowStart && end <= windowEnd && end > start);
+  return true;
 }
 
 function allowedWeekdays(audience, coachType = null) {

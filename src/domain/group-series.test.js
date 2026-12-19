@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSeriesCounters, buildSeriesOccurrences, buildDailyGroupCourseSummary, aggregateGroupSessions, aggregateCourtCount, normalizeGroupCourseTitle } from './group-series.js';
+import { readFileSync } from 'node:fs';
+import { buildSeriesCounters, buildSeriesOccurrences, buildDailyGroupCourseSummary, aggregateGroupSessions, aggregateCourtCount, normalizeGroupCourseTitle, hasGroupCourtCapacity } from './group-series.js';
 import { COACH_A_COUNTER_SLOTS, COACH_B_COUNTER_SLOTS } from './group-calendar.js';
 
 const series = { id:'s1', coach_id:'c1', title:'Adultes lundi', audience:'adultes', weekday:1, start_time:'18:00', end_time:'19:30', court_count:2, target_sessions:28 };
@@ -110,6 +111,22 @@ test('agrège les lignes par terrain en un seul cours et conserve le nombre de t
  assert.equal(grouped[0].title,'Cours collectifs adultes · Lundi');
  assert.equal(grouped[0].court_count,3);
  assert.equal(aggregateCourtCount([{court_count:3},{court_count:3}]),3);
+});
+
+test('compteurs journaliers : les cours sont toujours classés par heure de début',()=>{
+ const slots=[
+  {weekday:1,audience:'adultes',start:'18:00',end:'19:30',target:28},
+  {weekday:1,audience:'adultes',start:'12:00',end:'13:30',target:28},
+  {weekday:1,audience:'enfants',start:'09:30',end:'11:00',target:30}
+ ];
+ const configured=buildDailyGroupCourseSummary({counterSlots:slots,groupSessions:[],groupSeries:[],now:'2026-09-20',coachId:'c1'});
+ assert.deepEqual(configured.find(day=>day.weekday===1).courses.map(row=>row.start_time),['09:30','12:00','18:00']);
+ const definitions=[
+  {...series,id:'late',coach_id:'c1',weekday:1,start_time:'18:00',end_time:'19:30'},
+  {...series,id:'early',coach_id:'c1',weekday:1,start_time:'12:00',end_time:'13:30'}
+ ];
+ const derived=buildDailyGroupCourseSummary({groupSessions:[],groupSeries:definitions,now:'2026-09-20',coachId:'c1'});
+ assert.deepEqual(derived.find(day=>day.weekday===1).courses.map(row=>row.start_time),['12:00','18:00']);
 });
 
 test('compteur journalier : les trois terrains ne créent pas trois cours',()=>{
@@ -324,4 +341,67 @@ test('paramètres coach : période, objectif et exceptions pilotent son compteur
  assert.equal(row.target,7);
  assert.deepEqual(row.eligibleDates,['2026-09-14','2026-09-28','2026-10-05','2026-10-12']);
  assert.equal(row.completed,4);
+});
+
+
+test('une série archivée conserve son historique sans régénérer les cours futurs', () => {
+ const archived={...series,id:'archived',active:false,season_start:'2026-09-14',season_end:'2026-09-28'};
+ const sessions=[{series_id:'archived',status:'cancelled',session_date:'2026-09-28'}];
+ const counter=buildSeriesCounters([archived],sessions,'2026-09-22',[],null,true)[0];
+ assert.equal(counter.completed,2);
+ assert.equal(counter.planned,0);
+ assert.equal(buildSeriesOccurrences(archived).length,0);
+ const days=buildDailyGroupCourseSummary({groupSessions:sessions,groupSeries:[archived],now:'2026-09-22',coachId:'c1',includeArchived:true});
+ const monday=days.find(day=>day.weekday===1);
+ assert.ok(monday);
+ assert.equal(monday.courses.length,1);
+ assert.equal(monday.courses[0].completed,2);
+ assert.equal(monday.courses[0].toSchedule,0);
+});
+
+
+test('un nouveau créneau personnalisé apparaît en plus des compteurs historiques du coach',()=>{
+ const custom={...series,id:'custom-monday',coach_id:'c1',weekday:1,start_time:'12:30',end_time:'14:00',season_start:'2026-09-14',season_end:'2026-09-28'};
+ const slots=COACH_A_COUNTER_SLOTS.filter(row=>row.weekday===1&&row.audience==='adultes');
+ const days=buildDailyGroupCourseSummary({groupSessions:[],groupSeries:[custom],now:'2026-09-22',coachId:'c1',counterSlots:slots,coachType:'coach_a'});
+ const monday=days.find(day=>day.weekday===1);
+ assert.ok(monday.courses.some(row=>row.start==='12:30'&&row.end==='14:00'));
+ assert.equal(monday.courses.length,slots.length+1);
+});
+
+
+test('capacité collective : exige des terrains libres sur chaque demi-heure',()=>{
+ const occurrence={session_date:'2027-01-04',start_time:'17:00',end_time:'18:30'};
+ const capacity=[
+  {session_date:'2027-01-04',slot_start:'17:00:00',available_courts:4,capacity_known:true},
+  {session_date:'2027-01-04',slot_start:'17:30:00',available_courts:4,capacity_known:true},
+  {session_date:'2027-01-04',slot_start:'18:00:00',available_courts:2,capacity_known:true}
+ ];
+ assert.equal(hasGroupCourtCapacity(occurrence,capacity,1),true);
+ assert.equal(hasGroupCourtCapacity(occurrence,capacity,2),true);
+ assert.equal(hasGroupCourtCapacity(occurrence,capacity,3),false);
+ assert.equal(hasGroupCourtCapacity(occurrence,capacity.slice(0,2),1),false);
+ assert.equal(hasGroupCourtCapacity({...occurrence,session_date:'2027-01-11'},capacity,1),false);
+});
+
+test('la RPC SQL refuse les occurrences incohérentes avec leur série',()=>{
+ const migration=readFileSync(new URL('../../supabase/migrations/20261219171257_validate_group_series_occurrences.sql',import.meta.url),'utf8');
+ assert.match(migration,/x\.session_date < \(p_series->>'season_start'\)::date/);
+ assert.match(migration,/extract\(isodow from x\.session_date\)::integer/);
+ assert.match(migration,/x\.start_time is distinct from \(p_series->>'start_time'\)::time/);
+ assert.match(migration,/x\.audience is distinct from p_series->>'audience'/);
+ assert.match(migration,/having count\(\*\) > 1/);
+ assert.match(migration,/v_expected_count > 100/);
+});
+
+test('la modification d’une série et de ses séances futures passe par une RPC atomique propriétaire',()=>{
+ const migration=readFileSync(new URL('../../supabase/migrations/20261219172042_atomic_group_series_update.sql',import.meta.url),'utf8');
+ assert.match(migration,/security invoker/i);
+ assert.match(migration,/for update/i);
+ assert.match(migration,/update public\.group_course_series/i);
+ assert.match(migration,/update public\.group_sessions/i);
+ assert.match(migration,/session_date >= \(now\(\) at time zone 'Europe\/Paris'\)::date/);
+ assert.match(migration,/Le public et le jour d’une série existante sont verrouillés/);
+ const service=readFileSync(new URL('../services/data.js',import.meta.url),'utf8');
+ assert.match(service,/rpc\('update_group_course_series_with_sessions'/);
 });

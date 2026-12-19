@@ -1,20 +1,25 @@
--- Coach identity must be stable: schedule guards use the profile UUID, never a mutable email address.
--- Margaux's stable profile ID is the same one used by src/domain/coach-schedule.js.
+-- Identités stables des deux comptes coach, cohérentes avec la migration historique
+-- 20261217110341_use_stable_coach_profile_ids_for_schedule_guards.sql.
+-- Aucun e-mail ni préférence modifiable n'est utilisé pour les contrôles d'autorisation.
 begin;
 
-do $$
+do $guard$
 begin
-  if not exists (
-    select 1
-    from public.profiles
-    where id = 'e9aae5ee-3731-4a28-a023-85567724b674'::uuid
-      and role = 'coach'
-      and archived_at is null
+  if not (
+    (
+      exists (select 1 from public.profiles where id='f22eb57b-4299-46ca-a499-87a54888b1db'::uuid and role='coach' and archived_at is null)
+      and exists (select 1 from public.profiles where id='e9aae5ee-3731-4a28-a023-85567724b674'::uuid and role='coach' and archived_at is null)
+    )
+    or
+    (
+      exists (select 1 from public.profiles where id='080c4568-6140-4ba0-8252-8fcdb023a64d'::uuid and role='coach' and archived_at is null)
+      and exists (select 1 from public.profiles where id='5360a637-eed3-4201-87f0-437f67baffac'::uuid and role='coach' and archived_at is null)
+    )
   ) then
-    raise exception 'Coach B profile UUID not found or inactive; stable-identity migration aborted.';
+    raise exception 'The active Coach A/Coach B identity pair is missing; migration aborted.';
   end if;
 end
-$$;
+$guard$;
 
 create or replace function public.guard_coach_in_schedule_dates()
 returns trigger
@@ -25,7 +30,6 @@ declare
   v_day integer;
   v_stage boolean := false;
   v_vacation_saturday boolean := false;
-  v_coach_b_id uuid := 'e9aae5ee-3731-4a28-a023-85567724b674'::uuid;
   v_is_coach_b boolean := false;
   v_coach_b_vacation_saturday boolean := false;
 begin
@@ -34,10 +38,10 @@ begin
       raise exception 'Les cours particuliers sont suspendus le dimanche et les jours fériés (sauf le 8 mai).';
     end if;
   elsif tg_table_name='group_sessions' then
+    v_is_coach_b := new.coach_id in ('e9aae5ee-3731-4a28-a023-85567724b674'::uuid, '5360a637-eed3-4201-87f0-437f67baffac'::uuid);
     if new.session_date between date '2026-09-14' and date '2027-06-20'
        and coalesce(new.status,'scheduled') <> 'cancelled' then
       v_day := extract(isodow from new.session_date)::integer;
-      v_is_coach_b := new.coach_id = v_coach_b_id;
 
       v_stage := new.audience='enfants'
         and new.theme='Stage enfants'
@@ -160,7 +164,7 @@ as $function$
 declare
   v_is_coach_b boolean;
 begin
-  v_is_coach_b := new.coach_id = 'e9aae5ee-3731-4a28-a023-85567724b674'::uuid;
+  v_is_coach_b := new.coach_id in ('e9aae5ee-3731-4a28-a023-85567724b674'::uuid, '5360a637-eed3-4201-87f0-437f67baffac'::uuid);
 
   if not v_is_coach_b then
     if (new.audience = 'adultes' and new.weekday not in (1,2,3,4,5))
@@ -208,12 +212,14 @@ set search_path = ''
 as $function$
 declare
   v_weekday integer;
+  v_is_coach_b boolean;
 begin
   if new.session_date < current_date then
     return new;
   end if;
 
-  if new.coach_id is distinct from 'e9aae5ee-3731-4a28-a023-85567724b674'::uuid then
+  v_is_coach_b := new.coach_id in ('e9aae5ee-3731-4a28-a023-85567724b674'::uuid, '5360a637-eed3-4201-87f0-437f67baffac'::uuid);
+  if not v_is_coach_b then
     return new;
   end if;
 
@@ -248,5 +254,74 @@ begin
   return new;
 end;
 $function$;
+
+
+-- Création atomique : une seule transaction pour la série et toutes ses occurrences.
+create or replace function public.create_group_course_series_with_sessions(
+  p_series jsonb,
+  p_sessions jsonb
+)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = ''
+as $function$
+declare
+  v_coach_id uuid := auth.uid();
+  v_series public.group_course_series;
+  v_saved_count integer := 0;
+begin
+  if v_coach_id is null then
+    raise exception 'Session coach absente ou expirée. Reconnecte-toi puis réessaie.';
+  end if;
+  if jsonb_typeof(p_series) is distinct from 'object'
+     or jsonb_typeof(p_sessions) is distinct from 'array'
+     or jsonb_array_length(p_sessions)=0 then
+    raise exception 'Données de création du cours collectif invalides.';
+  end if;
+
+  insert into public.group_course_series (
+    coach_id,title,audience,weekday,start_time,end_time,court_number,
+    target_sessions,theme,season_start,season_end,court_count
+  ) values (
+    v_coach_id,
+    nullif(btrim(p_series->>'title'),''),
+    p_series->>'audience',
+    (p_series->>'weekday')::smallint,
+    (p_series->>'start_time')::time,
+    (p_series->>'end_time')::time,
+    null,
+    (p_series->>'target_sessions')::integer,
+    coalesce(p_series->>'theme',''),
+    (p_series->>'season_start')::date,
+    (p_series->>'season_end')::date,
+    (p_series->>'court_count')::smallint
+  ) returning * into v_series;
+
+  insert into public.group_sessions (
+    coach_id,series_id,title,theme,session_date,start_time,end_time,
+    court_number,court_count,audience,status
+  )
+  select
+    v_coach_id,v_series.id,x.title,coalesce(x.theme,''),x.session_date,
+    x.start_time,x.end_time,null,coalesce(x.court_count,v_series.court_count),
+    x.audience,coalesce(x.status,'scheduled')
+  from jsonb_to_recordset(p_sessions) as x(
+    title text,theme text,session_date date,start_time time,end_time time,
+    court_count smallint,audience text,status text
+  );
+  get diagnostics v_saved_count = row_count;
+
+  if v_saved_count <> jsonb_array_length(p_sessions) then
+    raise exception 'Enregistrement incomplet des séances : %/% occurrences.',
+      v_saved_count,jsonb_array_length(p_sessions);
+  end if;
+
+  return jsonb_build_object('series',to_jsonb(v_series),'saved_count',v_saved_count);
+end;
+$function$;
+
+revoke all on function public.create_group_course_series_with_sessions(jsonb,jsonb) from public, anon;
+grant execute on function public.create_group_course_series_with_sessions(jsonb,jsonb) to authenticated;
 
 commit;

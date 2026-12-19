@@ -75,3 +75,5 @@ test('falls back to safe defaults for invalid coach preferences', () => {
   assert.equal(value.children_goal, 30);
   assert.equal(value.color_pending, '#e5a23b');
 });
+
+

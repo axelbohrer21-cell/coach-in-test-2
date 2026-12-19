@@ -20,9 +20,9 @@ import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotation
 import { videoSyncCorrection, videoSyncPlaybackAction, estimateFrameDuration } from './domain/video-compare.js';
 import { buildVideoLearningPlan } from './domain/video-pedagogy.js';
 
-import { isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, GROUP_SEASON } from './domain/group-calendar.js';
+import { isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, GROUP_SEASON, COACH_B_GROUP_BLOCKS } from './domain/group-calendar.js';
 import { groupCriteria, recommendChallenge, hasEvaluationContent, selectRecentObservationDays } from './domain/progression.js';
-import { buildSeriesOccurrences } from './domain/group-series.js';
+import { buildSeriesOccurrences, hasGroupCourtCapacity } from './domain/group-series.js';
 import { buildPrivateSessionOccurrences } from './domain/private-session-series.js';
 import { summarizeGroupSeriesUpdate } from './domain/group-series-update.js';
 import { progressionService } from './services/progression.js';
@@ -41,6 +41,18 @@ const videoAnnotationDrafts=new Map();
 
 function currentCoachScheduleType() {
   return getCoachScheduleType(state.profile, state.user);
+}
+
+function createRequestUuid() {
+  const cryptoApi = globalThis.crypto;
+  if (typeof cryptoApi?.randomUUID === 'function') return cryptoApi.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (typeof cryptoApi?.getRandomValues === 'function') cryptoApi.getRandomValues(bytes);
+  else for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+  return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
 }
 
 const stableInviteMatch = window.location.pathname.match(/^\/invitation\/([0-9a-f-]{36})\/?$/i);
@@ -604,6 +616,7 @@ $('#page-content').addEventListener('click', async event=>{
   const removeAvailability=event.target.closest('[data-delete-availability]'); if(removeAvailability) return deleteAvailability(removeAvailability.dataset.deleteAvailability);
   const coachState=event.target.closest('[data-coach-state]'); if(coachState) return setCoachState(coachState.dataset.coachState,coachState.dataset.coachId);
   const generateSeries=event.target.closest('[data-generate-series]'); if(generateSeries) return generateGroupSeries(generateSeries.dataset.generateSeries);
+  const deleteSeries=event.target.closest('[data-delete-series]'); if(deleteSeries) return deleteGroupSeries(deleteSeries.dataset.deleteSeries);
   const testPush=event.target.closest('[data-test-push]');
   if(testPush){testPush.disabled=true;try{const {data,error}=await supabase.functions.invoke('send-web-push',{body:{test:true}});if(error)throw new Error(await getPushFunctionError(error,'Échec de la notification test.'));if(data?.error)throw new Error(data.error);if(data?.status==='no_subscriptions')throw new Error('Active d’abord les notifications sur cet appareil.');if(data?.delivered===0)throw new Error('Aucune notification push n’a pu être envoyée.');toast('Notification test envoyée sur cet appareil.');}catch(error){toast(error.message||'Échec de la notification test.','error');}finally{testPush.disabled=false;}return;}
   const enablePush=event.target.closest('[data-enable-push]');
@@ -757,15 +770,15 @@ $('#dialog-content').addEventListener('click',async event=>{
 });
 
 $('#dialog-content').addEventListener('change',event=>{
-  if(event.target.form?.id==='availability-form'&&event.target.name==='weekday'){
+  if(event.target.form?.getAttribute('id')==='availability-form'&&event.target.name==='weekday'){
     const endInput=event.target.form.elements.end_time;
     const weekend=['6','7'].includes(String(event.target.value));
     const latest=weekend?'20:00':'22:00';
     endInput.max=latest;
     if(endInput.value>latest)endInput.value=latest;
   }
-  if(event.target.form?.id==='booking-form'&&['coach_id','date','time','court'].includes(event.target.name)){updateBookingDialogAvailability(event.target.form);}
-  if(event.target.name==='player_id'&&event.target.form?.id==='evaluation-form'){updateEvaluationSessionOptions(event.target.value);}
+  if(event.target.form?.getAttribute('id')==='booking-form'&&['coach_id','date','time','court'].includes(event.target.name)){updateBookingDialogAvailability(event.target.form);}
+  if(event.target.name==='player_id'&&event.target.form?.getAttribute('id')==='evaluation-form'){updateEvaluationSessionOptions(event.target.value);}
   if(event.target.matches('input[name=criterion]')){
     const row=event.target.closest('.criterion-measure-row');
     const measure=row?.querySelector('.criterion-measure');
@@ -773,8 +786,8 @@ $('#dialog-content').addEventListener('change',event=>{
     const form=event.target.closest('#evaluation-form');
     if(form){form.dataset.criteriaConfirmed='false';const confirm=form.querySelector('[data-confirm-criteria]');if(confirm){confirm.textContent='Valider les critères ✓';confirm.classList.remove('criteria-confirmed');}const title=form.querySelector('[data-validation-title]');if(title)title.textContent='Sélection à confirmer';const hint=form.querySelector('[data-validation-hint]');if(hint)hint.textContent='Ta sélection a changé : valide-la à nouveau.';updateEvaluationSelectionUI();}
   }
-  if(event.target.name==='player_id'&&event.target.form?.id==='session-builder-form'){const form=event.target.form;if(activeProgramStep){activeProgramStep=null;const overrides=form.querySelector('.program-step-overrides');if(overrides)overrides.classList.add('hidden');if(form.elements.custom_objective){form.elements.custom_objective.value='';form.elements.custom_objective.required=false;}if(form.elements.custom_success_criteria){form.elements.custom_success_criteria.value='';form.elements.custom_success_criteria.required=false;}}generatedSessionRecommendation=recommendSessionExercises({playerId:event.target.value,evaluations:state.evaluations,evaluationCriteria:state.evaluationCriteria,library:state.library,sessions:state.sessions,challenges:state.challenges,videoAnalyses:state.videoAnalyses,coachId:state.user?.id||null});const goal=coachObjectives().find(item=>item.criteria.some(c=>normTheme(c)===normTheme(generatedSessionRecommendation?.priority?.criterion)))||coachObjectives().find(item=>normTheme(item.theme)===normTheme(generatedSessionRecommendation?.priority?.main_theme));if(goal){form.elements.theme.value=goal.theme;updateSessionObjectiveOptions();form.elements.objective_id.value=goal.id;updateSessionCriterionOptions((state.criteria||[]).find(row=>normTheme(row.criterion)===normTheme(generatedSessionRecommendation?.priority?.criterion))?.id||'');}else{updateSessionCriterionOptions();}const tip=form.querySelector('.session-builder-tip');if(tip)tip.innerHTML='<strong>'+(generatedSessionRecommendation?.priority?'✦ Priorité issue des bilans : '+escapeHtml(generatedSessionRecommendation.priority.criterion):'Analyse en attente : priorité non confirmée')+'</strong><p>'+(generatedSessionRecommendation?.reason||'Données insuffisantes pour confirmer une priorité.')+'</p><small>Tu peux modifier librement le thème, l’objectif et le critère : la séance suivra ton choix.</small>';}
-  if(event.target.name==='theme'&&event.target.form?.id==='session-builder-form'){updateSessionObjectiveOptions();updateSessionCriterionOptions();}
+  if(event.target.name==='player_id'&&event.target.form?.getAttribute('id')==='session-builder-form'){const form=event.target.form;if(activeProgramStep){activeProgramStep=null;const overrides=form.querySelector('.program-step-overrides');if(overrides)overrides.classList.add('hidden');if(form.elements.custom_objective){form.elements.custom_objective.value='';form.elements.custom_objective.required=false;}if(form.elements.custom_success_criteria){form.elements.custom_success_criteria.value='';form.elements.custom_success_criteria.required=false;}}generatedSessionRecommendation=recommendSessionExercises({playerId:event.target.value,evaluations:state.evaluations,evaluationCriteria:state.evaluationCriteria,library:state.library,sessions:state.sessions,challenges:state.challenges,videoAnalyses:state.videoAnalyses,coachId:state.user?.id||null});const goal=coachObjectives().find(item=>item.criteria.some(c=>normTheme(c)===normTheme(generatedSessionRecommendation?.priority?.criterion)))||coachObjectives().find(item=>normTheme(item.theme)===normTheme(generatedSessionRecommendation?.priority?.main_theme));if(goal){form.elements.theme.value=goal.theme;updateSessionObjectiveOptions();form.elements.objective_id.value=goal.id;updateSessionCriterionOptions((state.criteria||[]).find(row=>normTheme(row.criterion)===normTheme(generatedSessionRecommendation?.priority?.criterion))?.id||'');}else{updateSessionCriterionOptions();}const tip=form.querySelector('.session-builder-tip');if(tip)tip.innerHTML='<strong>'+(generatedSessionRecommendation?.priority?'✦ Priorité issue des bilans : '+escapeHtml(generatedSessionRecommendation.priority.criterion):'Analyse en attente : priorité non confirmée')+'</strong><p>'+(generatedSessionRecommendation?.reason||'Données insuffisantes pour confirmer une priorité.')+'</p><small>Tu peux modifier librement le thème, l’objectif et le critère : la séance suivra ton choix.</small>';}
+  if(event.target.name==='theme'&&event.target.form?.getAttribute('id')==='session-builder-form'){updateSessionObjectiveOptions();updateSessionCriterionOptions();}
   
 });
 $('#page-content').addEventListener('change',async event=>{
@@ -988,7 +1001,7 @@ document.addEventListener('submit',async event=>{
 });
 $('#page-content').addEventListener('submit',async event=>{
   const form=event.target;
-  if(form?.id!=='message-form')return;
+  if(form?.getAttribute('id')!=='message-form')return;
   event.preventDefault();
   event.stopPropagation();
   if(form.dataset.sending==='true')return;
@@ -2082,15 +2095,44 @@ function groupSeriesDialog(seriesId='',seriesIds=[],totalCourtCount=null){
   const courtField=grouped
     ? `<label>Terrains utilisés<input value="${selectedCourtCount?selectedCourtCount+' terrains':'Non renseignés'} · ${ids.length} lignes regroupées" disabled></label><input type="hidden" name="court_count" value="${series.court_count??''}">`
     : `<label>Nombre de terrains utilisés<select name="court_count" required><option value="" ${selectedCourtCount===''?'selected':'disabled'}>Choisir</option>${[1,2,3,4].map(n=>`<option value="${n}" ${selectedCourtCount===n?'selected':''}>${n} terrain${n>1?'s':''}</option>`).join('')}</select></label>`;
-  showDialog(`<div class="dialog-head"><div><p class="eyebrow">PARAMÉTRAGE ANNUEL</p><h2>${editing?'Modifier le créneau annuel':'Ajouter un créneau collectif'}</h2></div><button class="btn icon-btn" data-close>✕</button></div><p class="muted">Les compteurs regroupent les terrains d’un même cours. Les modifications d’un créneau regroupé sont appliquées à ses lignes associées sans multiplier le nombre de séances.</p><form id="group-series-form" class="form-grid"><input type="hidden" name="id" value="${ids[0]||''}"><input type="hidden" name="series_ids" value="${ids.join(',')}"><label class="span-2">Nom du créneau<input name="title" required value="${escapeHtml(displayTitle)}" placeholder="Ex. Cours adultes débutants"></label><input type="hidden" name="audience" value="${series.audience||'adultes'}" ${editing?'':'disabled'}><label>Public<select name="${editing?'audience_display':'audience'}" ${editing?'disabled':''}><option value="adultes" ${series.audience==='adultes'?'selected':''}>Adultes · objectif 28</option><option value="enfants" ${series.audience==='enfants'?'selected':''}>Enfants · objectif 30</option></select></label><input type="hidden" name="weekday" value="${series.weekday||1}" ${editing?'':'disabled'}><label>Jour<select name="${editing?'weekday_display':'weekday'}" ${editing?'disabled':''}><option value="1" ${Number(series.weekday)===1?'selected':''}>Lundi</option><option value="2" ${Number(series.weekday)===2?'selected':''}>Mardi</option><option value="3" ${Number(series.weekday)===3?'selected':''}>Mercredi</option><option value="4" ${Number(series.weekday)===4?'selected':''}>Jeudi</option><option value="5" ${Number(series.weekday)===5?'selected':''}>Vendredi</option><option value="6" ${Number(series.weekday)===6?'selected':''}>Samedi</option></select></label><label>Début<input name="start_time" type="time" required value="${series.start_time||''}"></label><label>Fin<input name="end_time" type="time" required value="${series.end_time||''}"></label>${courtField}<label>Objectif annuel<input name="target_sessions" type="number" min="1" value="${series.target_sessions||28}" required></label><label class="span-2">Thème / précision<input name="theme" value="${escapeHtml(series.theme||'')}" placeholder="Facultatif"></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button class="btn primary">${editing?'Enregistrer le créneau':'Créer le compteur'}</button></div></form>`);
+  const coachType=currentCoachScheduleType();
+  const scheduleFields=coachType==='coach_b'?(()=>{
+    const days=['','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+    const slots=COACH_B_GROUP_BLOCKS;
+    const selectedIndex=slots.findIndex(row=>row.audience===(series.audience||'adultes')
+      &&row.weekday===Number(series.weekday||1)
+      &&row.start===String(series.start_time||'').slice(0,5)
+      &&row.end===String(series.end_time||'').slice(0,5));
+    const activeIndex=selectedIndex>=0?selectedIndex:0;
+    const selected=slots[activeIndex];
+    const options=slots.map((row,index)=>'<option value="'+index+'" '+(index===activeIndex?'selected':'')+'>'+days[row.weekday]+' · '+(row.audience==='adultes'?'Adultes':'Enfants')+' · '+row.start+'–'+row.end+'</option>').join('');
+    return '<label class="span-2">'+(editing?'Créneau officiel Coach B (verrouillé)':'Créneau officiel Coach B')+'<select name="coach_b_slot" required '+(editing?'disabled':'')+'>'+options+'</select></label>'
+      +'<input type="hidden" name="audience" value="'+selected.audience+'">'
+      +'<input type="hidden" name="weekday" value="'+selected.weekday+'">'
+      +'<input type="hidden" name="start_time" value="'+selected.start+'">'
+      +'<input type="hidden" name="end_time" value="'+selected.end+'">';
+  })():('<input type="hidden" name="audience" value="'+(series.audience||'adultes')+'" '+(editing?'':'disabled')+'><label>Public<select name="'+(editing?'audience_display':'audience')+'" '+(editing?'disabled':'')+'><option value="adultes" '+(series.audience==='adultes'?'selected':'')+'>Adultes · objectif 28</option><option value="enfants" '+(series.audience==='enfants'?'selected':'')+'>Enfants · objectif 30</option></select></label><input type="hidden" name="weekday" value="'+(series.weekday||1)+'" '+(editing?'':'disabled')+'><label>Jour<select name="'+(editing?'weekday_display':'weekday')+'" '+(editing?'disabled':'')+'><option value="1" '+(Number(series.weekday)===1?'selected':'')+'>Lundi</option><option value="2" '+(Number(series.weekday)===2?'selected':'')+'>Mardi</option><option value="3" '+(Number(series.weekday)===3?'selected':'')+'>Mercredi</option><option value="4" '+(Number(series.weekday)===4?'selected':'')+'>Jeudi</option><option value="5" '+(Number(series.weekday)===5?'selected':'')+'>Vendredi</option><option value="6" '+(Number(series.weekday)===6?'selected':'')+'>Samedi</option></select></label><label>Début<input name="start_time" type="time" required value="'+(series.start_time||'')+'"></label><label>Fin<input name="end_time" type="time" required value="'+(series.end_time||'')+'"></label>');
+  showDialog(`<div class="dialog-head"><div><p class="eyebrow">PARAMÉTRAGE ANNUEL</p><h2>${editing?'Modifier le créneau annuel':'Ajouter un créneau collectif'}</h2></div><button class="btn icon-btn" data-close>✕</button></div><p class="muted">Les compteurs regroupent les terrains d’un même cours. Les modifications d’un créneau regroupé sont appliquées à ses lignes associées sans multiplier le nombre de séances.</p><form id="group-series-form" class="form-grid" novalidate><input type="hidden" name="id" value="${ids[0]||''}"><input type="hidden" name="series_ids" value="${ids.join(',')}"><label class="span-2">Nom du créneau<input name="title" required value="${escapeHtml(displayTitle)}" placeholder="Ex. Cours adultes débutants"></label>${scheduleFields}${courtField}<label>Objectif annuel<input name="target_sessions" type="number" min="1" value="${series.target_sessions||28}" required></label><label class="span-2">Thème / précision<input name="theme" value="${escapeHtml(series.theme||'')}" placeholder="Facultatif"></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button class="btn primary" type="submit">${editing?'Enregistrer le créneau':'Créer le compteur'}</button></div></form>`);
 }
+
+document.addEventListener('change',event=>{
+  const select=event.target?.closest?.('#group-series-form [name="coach_b_slot"]');
+  if(!select)return;
+  const slot=COACH_B_GROUP_BLOCKS[Number(select.value)];
+  const form=select.form;
+  if(!slot||!form)return;
+  form.elements.namedItem('audience').value=slot.audience;
+  form.elements.namedItem('weekday').value=String(slot.weekday);
+  form.elements.namedItem('start_time').value=slot.start;
+  form.elements.namedItem('end_time').value=slot.end;
+});
 
 function groupSessionDialog(sessionId=''){
   const session=state.groupSessions.find(x=>x.id===sessionId)||{}; const editing=Boolean(sessionId); const selectedCourtCount=session.court_count==null?(editing?'':1):Number(session.court_count);
   showDialog(`<div class="dialog-head"><div><p class="eyebrow">COURS COLLECTIF</p><h2>${editing?'Modifier ce cours':'Ajouter un cours collectif'}</h2></div><button class="btn icon-btn" data-close>✕</button></div><form id="group-session-form" class="form-grid"><input type="hidden" name="id" value="${sessionId}"><label class="span-2">Intitulé<input name="title" required value="${escapeHtml(session.title||'')}" placeholder="Ex. Entraînement adultes"></label><label>Date<input name="session_date" type="date" required value="${session.session_date||toLocalISO(new Date())}"></label><label>Public<select name="audience"><option value="adultes" ${session.audience==='adultes'?'selected':''}>Adultes</option><option value="enfants" ${session.audience==='enfants'?'selected':''}>Enfants</option></select></label><label>Début<input name="start_time" type="time" required value="${session.start_time||'18:00'}"></label><label>Fin<input name="end_time" type="time" required value="${session.end_time||'19:30'}"></label><label>Nombre de terrains utilisés<select name="court_count" required><option value="" ${selectedCourtCount===''?'selected':'disabled'}>Choisir</option>${[1,2,3,4].map(n=>`<option value="${n}" ${selectedCourtCount===n?'selected':''}>${n} terrain${n>1?'s':''}</option>`).join('')}</select></label><label>Thème<input name="theme" value="${escapeHtml(session.theme||'')}"></label><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button class="btn primary">${editing?'Enregistrer les modifications':'Enregistrer'}</button></div></form>`);
 }
 function updateBookingDialogAvailability(form, preferredDuration=null, preferredCourt=null){
-  if(!form||form.id!=='booking-form')return;
+  if(!form||form.getAttribute('id')!=='booking-form')return;
   const coachId=form.elements.coach_id?.value||'';
   const date=form.elements.date?.value||'';
   const time=form.elements.time?.value||'';
@@ -2195,10 +2237,11 @@ function editPlayerDialog(id){
 }
 
 $('#dialog-content').addEventListener('click',event=>{if(event.target.closest('[data-close]'))return closeDialog();const challenge=event.target.closest('[data-create-challenge]');if(challenge){event.preventDefault();return challengeDialog(challenge.dataset.createChallenge,challenge.dataset.criterion,challenge.dataset.criterionId);}});
-$('#dialog-content').addEventListener('change',event=>{if(['theme','level','exercise_one'].includes(event.target.name)&&event.target.form?.id==='session-builder-form')updateSessionBuilderExerciseOptions();if(event.target.name==='audience' && event.target.form?.id==='group-series-form'){const target=event.target.form.elements.target_sessions;const weekday=event.target.form.elements.weekday;if(target)target.value=event.target.value==='adultes'?28:30;if(weekday)weekday.value=event.target.value==='adultes'?'1':'3';}if(event.target.name==='birth_date'){ const category=event.target.form?.querySelector('[name=age_category]');if(category&&event.target.value)category.value=calculateAgeCategory(event.target.value, new Date().getFullYear());}if(event.target.matches('input[name=criterion]')){const row=event.target.closest('.criterion-measure-row');const measure=row?.querySelector('.criterion-measure');if(measure)measure.disabled=!event.target.checked;}});
+$('#dialog-content').addEventListener('change',event=>{if(event.target.form?.getAttribute('id')==='group-series-form'&&event.target.form.dataset.submitting!=='true')event.target.form.dataset.creationRequestId='';if(['theme','level','exercise_one'].includes(event.target.name)&&event.target.form?.getAttribute('id')==='session-builder-form')updateSessionBuilderExerciseOptions();if(event.target.name==='audience' && event.target.form?.getAttribute('id')==='group-series-form'){const target=event.target.form.elements.target_sessions;const weekday=event.target.form.elements.weekday;if(target)target.value=event.target.value==='adultes'?28:30;if(weekday)weekday.value=event.target.value==='adultes'?'1':'3';}if(event.target.name==='birth_date'){ const category=event.target.form?.querySelector('[name=age_category]');if(category&&event.target.value)category.value=calculateAgeCategory(event.target.value, new Date().getFullYear());}if(event.target.matches('input[name=criterion]')){const row=event.target.closest('.criterion-measure-row');const measure=row?.querySelector('.criterion-measure');if(measure)measure.disabled=!event.target.checked;}});
+$('#dialog-content').addEventListener('input',event=>{const form=event.target.form;if(form?.getAttribute('id')==='group-series-form'&&form.dataset.submitting!=='true')form.dataset.creationRequestId='';});
 $('#dialog-content').addEventListener('submit',async event=>{
-  event.preventDefault();const form=event.target;
-  if(form.id==='session-builder-form'){
+  event.preventDefault();const form=event.target;const formId=form.getAttribute('id')||'';
+  if(formId==='session-builder-form'){
     const button=form.querySelector('[data-generate-session]');
     if(button){button.disabled=true;button.textContent='Génération…';}
     try{
@@ -2219,7 +2262,7 @@ $('#dialog-content').addEventListener('submit',async event=>{
   submitButtons.forEach(button=>{button.dataset.originalText=button.textContent;button.disabled=true;button.classList.remove('is-saved');button.classList.add('is-saving');button.textContent='Enregistrement…';});
   const values=Object.fromEntries(new FormData(form));
   try{
-    if(form.id==='session-review-form'){
+    if(formId==='session-review-form'){
       const session=state.sessions.find(row=>row.id===values.session_id);
       if(!session)throw new Error('Séance introuvable. Actualise la page.');
       const attempts=Number(values.attempts),successes=Number(values.successes),rating=Number(values.coach_rating);
@@ -2240,17 +2283,17 @@ $('#dialog-content').addEventListener('submit',async event=>{
       }else{
         toast('Bilan enregistré et partagé dans les séances du joueur. La prochaine séance sera adaptée à ces résultats.');
       }
-    } else if(form.id==='notification-preferences-form'){
+    } else if(formId==='notification-preferences-form'){
       const preferences=Object.fromEntries(['booking_requests','booking_decisions','booking_changes','reminders_24h','messages','progress','session_changes'].map(key=>[key,form.elements[key].checked]));
       state.notificationPreferences=await notificationService.savePreferences(state.user.id,preferences);
       toast('Préférences de notifications enregistrées.');
-    } else if(form.id==='message-form'){
+    } else if(formId==='message-form'){
       const file=form.elements.attachment.files[0]||null;
       await dataService.sendMessage({coachId:state.profile.role==='coach'?state.user.id:values.coach_id,playerId:state.profile.role==='coach'?values.player_id:state.user.id,senderId:state.user.id,body:values.body.trim(),file});
       toast('Message envoyé.');
-    } else if(form.id==='invite-coach-form'){
+    } else if(formId==='invite-coach-form'){
       const {error}=await supabase.functions.invoke('manage-coaches',{body:{action:'invite',email:values.email,first_name:values.first_name,last_name:values.last_name}});if(error)throw error;toast('Invitation envoyée au coach.');
-    } else if(form.id==='availability-form'){
+    } else if(formId==='availability-form'){
       const startMinutes=Number(values.start_time.slice(0,2))*60+Number(values.start_time.slice(3,5));
       const endMinutes=Number(values.end_time.slice(0,2))*60+Number(values.end_time.slice(3,5));
       const changes={weekday:Number(values.weekday),start_time:values.start_time,end_time:values.end_time,court_number:values.court_number?Number(values.court_number):null,season_start:getCoachSeason(new Date()).start,active:true};
@@ -2258,21 +2301,21 @@ $('#dialog-content').addEventListener('submit',async event=>{
       if(!check.valid)throw new Error(check.errors.join(' '));
       if(values.availability_id){await dataService.updateAvailability(values.availability_id,state.user.id,changes);toast('Disponibilité modifiée. Les changements sont enregistrés pour ton compte.');}
       else {await dataService.createAvailability({coach_id:state.user.id,...changes});toast('Disponibilité ajoutée. Les joueurs associés pourront demander ces créneaux.');}
-    } else if(form.id==='unavailability-form'){
+    } else if(formId==='unavailability-form'){
       const check=validateOneOffCoachBlock({coachId:state.user.id,date:values.date,start_time:values.start_time,end_time:values.end_time,bookingRequests:state.bookingRequests||[],trainingSessions:state.sessions||[],groupSessions:state.groupSessions||[],unavailability:state.coachUnavailability||[]});
       if(!check.valid)throw new Error(check.errors.join(' '));
       const startsAt=new Date(values.date+'T'+values.start_time+':00');
       const endsAt=new Date(values.date+'T'+values.end_time+':00');
       await dataService.createUnavailability({starts_at:startsAt.toISOString(),ends_at:endsAt.toISOString(),private_reason:String(values.private_reason||'').trim()});
       toast('Créneau bloqué. Aucun joueur ne pourra le réserver.');
-    } else if(form.id==='player-card-form'){
+    } else if(formId==='player-card-form'){
       const playerId=values.player_id;
       const numeric=(value,label)=>{if(value==='')return null;const number=Number(value);if(!Number.isInteger(number)||number<0||number>100)throw new Error(label+' doit être compris entre 0 et 100.');return number;};
       const stats_override=Object.fromEntries(['tec','tac','phy','men'].map(key=>[key,numeric(values[key],key.toUpperCase())]).filter(([,value])=>value!==null));
       const settings=await dataService.savePlayerCardSettings(playerId,{tier:values.tier||null,overall_override:numeric(values.overall_override,'La note globale'),stats_override});
       state.playerCardSettings={...(state.playerCardSettings||{}),[playerId]:settings};
       toast('Carte évolutive enregistrée et partagée sur tous les comptes liés.');
-    } else if(form.id==='booking-form'){
+    } else if(formId==='booking-form'){
       const feedback=form.querySelector('[data-booking-feedback]');
       const fail=message=>{if(feedback){feedback.textContent=message;feedback.hidden=false;}throw new Error(message);};
       const coachId=String(values.coach_id||'').trim();
@@ -2285,9 +2328,15 @@ $('#dialog-content').addEventListener('submit',async event=>{
       if(feedback){feedback.textContent='';feedback.hidden=true;}
       await bookingService.request({coachId,date:values.date,time:values.time,duration:values.duration,court:values.court});
       toast('Demande envoyée. Elle est en attente de validation.');
-    } else if(form.id==='share-player-form'){
+    } else if(formId==='share-player-form'){
       await dataService.inviteCoachToPlayer(values.player_id,values.coach_email.trim().toLowerCase());toast('Invitation envoyée au coach. Le partage sera actif après son acceptation.');
-    } else if(form.id==='group-series-form'){
+    } else if(formId==='group-series-form'){
+      if(!form.checkValidity()){
+        const invalidField=form.querySelector(':invalid');
+        invalidField?.focus();
+        invalidField?.reportValidity?.();
+        throw new Error('Complète tous les champs obligatoires, notamment le nombre de terrains, les horaires et le nom du cours.');
+      }
       const weekday=Number(values.weekday), audience=values.audience;
       const coachType=currentCoachScheduleType();
        const allowed=coachType==='coach_b'
@@ -2327,14 +2376,37 @@ $('#dialog-content').addEventListener('submit',async event=>{
         const summary=summarizeGroupSeriesUpdate([outcome]);
         toast(summary.message,summary.kind==='warning'?'error':undefined);
       }else{
-        const createdSeries=await dataService.createGroupSeries({coach_id:state.user.id,...seriesPayload,season_start:currentSeason.start,season_end:currentSeason.end});
-        const occurrences=buildSeriesOccurrences(createdSeries,{coachType});
-        const available=occurrences.filter(row=>!findScheduleConflict({session_date:row.session_date,session_time:row.start_time,duration_minutes:timeToMinutes(row.end_time)-timeToMinutes(row.start_time)}));
-        const conflicts=occurrences.length-available.length;
-        if(available.length) await dataService.createGroupSessionsBatch(available);
-        toast(available.length+' date(s) générée(s) automatiquement'+(conflicts?' · '+conflicts+' date(s) ignorée(s) car déjà occupée(s)':'')+'.');
+        const draftSeries={id:'draft-series',coach_id:state.user.id,...seriesPayload,season_start:currentSeason.start,season_end:currentSeason.end};
+        const occurrences=buildSeriesOccurrences(draftSeries,{coachType});
+        const today=toLocalISO(new Date());
+        const futureOccurrences=occurrences.filter(row=>row.session_date>=today);
+        const coachAvailable=futureOccurrences.filter(row=>!findScheduleConflict({
+          session_date:row.session_date,
+          session_time:row.start_time,
+          duration_minutes:timeToMinutes(row.end_time)-timeToMinutes(row.start_time)
+        }));
+        const coachConflicts=futureOccurrences.length-coachAvailable.length;
+        if(state.supportsCourtCapacity!==true)throw new Error('La capacité des terrains du club n’est pas vérifiable actuellement. Recharge le planning puis réessaie : aucune série n’a été créée.');
+        const available=coachAvailable.filter(row=>hasGroupCourtCapacity(row,state.clubCourtCapacity,Number(seriesPayload.court_count)));
+        const capacityConflicts=coachAvailable.length-available.length;
+        const pastOccurrences=occurrences.length-futureOccurrences.length;
+        if(!available.length)throw new Error('Aucune date future ne dispose à la fois du créneau coach et du nombre de terrains demandé. Vérifie les conflits et la capacité du club.');
+        const requestId=form.dataset.creationRequestId||(form.dataset.creationRequestId=createRequestUuid());
+        const creation=await dataService.createGroupSeriesWithSessions(
+          {coach_id:state.user.id,...seriesPayload,season_start:currentSeason.start,season_end:currentSeason.end},
+          available.map(row=>({...row,series_id:null,coach_id:state.user.id})),
+          requestId
+        );
+        const createdSeries=creation.series;
+        if(creation.savedCount!==available.length)throw new Error('Toutes les séances prévues n’ont pas été confirmées par la base de données.');
+        await dataService.verifyGroupSeriesCreation(createdSeries.id,state.user.id,available.length);
+        const skipped=[];
+        if(coachConflicts)skipped.push(coachConflicts+' date(s) avec un autre cours ou une réservation du coach');
+        if(capacityConflicts)skipped.push(capacityConflicts+' date(s) sans assez de terrains au club');
+        if(pastOccurrences)skipped.push(pastOccurrences+' date(s) passée(s) non générée(s)');
+        toast(available.length+' date(s) future(s) enregistrée(s) et vérifiée(s)'+(skipped.length?' · '+skipped.join(' · '):'')+'.');
       }
-    } else if(form.id==='group-session-form'){
+    } else if(formId==='group-session-form'){
       if(values.end_time<=values.start_time) throw new Error('L’heure de fin doit être après l’heure de début.');
       const currentSeason=getCoachSeason(new Date());
       if(values.session_date>=currentSeason.start&&values.session_date<=currentSeason.end&&!isTeachingDate(values.session_date,values.audience,{coachType:currentCoachScheduleType()})) throw new Error('Ce cours collectif ne peut pas être programmé ce jour : vérifie le jour autorisé, les vacances Zone B et les jours fériés.');
@@ -2345,7 +2417,7 @@ $('#dialog-content').addEventListener('submit',async event=>{
       const groupPayload={title:values.title.trim(),theme:values.theme||'',session_date:values.session_date,start_time:values.start_time,end_time:values.end_time,court_number:null,court_count:Number(values.court_count),audience:values.audience};
       if(values.id){await dataService.updateGroupSession(values.id,groupPayload,state.user.id);toast('Cours collectif modifié.');}
       else{await dataService.createGroupSession({coach_id:state.user.id,...groupPayload,status:'scheduled'});toast('Cours collectif ajouté au planning.');}
-    } else if(form.id==='session-form'){
+    } else if(formId==='session-form'){
       if(!state.players.some(player=>player.id===values.player_id))throw new Error('Choisis un joueur associé à ton compte coach.');
       if(!values.session_date||!values.session_time||![60,90,120].includes(Number(values.duration_minutes)))throw new Error('Vérifie le joueur, la date, l’heure et la durée du cours.');
       if(!isPrivateLessonDateAllowed(values.session_date)) throw new Error('Les cours particuliers sont suspendus pendant les vacances scolaires et les jours fériés (sauf le 8 mai).');
@@ -2374,7 +2446,7 @@ $('#dialog-content').addEventListener('submit',async event=>{
         const createdSession=await dataService.createSession(payload);
         toast(createdSession.private_notes_saved===false?'Séance créée, mais la note privée n’a pas été enregistrée. Ne relance pas la création.':'Séance enregistrée.',createdSession.private_notes_saved===false?'error':undefined);
       }
-    } else if(form.id==='evaluation-form'){
+    } else if(formId==='evaluation-form'){
       const keys=['technical_score','tactical_score','physical_score','mental_score'];
       const scores=Object.fromEntries(keys.map(k=>[k,values[k]===''?null:Number(values[k])]));
       const selected=[...form.querySelectorAll('input[name=criterion]:checked')].map(input=>{
@@ -2400,7 +2472,7 @@ $('#dialog-content').addEventListener('submit',async event=>{
         toast('Le bilan est bien enregistré. Actualise la page pour voir la fiche à jour.','error');
       }
       return;
-    } else if(form.id==='library-form'){
+    } else if(formId==='library-form'){
       if(values.illustration_url && !/^https:\/\//i.test(values.illustration_url)) throw new Error('L’illustration doit utiliser une adresse HTTPS.');
       const payload={
         coach_id:state.user.id, category:values.category, title:values.title.trim(),
@@ -2416,7 +2488,7 @@ $('#dialog-content').addEventListener('submit',async event=>{
       if(values.id) await dataService.updateLibraryItem(values.id,payload,state.user.id);
       else await dataService.createLibraryItem(payload);
       toast(values.id?'Séance mise à jour.':'Séance ajoutée à la bibliothèque.');
-    } else if(form.id==='challenge-form'){
+    } else if(formId==='challenge-form'){
       const playerId=values.player_id;
       const reports=state.evaluations.filter(row=>row.player_id===playerId&&row.created_by===state.user.id);
       const observationDays=selectRecentObservationDays(reports,3);
@@ -2430,7 +2502,7 @@ $('#dialog-content').addEventListener('submit',async event=>{
       if(!suggested || suggested.criterion_id!==values.criterion_id) throw new Error('La priorité a changé. Actualise la page avant de créer le défi.');
       const target=Number(values.target_value); if(!Number.isFinite(target)) throw new Error('Saisis un objectif numérique.');
       const {error}=await supabase.from('player_challenges').insert({coach_id:state.user.id,player_id:playerId,criterion_id:values.criterion_id||null,criterion:values.criterion,objective:values.objective.trim(),comparison_operator:values.comparison_operator,target_value:target,current_value:null,tracking_mode:'measured_value',status:'active'}); if(error)throw error; toast('Défi créé.');
-    } else if(form.id==='associate-form'){
+    } else if(formId==='associate-form'){
     
 const email = String(values.email).trim().toLowerCase();
 
@@ -2445,7 +2517,7 @@ if(!playerId)throw new Error('Aucun compte joueur correspondant à cette adresse
 
 toast('Joueur associé à ton effectif.');
 
-    } else if(form.id==='player-form'){
+    } else if(formId==='player-form'){
       const {id,...changes}=values;
       if(!id||!state.players.some(player=>player.id===id))throw new Error('Ce joueur n’est plus présent dans ton effectif. Actualise la page.');
       changes.first_name=String(changes.first_name||'').trim();
@@ -2459,13 +2531,14 @@ toast('Joueur associé à ton effectif.');
     }
     submitButtons.forEach(button=>{button.classList.remove('is-saving');button.classList.add('is-saved');button.textContent='Enregistré';button.setAttribute('aria-label','Enregistrement validé');});
     await new Promise(resolve=>window.setTimeout(resolve,720));
-    const returnToPlayerSheet=form.id==='evaluation-form'?form.dataset.returnToPlayerSheet:null;
+    const returnToPlayerSheet=formId==='evaluation-form'?form.dataset.returnToPlayerSheet:null;
     closeDialog();await refreshAndRender();
     if(returnToPlayerSheet)playerSheetDialog(returnToPlayerSheet);
   }catch(error){
+    if(formId==='group-series-form')console.error('Coach In · création du cours collectif',error);
     form.dataset.submitting='false';
     submitButtons.forEach(button=>{button.disabled=false;button.classList.remove('is-saving','is-saved');button.textContent=button.dataset.originalText||'Enregistrer';button.removeAttribute('aria-label');});
-    if(form.id==='booking-form'){
+    if(formId==='booking-form'){
       updateBookingDialogAvailability(form);
       const feedback=form.querySelector('[data-booking-feedback]');
       if(feedback){feedback.textContent=error.message||'Impossible d’envoyer la demande. Vérifie les informations et réessaie.';feedback.hidden=false;}
@@ -2505,24 +2578,40 @@ function findScheduleConflict({session_date,session_time,duration_minutes,exclud
 async function updateBooking(id,status){
   try{await bookingService.review(id,status);toast(status==='accepted'?'Demande acceptée.':'Demande refusée.');await refreshAndRender();}catch(e){toast(e.message,'error');}
 }
+async function deleteGroupSeries(id){
+  const series=state.groupSeries.find(row=>row.id===id);
+  if(!series||series.coach_id!==state.user.id){toast('Ce créneau collectif est introuvable ou ne t’appartient pas.','error');return;}
+  if(!confirm('Supprimer ce cours collectif récurrent ? Les séances à venir seront annulées et libéreront les créneaux. Les séances passées et leur historique seront conservés.'))return;
+  try{
+    const result=await dataService.deleteGroupSeries(id,state.user.id);
+    toast('Cours collectif supprimé. '+result.futureSessionsCancelled+' séance(s) à venir annulée(s) ; historique conservé.');
+    await refreshAndRender();
+  }catch(error){toast(error.message||'Impossible de supprimer ce cours collectif.','error');}
+}
 async function generateGroupSeries(id){
   try{
     const series=state.groupSeries.find(row=>row.id===id); if(!series)throw new Error('Créneau introuvable.');
     const all=buildSeriesOccurrences(series,{coachType:currentCoachScheduleType()});
+    const today=toLocalISO(new Date());
     const existing=new Set(state.groupSessions.filter(row=>row.series_id===id).map(row=>row.session_date));
-    const missing=all.filter(row=>!existing.has(row.session_date));
-    if(!missing.length){toast('Toutes les dates de la saison sont déjà générées.');return;}
-    const conflicts=missing.filter(row=>findScheduleConflict({
+    const missing=all.filter(row=>row.session_date>=today&&!existing.has(row.session_date));
+    if(!missing.length){toast('Toutes les dates futures de la saison sont déjà générées.');return;}
+    if(state.supportsCourtCapacity!==true)throw new Error('La capacité des terrains du club n’est pas vérifiable actuellement. Recharge le planning puis réessaie.');
+    const coachAvailable=missing.filter(row=>!findScheduleConflict({
       session_date:row.session_date,
       session_time:row.start_time,
       duration_minutes:timeToMinutes(row.end_time)-timeToMinutes(row.start_time)
     }));
-    if(conflicts.length){
-      toast('Certaines dates de cette série chevauchent déjà un cours ou une réservation. Modifie le créneau avant de générer la saison.','error');
-      return;
-    }
-    await dataService.createGroupSessionsBatch(missing);
-    toast(`${missing.length} dates ajoutées au planning pour « ${series.title} ».`); await refreshAndRender();
+    const available=coachAvailable.filter(row=>hasGroupCourtCapacity(row,state.clubCourtCapacity,Number(series.court_count)));
+    const coachConflicts=missing.length-coachAvailable.length;
+    const capacityConflicts=coachAvailable.length-available.length;
+    if(!available.length)throw new Error('Aucune date future ne dispose à la fois du créneau coach et du nombre de terrains demandé.');
+    await dataService.createGroupSessionsBatch(available);
+    const skipped=[];
+    if(coachConflicts)skipped.push(coachConflicts+' date(s) en conflit avec le planning du coach');
+    if(capacityConflicts)skipped.push(capacityConflicts+' date(s) sans assez de terrains au club');
+    toast(available.length+' date(s) ajoutée(s) au planning pour « '+series.title+' »'+(skipped.length?' · '+skipped.join(' · '):'')+'.');
+    await refreshAndRender();
   }catch(error){toast(error.message||'Impossible de générer les dates.','error');}
 }
 async function completeGroupSession(id){
@@ -2861,7 +2950,7 @@ function subscribeToMessages(){
 // Centre de paramètres du coach : toutes les écritures restent limitées au compte connecté.
 $('#page-content').addEventListener('submit', async event => {
   const form = event.target;
-  if (form?.id === 'coach-settings-hub-form') {
+  if (form?.getAttribute('id') === 'coach-settings-hub-form') {
     event.preventDefault();
     if (state.profile?.role !== 'coach') { toast('Ces réglages sont réservés au compte coach.', 'error'); return; }
     const values = Object.fromEntries(new FormData(form).entries());
@@ -2925,7 +3014,7 @@ $('#page-content').addEventListener('submit', async event => {
     }
     return;
   }
-  if (form?.id === 'coach-profile-form') {
+  if (form?.getAttribute('id') === 'coach-profile-form') {
     event.preventDefault();
     if (state.profile?.role !== 'coach') { toast('Cette action est réservée au compte coach.', 'error'); return; }
     const values = Object.fromEntries(new FormData(form).entries());
@@ -2962,7 +3051,7 @@ $('#page-content').addEventListener('submit', async event => {
     }
     return;
   }
-  if (form?.id === 'coach-profile-details-form') {
+  if (form?.getAttribute('id') === 'coach-profile-details-form') {
     event.preventDefault();
     if (state.profile?.role !== 'coach') { toast('Cette action est réservée au compte coach.', 'error'); return; }
     const values = Object.fromEntries(new FormData(form).entries());
@@ -2982,7 +3071,7 @@ $('#page-content').addEventListener('submit', async event => {
     }
     return;
   }
-  if (form?.id === 'coach-timezone-form') {
+  if (form?.getAttribute('id') === 'coach-timezone-form') {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(form).entries());
     const submit = form.querySelector('button[type="submit"]');
@@ -2997,7 +3086,7 @@ $('#page-content').addEventListener('submit', async event => {
     }
     return;
   }
-  if (form?.id === 'coach-notification-preferences-form') {
+  if (form?.getAttribute('id') === 'coach-notification-preferences-form') {
     event.preventDefault();
     if (state.profile?.role !== 'coach') { toast('Ces préférences sont réservées au compte coach.', 'error'); return; }
     const notificationKeys = ['booking_requests','booking_decisions','booking_changes','reminders_24h','messages','progress','session_changes','club_news'];
@@ -3015,7 +3104,7 @@ $('#page-content').addEventListener('submit', async event => {
     }
     return;
   }
-  if (form?.id === 'coach-app-preferences-form') {
+  if (form?.getAttribute('id') === 'coach-app-preferences-form') {
     event.preventDefault();
     if (state.profile?.role !== 'coach') { toast('Ces préférences sont réservées au compte coach.', 'error'); return; }
     const values = Object.fromEntries(new FormData(form).entries());
@@ -3031,7 +3120,7 @@ $('#page-content').addEventListener('submit', async event => {
     }
     return;
   }
-  if (form?.id === 'coach-email-form') {
+  if (form?.getAttribute('id') === 'coach-email-form') {
     event.preventDefault();
     if (state.profile?.role !== 'coach') { toast('Cette action est réservée au compte coach.', 'error'); return; }
     const email = String(new FormData(form).get('email') || '').trim().toLowerCase();
@@ -3049,7 +3138,7 @@ $('#page-content').addEventListener('submit', async event => {
     }
     return;
   }
-  if (form?.id === 'coach-password-form') {
+  if (form?.getAttribute('id') === 'coach-password-form') {
     event.preventDefault();
     if (state.profile?.role !== 'coach') { toast('Cette action est réservée au compte coach.', 'error'); return; }
     const password = String(new FormData(form).get('password') || '');

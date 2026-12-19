@@ -808,3 +808,151 @@ test('un coach personnalise son accueil et les valeurs par défaut de sa prépar
   await signIn(page);
   await expect(page.locator('#page-title')).toHaveText('Planning des coachs');
 });
+
+
+test('le formulaire de cours collectif déclenche le flux et actualise l’interface (persistance simulée)', async ({ page }) => {
+  await boot(page, 'coach');
+  await signIn(page);
+
+  await page.evaluate(async () => {
+    const [{ dataService }, { state }] = await Promise.all([
+      import('/src/services/data.js'),
+      import('/src/core/state.js')
+    ]);
+    window.__e2eGroupCreation = { series: [], sessions: [], verification: null, requestIds: [] };
+    const coachAId = 'f22eb57b-4299-46ca-a499-87a54888b1db';
+    state.user = { ...(state.user || {}), id: coachAId };
+    state.profile = { ...(state.profile || {}), id: coachAId, role: 'coach' };
+    state.sessions = [];
+    state.groupSessions = [];
+    state.bookingRequests = [];
+    state.players = [];
+    state.supportsCourtCapacity = true;
+    const capacityRows = [];
+    const capacityToday = new Date();
+    const capacityCursor = new Date(Date.UTC(capacityToday.getUTCFullYear(), capacityToday.getUTCMonth(), capacityToday.getUTCDate(), 12));
+    const capacitySeasonEnd = new Date('2027-06-20T12:00:00Z');
+    for (; capacityCursor <= capacitySeasonEnd; capacityCursor.setUTCDate(capacityCursor.getUTCDate() + 1)) {
+      if (capacityCursor.getUTCDay() !== 1) continue;
+      const sessionDate = capacityCursor.toISOString().slice(0, 10);
+      for (const slotStart of ['18:00', '18:30']) {
+        capacityRows.push({ session_date: sessionDate, slot_start: slotStart, available_courts: 4, capacity_known: true });
+      }
+    }
+    state.clubCourtCapacity = capacityRows;
+    dataService.createGroupSeriesWithSessions = async (seriesPayload, sessionsPayload, requestId) => {
+      window.__e2eGroupCreation.requestIds.push(requestId);
+      const series = { ...seriesPayload, id: 'group-series-e2e', active: true };
+      const sessions = sessionsPayload.map((row, index) => ({
+        ...row, id: 'group-session-e2e-' + index, series_id: series.id, status: 'scheduled'
+      }));
+      window.__e2eGroupCreation.series.push(series);
+      window.__e2eGroupCreation.sessions.push(...sessions);
+      return { series, savedCount: sessions.length };
+    };
+    dataService.verifyGroupSeriesCreation = async (seriesId, coachId, expectedSessionCount) => {
+      const series = window.__e2eGroupCreation.series.find(row => row.id === seriesId && row.coach_id === coachId);
+      const sessions = window.__e2eGroupCreation.sessions.filter(row => row.series_id === seriesId && row.coach_id === coachId);
+      if (!series || sessions.length !== expectedSessionCount) throw new Error('Vérification E2E simulée de la série et des séances échouée.');
+      window.__e2eGroupCreation.verification = { seriesId, coachId, expectedSessionCount, savedCount: sessions.length };
+      return { series, savedCount: sessions.length };
+    };
+    dataService.loadCoachWorkspace = async coachId => {
+      state.groupSeries = window.__e2eGroupCreation.series.filter(row => row.coach_id === coachId);
+      state.groupSessions = window.__e2eGroupCreation.sessions.filter(row => row.coach_id === coachId);
+      return state;
+    };
+  });
+
+  await page.locator('#navigation [data-page="settings"]').click();
+  await page.locator('[data-settings-tab="groups"]').click();
+  await page.locator('[data-action="add-group-series"]').click();
+
+  const form = page.locator('#dialog-content #group-series-form');
+  await expect(form).toBeVisible();
+  await form.locator('[name="title"]').fill('Test adultes lundi');
+  await form.locator('select[name="audience"]').selectOption('adultes');
+  await form.locator('select[name="weekday"]').selectOption('1');
+  await form.locator('[name="start_time"]').fill('18:00');
+  await form.locator('[name="end_time"]').fill('19:00');
+  await form.locator('[name="court_count"]').selectOption('1');
+  await form.locator('[name="target_sessions"]').fill('28');
+  await page.evaluate(() => {
+    const formElement = document.querySelector('#group-series-form');
+    window.__e2eSubmitSeen = false;
+    formElement?.addEventListener('submit', () => { window.__e2eSubmitSeen = true; }, { once: true });
+  });
+  await form.locator('button[type="submit"]').click();
+  await expect.poll(() => page.evaluate(() => window.__e2eSubmitSeen)).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__e2eGroupCreation?.verification?.savedCount || 0)).toBeGreaterThan(0);
+  const result = await page.evaluate(() => window.__e2eGroupCreation);
+  expect(result.series).toHaveLength(1);
+  expect(result.series[0]).toMatchObject({
+    coach_id: 'f22eb57b-4299-46ca-a499-87a54888b1db',
+    title: 'Test adultes lundi',
+    audience: 'adultes',
+    weekday: 1,
+    start_time: '18:00',
+    end_time: '19:00',
+    court_count: 1,
+    target_sessions: 28,
+    active: true
+  });
+  expect(result.sessions.length).toBeGreaterThan(0);
+  expect(result.sessions.every(row =>
+    row.coach_id === 'f22eb57b-4299-46ca-a499-87a54888b1db'
+    && row.series_id === 'group-series-e2e'
+    && row.status === 'scheduled'
+    && row.start_time === '18:00'
+    && row.end_time === '19:00'
+  )).toBe(true);
+  expect(result.verification.savedCount).toBe(result.sessions.length);
+  expect(result.requestIds).toHaveLength(1);
+  expect(result.requestIds[0]).toMatch(/^[0-9a-f-]{36}$/i);
+  await expect(page.locator('#coach-settings-hub-form')).toContainText('Test adultes lundi');
+  await expect(page.locator('#coach-settings-hub-form')).toContainText(result.sessions.length + ' date(s) matérialisée(s) dans le planning');
+});
+
+
+test('Coach B ne peut sélectionner que ses 14 créneaux collectifs officiels', async ({ page }) => {
+  await boot(page, 'coach');
+  await signIn(page);
+  await page.evaluate(async () => {
+    const { state } = await import('/src/core/state.js');
+    const coachBId = '5360a637-eed3-4201-87f0-437f67baffac';
+    state.user = { ...(state.user || {}), id: coachBId };
+    state.profile = { ...(state.profile || {}), id: coachBId, role: 'coach', first_name: 'Margaux' };
+  });
+  await page.locator('#navigation [data-page="settings"]').click();
+  await page.locator('[data-settings-tab="groups"]').click();
+  await page.locator('[data-action="add-group-series"]').click();
+  const slot = page.locator('#group-series-form select[name="coach_b_slot"]');
+  await expect(slot).toHaveCount(1);
+  await expect(slot.locator('option')).toHaveCount(14);
+  await slot.selectOption('3');
+  const values = await page.locator('#group-series-form').evaluate(form => ({
+    audience: form.elements.namedItem('audience').value,
+    weekday: form.elements.namedItem('weekday').value,
+    start: form.elements.namedItem('start_time').value,
+    end: form.elements.namedItem('end_time').value
+  }));
+  expect(values).toEqual({ audience: 'enfants', weekday: '2', start: '17:30', end: '19:00' });
+  await page.locator('#group-series-form button[data-close]').click();
+  await page.evaluate(async () => {
+    const { state } = await import('/src/core/state.js');
+    state.groupSeries = [{
+      id: 'series-coach-b-e2e', coach_id: state.user.id, title: 'Cours enfants',
+      audience: 'enfants', weekday: 2, start_time: '17:30:00', end_time: '19:00:00',
+      court_count: 1, target_sessions: 30, season_start: '2026-09-14',
+      season_end: '2027-06-20', active: true
+    }];
+    const edit = document.createElement('button');
+    edit.dataset.editSeries = 'series-coach-b-e2e';
+    document.querySelector('#page-content').appendChild(edit);
+    edit.click();
+  });
+  const lockedSlot = page.locator('#group-series-form select[name="coach_b_slot"]');
+  await expect(lockedSlot).toBeVisible();
+  await expect(lockedSlot).toBeDisabled();
+  await expect(lockedSlot).toHaveValue('3');
+});

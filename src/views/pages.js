@@ -210,7 +210,8 @@ function dashboard(isCoach) {
     coachId:state.user?.id||null,
     counterSlots,
     coachType:coachScheduleType,
-    counterPreferences:state.coachSettings?.preferences||{}
+    counterPreferences:state.coachSettings?.preferences||{},
+    includeArchived:true
   });
   const dayLabels = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
   const seriesHtml = dailyGroupSummary.length ? dailyGroupSummary.map(day => {
