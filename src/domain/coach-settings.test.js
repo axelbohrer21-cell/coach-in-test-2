@@ -51,6 +51,7 @@ test('normalizes editable planning, collective counters, session defaults and co
     children_goal: '32', adult_goal: '28',
     counter_include_dates: '2026-11-11\n2026-12-24\ninvalid',
     counter_exclude_dates: ['2026-12-25'],
+    counter_recurring_slots: '1|17:30|18:30|adultes\n6|09:30|11:00|enfants',
     default_session_profile: 'adult', default_session_level: 'competition',
     session_balance: 'tactical', session_duration: '90',
     equipment: ['plots', 'balles', 'unknown'],
@@ -62,6 +63,7 @@ test('normalizes editable planning, collective counters, session defaults and co
   assert.equal(value.children_goal, 32);
   assert.deepEqual(value.counter_include_dates, ['2026-11-11','2026-12-24']);
   assert.deepEqual(value.counter_exclude_dates, ['2026-12-25']);
+  assert.deepEqual(value.counter_recurring_slots,[{weekday:1,start:'17:30',end:'18:30',audience:'adultes'},{weekday:6,start:'09:30',end:'11:00',audience:'enfants'}]);
   assert.equal(value.session_duration, '90');
   assert.deepEqual(value.equipment, ['plots','balles']);
   assert.deepEqual(value.favorite_themes, ['Construction','Attaque']);

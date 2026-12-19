@@ -1,4 +1,4 @@
-import { GROUP_SEASON, generateTeachingDates, isWithinTeachingWindow, SPECIAL_VACATION_SATURDAYS, buildDaySeriesOverview, isSchoolHoliday } from './group-calendar.js';
+import { GROUP_SEASON, generateTeachingDates, isWithinTeachingWindow, SPECIAL_VACATION_SATURDAYS, buildDaySeriesOverview, isSchoolHoliday, isPublicHoliday } from './group-calendar.js';
 
 export function buildSeriesCounters(series, sessions, today = new Date().toISOString().slice(0,10), manualCancellations = [], coachType = null) {
   return series.filter(item => item.active !== false).map(item => {
@@ -146,7 +146,11 @@ export function buildDailyGroupCourseSummary({
     court_count:aggregateCourtCount(rows),
     counterFromSeries:true
   }));
-  const effectiveCounterSlots = (Array.isArray(counterSlots)&&counterSlots.length ? counterSlots : derivedCounterSlots).map(slot => ({
+  const configuredCounterSlots = Array.isArray(counterSlots)&&counterSlots.length ? counterSlots : derivedCounterSlots;
+  const recurringCounterSlots = (Array.isArray(counterPreferences?.counter_recurring_slots) ? counterPreferences.counter_recurring_slots : []).map((rule,index) => ({ key:'preference-'+index+'-'+rule.audience+'-'+rule.weekday+'-'+rule.start, audience:rule.audience, weekday:Number(rule.weekday), start:timeKey(rule.start), end:timeKey(rule.end), target:rule.audience==='enfants'?Number(counterPreferences?.children_goal ?? GROUP_SEASON.childTarget):Number(counterPreferences?.adult_goal ?? GROUP_SEASON.adultTarget), counterFromPreferences:true, excludePublicHolidays:true }));
+  const slotKeys = new Set(configuredCounterSlots.map(slot => [slot.audience,Number(slot.weekday),timeKey(slot.start),timeKey(slot.end)].join('|')));
+  const allCounterSlots = [...configuredCounterSlots,...recurringCounterSlots.filter(slot=>!slotKeys.has([slot.audience,slot.weekday,slot.start,slot.end].join('|')))];
+  const effectiveCounterSlots = allCounterSlots.map(slot => ({
     ...slot,
     season_start: counterPreferences?.counter_start || slot.season_start || GROUP_SEASON.start,
     season_end: counterPreferences?.counter_end || slot.season_end || GROUP_SEASON.end,
@@ -192,17 +196,13 @@ export function buildDailyGroupCourseSummary({
         if (!statusesByDate.has(item.session_date)) statusesByDate.set(item.session_date,[]);
         statusesByDate.get(item.session_date).push(String(item.status || 'scheduled').toLowerCase());
       }
-      const baseEligibleDates = generateCounterTeachingDates(slot.audience,weekday,{
-        start:slot.season_start || GROUP_SEASON.start,
-        end:slot.season_end || GROUP_SEASON.end,
-        coachType
-      });
+      const baseEligibleDates = generateCounterTeachingDates(slot.audience,weekday,{ start:slot.season_start || GROUP_SEASON.start, end:slot.season_end || GROUP_SEASON.end, coachType }).filter(date => !slot.excludePublicHolidays || !isPublicHoliday(date));
       const includedDates = Array.isArray(counterPreferences?.counter_include_dates) ? counterPreferences.counter_include_dates : [];
       const excludedDates = new Set(Array.isArray(counterPreferences?.counter_exclude_dates) ? counterPreferences.counter_exclude_dates : []);
       const eligibleDates = [...new Set([
         ...baseEligibleDates,
         ...includedDates.filter(date => /^\d{4}-\d{2}-\d{2}$/.test(String(date)) && new Date(String(date)+'T12:00:00Z').getUTCDay() === weekday)
-      ])].filter(date => date >= slot.season_start && date <= slot.season_end && !excludedDates.has(date)).sort();
+      ])].filter(date => date >= slot.season_start && date <= slot.season_end && !excludedDates.has(date) && (!slot.excludePublicHolidays || !isPublicHoliday(date))).sort();
       const eligibleSet = new Set(eligibleDates);
       const fullyCancelledDates = [...statusesByDate.entries()]
         .filter(([,statuses]) => statuses.length && statuses.every(status => ['cancelled','canceled','annulé','annulee','annulée'].includes(status)))
@@ -231,7 +231,9 @@ export function buildDailyGroupCourseSummary({
         ?? (sessionCourtCounts.length ? Math.max(...sessionCourtCounts) : (Number(slot.court_count)>0 ? Number(slot.court_count) : null));
       return {
         ...slot,
-        title: slot.counterFromSeries
+        title: slot.counterFromPreferences
+          ? (slot.audience === 'adultes' ? 'Collectif adultes · règle personnalisée' : 'Collectif enfants · règle personnalisée')
+          : slot.counterFromSeries
           ? normalizeGroupCourseTitle(matchingSeries[0]?.title || (slot.audience === 'adultes' ? 'Collectif adultes' : 'Collectif enfants'))
           : (slot.audience === 'adultes' ? 'Collectif adultes' : 'Collectif enfants'),
         start_time: slot.start,
