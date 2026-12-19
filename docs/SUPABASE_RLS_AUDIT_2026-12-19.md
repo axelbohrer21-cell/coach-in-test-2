@@ -223,3 +223,25 @@ Une première suite de **18 assertions pgTAP** a été ajoutée dans `supabase/t
 - Suppression via API Storage et concurrence réelle multi-connexion : non testées.
 - Deuxième projet Supabase : audit catalogue effectué, test d'isolation non exécuté.
 - Correctifs SQL, migration, déploiement : aucun.
+
+
+## Vérification du bootstrap local — 19 décembre 2026
+
+Une inspection complémentaire du dépôt a précisé pourquoi la suite pgTAP ne peut pas encore être exécutée de façon reproductible :
+
+- Aucun fichier `supabase/config.toml` n'est présent à la tête de la branche auditée.
+- Les scripts historiques `001_initial_schema.sql` à `015_seed_confirmed_partial_criteria.sql` se trouvent directement dans `supabase/`, alors que les migrations horodatées se trouvent dans `supabase/migrations/`.
+- Les préfixes ne définissent pas une séquence univoque : deux fichiers commencent par `006` (`006_separate_coach_followups.sql` et `006_shared_court_occupancy.sql`) et deux par `007` (`007_notification_rpc_permissions.sql` et `007_shared_court_booking_conflicts.sql`). Les dépendances fonctionnelles diffèrent : les droits de notification suivent le script de séparation des suivis, tandis que les conflits de réservation dépendent des objets d'occupation partagée.
+- Le dossier horodaté commence par `018_combined_coach_admin_account.sql` et poursuit les changements du schéma initial ; les scripts de base ne peuvent donc pas être ignorés lors d'une reconstruction.
+- `supabase/ORDRE_INSTALLATION.md` est une procédure d'installation manuelle partielle, pas un manifeste exhaustif ordonnant sans ambiguïté tous les scripts historiques et migrations ultérieures.
+- L'environnement de travail ne dispose pas de Docker, Supabase CLI ou psql. Aucun serveur PostgreSQL local compatible n'est donc disponible pour exécuter la suite dans cette session.
+
+**Conséquence :** aucun fichier de configuration CLI, déplacement/renommage de migration, workflow CI ou script de bootstrap n'a été créé sur la base d'hypothèses. Aucun script SQL n'a été exécuté sur la préproduction ou la production pour cette étape. La suite pgTAP reste versionnée et non exécutée.
+
+### Conditions préalables à la prochaine étape
+
+1. Établir le graphe de dépendances réel des scripts historiques et migrations horodatées, puis obtenir un manifeste ordonné validé.
+2. Choisir un bootstrap local Supabase CLI qui reproduit les services requis (Auth, rôles, Storage, Realtime, extensions et schéma).
+3. Démarrer une base locale isolée, appliquer le manifeste et vérifier les migrations avant d'exécuter pgTAP.
+4. Brancher GitHub Actions seulement après qu'un bootstrap propre fonctionne de bout en bout.
+
