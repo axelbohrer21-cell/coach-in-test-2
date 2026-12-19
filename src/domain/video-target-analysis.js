@@ -105,9 +105,15 @@ function summarizeMetric(pose, key) {
 export function buildTargetedVideoEvidence(pose, { strokeType = "general", handedness = "right", indicators = [] } = {}) {
   const selected = [...new Set((Array.isArray(indicators) ? indicators : []).map(value => String(value || "").trim()).filter(Boolean))].slice(0, 20);
   const phases = segmentGesturePhases(pose?.frames || [], { handedness });
+  const dominantSide = handedness === "left" ? "left" : "right";
   const evidence = selected.map(indicator => {
     const rule = INDICATOR_RULES.find(candidate => candidate.test.test(indicator));
-    const measurements = (rule?.metrics || []).map(key => ({ key, ...summarizeMetric(pose, key) })).filter(item => item.label && item.valid_samples >= 3);
+    const candidateMetrics = rule?.metrics || [];
+    const metricsForPlayer = candidateMetrics.filter(key =>
+      !["left_elbow", "right_elbow", "left_arm_torso", "right_arm_torso"].includes(key) ||
+      key.startsWith(dominantSide + "_")
+    );
+    const measurements = metricsForPlayer.map(key => ({ key, ...summarizeMetric(pose, key) })).filter(item => item.label && item.valid_samples >= 3);
     return {
       indicator,
       status: measurements.length ? "measured_context_only" : "coach_visual_review_required",
