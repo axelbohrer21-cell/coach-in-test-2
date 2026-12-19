@@ -2,7 +2,7 @@
 -- Remove the temporary request table introduced during TEST investigation.
 begin;
 
-drop table if exists public.group_course_creation_requests;
+-- No production table is dropped here; idempotency uses the unique key on group_course_series.
 
 create or replace function public.create_group_course_series_with_sessions(
   p_request_id uuid,
