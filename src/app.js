@@ -101,6 +101,7 @@ let messageRetryCount = 0;
 let videoCameraStream = null;
 let videoCameraRecorder = null;
 let videoCameraChunks = [];
+let videoCameraRecordingTimeout = null;
 const coachNav = [ ['dashboard','Vue d’ensemble','⌂'], ['players','Joueurs','♙'], ['planning','Planning','▦'], ['group-calendar','Cours collectifs','◷'], ['sessions','Séances','◎'], ['physical','Prépa physique','↗'], ['videos','Analyse vidéo','▣'], ['notifications','Notifications','♧'], ['messages','Messages','✉'], ['club','Vie du club','♧'], ['settings','Paramètres','⚙'] ];
 const adminNav = [ ['coaches','Gestion des coachs','♙'] ];
 const playerNav = [ ['dashboard','Accueil','⌂'], ['planning','Planning des coachs','▦'], ['sessions','Séances','◎'], ['bookings','Mes réservations','◷'], ['notifications','Notifications','♢'], ['messages','Messages','✉'], ['videos','Vidéos','▣'], ['club','Mon club','♧'] ];
@@ -1188,6 +1189,7 @@ function startVideoRecording(){
     videoCameraRecorder=new MediaRecorder(videoCameraStream,{...(mimeType?{mimeType}:{}),videoBitsPerSecond:8000000});
     videoCameraRecorder.ondataavailable=event=>{if(event.data?.size)videoCameraChunks.push(event.data);};
     videoCameraRecorder.onstop=()=>{
+      if(videoCameraRecordingTimeout!==null){window.clearTimeout(videoCameraRecordingTimeout);videoCameraRecordingTimeout=null;}
       const recorder=videoCameraRecorder,type=recorder?.mimeType||mimeType||'video/webm';
       const ext=type.includes('mp4')?'mp4':'webm';
       const file=new File(videoCameraChunks,'coach-in-capture.'+ext,{type});
@@ -1204,6 +1206,12 @@ function startVideoRecording(){
       const form=$('#video-analysis-form');if(form)void submitVideoAnalysis(form,{fromCamera:true});
     };
     videoCameraRecorder.start(1000);
+    videoCameraRecordingTimeout=window.setTimeout(()=>{
+      if(videoCameraRecorder?.state==='recording'){
+        toast('Limite de 20 secondes atteinte. La vidéo va être arrêtée automatiquement.');
+        stopVideoRecording();
+      }
+    },20000);
     const record=$('[data-camera-record]');if(record){record.disabled=false;record.textContent='■ Stop';record.classList.remove('primary');record.classList.add('danger');}
     const status=$('#camera-status');if(status)status.textContent='Enregistrement en cours…';
     const hint=$('#camera-hint');if(hint)hint.textContent='Appuie sur Stop avec le même bouton pour terminer et lancer automatiquement l’analyse IA.';
