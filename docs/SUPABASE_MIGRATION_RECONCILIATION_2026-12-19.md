@@ -1,0 +1,185 @@
+# Coach In — rapprochement des migrations Supabase et GitHub
+
+**Date du contrôle :** 19 décembre 2026  
+**Projet interrogé :** préproduction `whyylgiscrpqoahdzdkv`  
+**Branche GitHub comparée :** `chore/autonomous-quality-foundation`  
+**Nature des opérations :** lecture seule du registre distant et de l'arbre GitHub ; aucune migration rejouée.
+
+## 1. Résultat quantifié
+
+| Contrôle | Nombre |
+|---|---:|
+| Versions présentes dans le registre Supabase préproduction | 230 |
+| Fichiers SQL de migration suivis dans le dépôt (hors tests et rollback) | 209 |
+| Versions distantes ayant un fichier local avec le même préfixe de version | 131 |
+| Versions distantes sans correspondance exacte de préfixe | 99 |
+| Parmi ces 99 : même nom normalisé, mais préfixe local différent | 40 |
+| Parmi ces 99 : candidat sémantique fort par nom, à vérifier par contenu | 6 |
+| Parmi ces 99 : aucune correspondance fiable établie | 53 |
+
+Ces chiffres décrivent la traçabilité des versions et des noms, pas le nombre de migrations réellement manquantes. Une migration distante peut être renommée, réhorodatée, fusionnée, spécifique à la préproduction ou provenir d'un fichier qui n'est plus suivi.
+
+## 2. Correspondances par nom exact, mais version différente
+
+Les 40 couples ci-dessous ont le même nom normalisé dans le registre distant et dans un fichier SQL local, mais pas le même préfixe de version. **Ce sont des candidats de correspondance, pas une preuve d'identité du contenu SQL.** Il faut comparer les corps SQL et l'historique Git avant toute correction de nom.
+
+| Version du registre | Nom distant | Fichier local candidat |
+|---|---|---|
+| 20261115231533 | separate_coach_followups | supabase/006_separate_coach_followups.sql |
+| 20261115231711 | notification_rpc_permissions | supabase/007_notification_rpc_permissions.sql |
+| 20261115231811 | private_session_notes_and_invoker_views | supabase/008_private_session_notes_and_invoker_views.sql |
+| 20261115232146 | booking_reminders_24h | supabase/009_booking_reminders_24h.sql |
+| 20261115232549 | 010_primary_admin_account | supabase/010_primary_admin_account.sql |
+| 20261115232621 | 011_admin_helper_permissions | supabase/011_admin_helper_permissions.sql |
+| 20261115232907 | 012_coach_weekly_availability | supabase/012_coach_weekly_availability.sql |
+| 20261115233130 | 013_coach_player_messaging | supabase/013_coach_player_messaging.sql |
+| 20261115233400 | 014_messages_realtime_publication | supabase/014_messages_realtime_publication.sql |
+| 20261115233531 | 015_seed_confirmed_partial_criteria | supabase/015_seed_confirmed_partial_criteria.sql |
+| 20261119074216 | combined_coach_admin_account | supabase/migrations/018_combined_coach_admin_account.sql |
+| 20261119074243 | challenge_tracking_mode | supabase/20261116170001_challenge_tracking_mode.sql |
+| 20261119142041 | add_group_course_cancellations | supabase/migrations/20261119150000_add_group_course_cancellations.sql |
+| 20261122230653 | shared_court_occupancy | supabase/006_shared_court_occupancy.sql |
+| 20261122231214 | shared_court_booking_conflicts | supabase/007_shared_court_booking_conflicts.sql |
+| 20261123135746 | shared_coach_player_schedule_sync | supabase/20261123141000_shared_coach_player_schedule_sync.sql |
+| 20261124153837 | coach_player_realtime_sync_and_security | supabase/migrations/20261124170000_coach_player_realtime_sync_and_security.sql |
+| 20261124161415 | personalized_player_and_club_notifications | supabase/migrations/20261124173000_personalized_player_and_club_notifications.sql |
+| 20261125071502 | enforce_30_minute_private_booking_lead_time | supabase/migrations/20261125090000_enforce_30_minute_private_booking_lead_time.sql |
+| 20261125072513 | fix_push_subscription_registration_rls | supabase/migrations/20261125110000_fix_push_subscription_registration_rls.sql |
+| 20261125111008 | align_coach_b_booking_blocks_with_season | supabase/migrations/20261125140000_align_coach_b_booking_blocks_with_season.sql |
+| 20261126105836 | integrate_coach_a_annual_group_schedule | supabase/20261123143500_integrate_coach_a_annual_group_schedule.sql |
+| 20261127162711 | enforce_booking_rules_and_linked_schedule_access | supabase/migrations/20261127162922_enforce_booking_rules_and_linked_schedule_access.sql |
+| 20261127214936 | shared_club_court_capacity | supabase/migrations/20261127230000_shared_club_court_capacity.sql |
+| 20261127221529 | shared_activity_and_coach_series | supabase/migrations/20261127233000_shared_activity_and_coach_series.sql |
+| 20261202121142 | harden_coach_referral_rpc_wrappers | supabase/migrations/20261202133000_harden_coach_referral_rpc_wrappers.sql |
+| 20261202121631 | capacity_aware_private_booking_requests | supabase/migrations/20261202155815_capacity_aware_private_booking_requests.sql |
+| 20261202122235 | group_courses_count_courts_without_assignment | supabase/migrations/20261128110908_group_courses_count_courts_without_assignment.sql |
+| 20261202150657 | remove_duplicate_half_hour_booking_guard | supabase/migrations/20261202150000_remove_duplicate_half_hour_booking_guard.sql |
+| 20261202150853 | canonical_private_booking_date_guard | supabase/migrations/20261202151000_canonical_private_booking_date_guard.sql |
+| 20261204072956 | reliable_push_delivery_and_reminders | supabase/migrations/20261204090000_reliable_push_delivery_and_reminders.sql |
+| 20261208140601 | notify_player_on_video_analysis_transfer | supabase/migrations/20261208153000_notify_player_on_video_analysis_transfer.sql |
+| 20261209161734 | message_content_push_notifications | supabase/migrations/20261209161808_message_content_push_notifications.sql |
+| 20261209174736 | complete_booking_trigger_validation | supabase/migrations/20261209175205_complete_booking_trigger_validation.sql |
+| 20261209192957 | sync_coach_weekly_availability | supabase/migrations/20261209203000_sync_coach_weekly_availability.sql |
+| 20261216174334 | coach_season_reset_from_scratch | supabase/migrations/20261216190000_coach_season_reset_from_scratch.sql |
+| 20261216203100 | allow_private_bookings_during_school_holidays | supabase/migrations/20261216120000_allow_private_bookings_during_school_holidays.sql |
+| 20261216210500 | 20261216210000_allow_court_four_during_child_stages | supabase/migrations/20261216210000_allow_court_four_during_child_stages.sql |
+| 20261217235550 | private_coach_profile_photos | supabase/migrations/20261218100000_private_coach_profile_photos.sql |
+| 20261217235620 | fix_private_coach_photo_filename_validation | supabase/migrations/20261218101500_fix_private_coach_photo_filename_validation.sql |
+
+## 3. Candidats sémantiques, non confirmés
+
+Six autres entrées ont un fichier local dont le nom est proche, sans correspondance exacte. Le score de nom ne prouve pas l'équivalence SQL.
+
+| Version du registre | Nom distant | Fichier local candidat |
+|---|---|---|
+| 20261119074323 | harden_multi_coach_access_and_sharing_compatible_view_order | supabase/migrations/20261116211000_harden_multi_coach_access_and_sharing.sql |
+| 20261119074341 | use_invoker_views_and_guard_player_access_compatible_notes_table | supabase/migrations/20261116212000_use_invoker_views_and_guard_player_access.sql |
+| 20261119074347 | revoke_anon_evaluation_column_access_compatible_notes_table | supabase/migrations/20261116212500_revoke_anon_evaluation_column_access.sql |
+| 20261125171927 | preprod_move_privileged_rpcs_to_private | supabase/20261123153000_move_privileged_rpcs_to_private_schema.sql |
+| 20261127215642 | shared_club_court_capacity_final_review | supabase/migrations/20261127230000_shared_club_court_capacity.sql |
+| 20261202123129 | enforce_booking_half_hour_start | supabase/migrations/20261128064928_enforce_half_hour_booking_start_times.sql |
+
+## 4. Entrées sans source locale identifiée
+
+| Version | Nom enregistré |
+|---|---|
+| 20261115185403 | secure_rpc_and_fix_booking_profile_policies |
+| 20261115185614 | secure_player_views_with_invoker_rls |
+| 20261115185629 | make_profile_role_immutable |
+| 20261124090809 | add_push_subscriptions |
+| 20261124091127 | enqueue_push_notifications |
+| 20261124091202 | secure_vapid_secret_access |
+| 20261125165403 | planning_agent_read_only_suggestions |
+| 20261125165409 | planning_agent_read_only_suggestions |
+| 20261125165452 | planning_agent_invoker_security |
+| 20261125165515 | planning_agent_profile_role_rls_fix |
+| 20261125165735 | planning_agent_align_zone_b_holidays |
+| 20261125171756 | preprod_restore_missing_app_schema |
+| 20261125171806 | preprod_fix_player_color_palette |
+| 20261125171946 | preprod_align_constraints_and_default_grants |
+| 20261125172005 | preprod_fix_restored_table_grants |
+| 20261125172047 | preprod_tighten_participant_rls |
+| 20261125172327 | preprod_finish_fk_indexes_and_push_rls |
+| 20261126104055 | planning_agent_use_shared_occupancy_only |
+| 20261127215156 | capacity_guard_fix_test_only |
+| 20261127215236 | capacity_rpc_cast_test_fix |
+| 20261127215309 | capacity_same_coach_guards_test_only |
+| 20261127215719 | capacity_confirmed_counts_test_only |
+| 20261127215743 | capacity_rpc_invoker_wrapper |
+| 20261127215830 | capacity_b_only_confirmed_counts |
+| 20261202111339 | enforce_private_booking_school_holidays_and_coach_absences |
+| 20261202121314 | enforce_private_booking_school_holidays_and_coach_absences |
+| 20261202121426 | correct_zone_b_return_dates_and_easter_collective_guard |
+| 20261202122921 | get_player_other_coach_occupancy |
+| 20261205071417 | restore_player_card_settings_and_secure_coach_access |
+| 20261205102507 | allow_coach_a_children_collective_days |
+| 20261205103018 | restore_collective_weekday_constraint_before_schedule_confirmation |
+| 20261205115513 | allow_margaux_monday_shared_plateau_split |
+| 20261205115531 | allow_margaux_monday_split_first_half |
+| 20261205115551 | allow_margaux_monday_split_series |
+| 20261205115612 | restore_coach_b_schedule_validators |
+| 20261209215322 | repair_player_card_settings_legacy_columns |
+| 20261209215336 | remove_legacy_integer_player_card_rpc |
+| 20261209215456 | align_remaining_coach_role_and_booking_triggers |
+| 20261211083057 | add_player_card_tennis_identity_fields |
+| 20261216160116 | align_test_constraints_with_production_20261216 |
+| 20261216160125 | align_test_player_color_palette_with_production_20261216 |
+| 20261216160340 | align_test_booking_schedule_and_player_card_rpcs_with_production_20261216 |
+| 20261216160441 | sync_test_function_definitions_with_production_20261216 |
+| 20261216160455 | align_test_function_execute_grants_with_production_20261216 |
+| 20261216160737 | move_player_card_definer_into_private_schema_20261216 |
+| 20261216161127 | align_test_notification_and_shared_occupancy_indexes_cron_20261216 |
+| 20261216161139 | align_test_player_lookup_indexes_with_production_20261216 |
+| 20261217163030 | revoke_public_execute_from_trigger_functions_20261217 |
+| 20261217171403 | revoke_remaining_trigger_only_function_execute_20261217 |
+| 20261219125759 | atomic_group_series_creation_and_coach_schedule_identity |
+| 20261219130804 | group_series_creation_idempotency |
+| 20261219130943 | group_course_creation_idempotency |
+| 20261219131347 | restore_group_series_creation_idempotency |
+
+Plusieurs entrées portent explicitement le préfixe `preprod_` ou `planning_agent_` ; elles peuvent correspondre à des corrections propres à la préproduction ou à un travail de l'agent de planning. Les quatre dernières entrées, du 19/12/2026, sont particulièrement importantes : elles concernent la création atomique et l'idempotence des séries et séances collectives, mais aucun fichier portant ces noms n'est présent dans l'arbre SQL suivi.
+
+## 5. Contrôle en lecture seule des quatre migrations du 19 décembre
+
+Le registre distant contient :
+
+- `20261219125759 atomic_group_series_creation_and_coach_schedule_identity`
+- `20261219130804 group_series_creation_idempotency`
+- `20261219130943 group_course_creation_idempotency`
+- `20261219131347 restore_group_series_creation_idempotency`
+
+La définition actuelle de `public.create_group_course_series_with_sessions(p_request_id, p_series, p_sessions)` a été lue dans la base de préproduction. Elle vérifie la session coach et l'identifiant de tentative, crée la série et ses séances, puis traite une répétition de la même tentative en recherchant la série existante et en comparant son contenu. Une réutilisation de la clé avec un contenu différent est rejetée.
+
+Le schéma actuel expose également :
+- `group_course_series.creation_request_id` ;
+- un index unique partiel `(coach_id, creation_request_id)` lorsque l'identifiant n'est pas nul ;
+- un index unique partiel `group_sessions(series_id, session_date)` lorsque la série n'est pas nulle.
+
+Cela confirme la présence des mécanismes d'idempotence dans le schéma préproduction actuel. Cela **ne permet pas** d'attribuer chaque objet à un fichier ou à une version précise, ni de reconstituer le SQL original de ces quatre migrations. Le code SQL de la fonction a été inspecté en lecture seule ; aucun test de création ou d'écriture n'a été exécuté dans cette étape.
+
+## 6. Éléments historiques qui confirment le risque de décalage de versions
+
+L'historique Git comporte déjà des corrections explicites de version de migration :
+- PR #187 : alignement du fichier `use_stable_coach_profile_ids_for_schedule_guards` sur la version enregistrée en production `20261217110341`, en précisant que la préproduction ne l'avait pas reçue ;
+- PR #211 : alignement du nom de la migration de garde d'absence coach sur la version production `20261217150540`, afin d'éviter une seconde application sous un autre horodatage.
+
+Ces précédents confirment que les décalages de préfixes peuvent être des renommages intentionnels. Ils ne valident pas automatiquement les 40 autres couples.
+
+## 7. Décision de sécurité et plan de reconstruction
+
+Ne pas :
+- renommer en masse les fichiers SQL pour faire correspondre les numéros du registre ;
+- lancer `supabase migration repair`, `db push` ou `db reset` sur la préproduction ou la production pour résoudre le décalage ;
+- rejouer les quatre migrations du 19 décembre ;
+- inventer le SQL source à partir de la seule définition actuelle du schéma.
+
+Avant un bootstrap local fidèle, établir pour chacune des 230 versions :
+1. le fichier SQL source exact, ou la preuve qu'il s'agit d'une migration propre à un environnement ;
+2. le commit Git qui contient ce fichier ;
+3. son contenu et idéalement son hash ;
+4. la relation de dépendance avec les autres migrations ;
+5. le statut de la migration dans le projet cible (préproduction ou production).
+
+Priorité : retrouver les quatre fichiers du 19/12/2026 dans l'historique Git, une PR, un artefact de sauvegarde ou auprès de la source qui les a appliqués. Ensuite, documenter les 40 candidats par nom et vérifier leurs contenus. Les 53 entrées restantes doivent être qualifiées une à une.
+
+**Conclusion :** la préproduction actuelle possède bien les mécanismes d'idempotence des créations de séries, mais le dépôt ne fournit pas encore une chaîne source/version suffisamment traçable pour reconstruire cette base de façon sûre. Aucun changement distant, merge ou déploiement n'a été effectué.
