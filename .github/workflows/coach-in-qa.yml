@@ -46,9 +46,12 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Install Chromium and WebKit
         run: npx playwright install --with-deps chromium webkit
-      - name: Download open-license tennis video fixture
+      - name: Download and prepare open-license tennis video fixtures
         run: |
           mkdir -p tests/e2e/fixtures
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
           curl --fail --location --retry 3 --output tests/e2e/fixtures/tennis-practice.webm 'https://upload.wikimedia.org/wikipedia/commons/b/bd/Federer_v._Clilic_Practice_with_Crowd.webm'
+          ffmpeg -y -i tests/e2e/fixtures/tennis-practice.webm -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart tests/e2e/fixtures/tennis-practice.mp4
       - name: Run browser E2E tests
         run: npm run test:e2e
