@@ -3,7 +3,7 @@ const MEDIAPIPE_CDN_CANDIDATES=[
   {name:'unpkg',bundle:'https://unpkg.com/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs',wasm:'https://unpkg.com/@mediapipe/tasks-vision@0.10.22/wasm'}
 ];
 const MODEL_URL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
-import { MAX_ANALYSIS_WINDOW_SECONDS } from './video-constraints.js';
+import { MAX_ANALYSIS_WINDOW_SECONDS, validateVideoDuration } from './video-constraints.js';
 const MIN_SAMPLES=10,MAX_SAMPLES=120,SAMPLES_PER_SECOND=10,MAX_OVERLAYS=8;
 export function calculatePoseSampleCount(durationSeconds){
   const duration=Number(durationSeconds);
@@ -147,7 +147,7 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
     catch(_){landmarker=await mp.PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:'CPU'}});}
     video=document.createElement('video');video.muted=true;video.playsInline=true;video.preload='metadata';objectUrl=URL.createObjectURL(file);
     await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('Vidéo illisible pour la détection de pose.'));video.src=objectUrl;});
-    const duration=Math.min(Number(video.duration)||0,600);if(!duration)throw new Error('Durée vidéo indisponible.');
+    const duration=validateVideoDuration(Number(video.duration));
     const analysisStart=Math.max(0,Math.min(duration,Number(startSeconds)||0));
     const requestedEnd=endSeconds===null||endSeconds===undefined||endSeconds===''?Math.min(duration,analysisStart+12):Number(endSeconds);
     const analysisEnd=Math.max(analysisStart,Math.min(duration,Number.isFinite(requestedEnd)?requestedEnd:Math.min(duration,analysisStart+12)));
