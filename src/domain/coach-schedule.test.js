@@ -6,10 +6,14 @@ import { buildSeriesOccurrences } from './group-series.js';
 
 const COACH_A_ID='74e1b0cf-10ff-46b4-86ca-d0287d24076d';
 const COACH_B_ID='e9aae5ee-3731-4a28-a023-85567724b674';
+const TEST_COACH_A_ID='080c4568-6140-4ba0-8252-8fcdb023a64d';
+const TEST_COACH_B_ID='5360a637-eed3-4201-87f0-437f67baffac';
 
 test('les identités stables attribuent le bon planning aux comptes coach authentifiés', () => {
   assert.equal(getCoachScheduleType({id:COACH_A_ID,role:'coach'},{id:COACH_A_ID}),'coach_a');
   assert.equal(getCoachScheduleType({id:COACH_B_ID,role:'coach'},{id:COACH_B_ID}),'coach_b');
+  assert.equal(getCoachScheduleType({id:TEST_COACH_A_ID,role:'coach'},{id:TEST_COACH_A_ID}),'coach_a');
+  assert.equal(getCoachScheduleType({id:TEST_COACH_B_ID,role:'coach'},{id:TEST_COACH_B_ID}),'coach_b');
 });
 
 test('un joueur, une identité incohérente ou un compte coach non référencé ne reçoit aucun planning', () => {
@@ -22,6 +26,7 @@ test('un joueur, une identité incohérente ou un compte coach non référencé 
 test('les trois gardes SQL utilisent le même identifiant stable pour Margaux, sans dépendance e-mail', () => {
   const sql=readFileSync(new URL('../../supabase/migrations/20261219125759_atomic_group_series_creation_and_coach_schedule_identity.sql',import.meta.url),'utf8');
   assert.equal((sql.match(new RegExp(COACH_B_ID,'g'))||[]).length,4);
+  assert.equal((sql.match(new RegExp(TEST_COACH_B_ID,'g'))||[]).length,3);
   assert.doesNotMatch(sql,/coach_schedule_type|@gmail\.com/i);
   assert.match(sql,/function public\.guard_coach_in_schedule_dates/);
   assert.match(sql,/function private\.validate_coach_b_group_schedule/);
