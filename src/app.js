@@ -16,7 +16,7 @@ import { validateWeeklyAvailabilityChange, validateOneOffCoachBlock } from './do
 import { PLAYER_COLORS } from './domain/player-colors.js';
 import { FFT_RANKINGS } from './domain/fft-ranking.js';
 import { normalizeVideoTimestampNotes, createVideoTimestampNote, formatVideoTimestamp } from './domain/video-notes.js';
-import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg } from './domain/video-annotations.js';
+import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg, updateVideoAnnotationWindow, removeVideoAnnotation } from './domain/video-annotations.js';
 import { videoSyncCorrection, videoSyncPlaybackAction, estimateFrameDuration } from './domain/video-compare.js';
 import { buildVideoLearningPlan } from './domain/video-pedagogy.js';
 
@@ -417,6 +417,22 @@ $('#page-content').addEventListener('click',async event=>{
  const remove=event.target.closest('[data-physical-delete]');
  if(remove){if(!confirm('Supprimer définitivement cette séance de ta bibliothèque ?'))return;try{await dataService.deletePhysicalProgram(remove.dataset.physicalDelete);state.physicalPrograms=(state.physicalPrograms||[]).filter(x=>x.id!==remove.dataset.physicalDelete);toast('Séance supprimée.');render('physical');}catch(error){toast(error.message||'Suppression impossible.','error');}}
 });
+$('#page-content').addEventListener('change',event=>{
+  const field=event.target.closest('[data-video-annotation-time]');
+  if(!field)return;
+  const id=field.dataset.videoId,annotationId=field.dataset.annotationId,layer=$('[data-video-annotation-layer="'+id+'"]');
+  if(!layer)return;
+  const rows=videoAnnotationDrafts.get(id)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));
+  const current=rows.find(item=>item.id===annotationId);if(!current)return;
+  const row=field.closest('[data-video-annotation-row]');
+  const startField=row?.querySelector('[data-video-annotation-time="start"]');
+  const endField=row?.querySelector('[data-video-annotation-time="end"]');
+  const start=Number(startField?.value),end=Number(endField?.value);
+  if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<start||end>20){toast('Intervalle invalide : vérifie le début et la fin (0 à 20 s).','error');startField.value=String(current.start_seconds??0);endField.value=String(current.end_seconds??Math.min(20,(current.start_seconds??0)+1.5));return;}
+  const updated=updateVideoAnnotationWindow(rows,annotationId,start,end);
+  videoAnnotationDrafts.set(id,updated);
+  layer.innerHTML=renderVideoAnnotationSvg(updated,id,$('[data-video-player="'+id+'"]')?.currentTime);
+});
 function videoAnnotationPoint(event,layer){
   const rect=layer.getBoundingClientRect();
   if(!rect.width||!rect.height)return null;
@@ -579,6 +595,12 @@ $('#page-content').addEventListener('click', async event=>{
   if(videoAnnotationUndo){
     const id=videoAnnotationUndo.dataset.videoId,layer=$('[data-video-annotation-layer="'+id+'"]');
     if(layer){const rows=videoAnnotationDrafts.get(id)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));rows.pop();videoAnnotationDrafts.set(id,rows);layer.innerHTML=renderVideoAnnotationSvg(rows,id);}
+    return;
+  }
+  const videoAnnotationDelete=event.target.closest('[data-video-annotation-delete]');
+  if(videoAnnotationDelete){
+    const id=videoAnnotationDelete.dataset.videoId,annotationId=videoAnnotationDelete.dataset.annotationId,layer=$('[data-video-annotation-layer="'+id+'"]');
+    if(layer){const rows=removeVideoAnnotation(videoAnnotationDrafts.get(id)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]')),annotationId);videoAnnotationDrafts.set(id,rows);layer.innerHTML=renderVideoAnnotationSvg(rows,id,$('[data-video-player="'+id+'"]')?.currentTime);videoAnnotationDelete.closest('[data-video-annotation-row]')?.remove();}
     return;
   }
   const videoAnnotationSave=event.target.closest('[data-video-annotation-save]');
