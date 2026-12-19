@@ -467,22 +467,21 @@ export const dataService = {
   async deleteUnavailability(id,coachId) { const {error}=await supabase.from('coach_unavailability').delete().eq('id',id).eq('coach_id',coachId); if(error)throw error; },
   async savePlayerCardSettings(playerId,changes) { const {data,error}=await supabase.rpc('save_player_card_settings',{p_player_id:playerId,p_tier:changes.tier??null,p_overall:changes.overall_override??null,p_stats:changes.stats_override||{}}); if(error)throw error; return data; },
   async updateGroupSeries(id,changes,coachId) {
-    const {data:updatedSeries,error}=await supabase.from('group_course_series').update(changes)
-      .eq('id',id).eq('coach_id',coachId).select('id').maybeSingle();
-    if(error)throw error;
-    if(!updatedSeries)throw new Error('Ce créneau collectif est introuvable ou ne t’appartient pas.');
-    const {data:updatedSessions,error:futureError}=await supabase.from('group_sessions').update({
-      title:changes.title,theme:changes.theme,start_time:changes.start_time,end_time:changes.end_time,
-      court_number:null,court_count:changes.court_count
-    }).eq('series_id',id).eq('coach_id',coachId).eq('status','scheduled')
-      .gte('session_date',new Date().toISOString().slice(0,10))
-      .not('session_date','in',`(${SPECIAL_VACATION_SATURDAYS.join(',')})`).select('id');
-    if(futureError){
-      // La série est déjà enregistrée : signaler explicitement la synchronisation partielle.
-      console.error('Coach In · créneau collectif enregistré, séances futures non actualisées',futureError);
-      return {seriesUpdated:true,futureSessionsUpdated:false,futureSessionCount:0};
+    if (state.profile?.role !== 'coach' || !state.user?.id || coachId !== state.user.id) {
+      throw new Error('Action réservée au coach propriétaire du créneau.');
     }
-    return {seriesUpdated:true,futureSessionsUpdated:true,futureSessionCount:(updatedSessions||[]).length};
+    const { data, error } = await supabase.rpc('update_group_course_series_with_sessions', {
+      p_series_id: id,
+      p_series: changes,
+      p_excluded_dates: SPECIAL_VACATION_SATURDAYS
+    });
+    if (error) throw error;
+    const result = Array.isArray(data) ? data[0] : data;
+    const futureSessionCount = Number(result?.future_session_count);
+    if (result?.series_updated !== true || result?.future_sessions_updated !== true || !Number.isInteger(futureSessionCount)) {
+      throw new Error('La base n’a pas confirmé la mise à jour atomique du créneau et de ses séances futures.');
+    }
+    return { seriesUpdated: true, futureSessionsUpdated: true, futureSessionCount };
   },
   async updateGroupSession(id,changes,coachId) { const {data,error}=await supabase.from('group_sessions').update(changes).eq('id',id).eq('coach_id',coachId).select('id').maybeSingle();if(error)throw error;if(!data)throw new Error('Ce cours collectif est introuvable ou ne t’appartient pas.');return data; },
   async createGroupSession(payload) {
