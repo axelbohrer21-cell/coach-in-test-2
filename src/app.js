@@ -709,8 +709,8 @@ async function removePortraitBackground(file){
   const maxDimension=1024;const scale=Math.min(1,maxDimension/Math.max(image.width,image.height));
   const outputWidth=Math.max(1,Math.round(image.width*scale)),outputHeight=Math.max(1,Math.round(image.height*scale));
   const source=document.createElement('canvas');source.width=outputWidth;source.height=outputHeight;
-  const sourceCtx=source.getContext('2d',{willReadFrequently:true});sourceCtx.drawImage(image,0,0);
-  const pixels=sourceCtx.getImageData(0,0,image.width,image.height);
+  const sourceCtx=source.getContext('2d',{willReadFrequently:true});sourceCtx.drawImage(image,0,0,outputWidth,outputHeight);
+  const pixels=sourceCtx.getImageData(0,0,outputWidth,outputHeight);
   const maskCanvas=document.createElement('canvas');maskCanvas.width=mw;maskCanvas.height=mh;
   const maskCtx=maskCanvas.getContext('2d');const maskImage=maskCtx.createImageData(mw,mh);
   for(let i=0;i<labels.length;i++){const keep=labels[i]===0?0:255;const p=i*4;maskImage.data[p]=maskImage.data[p+1]=maskImage.data[p+2]=255;maskImage.data[p+3]=keep;}
