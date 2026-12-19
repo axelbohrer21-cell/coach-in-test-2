@@ -60,3 +60,8 @@ Lecture seule du registre Supabase du projet de préproduction `whyylgiscrpqoahd
 Ce comptage est un contrôle de traçabilité des versions et des noms, **pas une preuve que 99 scripts sont absents** : certaines versions distantes semblent correspondre à des fichiers locaux renommés ou réhorodatés. Le contenu exact appliqué pour ces versions n'est pas récupérable à partir du seul registre. Il faut donc produire une table de correspondance version distante → fichier source / commit / hash, ou retrouver les scripts originaux, avant de prétendre reconstruire la préproduction à l'identique.
 
 La préproduction n'a été interrogée qu'en lecture seule. Aucune migration n'a été rejouée, créée ou modifiée sur le projet distant.
+
+
+## Rapprochement détaillé du registre distant
+
+Le rapport `docs/SUPABASE_MIGRATION_RECONCILIATION_2026-12-19.md` détaille le rapprochement du registre de préproduction avec les fichiers SQL suivis : 230 versions distantes, 209 fichiers SQL source, 131 préfixes identiques, 40 candidats au même nom mais version différente, 6 candidats sémantiques et 53 entrées sans source fiable identifiée. Ces catégories ne constituent pas une preuve d'équivalence de contenu. Le rapport documente également les quatre migrations du 19/12/2026 dont les fichiers sources ne sont pas présents dans l'arbre GitHub, ainsi que les objets d'idempotence observés en lecture seule sur la préproduction.
