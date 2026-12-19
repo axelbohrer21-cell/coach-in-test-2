@@ -34,6 +34,11 @@ export function updateVideoAnnotationWindow(value,id,start_seconds,end_seconds){
 export function removeVideoAnnotation(value,id){
   return normalizeVideoAnnotations(value).filter(item=>item.id!==id);
 }
+export function moveVideoAnnotation(value,id,dx,dy){
+  const rows=normalizeVideoAnnotations(value),x=Number(dx),y=Number(dy);
+  if(!Number.isFinite(x)||!Number.isFinite(y))return rows;
+  return rows.map(item=>item.id===id?{...item,points:item.points.map(point=>validPoint({x:point.x+x,y:point.y+y})||point)}:item);
+}
 export function renderVideoAnnotationSvg(value,scope='video',currentTime=null){
   const rows=normalizeVideoAnnotations(value).filter(item=>currentTime===null||currentTime===undefined||!Number.isFinite(Number(currentTime))||item.start_seconds===undefined||(Number(currentTime)>=item.start_seconds&&Number(currentTime)<=item.end_seconds));
   const marker='video-arrow-'+String(scope).replace(/[^a-zA-Z0-9_-]/g,'');
@@ -43,13 +48,13 @@ export function renderVideoAnnotationSvg(value,scope='video',currentTime=null){
     const common='fill="none" stroke="'+item.color+'" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"';
     if(item.tool==='circle'){
       const a=item.points[0],b=item.points[item.points.length-1];
-      return '<ellipse cx="'+((a.x+b.x)*500).toFixed(1)+'" cy="'+((a.y+b.y)*500).toFixed(1)+'" rx="'+(Math.abs(a.x-b.x)*500).toFixed(1)+'" ry="'+(Math.abs(a.y-b.y)*500).toFixed(1)+'" '+common+'/>';
+      return '<ellipse data-video-annotation-id="'+item.id+'" class="video-annotation-shape" pointer-events="stroke" cx="'+((a.x+b.x)*500).toFixed(1)+'" cy="'+((a.y+b.y)*500).toFixed(1)+'" rx="'+(Math.abs(a.x-b.x)*500).toFixed(1)+'" ry="'+(Math.abs(a.y-b.y)*500).toFixed(1)+'" '+common+'/>';
     }
     if(item.tool==='line'||item.tool==='arrow'){
       const a=item.points[0],b=item.points[item.points.length-1];
-      return '<line x1="'+(a.x*1000).toFixed(1)+'" y1="'+(a.y*1000).toFixed(1)+'" x2="'+(b.x*1000).toFixed(1)+'" y2="'+(b.y*1000).toFixed(1)+'" '+common+(item.tool==='arrow'?' marker-end="url(#'+marker+'-'+item.color.slice(1)+')"':'')+'/>';
+      return '<line data-video-annotation-id="'+item.id+'" class="video-annotation-shape" pointer-events="stroke" x1="'+(a.x*1000).toFixed(1)+'" y1="'+(a.y*1000).toFixed(1)+'" x2="'+(b.x*1000).toFixed(1)+'" y2="'+(b.y*1000).toFixed(1)+'" '+common+(item.tool==='arrow'?' marker-end="url(#'+marker+'-'+item.color.slice(1)+')"':'')+'/>';
     }
-    return '<polyline points="'+points.join(' ')+'" '+common+'/>';
+    return '<polyline data-video-annotation-id="'+item.id+'" class="video-annotation-shape" pointer-events="stroke" points="'+points.join(' ')+'" '+common+'/>';
   }).join('');
   return '<defs>'+markerDefs+'</defs>'+shapes;
 }
