@@ -115,7 +115,7 @@ jobs:
       - name: Install PostgreSQL client and Storage SDK
         run: |
           sudo apt-get update
-          sudo apt-get install -y postgresql-client gnupg
+          sudo apt-get install -y postgresql-client gnupg libtap-parser-sourcehandler-pgtap-perl
           npm install --no-save --no-package-lock @supabase/supabase-js
 
       - name: Export application database schema, data and roles
@@ -418,8 +418,7 @@ jobs:
           PGPASSWORD: restore_test_only
         run: |
           set -euo pipefail
-          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
-            -f supabase/tests/rls_catalog.test.sql
+          PGPASSWORD=restore_test_only pg_prove --dbname=coach_in_restore --host=127.0.0.1 --port=5432 --username=postgres --ext .sql supabase/tests/rls_catalog.test.sql
 
       - name: Report managed Supabase components requiring a separate restore path
         run: |
