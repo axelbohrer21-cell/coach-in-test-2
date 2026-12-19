@@ -355,6 +355,7 @@ test('une série archivée conserve son historique sans régénérer les cours f
  assert.ok(monday);
  assert.equal(monday.courses.length,1);
  assert.equal(monday.courses[0].completed,2);
+ assert.equal(monday.courses[0].toSchedule,0);
 });
 
 
