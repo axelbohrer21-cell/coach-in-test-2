@@ -2197,6 +2197,7 @@ function editPlayerDialog(id){
 
 $('#dialog-content').addEventListener('click',event=>{if(event.target.closest('[data-close]'))return closeDialog();const challenge=event.target.closest('[data-create-challenge]');if(challenge){event.preventDefault();return challengeDialog(challenge.dataset.createChallenge,challenge.dataset.criterion,challenge.dataset.criterionId);}});
 $('#dialog-content').addEventListener('change',event=>{if(['theme','level','exercise_one'].includes(event.target.name)&&event.target.form?.id==='session-builder-form')updateSessionBuilderExerciseOptions();if(event.target.name==='audience' && event.target.form?.id==='group-series-form'){const target=event.target.form.elements.target_sessions;const weekday=event.target.form.elements.weekday;if(target)target.value=event.target.value==='adultes'?28:30;if(weekday)weekday.value=event.target.value==='adultes'?'1':'3';}if(event.target.name==='birth_date'){ const category=event.target.form?.querySelector('[name=age_category]');if(category&&event.target.value)category.value=calculateAgeCategory(event.target.value, new Date().getFullYear());}if(event.target.matches('input[name=criterion]')){const row=event.target.closest('.criterion-measure-row');const measure=row?.querySelector('.criterion-measure');if(measure)measure.disabled=!event.target.checked;}});
+$('#dialog-content').addEventListener('input',event=>{const form=event.target.form;if(form?.id==='group-series-form'&&form.dataset.submitting!=='true')form.dataset.creationRequestId='';});
 $('#dialog-content').addEventListener('submit',async event=>{
   event.preventDefault();const form=event.target;
   if(form.id==='session-builder-form'){
@@ -2349,9 +2350,11 @@ $('#dialog-content').addEventListener('submit',async event=>{
         const capacityConflicts=coachAvailable.length-available.length;
         const pastOccurrences=occurrences.length-futureOccurrences.length;
         if(!available.length)throw new Error('Aucune date future ne dispose à la fois du créneau coach et du nombre de terrains demandé. Vérifie les conflits et la capacité du club.');
+        const requestId=form.dataset.creationRequestId||(form.dataset.creationRequestId=crypto.randomUUID());
         const creation=await dataService.createGroupSeriesWithSessions(
           {coach_id:state.user.id,...seriesPayload,season_start:currentSeason.start,season_end:currentSeason.end},
-          available.map(row=>({...row,series_id:null,coach_id:state.user.id}))
+          available.map(row=>({...row,series_id:null,coach_id:state.user.id})),
+          requestId
         );
         const createdSeries=creation.series;
         if(creation.savedCount!==available.length)throw new Error('Toutes les séances prévues n’ont pas été confirmées par la base de données.');
