@@ -6,7 +6,7 @@ set search_path = public, extensions;
 
 begin;
 
-select plan(17);
+select plan(18);
 
 select ok(
   (select relrowsecurity from pg_class where oid = 'public.profiles'::regclass),
@@ -69,8 +69,8 @@ select ok(
 );
 
 select ok(
-  (
-    select count(*) = 5
+  not exists (
+    select 1
     from pg_policies
     where schemaname = 'public'
       and tablename = any (array[
@@ -80,7 +80,7 @@ select ok(
         'push_delivery_log',
         'push_delivery_receipts'
       ])
-  ) = false
+  )
   and not exists (
     select 1
     from information_schema.role_table_grants
