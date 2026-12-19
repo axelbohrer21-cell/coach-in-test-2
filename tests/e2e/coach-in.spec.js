@@ -948,7 +948,7 @@ test('Coach B ne peut sélectionner que ses 14 créneaux collectifs officiels', 
     }];
     const edit = document.createElement('button');
     edit.dataset.editSeries = 'series-coach-b-e2e';
-    document.body.appendChild(edit);
+    document.querySelector('#page-content').appendChild(edit);
     edit.click();
   });
   const lockedSlot = page.locator('#group-series-form select[name="coach_b_slot"]');
