@@ -6,7 +6,7 @@ do $guard$
 begin
   if not (
     (
-      exists (select 1 from public.profiles where id='74e1b0cf-10ff-46b4-86ca-d0287d24076d'::uuid and role='coach' and archived_at is null)
+      exists (select 1 from public.profiles where id='f22eb57b-4299-46ca-a499-87a54888b1db'::uuid and role='coach' and archived_at is null)
       and exists (select 1 from public.profiles where id='e9aae5ee-3731-4a28-a023-85567724b674'::uuid and role='coach' and archived_at is null)
     )
     or
