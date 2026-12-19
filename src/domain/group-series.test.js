@@ -325,3 +325,18 @@ test('paramètres coach : période, objectif et exceptions pilotent son compteur
  assert.deepEqual(row.eligibleDates,['2026-09-14','2026-09-28','2026-10-05','2026-10-12']);
  assert.equal(row.completed,4);
 });
+
+
+test('une série archivée conserve son historique sans régénérer les cours futurs', () => {
+ const archived={...series,id:'archived',active:false,season_start:'2026-09-14',season_end:'2026-09-28'};
+ const sessions=[{series_id:'archived',status:'cancelled',session_date:'2026-09-28'}];
+ const counter=buildSeriesCounters([archived],sessions,'2026-09-22')[0];
+ assert.equal(counter.completed,2);
+ assert.equal(counter.planned,0);
+ assert.equal(buildSeriesOccurrences(archived).length,0);
+ const days=buildDailyGroupCourseSummary({groupSessions:sessions,groupSeries:[archived],now:'2026-09-22',coachId:'c1'});
+ const monday=days.find(day=>day.weekday===1);
+ assert.ok(monday);
+ assert.equal(monday.courses.length,1);
+ assert.equal(monday.courses[0].completed,2);
+});
