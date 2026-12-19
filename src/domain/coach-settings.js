@@ -60,6 +60,8 @@ export function normalizeCoachAppPreferences(v = {}) {
  const color=value=>/^#[0-9a-f]{6}$/i.test(String(value||''))?String(value):null;
  const equipment=Array.isArray(x.equipment)?x.equipment.filter(v=>['plots','échelle de coordination','haies','cordes à sauter','élastiques','haltères','médecine-ball','balles'].includes(v)):[];
  const themes=Array.isArray(x.favorite_themes)?x.favorite_themes:String(x.favorite_themes||'').split(/[\n,;]+/);
+ const recurring=Array.isArray(x.counter_recurring_slots)?x.counter_recurring_slots:String(x.counter_recurring_slots||'').split(/[\n;]+/).map(line=>{const [weekday,start,end,audience]=line.split(/[|,]/).map(value=>String(value||'').trim());return {weekday:Number(weekday),start,end,audience};});
+ const recurringSlots=recurring.filter(row=>row&&Number.isInteger(Number(row.weekday))&&Number(row.weekday)>=1&&Number(row.weekday)<=6&&validTime(row.start)&&validTime(row.end)&&row.end>row.start&&['adultes','enfants'].includes(row.audience)).map(row=>({weekday:Number(row.weekday),start:row.start,end:row.end,audience:row.audience})).filter((row,index,rows)=>rows.findIndex(other=>other.weekday===row.weekday&&other.start===row.start&&other.end===row.end&&other.audience===row.audience)===index);
  return {
   home_page:HOME.has(x.home_page)?x.home_page:'dashboard',
   physical_age_group:AGES.has(x.physical_age_group)?x.physical_age_group:'11-14',
