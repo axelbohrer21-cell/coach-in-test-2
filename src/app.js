@@ -684,6 +684,11 @@ $('#page-content').addEventListener('click',event=>{
       output.innerHTML='<strong>'+escapeHtml(label)+'</strong><span>'+escapeHtml(angleLabel)+' : '+(angle!==''?escapeHtml(angle)+'°':'non calculé pour ce point')+'</span><small>'+(delta!==''?'Déplacement apparent depuis l’échantillon précédent : '+(Number(delta)*100).toFixed(2)+' % de la diagonale normalisée de l’image (distance 2D).':'Déplacement précédent indisponible.')+'</small>';
       const selected=inspector?._customAngleJoints||[];
       const jointIndex=Number(poseJoint.dataset.poseJointIndex);
+      if(selected.length&&Math.abs(Number(selected[0].timestamp)-timestamp)>.02){
+        const angleStatus=inspector?.querySelector('[data-custom-angle-status]');
+        if(angleStatus)angleStatus.textContent='Garde les trois points sur la même image ('+selected[0].timestamp+' s), ou réinitialise la sélection.';
+        return;
+      }
       if(Number.isInteger(jointIndex)&&!selected.some(item=>item.index===jointIndex)){
         selected.push({index:jointIndex,label, x:Number(poseJoint.dataset.poseX),y:Number(poseJoint.dataset.poseY),visibility:Number(poseJoint.dataset.poseVisibility||1),timestamp});
         if(selected.length>3)selected.shift();
@@ -707,7 +712,7 @@ $('#page-content').addEventListener('click',event=>{
           if(frameAngle!==null)series.push({timestamp:Number(card.querySelector('[data-pose-seek]')?.dataset.poseTimestamp||0),angle:frameAngle});
         }
         const summary=summarizeCustomAngleSeries(series);
-        result.innerHTML=angleValue===null?'<span>Angle indisponible : articulation masquée ou géométrie non exploitable.</span>':'<strong>'+angleValue+'°</strong><span>Angle 2D projeté · '+series.length+' images-clés mesurées.</span>'+(summary?'<small>Sur la séquence : min '+summary.min+'° · max '+summary.max+'° · moyenne '+summary.mean+'° ('+summary.samples+' mesures).</small>':'');
+        result.innerHTML=angleValue===null?'<span>Angle indisponible : articulation masquée ou géométrie non exploitable.</span>':'<strong>'+angleValue+'°</strong><span>Angle 2D projeté · '+series.length+' images-clés mesurées.</span>'+(summary?'<small>Sur la séquence : min '+summary.min+'° · max '+summary.max+'° · moyenne '+summary.mean+'° ('+summary.samples+' mesures).</small>'+ (series.length>1?'<svg class="video-custom-angle-chart" viewBox="0 0 320 92" role="img" aria-label="Évolution de l’angle sur les images-clés">'+(()=>{const low=summary.min,span=Math.max(1,summary.max-low),first=series[0].timestamp,last=series[series.length-1].timestamp,points=series.map(item=>({x:12+(last===first?0:(item.timestamp-first)/(last-first))*296,y:76-((item.angle-low)/span)*60}));return '<polyline points="'+points.map(point=>point.x.toFixed(1)+','+point.y.toFixed(1)).join(' ')+'" fill="none" stroke="#ffb66d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+points.map(point=>'<circle cx="'+point.x.toFixed(1)+'" cy="'+point.y.toFixed(1)+'" r="3" fill="#fff"/>').join('');})()+'</svg>':''):'');
       }
       inspector?.querySelectorAll('.video-pose-joint.is-selected').forEach(item=>item.classList.remove('is-selected'));poseJoint.classList.add('is-selected');
       if(measure){measure.disabled=!player;measure.dataset.poseTimestamp=String(timestamp);}
