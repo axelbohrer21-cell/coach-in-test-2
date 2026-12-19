@@ -2888,6 +2888,7 @@ $('#page-content').addEventListener('submit', async event => {
       state.coachSettings = await coachSettingsService.save({ timezone: values.timezone });
       const preferences = {
         ...state.coachSettings,
+        home_page: values.home_page,
         planning_start: values.planning_start, planning_end: values.planning_end,
         season_start: values.season_start, season_end: values.season_end,
         slot_activation: values.slot_activation, block_display: values.block_display,
