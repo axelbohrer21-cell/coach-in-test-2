@@ -40,6 +40,13 @@ test('les règles Coach B permettent les jours spécifiques du planning Margaux'
   assert.deepEqual(saturday.map(row=>row.session_date),['2027-05-08']);
 });
 
+test('la migration finale ne supprime aucune table et conserve la RPC idempotente', () => {
+  const migration=readFileSync(new URL('../../supabase/migrations/20261219131347_restore_group_series_creation_idempotency.sql',import.meta.url),'utf8');
+  assert.doesNotMatch(migration,/drop\\s+table/i);
+  assert.match(migration,/create or replace function public\\.create_group_course_series_with_sessions\\(\\s*p_request_id uuid/i);
+  assert.match(migration,/group_course_series_coach_request_id_uidx/);
+});
+
 test('l’archivage des séries est atomique et conserve les séances passées', () => {
   const migration=readFileSync(new URL('../../supabase/migrations/20261219131347_restore_group_series_creation_idempotency.sql',import.meta.url),'utf8');
   const start=migration.indexOf('create or replace function public.archive_group_course_series');
