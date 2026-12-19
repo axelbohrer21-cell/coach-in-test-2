@@ -924,7 +924,7 @@ $('#page-content').addEventListener('change',async event=>{
         const segmentHint=form.querySelector('.video-segment-window .tiny');
         if(segmentHint)segmentHint.textContent='Vidéo : '+duration.toFixed(1)+' s. Sélectionne une fenêtre de 1 à 15 secondes ; privilégie 5 à 12 secondes autour du geste.';
         if(submit)submit.disabled=false;
-      }).catch(error=>toast(error.message||'Durée vidéo illisible.','error'));
+      }).catch(error=>{input.value='';if(submit)submit.disabled=false;if(hint)hint.textContent='250 Mo maximum · 20 secondes maximum';toast(error.message||'Durée vidéo illisible.','error');});
     }
     return;
   }
