@@ -604,6 +604,7 @@ $('#page-content').addEventListener('click', async event=>{
   const removeAvailability=event.target.closest('[data-delete-availability]'); if(removeAvailability) return deleteAvailability(removeAvailability.dataset.deleteAvailability);
   const coachState=event.target.closest('[data-coach-state]'); if(coachState) return setCoachState(coachState.dataset.coachState,coachState.dataset.coachId);
   const generateSeries=event.target.closest('[data-generate-series]'); if(generateSeries) return generateGroupSeries(generateSeries.dataset.generateSeries);
+  const deleteSeries=event.target.closest('[data-delete-series]'); if(deleteSeries) return deleteGroupSeries(deleteSeries.dataset.deleteSeries);
   const testPush=event.target.closest('[data-test-push]');
   if(testPush){testPush.disabled=true;try{const {data,error}=await supabase.functions.invoke('send-web-push',{body:{test:true}});if(error)throw new Error(await getPushFunctionError(error,'Échec de la notification test.'));if(data?.error)throw new Error(data.error);if(data?.status==='no_subscriptions')throw new Error('Active d’abord les notifications sur cet appareil.');if(data?.delivered===0)throw new Error('Aucune notification push n’a pu être envoyée.');toast('Notification test envoyée sur cet appareil.');}catch(error){toast(error.message||'Échec de la notification test.','error');}finally{testPush.disabled=false;}return;}
   const enablePush=event.target.closest('[data-enable-push]');
@@ -2327,11 +2328,18 @@ $('#dialog-content').addEventListener('submit',async event=>{
         const summary=summarizeGroupSeriesUpdate([outcome]);
         toast(summary.message,summary.kind==='warning'?'error':undefined);
       }else{
-        const createdSeries=await dataService.createGroupSeries({coach_id:state.user.id,...seriesPayload,season_start:currentSeason.start,season_end:currentSeason.end});
-        const occurrences=buildSeriesOccurrences(createdSeries,{coachType});
+        const draftSeries={id:'draft-series',coach_id:state.user.id,...seriesPayload,season_start:currentSeason.start,season_end:currentSeason.end};
+        const occurrences=buildSeriesOccurrences(draftSeries,{coachType});
         const available=occurrences.filter(row=>!findScheduleConflict({session_date:row.session_date,session_time:row.start_time,duration_minutes:timeToMinutes(row.end_time)-timeToMinutes(row.start_time)}));
         const conflicts=occurrences.length-available.length;
-        if(available.length) await dataService.createGroupSessionsBatch(available);
+        if(!available.length)throw new Error('Aucune date disponible pour ce créneau. Vérifie les conflits dans le planning.');
+        const createdSeries=await dataService.createGroupSeries({coach_id:state.user.id,...seriesPayload,season_start:currentSeason.start,season_end:currentSeason.end});
+        try{
+          await dataService.createGroupSessionsBatch(available.map(row=>({...row,series_id:createdSeries.id,coach_id:state.user.id})));
+        }catch(error){
+          try{await dataService.deleteGroupSeries(createdSeries.id,state.user.id);}catch(rollbackError){console.error('Coach In · archivage du créneau après échec de génération',rollbackError);}
+          throw error;
+        }
         toast(available.length+' date(s) générée(s) automatiquement'+(conflicts?' · '+conflicts+' date(s) ignorée(s) car déjà occupée(s)':'')+'.');
       }
     } else if(form.id==='group-session-form'){
@@ -2504,6 +2512,16 @@ function findScheduleConflict({session_date,session_time,duration_minutes,exclud
 
 async function updateBooking(id,status){
   try{await bookingService.review(id,status);toast(status==='accepted'?'Demande acceptée.':'Demande refusée.');await refreshAndRender();}catch(e){toast(e.message,'error');}
+}
+async function deleteGroupSeries(id){
+  const series=state.groupSeries.find(row=>row.id===id);
+  if(!series||series.coach_id!==state.user.id){toast('Ce créneau collectif est introuvable ou ne t’appartient pas.','error');return;}
+  if(!confirm('Supprimer ce cours collectif récurrent ? Les séances à venir seront annulées et libéreront les créneaux. Les séances passées et leur historique seront conservés.'))return;
+  try{
+    const result=await dataService.deleteGroupSeries(id,state.user.id);
+    toast('Cours collectif supprimé. '+result.futureSessionsCancelled+' séance(s) à venir annulée(s) ; historique conservé.');
+    await refreshAndRender();
+  }catch(error){toast(error.message||'Impossible de supprimer ce cours collectif.','error');}
 }
 async function generateGroupSeries(id){
   try{
