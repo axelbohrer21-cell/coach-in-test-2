@@ -820,7 +820,7 @@ test('le formulaire de cours collectif déclenche le flux et actualise l’inter
       import('/src/core/state.js')
     ]);
     window.__e2eGroupCreation = { series: [], sessions: [], verification: null, requestIds: [] };
-    const coachAId = '74e1b0cf-10ff-46b4-86ca-d0287d24076d';
+    const coachAId = 'f22eb57b-4299-46ca-a499-87a54888b1db';
     state.user = { ...(state.user || {}), id: coachAId };
     state.profile = { ...(state.profile || {}), id: coachAId, role: 'coach' };
     state.sessions = [];
@@ -900,7 +900,7 @@ test('le formulaire de cours collectif déclenche le flux et actualise l’inter
   });
   expect(result.sessions.length).toBeGreaterThan(0);
   expect(result.sessions.every(row =>
-    row.coach_id === '74e1b0cf-10ff-46b4-86ca-d0287d24076d'
+    row.coach_id === 'f22eb57b-4299-46ca-a499-87a54888b1db'
     && row.series_id === 'group-series-e2e'
     && row.status === 'scheduled'
     && row.start_time === '18:00'
