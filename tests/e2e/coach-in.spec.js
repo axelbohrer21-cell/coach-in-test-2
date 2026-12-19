@@ -796,7 +796,8 @@ test('un coach personnalise son accueil et les valeurs par défaut de sa prépar
   expect(saved.preferences.default_session_level).toBe('competition');
   expect(saved.preferences.session_balance).toBe('physical');
   expect(saved.preferences.session_duration).toBe('90');
-  await page.locator('#navigation [data-page="physical"]').click();
+  await page.locator('#navigation [data-page="settings"]').click();
+  await page.locator('[data-settings-tab="sessions"]').click();
   await expect(page.locator('#coach-settings-hub-form [name="default_session_profile"]')).toHaveValue('adult');
   await expect(page.locator('#coach-settings-hub-form [name="default_session_level"]')).toHaveValue('competition');
   await expect(page.locator('#coach-settings-hub-form [name="session_balance"]')).toHaveValue('physical');
