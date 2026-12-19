@@ -279,9 +279,30 @@ export const dataService = {
         coachProfileRows=photoRows||[];
       }
     }
-    const coachAvatarById = new Map(coachProfileRows.map(row=>[row.coach_id,row.avatar_url]));
-    for (const coach of playerCoaches) coach.avatar_url=coachAvatarById.get(coach.id)||null;
-    await Promise.all(playerCoaches.map(async coach=>{const value=String(coach.avatar_url||''),prefix='storage:coach-profile-photos:';if(value.startsWith(prefix)){const path=value.slice(prefix.length);if(path.startsWith(coach.id+'/')){const {data,error}=await supabase.storage.from('coach-profile-photos').createSignedUrl(path,3600);if(!error)coach.avatar_signed_url=data.signedUrl;}}else if(value.startsWith('https://'))coach.avatar_signed_url=value;}));
+    const coachAvatarById = new Map((coachProfileRows||[]).map(row=>[String(row.coach_id),row.avatar_url]));
+    await Promise.all(playerCoaches.map(async coach=>{
+      const value=String(coachAvatarById.get(String(coach.id))||'').trim();
+      coach.avatar_url=value||null;
+      coach.avatar_signed_url=null;
+      if(!value)return;
+      if(value.startsWith('https://')){
+        coach.avatar_signed_url=value;
+        return;
+      }
+      const prefix='storage:coach-profile-photos:';
+      if(!value.startsWith(prefix))return;
+      const path=value.slice(prefix.length).replace(/^\\/+/, '');
+      // Ne signer que le fichier placé dans le dossier du coach lié au joueur.
+      if(!path.startsWith(String(coach.id)+'/'))return;
+      try{
+        const {data,error}=await supabase.storage.from('coach-profile-photos').createSignedUrl(path,3600,{transform:{width:256,height:256,resize:'contain'}});
+        if(error)throw error;
+        if(data?.signedUrl)coach.avatar_signed_url=data.signedUrl;
+        else console.warn('Coach In: URL signée absente pour la photo du coach',coach.id);
+      }catch(error){
+        console.warn('Coach In: impossible de charger la photo du coach lié',coach.id,error?.message||error);
+      }
+    }));
     const activeCoachIds = playerCoaches.map(row => row.id);
     const [sharedCourtOccupancy,clubCourtCapacityResult] = await Promise.all([loadSharedCourtOccupancy(activeCoachIds),activeCoachIds.length?loadClubCourtCapacity():Promise.resolve({rows:[],supported:false})]);
     const nowForLabels=new Date();
