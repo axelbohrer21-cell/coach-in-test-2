@@ -322,6 +322,6 @@ test('paramètres coach : période, objectif et exceptions pilotent son compteur
  });
  const row=days.find(day=>day.weekday===1).courses[0];
  assert.equal(row.target,7);
- assert.deepEqual(row.eligibleDates,['2026-09-14','2026-09-28','2026-10-05']);
- assert.equal(row.completed,3);
+ assert.deepEqual(row.eligibleDates,['2026-09-14','2026-09-28','2026-10-05','2026-10-12']);
+ assert.equal(row.completed,4);
 });
