@@ -1,7 +1,7 @@
 import { GROUP_SEASON, generateTeachingDates, isWithinTeachingWindow, SPECIAL_VACATION_SATURDAYS, buildDaySeriesOverview, isSchoolHoliday } from './group-calendar.js';
 
-export function buildSeriesCounters(series, sessions, today = new Date().toISOString().slice(0,10), manualCancellations = [], coachType = null) {
-  return series.map(item => {
+export function buildSeriesCounters(series, sessions, today = new Date().toISOString().slice(0,10), manualCancellations = [], coachType = null, includeArchived = false) {
+  return (includeArchived ? series : series.filter(item => item.active !== false)).map(item => {
     const rows = sessions.filter(row => row.series_id === item.id);
     const target = Number(item.target_sessions || (item.audience === 'adultes' ? GROUP_SEASON.adultTarget : GROUP_SEASON.childTarget));
     const eligibleDates = generateTeachingDates({ start: item.season_start || GROUP_SEASON.start, end: item.season_end || GROUP_SEASON.end, audience: item.audience, weekday: Number(item.weekday), coachType });
@@ -121,12 +121,13 @@ export function buildDailyGroupCourseSummary({
   coachId = null,
   counterSlots = null,
   coachType = null,
-  counterPreferences = null
+  counterPreferences = null,
+  includeArchived = false
 } = {}) {
   const sessions = coachId ? groupSessions.filter(row => row.coach_id === coachId) : groupSessions;
-  // Les séries archivées restent dans les compteurs pour conserver l'historique.
-  // buildSeriesOccurrences ignore déjà les séries inactives : aucune date future n'est recréée.
-  const series = coachId ? groupSeries.filter(row => row.coach_id === coachId) : groupSeries;
+  const scopedSeries = coachId ? groupSeries.filter(row => row.coach_id === coachId) : groupSeries;
+  const series = includeArchived ? scopedSeries : scopedSeries.filter(row => row.active !== false);
+  const activeSeries = series.filter(row => row.active !== false);
   // Pour une nouvelle saison, chaque compteur est déduit des séries créées pour
   // cette saison. Les créneaux historiques codés en dur ne sont jamais reconduits.
   const derivedGroups = new Map();
@@ -144,10 +145,15 @@ export function buildDailyGroupCourseSummary({
     target:Math.max(...rows.map(row=>Number(row.target_sessions)|| (rows[0].audience==='adultes'?GROUP_SEASON.adultTarget:GROUP_SEASON.childTarget))),
     season_start:rows[0].season_start||GROUP_SEASON.start,
     season_end:rows[0].season_end||GROUP_SEASON.end,
-    court_count:aggregateCourtCount(rows),
+    court_count:aggregateCourtCount(rows.filter(row=>row.active!==false)),
     counterFromSeries:true
   }));
-  const effectiveCounterSlots = (Array.isArray(counterSlots)&&counterSlots.length ? counterSlots : derivedCounterSlots).map(slot => ({
+  const configuredCounterSlots = Array.isArray(counterSlots) ? counterSlots : [];
+  const uncoveredSeriesSlots = derivedCounterSlots.filter(slot => !configuredCounterSlots.some(base =>
+    base.audience === slot.audience && Number(base.weekday) === Number(slot.weekday)
+    && timeKey(base.start) === timeKey(slot.start) && timeKey(base.end) === timeKey(slot.end)
+  ));
+  const effectiveCounterSlots = [...configuredCounterSlots,...uncoveredSeriesSlots].map(slot => ({
     ...slot,
     season_start: counterPreferences?.counter_start || slot.season_start || GROUP_SEASON.start,
     season_end: counterPreferences?.counter_end || slot.season_end || GROUP_SEASON.end,
@@ -160,7 +166,7 @@ export function buildDailyGroupCourseSummary({
   const existingSeriesDates = new Set(sessions
     .filter(row=>row.series_id&&row.session_date)
     .map(row=>String(row.series_id)+'|'+String(row.session_date)));
-  const seriesOccurrences = series.flatMap(item => {
+  const seriesOccurrences = activeSeries.flatMap(item => {
     try {
       return buildSeriesOccurrences(item,{coachType}).filter(row=>!existingSeriesDates.has(String(row.series_id)+'|'+String(row.session_date)));
     } catch { return []; }
@@ -218,7 +224,7 @@ export function buildDailyGroupCourseSummary({
       const completed = eligibleDates.filter(date => date < now && !cancelledDates.has(date)).length;
       const planned = eligibleDates.filter(date => date >= now && !cancelledDates.has(date)).length;
       const remaining = Math.max(0,target-completed);
-      const matchingSeries = series.filter(item => item.audience === slot.audience && Number(item.weekday) === weekday
+      const matchingSeries = activeSeries.filter(item => item.audience === slot.audience && Number(item.weekday) === weekday
         && timeKey(item.start_time) === timeKey(slot.start) && timeKey(item.end_time) === timeKey(slot.end));
       const sessionDatesByDate = new Map();
       for (const item of matchingSessions) {
