@@ -650,6 +650,12 @@ $('#page-content').addEventListener('keydown', event=>{
   if(card&&(event.key==='Enter'||event.key===' ')){event.preventDefault();card.click();}
 });
 
+$('#page-content').addEventListener('input',event=>{
+  if(!event.target.matches('[data-video-ghost-opacity]'))return;
+  const panel=event.target.closest('.video-compare-panel'),stage=panel?.closest('.video-review-player')?.querySelector('.video-annotation-stage');
+  const player=stage?.querySelector('.video-compare-ghost-player');
+  if(player)player.style.setProperty('--video-ghost-opacity',String(Number(event.target.value)/100));
+});
 $('#page-content').addEventListener('click',event=>{
   const toggle=event.target.closest('[data-video-annotation-move-toggle],[data-video-annotation-point-toggle]');if(!toggle)return;
   const id=toggle.dataset.videoId,layer=$('[data-video-annotation-layer="'+id+'"]');if(!layer)return;
@@ -1033,6 +1039,16 @@ $('#page-content').addEventListener('change',async event=>{
     }
     return;
   }
+  const ghostToggle=event.target.closest('[data-video-ghost-toggle]');
+  if(ghostToggle){
+    const panel=ghostToggle.closest('.video-compare-panel'),player=panel?.querySelector('[data-video-compare-player]'),stage=panel?.closest('.video-review-player')?.querySelector('.video-annotation-stage'),main=stage?.querySelector('[data-video-compare-main]'),layer=stage?.querySelector('[data-video-annotation-layer]');
+    if(!panel||!player||!stage||!main||!player.currentSrc)return;
+    const active=stage.classList.toggle('is-ghost-comparison');
+    if(active){stage.insertBefore(player,layer||null);player.classList.add('video-compare-ghost-player');player.controls=false;player.muted=true;player.style.setProperty('--video-ghost-opacity',String(Number(panel.querySelector('[data-video-ghost-opacity]')?.value||50)/100));}
+    else{const holder=panel.querySelector('.video-compare-videos');holder?.insertBefore(player,holder.firstChild);player.classList.remove('video-compare-ghost-player');player.controls=true;player.muted=false;}
+    ghostToggle.setAttribute('aria-pressed',String(active));ghostToggle.textContent=active?'Désactiver le mode fantôme':'Mode fantôme';
+    return;
+  }
   if(event.target.matches('[data-video-compare-select]')){
     const panel=event.target.closest('.video-compare-panel'),video=panel?.querySelector('[data-video-compare-player]'),option=event.target.selectedOptions?.[0],url=option?.dataset.videoUrl||'';
     const metricTarget=panel?.querySelector('[data-video-metric-comparison]');
@@ -1047,7 +1063,7 @@ $('#page-content').addEventListener('change',async event=>{
         metricTarget.innerHTML=differences.length?'<b>Écarts des repères mesurés</b><small>Variation entre deux analyses comparables · ce n’est pas une note de progrès.</small><div class="video-technical-readout">'+differences.map(item=>'<article><strong>'+item.label+'</strong><span>Δ '+(item.delta>0?'+':'')+item.delta.toFixed(2)+item.unit+'</span><small>Avant '+item.previous.toFixed(2)+item.unit+' · Maintenant '+item.current.toFixed(2)+item.unit+' · '+item.valid_samples+' images valides minimum</small></article>').join('')+'</div>':'<small>Pas assez de mesures fiables communes pour comparer ces deux vidéos. Vérifie le cadrage et la visibilité des articulations.</small>';
       }
     }
-    if(panel){panel.dataset.sync='false';const syncButton=panel.querySelector('[data-video-compare-sync]');if(syncButton){syncButton.setAttribute('aria-pressed','false');syncButton.textContent='Synchroniser les lectures';}}
+    if(panel){panel.dataset.sync='false';const syncButton=panel.querySelector('[data-video-compare-sync]');if(syncButton){syncButton.setAttribute('aria-pressed','false');syncButton.textContent='Synchroniser les lectures';}const ghostButton=panel.querySelector('[data-video-ghost-toggle]');if(ghostButton){ghostButton.disabled=!url;ghostButton.setAttribute('aria-pressed','false');ghostButton.textContent='Mode fantôme';}const stage=panel.closest('.video-review-player')?.querySelector('.video-annotation-stage');stage?.classList.remove('is-ghost-comparison');if(video){const original=panel.querySelector('.video-compare-videos');if(original&&!original.contains(video))original.insertBefore(video,original.firstChild);video.classList.remove('video-compare-ghost-player');video.controls=true;video.muted=false;}}
     if(video){
       if(url){video.src=url;video.hidden=false;panel.querySelector('.video-compare-videos').hidden=false;video.load();}
       else{video.pause();video.removeAttribute('src');video.load();video.hidden=true;panel.querySelector('.video-compare-videos').hidden=true;}
