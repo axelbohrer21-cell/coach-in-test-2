@@ -27,7 +27,7 @@ test('segments phases from dominant wrist motion without claiming ball contact',
   assert.equal(result.available, true);
   assert.equal(result.phases.length, 3);
   assert.equal(result.impact_detection, 'not_detected');
-  assert.match(result.note, /ne mesure ni vitesse de raquette/);
+  assert.match(result.note, /Aucun contact raquette-balle n’est détecté/);
 });
 
 test('refuses phase segmentation when the dominant wrist is not visible', () => {
