@@ -2,7 +2,7 @@
 -- and expose the atomic series archival RPC on databases where earlier migrations ran.
 begin;
 
-do $$
+do $guard$
 begin
   if not (
     (
@@ -18,7 +18,7 @@ begin
     raise exception 'The active Coach A/Coach B identity pair is missing; migration aborted.';
   end if;
 end
-$$;
+$guard$;
 
 create or replace function public.guard_coach_in_schedule_dates()
 returns trigger
