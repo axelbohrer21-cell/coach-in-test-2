@@ -160,7 +160,15 @@ export function isWithinTeachingWindow(dateISO, startTime, endTime, audience = '
   };
   const start = toMinutes(startTime);
   const end = toMinutes(endTime);
-  return start !== null && end !== null && start >= 8 * 60 && end <= 22 * 60 && end > start;
+  if (start === null || end === null || end <= start || start < 8 * 60 || end > 22 * 60) return false;
+  if (coachType === 'coach_b') {
+    const weekday = parseISO(dateISO).getUTCDay();
+    return COACH_B_GROUP_BLOCKS.some(row =>
+      row.audience === audience && row.weekday === weekday
+      && toMinutes(row.start) === start && toMinutes(row.end) === end
+    );
+  }
+  return true;
 }
 
 function allowedWeekdays(audience, coachType = null) {
