@@ -912,3 +912,29 @@ test('le formulaire de cours collectif déclenche le flux et actualise l’inter
   await expect(page.locator('#coach-settings-hub-form')).toContainText('Test adultes lundi');
   await expect(page.locator('#coach-settings-hub-form')).toContainText(result.sessions.length + ' date(s) matérialisée(s) dans le planning');
 });
+
+
+test('Coach B ne peut sélectionner que ses 14 créneaux collectifs officiels', async ({ page }) => {
+  await boot(page, 'coach');
+  await signIn(page);
+  await page.evaluate(async () => {
+    const { state } = await import('/src/core/state.js');
+    const coachBId = '5360a637-eed3-4201-87f0-437f67baffac';
+    state.user = { ...(state.user || {}), id: coachBId };
+    state.profile = { ...(state.profile || {}), id: coachBId, role: 'coach', first_name: 'Margaux' };
+  });
+  await page.locator('#navigation [data-page="settings"]').click();
+  await page.locator('[data-settings-tab="groups"]').click();
+  await page.locator('[data-action="add-group-series"]').click();
+  const slot = page.locator('#group-series-form select[name="coach_b_slot"]');
+  await expect(slot).toHaveCount(1);
+  await expect(slot.locator('option')).toHaveCount(14);
+  await slot.selectOption('3');
+  const values = await page.locator('#group-series-form').evaluate(form => ({
+    audience: form.elements.namedItem('audience').value,
+    weekday: form.elements.namedItem('weekday').value,
+    start: form.elements.namedItem('start_time').value,
+    end: form.elements.namedItem('end_time').value
+  }));
+  expect(values).toEqual({ audience: 'enfants', weekday: '2', start: '17:30', end: '19:00' });
+});
