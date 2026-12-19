@@ -207,7 +207,8 @@ test('un coach ne reçoit que la navigation coach', async ({ page }) => {
     await expect(page.locator('[data-settings-tab="'+category+'"]')).toBeVisible();
   }
   await expect(settings.locator('[name="avatar_file"]')).toBeVisible();
-  await expect(settings.locator('[name="planning_start"]')).toBeVisible();
+  await page.locator('[data-settings-tab="planning"]').click();
+  await expect(settings.locator('[data-settings-pane="planning"] [name="planning_start"]')).toBeVisible();
   await expect(settings.locator('[name="counter_start"]')).toBeAttached();
   await expect(settings.locator('[name="session_balance"]')).toBeAttached();
   await expect(settings.locator('[name="color_pending"]')).toBeAttached();
@@ -720,7 +721,7 @@ test('parcours complet interface photo coach : première photo, aperçu, remplac
   await page.locator('#navigation [data-page="settings"]').click();
   const form = page.locator('#coach-settings-hub-form');
   await expect(form.locator('input[name="avatar_file"]')).toBeVisible();
-  await expect(form).toContainText('Photo stockée dans un espace privé');
+  await expect(form).toContainText('La photo est enregistrée dans ton espace privé.');
 
   await form.locator('input[name="first_name"]').fill('Axel');
   await form.locator('input[name="last_name"]').fill('Bohrer');
@@ -786,6 +787,7 @@ test('un coach personnalise son accueil et les valeurs par défaut de sa prépar
   await form.locator('[name="default_session_profile"]').selectOption('adult');
   await form.locator('[name="default_session_level"]').selectOption('competition');
   await form.locator('[name="session_balance"]').selectOption('physical');
+  await page.locator('[data-settings-tab="sessions"]').click();
   await form.locator('[name="session_duration"]').selectOption('90');
   await form.locator('button[type="submit"]').click();
   await expect(page.getByText('Tes paramètres ont été enregistrés.')).toBeVisible();
