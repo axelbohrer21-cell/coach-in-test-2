@@ -700,7 +700,7 @@ $('#page-content').addEventListener('click', async event=>{
   const videoAnnotationToggle=event.target.closest('[data-video-annotation-toggle]');
   if(videoAnnotationToggle){
     const id=videoAnnotationToggle.dataset.videoId,layer=$('[data-video-annotation-layer="'+id+'"]');
-    if(layer){const active=layer.dataset.drawing!=='true';layer.dataset.drawing=String(active);layer.classList.toggle('is-drawing',active);videoAnnotationToggle.setAttribute('aria-pressed',String(active));videoAnnotationToggle.textContent=active?'Terminer le dessin':'＋ Annoter la vidéo';}
+    if(layer){const active=layer.dataset.drawing!=='true';layer.dataset.drawing=String(active);layer.dataset.moving='false';layer.dataset.editingPoints='false';layer.classList.toggle('is-drawing',active);layer.classList.remove('is-moving','is-editing-points');const move=layer.closest('.video-review-player')?.querySelector('[data-video-annotation-move-toggle]');if(move){move.setAttribute('aria-pressed','false');move.textContent='↔ Déplacer un tracé';}const point=layer.closest('.video-review-player')?.querySelector('[data-video-annotation-point-toggle]');if(point){point.setAttribute('aria-pressed','false');point.textContent='⌖ Modifier les points';}videoAnnotationToggle.setAttribute('aria-pressed',String(active));videoAnnotationToggle.textContent=active?'Terminer le dessin':'＋ Annoter la vidéo';}
     return;
   }
   const videoAnnotationUndo=event.target.closest('[data-video-annotation-undo]');
