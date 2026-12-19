@@ -35,7 +35,7 @@ function timeToMinutes(value) {
 }
 
 function currentCoachScheduleType() {
-  return getCoachScheduleType(state.profile, state.user);
+  return getCoachScheduleType(state.profile, state.user, state.coachSettings);
 }
 
 function currentCoachCounterSlots() {
