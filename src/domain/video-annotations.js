@@ -34,6 +34,11 @@ export function updateVideoAnnotationWindow(value,id,start_seconds,end_seconds){
 export function removeVideoAnnotation(value,id){
   return normalizeVideoAnnotations(value).filter(item=>item.id!==id);
 }
+export function moveVideoAnnotationPoint(value,id,index,x,y){
+  const rows=normalizeVideoAnnotations(value),pointIndex=Number(index),nextX=Number(x),nextY=Number(y);
+  if(!Number.isInteger(pointIndex)||pointIndex<0||!Number.isFinite(nextX)||!Number.isFinite(nextY))return rows;
+  return rows.map(item=>item.id===id&&pointIndex<item.points.length?{...item,points:item.points.map((point,i)=>i===pointIndex?{x:Number(Math.max(0,Math.min(1,nextX)).toFixed(4)),y:Number(Math.max(0,Math.min(1,nextY)).toFixed(4))}:point)}:item);
+}
 export function moveVideoAnnotation(value,id,dx,dy){
   const rows=normalizeVideoAnnotations(value),x=Number(dx),y=Number(dy);
   if(!Number.isFinite(x)||!Number.isFinite(y))return rows;
@@ -54,7 +59,8 @@ export function renderVideoAnnotationSvg(value,scope='video',currentTime=null){
       const a=item.points[0],b=item.points[item.points.length-1];
       return '<line data-video-annotation-id="'+item.id+'" class="video-annotation-shape" pointer-events="stroke" x1="'+(a.x*1000).toFixed(1)+'" y1="'+(a.y*1000).toFixed(1)+'" x2="'+(b.x*1000).toFixed(1)+'" y2="'+(b.y*1000).toFixed(1)+'" '+common+(item.tool==='arrow'?' marker-end="url(#'+marker+'-'+item.color.slice(1)+')"':'')+'/>';
     }
-    return '<polyline data-video-annotation-id="'+item.id+'" class="video-annotation-shape" pointer-events="stroke" points="'+points.join(' ')+'" '+common+'/>';
+    const handles=item.points.map((point,index)=>'<circle class="video-annotation-point-handle" data-video-annotation-id="'+item.id+'" data-video-annotation-point-index="'+index+'" cx="'+(point.x*1000).toFixed(1)+'" cy="'+(point.y*1000).toFixed(1)+'" r="13" fill="#ffffff" stroke="'+item.color+'" stroke-width="5" vector-effect="non-scaling-stroke"/>').join('');
+    return '<g data-video-annotation-id="'+item.id+'" class="video-annotation-shape"><polyline pointer-events="stroke" points="'+points.join(' ')+'" '+common+'/>'+handles+'</g>';
   }).join('');
   return '<defs>'+markerDefs+'</defs>'+shapes;
 }
