@@ -277,3 +277,12 @@ La fonction courante de création de série et ses index idempotents observés e
 ### Précaution spécifique à la migration 20261219125759
 
 Le fichier retrouvé initialise les préférences `coach_schedule_type` des profils de test à partir de deux adresses e-mail de comptes de test, puis les gardes runtime utilisent la relation stable `coach_settings.coach_id`. Cette initialisation par e-mail est explicitement décrite comme une étape pour les profils TEST existants. Elle ne doit pas être promue telle quelle en production sans vérifier les UUID réels des coachs et adapter la migration à l'environnement cible. La présence de cette logique dans la PR #218 est une raison supplémentaire de ne pas fusionner ou déployer automatiquement.
+
+
+### Vérification finale de l'état courant en préproduction (lecture seule)
+
+- La fonction exposée est bien `public.create_group_course_series_with_sessions(p_request_id uuid, p_series jsonb, p_sessions jsonb)` et `prosecdef=false` (SECURITY INVOKER).
+- La table temporaire `public.group_course_creation_requests` n'existe plus.
+- Les préférences des coachs actifs contiennent exactement un `coach_a` et un `coach_b`.
+
+Ces observations sont cohérentes avec la migration finale retrouvée dans la PR #218 et avec la séparation des identités de planning. Elles restent des contrôles d'état, pas un test de concurrence ou un essai d'écriture. Aucun enregistrement n'a été modifié.
