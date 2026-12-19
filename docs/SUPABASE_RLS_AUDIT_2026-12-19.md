@@ -272,3 +272,8 @@ La recherche dans les PR ouvertes a permis de retrouver les quatre fichiers SQL 
 La PR #218 reste ouverte, en brouillon et non fusionnée, et est signalée non mergeable au dernier contrôle. Ses trois workflows étaient réussis. Les quatre sources ne sont donc pas encore dans `main`. Le rapport de rapprochement a été corrigé : sur les 99 versions sans préfixe local exact dans la branche auditée, 40 ont un nom normalisé identique, 6 ont un candidat sémantique, 4 sources ont été retrouvées dans la PR #218 et 49 restent sans source fiable identifiée. Aucun merge n'a été tenté.
 
 La fonction courante de création de série et ses index idempotents observés en préproduction concordent avec la logique de la dernière migration retrouvée. Aucun SQL n'a été appliqué sur la préproduction ou la production durant cette recherche.
+
+
+### Précaution spécifique à la migration 20261219125759
+
+Le fichier retrouvé initialise les préférences `coach_schedule_type` des profils de test à partir de deux adresses e-mail de comptes de test, puis les gardes runtime utilisent la relation stable `coach_settings.coach_id`. Cette initialisation par e-mail est explicitement décrite comme une étape pour les profils TEST existants. Elle ne doit pas être promue telle quelle en production sans vérifier les UUID réels des coachs et adapter la migration à l'environnement cible. La présence de cette logique dans la PR #218 est une raison supplémentaire de ne pas fusionner ou déployer automatiquement.
