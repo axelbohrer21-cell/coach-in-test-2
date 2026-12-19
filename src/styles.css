@@ -10472,3 +10472,11 @@ img, video, canvas, svg {
 @media(max-width:680px){.video-annotation-row{grid-template-columns:1fr 1fr;gap:8px}.video-annotation-row-label,.video-annotation-track{grid-column:1/-1}.video-annotation-row .btn{justify-self:start}}
 
 .video-annotation-layer.is-moving{pointer-events:auto;cursor:grab;touch-action:none}.video-annotation-layer.is-moving .video-annotation-shape{cursor:grab;pointer-events:stroke}.video-annotation-tools [data-video-annotation-move-toggle][aria-pressed="true"]{border-color:var(--accent,#4bd7c4);background:rgba(66,215,196,.13);color:var(--accent,#4bd7c4)}
+
+
+/* Edition fine des sommets des tracés libres */
+.video-annotation-layer .video-annotation-point-handle{display:none;pointer-events:none;cursor:grab;filter:drop-shadow(0 1px 3px rgba(0,0,0,.8))}
+.video-annotation-layer.is-editing-points .video-annotation-point-handle{display:block;pointer-events:all}
+.video-annotation-layer.is-editing-points{pointer-events:auto;cursor:crosshair;touch-action:none}
+.video-annotation-layer.is-editing-points .video-annotation-shape{pointer-events:visiblePainted}
+.video-annotation-tools [data-video-annotation-point-toggle][aria-pressed="true"]{border-color:var(--accent,#4bd7c4);background:rgba(66,215,196,.13);color:var(--accent,#4bd7c4)}
