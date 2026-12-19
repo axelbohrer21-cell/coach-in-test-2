@@ -851,7 +851,7 @@ test('un coach crée un cours collectif récurrent : série, séances et compteu
   await expect(form).toBeVisible();
   await form.locator('[name="title"]').fill('Test adultes lundi');
   await form.locator('select[name="audience"]').selectOption('adultes');
-  await form.locator('[name="weekday"]').selectOption('1');
+  await form.locator('select[name="weekday"]').selectOption('1');
   await form.locator('[name="start_time"]').fill('18:00');
   await form.locator('[name="end_time"]').fill('19:00');
   await form.locator('[name="court_count"]').selectOption('1');
