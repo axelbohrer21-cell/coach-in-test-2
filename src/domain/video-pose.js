@@ -87,7 +87,7 @@ function drawArrow(ctx,x1,y1,x2,y2,color,width=4){
 export function getTargetedOverlaySpec(indicators=[],handedness='right'){
   const dominant=handedness==='left'?'left':'right',opposite=dominant==='left'?'right':'left';
   const side=(name,part)=>({shoulder:name==='left'?11:12,elbow:name==='left'?13:14,wrist:name==='left'?15:16,hip:name==='left'?23:24,knee:name==='left'?25:26,ankle:name==='left'?27:28})[part];
-  const spec={segments:[],angleTriplets:[],highlightShoulderLine:false,highlightFeet:false,highlightTrunk:false,highlightPelvisPath:false,labels:[]};
+  const spec={segments:[],angleTriplets:[],highlightShoulderLine:false,highlightPelvisLine:false,highlightFeet:false,highlightTrunk:false,highlightPelvisPath:false,labels:[]};
   const addArm=name=>{const sh=side(name,'shoulder'),el=side(name,'elbow'),wr=side(name,'wrist');spec.segments.push([sh,el],[el,wr]);spec.angleTriplets.push({a:sh,b:el,c:wr,key:name==='left'?'left_elbow':'right_elbow'});};
   const addLeg=name=>{const hip=side(name,'hip'),knee=side(name,'knee'),ankle=side(name,'ankle');spec.segments.push([hip,knee],[knee,ankle]);spec.angleTriplets.push({a:hip,b:knee,c:ankle,key:name==='left'?'left_knee':'right_knee'});};
   for(const raw of Array.isArray(indicators)?indicators:[]){
@@ -96,6 +96,7 @@ export function getTargetedOverlaySpec(indicators=[],handedness='right'){
     else if(/position du coude|hauteur du coude|angle du coude|flexion du coude|angle bras.tronc|angle du bras/i.test(value)){addArm(dominant);spec.labels.push(value);}
     else if(/flexion des jambes|extension des jambes|genou/i.test(value)){addLeg('left');addLeg('right');spec.labels.push(value);}
     else if(/orientation des épaules|rotation des épaules/i.test(value)){spec.highlightShoulderLine=true;spec.labels.push(value);}
+    else if(/rotation du bassin/i.test(value)){spec.highlightPelvisLine=true;spec.labels.push(value);}
     else if(/placement des appuis|position d'attente|split.step|premier pas|équilibre/i.test(value)){spec.highlightFeet=true;spec.labels.push(value);}
     else if(/position du tronc|inclinaison du tronc/i.test(value)){spec.highlightTrunk=true;spec.labels.push(value);}
     else if(/replacement|déplacement latéral/i.test(value)){spec.highlightPelvisPath=true;spec.highlightFeet=true;spec.labels.push(value);}
@@ -109,6 +110,7 @@ function drawTargetedOverlay(ctx,canvas,landmarks,previous,angles,spec){
   for(const [a,b] of spec.segments){if(!valid([a,b]))continue;const p=px(landmarks[a]),q=px(landmarks[b]);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();[p,q].forEach(point=>{ctx.beginPath();ctx.arc(point.x,point.y,width*1.6,0,Math.PI*2);ctx.fill();});}
   for(const item of spec.angleTriplets){if(!valid([item.a,item.b,item.c]))continue;const a=px(landmarks[item.a]),b=px(landmarks[item.b]),c=px(landmarks[item.c]);const start=Math.atan2(a.y-b.y,a.x-b.x),end=Math.atan2(c.y-b.y,c.x-b.x);ctx.beginPath();ctx.arc(b.x,b.y,Math.max(13,canvas.width*.045),start,end,false);ctx.stroke();const value=angles[item.key];if(Number.isFinite(value)){ctx.font='bold 12px system-ui';ctx.fillText(Math.round(value)+'°',b.x+8,b.y-8);}}
   if(spec.highlightShoulderLine&&valid([11,12])){const a=px(landmarks[11]),b=px(landmarks[12]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+  if(spec.highlightPelvisLine&&valid([23,24])){const a=px(landmarks[23]),b=px(landmarks[24]);ctx.setLineDash([8,5]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([]);}
   if(spec.highlightFeet&&valid([27,28])){const a=px(landmarks[27]),b=px(landmarks[28]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();[a,b].forEach(point=>{ctx.beginPath();ctx.arc(point.x,point.y,width*2.2,0,Math.PI*2);ctx.stroke();});}
   if(spec.highlightTrunk&&valid([11,12,23,24])){const shoulder={x:(landmarks[11].x+landmarks[12].x)/2,y:(landmarks[11].y+landmarks[12].y)/2},hip={x:(landmarks[23].x+landmarks[24].x)/2,y:(landmarks[23].y+landmarks[24].y)/2};const a=px(shoulder),b=px(hip);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
   if(spec.highlightPelvisPath&&previous&&valid([23,24])&&(previous[23]?.visibility??0)>=.45&&(previous[24]?.visibility??0)>=.45){const old={x:(previous[23].x+previous[24].x)/2,y:(previous[23].y+previous[24].y)/2},now={x:(landmarks[23].x+landmarks[24].x)/2,y:(landmarks[23].y+landmarks[24].y)/2},a=px(old),b=px(now);drawArrow(ctx,a.x,a.y,b.x,b.y,'#ffcf58',width);}
