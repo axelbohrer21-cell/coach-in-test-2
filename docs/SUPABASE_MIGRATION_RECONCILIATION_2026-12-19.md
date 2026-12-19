@@ -192,3 +192,8 @@ Avant un bootstrap local fidèle, établir pour chacune des 230 versions :
 Priorité : préserver les quatre sources retrouvées dans la PR #218 et vérifier leur cohérence avec la base préproduction, sans fusionner automatiquement la PR. Ensuite, documenter les 40 candidats par nom et vérifier leurs contenus. Les 49 entrées restantes doivent être qualifiées une à une.
 
 **Conclusion :** les quatre sources du 19/12/2026 ont été retrouvées dans une PR distincte, mais elles ne sont pas encore dans `main`. Le dépôt dispose donc d'une source candidate pour ces changements ; la chaîne globale de traçabilité reste incomplète pour les 49 autres entrées non rapprochées. Aucun changement distant, merge ou déploiement n'a été effectué.
+
+
+### Précaution spécifique à la migration 20261219125759
+
+Le fichier retrouvé initialise les préférences `coach_schedule_type` des profils de test à partir de deux adresses e-mail de comptes de test, puis les gardes runtime utilisent la relation stable `coach_settings.coach_id`. Cette initialisation par e-mail est explicitement décrite comme une étape pour les profils TEST existants. Elle ne doit pas être promue telle quelle en production sans vérifier les UUID réels des coachs et adapter la migration à l'environnement cible. La présence de cette logique dans la PR #218 est une raison supplémentaire de ne pas fusionner ou déployer automatiquement.
