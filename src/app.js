@@ -20,7 +20,6 @@ import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotation
 import { videoSyncCorrection, videoSyncPlaybackAction, estimateFrameDuration } from './domain/video-compare.js';
 import { buildVideoLearningPlan } from './domain/video-pedagogy.js';
 import { calculateCustomAngle2D, summarizeCustomAngleSeries } from './domain/video-custom-angles.js';
-import { compareAngleCurves } from './domain/video-angle-compare.js';
 
 import { isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, GROUP_SEASON, COACH_B_GROUP_BLOCKS } from './domain/group-calendar.js';
 import { groupCriteria, recommendChallenge, hasEvaluationContent, selectRecentObservationDays } from './domain/progression.js';
