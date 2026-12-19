@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg } from './video-annotations.js';
+import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg, updateVideoAnnotationWindow, removeVideoAnnotation } from './video-annotations.js';
 
 test('normalizes only supported tools, safe colors and normalized points',()=>{
  const rows=normalizeVideoAnnotations([{id:'a',tool:'arrow',color:'#ff5a5f',points:[{x:0,y:0},{x:1,y:1}]},{id:'b',tool:'script',color:'url(javascript:alert(1))',points:[{x:0,y:0},{x:1,y:1}]},{id:'c',tool:'line',color:'#fff',points:[{x:-1,y:0},{x:1,y:1}]}]);
@@ -50,4 +50,15 @@ test('rejects invalid annotation time windows and preserves legacy untimed annot
     points: [{ x: 0.1, y: 0.2 }, { x: 0.8, y: 0.7 }],
   });
   assert.match(renderVideoAnnotationSvg([legacy], 'clip', 19), /<line/);
+});
+
+test('edits an annotation time window and rejects invalid timeline ranges',()=>{
+ const rows=[{id:'a',tool:'line',color:'#ff5a5f',points:[{x:.1,y:.2},{x:.8,y:.7}],start_seconds:1,end_seconds:2}];
+ const edited=updateVideoAnnotationWindow(rows,'a',3.25,4.75);
+ assert.equal(edited[0].start_seconds,3.25);assert.equal(edited[0].end_seconds,4.75);
+ assert.deepEqual(updateVideoAnnotationWindow(rows,'a',5,4),rows);
+});
+test('removes only the selected annotation from the timeline',()=>{
+ const rows=['a','b'].map(id=>({id,tool:'line',color:'#ff5a5f',points:[{x:.1,y:.2},{x:.8,y:.7}]}));
+ assert.deepEqual(removeVideoAnnotation(rows,'a').map(item=>item.id),['b']);
 });
