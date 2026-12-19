@@ -490,9 +490,11 @@ export const dataService = {
     if (error) throw error;
     return data;
   },
-  async createGroupSeriesWithSessions(seriesPayload, sessionsPayload) {
+  async createGroupSeriesWithSessions(seriesPayload, sessionsPayload, requestId) {
     if (!Array.isArray(sessionsPayload) || !sessionsPayload.length) throw new Error('Aucune séance à enregistrer pour ce créneau.');
+    if (!requestId) throw new Error('Identifiant de tentative manquant. Recharge le formulaire puis réessaie.');
     const { data, error } = await supabase.rpc('create_group_course_series_with_sessions', {
+      p_request_id: requestId,
       p_series: seriesPayload,
       p_sessions: sessionsPayload
     });
