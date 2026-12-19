@@ -330,13 +330,23 @@ test('paramètres coach : période, objectif et exceptions pilotent son compteur
 test('une série archivée conserve son historique sans régénérer les cours futurs', () => {
  const archived={...series,id:'archived',active:false,season_start:'2026-09-14',season_end:'2026-09-28'};
  const sessions=[{series_id:'archived',status:'cancelled',session_date:'2026-09-28'}];
- const counter=buildSeriesCounters([archived],sessions,'2026-09-22')[0];
+ const counter=buildSeriesCounters([archived],sessions,'2026-09-22',[],null,true)[0];
  assert.equal(counter.completed,2);
  assert.equal(counter.planned,0);
  assert.equal(buildSeriesOccurrences(archived).length,0);
- const days=buildDailyGroupCourseSummary({groupSessions:sessions,groupSeries:[archived],now:'2026-09-22',coachId:'c1'});
+ const days=buildDailyGroupCourseSummary({groupSessions:sessions,groupSeries:[archived],now:'2026-09-22',coachId:'c1',includeArchived:true});
  const monday=days.find(day=>day.weekday===1);
  assert.ok(monday);
  assert.equal(monday.courses.length,1);
  assert.equal(monday.courses[0].completed,2);
+});
+
+
+test('un nouveau créneau personnalisé apparaît en plus des compteurs historiques du coach',()=>{
+ const custom={...series,id:'custom-monday',coach_id:'c1',weekday:1,start_time:'12:30',end_time:'14:00',season_start:'2026-09-14',season_end:'2026-09-28'};
+ const slots=COACH_A_COUNTER_SLOTS.filter(row=>row.weekday===1&&row.audience==='adultes');
+ const days=buildDailyGroupCourseSummary({groupSessions:[],groupSeries:[custom],now:'2026-09-22',coachId:'c1',counterSlots:slots,coachType:'coach_a'});
+ const monday=days.find(day=>day.weekday===1);
+ assert.ok(monday.courses.some(row=>row.start==='12:30'&&row.end==='14:00'));
+ assert.equal(monday.courses.length,slots.length+1);
 });
