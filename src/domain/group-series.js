@@ -286,7 +286,7 @@ export function buildDailyGroupCourseSummary({
       };
     });
     return [1,2,3,4,5,6].map(weekday => {
-      const dayCourses = courses.filter(row => Number(row.weekday) === weekday);
+      const dayCourses = courses.filter(row => Number(row.weekday) === weekday).sort((a,b) => timeKey(a.start_time || a.start).localeCompare(timeKey(b.start_time || b.start)) || timeKey(a.end_time || a.end).localeCompare(timeKey(b.end_time || b.end)));
       return {
         weekday,
         courses: dayCourses,
@@ -348,7 +348,7 @@ export function buildDailyGroupCourseSummary({
     };
   });
   return [1,2,3,4,5,6].map(weekday => {
-    const dayCourses = courses.filter(row => Number(row.weekday) === weekday);
+    const dayCourses = courses.filter(row => Number(row.weekday) === weekday).sort((a,b) => timeKey(a.start_time || a.start).localeCompare(timeKey(b.start_time || b.start)) || timeKey(a.end_time || a.end).localeCompare(timeKey(b.end_time || b.end)));
     return {
       weekday,
       courses: dayCourses,
