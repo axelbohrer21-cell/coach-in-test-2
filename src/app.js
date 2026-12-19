@@ -725,9 +725,16 @@ async function removePortraitBackground(file){
   image.close?.();
   return {blob,contentType:blob.type||'image/png',extension:blob.type==='image/webp'?'webp':'png',url:URL.createObjectURL(blob)};
 }
-async function uploadPlayerPortrait(playerId,portrait,uploadFromDialog){
+async function uploadPlayerPortrait(playerId,sourceBlob,uploadFromDialog){
   const player=state.players.find(row=>row.id===playerId);if(!player)throw new Error('Joueur introuvable dans ton effectif.');
-  const blob=portrait.blob||portrait,contentType=portrait.contentType||blob.type||'image/png',extension=portrait.extension||(contentType==='image/webp'?'webp':'png');
+  const image=await createImageBitmap(sourceBlob);
+  const scale=Math.min(1,1024/Math.max(image.width,image.height));
+  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
+  const context=canvas.getContext('2d');if(!context){image.close?.();throw new Error('Compression du portrait indisponible sur cet appareil.');}
+  context.drawImage(image,0,0,canvas.width,canvas.height);image.close?.();
+  const webp=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',0.82));
+  const blob=webp?.type==='image/webp'?webp:await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('Export du portrait impossible.')),'image/png'));
+  const contentType=blob.type||'image/png',extension=contentType==='image/webp'?'webp':'png';
   const path=playerId+'/'+crypto.randomUUID()+'.'+extension;
   const {error:uploadError}=await supabase.storage.from('player-card-photos').upload(path,blob,{contentType,upsert:false});
   if(uploadError)throw uploadError;
