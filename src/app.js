@@ -35,7 +35,7 @@ const coachObjectives=()=>state.sessionObjectives?.length?state.sessionObjective
 import { buildSessionProgression } from './domain/session-progression.js';
 import { buildAdaptiveTrainingProgram } from './domain/intelligence.js';
 import { getCoachScheduleType } from './domain/coach-schedule.js';
-import { analyzeVideoPose, comparePoseMetricSummaries } from './domain/video-pose.js';
+import { analyzeVideoPose } from './domain/video-pose.js';
 import { validateVideoDuration, validateVideoAnalysisWindow } from './domain/video-constraints.js';
 import { getVideoIndicators, normalizeVideoIndicators } from './domain/video-indicators.js';
 import { buildTargetedVideoEvidence } from './domain/video-target-analysis.js';
