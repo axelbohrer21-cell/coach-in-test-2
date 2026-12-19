@@ -9,27 +9,39 @@ Il ne remplace pas les tests comportementaux déjà exécutés en préproduction
 ## Prérequis
 
 - PostgreSQL local ou base de test jetable, jamais une URL de production.
-- Schéma Coach In construit à partir des migrations du dépôt.
+- Schéma Coach In construit à partir des scripts SQL du dépôt.
 - Extension pgTAP installée dans le schéma `extensions`.
 - Rôles Supabase usuels disponibles (`anon`, `authenticated`).
 
-Le dépôt ne disposait pas encore d'une configuration Supabase CLI locale complète au moment de l'ajout de ce fichier. Le test n'est donc pas encore branché à GitHub Actions et n'a pas été exécuté dans cette étape. Ne pas le lancer sur un projet distant.
+## État du bootstrap local — vérification du 19/12/2026
 
-## Exécution
+Le bootstrap ne peut pas encore être lancé de façon sûre et reproductible :
 
-Après initialisation d'une base locale isolée et application des migrations du dépôt, exécuter :
+- Le dépôt ne contient pas de `supabase/config.toml`.
+- Les scripts de base `001_initial_schema.sql` à `015_seed_confirmed_partial_criteria.sql` sont placés directement dans `supabase/`, et non dans le dossier standard `supabase/migrations/`.
+- Deux scripts portent le préfixe `006` (`006_separate_coach_followups.sql` et `006_shared_court_occupancy.sql`) et deux portent le préfixe `007` (`007_notification_rpc_permissions.sql` et `007_shared_court_booking_conflicts.sql`). Ils ne constituent donc pas une séquence CLI ordonnée par leur seul nom.
+- Le dossier `supabase/migrations/` commence par `018_combined_coach_admin_account.sql`, puis contient les migrations horodatées jusqu'au 18/12/2026. Elles dépendent du schéma et des objets créés par les scripts historiques.
+- `supabase/ORDRE_INSTALLATION.md` décrit une procédure manuelle et certaines migrations complémentaires, mais ne fournit pas un manifeste complet et non ambigu de toutes les étapes historiques et horodatées.
+- Dans l'environnement d'exécution de l'audit, aucun binaire `docker`, `supabase` ou `psql` n'est disponible. Node.js et npm seuls ne fournissent pas un moteur PostgreSQL Supabase avec Auth, Storage, Realtime et extensions.
+
+**Décision de sécurité :** ne pas inventer un ordre, ne pas déplacer/renommer les migrations existantes, ne pas exécuter ces scripts sur un projet distant et ne pas installer une extension sur la préproduction pour contourner ce blocage. Aucun bootstrap ni test pgTAP n'a été exécuté.
+
+## Exécution prévue
+
+Après validation d'un manifeste de bootstrap complet et création d'une base locale isolée, exécuter :
 
 ```sh
 psql "$LOCAL_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_catalog.test.sql
 ```
 
-Le script crée/active pgTAP dans le schéma `extensions`, exécute 18 assertions de catalogue, puis termine par `ROLLBACK`. Il ne crée aucun utilisateur, ne modifie aucune donnée métier et n'appelle aucune RPC applicative.
+Le script exécute 18 assertions de catalogue puis termine par `ROLLBACK`. Il ne crée aucun utilisateur, ne modifie aucune donnée métier et n'appelle aucune RPC applicative.
 
 ## Prochaine extension
 
-1. Ajouter des tests pgTAP transactionnels avec quatre identités synthétiques (deux coachs, joueur partagé, joueur non associé).
-2. Rejouer les assertions RLS déjà validées, en couvrant lecture/écriture des séances, bilans et notes privées.
-3. Ajouter les tests de réservation positifs et négatifs avec fixtures isolées.
-4. Mettre en place deux connexions PostgreSQL distinctes pour les collisions de réservation réellement concurrentes.
-5. Tester les suppressions Storage via l'API Storage sur un environnement jetable.
-6. Ajouter le workflow CI uniquement après validation d'un bootstrap Supabase CLI local complet et reproductible.
+1. Reconstituer et valider l'ordre exact des scripts historiques et des migrations horodatées, y compris les dépendances des scripts 006/007 en doublon.
+2. Mettre en place un bootstrap local Supabase CLI complet, isolé et reproductible.
+3. Exécuter les 18 assertions pgTAP et corriger le test lui-même si nécessaire, sans modifier les policies à l'aveugle.
+4. Ajouter des tests pgTAP transactionnels avec quatre identités synthétiques (deux coachs, joueur partagé, joueur non associé).
+5. Ajouter les tests de réservation positifs et négatifs, puis deux connexions distinctes pour les collisions réellement concurrentes.
+6. Tester les suppressions Storage via l'API Storage sur un environnement jetable.
+7. Ajouter le workflow CI uniquement après validation du bootstrap complet.
