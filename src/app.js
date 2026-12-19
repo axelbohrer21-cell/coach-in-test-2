@@ -2895,6 +2895,7 @@ $('#page-content').addEventListener('submit', async event => {
         counter_start: values.counter_start, counter_end: values.counter_end,
         children_goal: values.children_goal, adult_goal: values.adult_goal,
         counter_include_dates: values.counter_include_dates, counter_exclude_dates: values.counter_exclude_dates,
+        counter_recurring_slots: values.counter_recurring_slots,
         default_session_profile: values.default_session_profile, default_session_level: values.default_session_level,
         session_balance: values.session_balance, session_duration: values.session_duration,
         equipment: [...form.querySelectorAll('input[name="equipment"]:checked')].map(input => input.value),
