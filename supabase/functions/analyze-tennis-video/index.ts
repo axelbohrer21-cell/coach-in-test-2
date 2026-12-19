@@ -113,6 +113,7 @@ function normalizeTargetedEvidence(value: any) {
       key: cleanText(measurement?.key, 80),
       label: cleanText(measurement?.label, 120),
       mean: finite(measurement?.mean),
+      total: finite(measurement?.total),
       min: finite(measurement?.min),
       max: finite(measurement?.max),
       valid_samples: Math.max(0, Math.min(120, Math.floor(finite(measurement?.valid_samples) ?? 0))),
