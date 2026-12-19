@@ -722,7 +722,12 @@ $('#dialog-content').addEventListener('click',async event=>{
     const index=Number(exerciseOption.dataset.exerciseOneOption);
     const option=generatedSessionPlan.exercise_1_options?.[index];
     if(option){
-      generatedSessionPlan.exercise_1=[generatedSessionPlan.exercise_1_corrective,option.formatted,generatedSessionPlan.exercise_1_options.filter((item,itemIndex)=>itemIndex!==index).map(item=>item.formatted||('EXERCICE · '+item.title+'\\n'+item.content)).join('\\n\\n'),generatedSessionPlan.coaching_notes,generatedSessionPlan.difficulty_note].filter(Boolean).join('\\n\\n');
+      generatedSessionPlan.exercise_1=[generatedSessionPlan.exercise_1_corrective,option.formatted,generatedSessionPlan.exercise_1_options.filter((item,itemIndex)=>itemIndex!==index).map(item=>item.formatted||('EXERCICE · '+item.title+'
+'+item.content)).join('
+
+'),generatedSessionPlan.coaching_notes,generatedSessionPlan.difficulty_note].filter(Boolean).join('
+
+');
       $('#session-builder-preview')?.querySelectorAll('[data-exercise-one-option]').forEach(button=>{button.textContent=Number(button.dataset.exerciseOneOption)===index?'Option retenue':'Choisir cet exercice';button.classList.toggle('primary',Number(button.dataset.exerciseOneOption)===index);button.classList.toggle('subtle',Number(button.dataset.exerciseOneOption)!==index);});
       toast('Exercice 1 sélectionné.','success');
     }
@@ -1689,9 +1694,12 @@ function sessionBuilderExerciseText(item){
 }
 
 function renderStructuredExerciseContent(raw){
- const source=String(raw||'').replace(/\\\\n/g,'\n').replace(/\\n/g,'\n').replace(/\\r/g,'').trim();
+ const source=String(raw||'').replace(/\\
+/g,'\n').replace(/
+/g,'\n').replace(/\\r/g,'').trim();
  const labels=['Mise en place','Consignes','Déroulement','Critère ciblé','Réussite','Matériel','Rotation','Variante','Évolution','Repère coach'];
- const pattern=new RegExp('(?:^|\\n)\\s*('+labels.join('|')+')\\s*:\\s*','gi');
+ const pattern=new RegExp('(?:^|
+)\\s*('+labels.join('|')+')\\s*:\\s*','gi');
  const matches=[...source.matchAll(pattern)];
  if(!matches.length)return '<p>'+escapeHtml(source)+'</p>';
  const intro=source.slice(0,matches[0].index).trim();
@@ -1716,7 +1724,8 @@ function sessionReviewDialog(sessionId){
   if(!session||state.profile?.role!=='coach')return;
   const review=session.progress_review||{};
   const player=state.players.find(row=>row.id===session.player_id);
-  const targetMatch=String(session.exercise_2||'').match(/(?:Critère de réussite|RÉUSSITE)\\s*[·:]\\s*([^\\n]+)/i);
+  const targetMatch=String(session.exercise_2||'').match(/(?:Critère de réussite|RÉUSSITE)\\s*[·:]\\s*([^
+]+)/i);
   const successTarget=targetMatch?.[1]||'Objectif à préciser avec le coach';
   showDialog('<div class="dialog-head"><div><p class="eyebrow">BOUCLE DE PROGRESSION</p><h2>Bilan de séance</h2><p class="muted">'+escapeHtml(player?[player.first_name,player.last_name].filter(Boolean).join(' '):'Joueur')+' · '+escapeHtml(session.theme||'Séance')+'</p></div><button class="btn icon-btn" data-close>✕</button></div>'+
     '<form id="session-review-form" class="form-grid"><input type="hidden" name="session_id" value="'+escapeHtml(session.id)+'">'+
@@ -2362,7 +2371,8 @@ $('#dialog-content').addEventListener('submit',async event=>{
       const attempts=Number(values.attempts),successes=Number(values.successes),rating=Number(values.coach_rating);
       if(!Number.isInteger(attempts)||attempts<1||attempts>50||!Number.isInteger(successes)||successes<0||successes>attempts)throw new Error('Les réussites doivent être comprises entre 0 et le nombre de tentatives.');
       if(!Number.isInteger(rating)||rating<1||rating>10)throw new Error('Choisis une note entre 1 et 10.');
-      const targetMatch=String(session.exercise_2||'').match(/(?:Critère de réussite|RÉUSSITE)\\s*[·:]\\s*([^\\n]+)/i);const review={objective:session.theme||'Séance',success_criterion:targetMatch?.[1]||'',successes,attempts,coach_rating:rating,observation:String(values.observation||'').trim(),next_adjustment:String(values.next_adjustment||'').trim(),reviewed_at:new Date().toISOString()};
+      const targetMatch=String(session.exercise_2||'').match(/(?:Critère de réussite|RÉUSSITE)\\s*[·:]\\s*([^
+]+)/i);const review={objective:session.theme||'Séance',success_criterion:targetMatch?.[1]||'',successes,attempts,coach_rating:rating,observation:String(values.observation||'').trim(),next_adjustment:String(values.next_adjustment||'').trim(),reviewed_at:new Date().toISOString()};
       await dataService.saveSessionReview(session.id,state.user.id,review);
       const reviewLines=['Bilan de séance : '+successes+'/'+attempts+' réussites · Appréciation du coach : '+rating+'/10',review.observation?'Observations : '+review.observation:'',review.next_adjustment?'Prochaine étape : '+review.next_adjustment:''].filter(Boolean).join('\n');
       const marker='BILAN DE SÉANCE PARTAGÉ';
