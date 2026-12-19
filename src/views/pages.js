@@ -22,7 +22,7 @@ import { findVideoCurriculumMatches } from '../domain/video-pedagogy.js';
 import { getVideoIndicators } from '../domain/video-indicators.js';
 import { buildCustomAngleSeries } from '../domain/video-custom-angles.js';
 import { assessVideoMetricCompatibility } from '../domain/video-diagnostic.js';
-import { selectAnnotatedPoseKeyframes, selectBestAnnotatedPoseFrame, comparePoseMetricSummaries } from '../domain/video-pose.js';
+import { selectAnnotatedPoseKeyframes, selectBestAnnotatedPoseFrame } from '../domain/video-pose.js';
 import { PHYSICAL_CRITERIA, physicalTemplates, physicalExercise, buildPhysicalProgram, buildTemplateSession, recommendPhysicalCycles } from '../domain/physical-training.js';
 
 function parisDateTimeParts(value) {
