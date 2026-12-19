@@ -3,22 +3,23 @@
 -- Aucun e-mail ni préférence modifiable n'est utilisé pour les contrôles d'autorisation.
 begin;
 
-do $
+do $guard$
 begin
-  if not exists (
-    select 1 from public.profiles
-    where id = '74e1b0cf-10ff-46b4-86ca-d0287d24076d'::uuid and role = 'coach' and archived_at is null
+  if not (
+    (
+      exists (select 1 from public.profiles where id='74e1b0cf-10ff-46b4-86ca-d0287d24076d'::uuid and role='coach' and archived_at is null)
+      and exists (select 1 from public.profiles where id='e9aae5ee-3731-4a28-a023-85567724b674'::uuid and role='coach' and archived_at is null)
+    )
+    or
+    (
+      exists (select 1 from public.profiles where id='080c4568-6140-4ba0-8252-8fcdb023a64d'::uuid and role='coach' and archived_at is null)
+      and exists (select 1 from public.profiles where id='5360a637-eed3-4201-87f0-437f67baffac'::uuid and role='coach' and archived_at is null)
+    )
   ) then
-    raise exception 'Coach A stable profile is missing or inactive; migration aborted.';
-  end if;
-  if not exists (
-    select 1 from public.profiles
-    where id = 'e9aae5ee-3731-4a28-a023-85567724b674'::uuid and role = 'coach' and archived_at is null
-  ) then
-    raise exception 'Coach B stable profile is missing or inactive; migration aborted.';
+    raise exception 'The active Coach A/Coach B identity pair is missing; migration aborted.';
   end if;
 end
-$;
+$guard$;
 
 create or replace function public.guard_coach_in_schedule_dates()
 returns trigger
