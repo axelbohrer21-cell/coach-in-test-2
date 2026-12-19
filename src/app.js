@@ -2547,20 +2547,26 @@ async function generateGroupSeries(id){
   try{
     const series=state.groupSeries.find(row=>row.id===id); if(!series)throw new Error('Créneau introuvable.');
     const all=buildSeriesOccurrences(series,{coachType:currentCoachScheduleType()});
+    const today=toLocalISO(new Date());
     const existing=new Set(state.groupSessions.filter(row=>row.series_id===id).map(row=>row.session_date));
-    const missing=all.filter(row=>!existing.has(row.session_date));
-    if(!missing.length){toast('Toutes les dates de la saison sont déjà générées.');return;}
-    const conflicts=missing.filter(row=>findScheduleConflict({
+    const missing=all.filter(row=>row.session_date>=today&&!existing.has(row.session_date));
+    if(!missing.length){toast('Toutes les dates futures de la saison sont déjà générées.');return;}
+    if(state.supportsCourtCapacity!==true)throw new Error('La capacité des terrains du club n’est pas vérifiable actuellement. Recharge le planning puis réessaie.');
+    const coachAvailable=missing.filter(row=>!findScheduleConflict({
       session_date:row.session_date,
       session_time:row.start_time,
       duration_minutes:timeToMinutes(row.end_time)-timeToMinutes(row.start_time)
     }));
-    if(conflicts.length){
-      toast('Certaines dates de cette série chevauchent déjà un cours ou une réservation. Modifie le créneau avant de générer la saison.','error');
-      return;
-    }
-    await dataService.createGroupSessionsBatch(missing);
-    toast(`${missing.length} dates ajoutées au planning pour « ${series.title} ».`); await refreshAndRender();
+    const available=coachAvailable.filter(row=>hasGroupCourtCapacity(row,state.clubCourtCapacity,Number(series.court_count)));
+    const coachConflicts=missing.length-coachAvailable.length;
+    const capacityConflicts=coachAvailable.length-available.length;
+    if(!available.length)throw new Error('Aucune date future ne dispose à la fois du créneau coach et du nombre de terrains demandé.');
+    await dataService.createGroupSessionsBatch(available);
+    const skipped=[];
+    if(coachConflicts)skipped.push(coachConflicts+' date(s) en conflit avec le planning du coach');
+    if(capacityConflicts)skipped.push(capacityConflicts+' date(s) sans assez de terrains au club');
+    toast(available.length+' date(s) ajoutée(s) au planning pour « '+series.title+' »'+(skipped.length?' · '+skipped.join(' · '):'')+'.');
+    await refreshAndRender();
   }catch(error){toast(error.message||'Impossible de générer les dates.','error');}
 }
 async function completeGroupSession(id){
