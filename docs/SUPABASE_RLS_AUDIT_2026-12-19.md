@@ -194,6 +194,18 @@ Toutes les fixtures de cette extension ont été créées dans des transactions 
 - Ne corriger aucune policy tant qu'un défaut concret n'est pas reproduit.
 - Ne lancer aucune migration ni aucun déploiement de production sans autorisation explicite.
 
+## Vérifications CI GitHub — branche d'audit
+
+Sur le commit de tête audité `4119e53cb247a40483ecab4595e977a5c9eb70be`, les trois workflows GitHub Actions associés à la PR ont terminé avec succès :
+
+- `Coach In QA campaign` : réussi. Les tests de domaine Node 20 et Node 22 ainsi que les tests navigateur Chromium et WebKit/iPhone sont passés.
+- `Coach In tests` : réussi.
+- `Coach In automated tests` : réussi.
+
+**Portée à ne pas surinterpréter :** les tests navigateur remplacent le client Supabase par un stub local et ne se connectent pas à un projet Supabase réel. Ils vérifient les parcours d'interface et les appels simulés, pas l'authentification réelle ni l'application effective des policies RLS par l'API. Les tests RLS décrits plus haut restent des tests SQL ciblés exécutés séparément sur la préproduction.
+
+Le dépôt ne contient pas encore de configuration Supabase CLI locale ni de fichiers pgTAP dans `supabase/tests`, et l'extension pgTAP n'est pas installée sur la préproduction inspectée. Une suite pgTAP CI reproductible nécessitera donc une configuration locale dédiée et une base éphémère reconstruite depuis les migrations. Aucun changement de schéma ni installation d'extension n'a été effectué sur la préproduction pour cette étape.
+
 ## Statut
 
 - Audit catalogue RLS / vues / privilèges / fonctions : effectué.
