@@ -2211,8 +2211,8 @@ $('#dialog-content').addEventListener('click',event=>{if(event.target.closest('[
 $('#dialog-content').addEventListener('change',event=>{if(event.target.form?.id==='group-series-form'&&event.target.form.dataset.submitting!=='true')event.target.form.dataset.creationRequestId='';if(['theme','level','exercise_one'].includes(event.target.name)&&event.target.form?.id==='session-builder-form')updateSessionBuilderExerciseOptions();if(event.target.name==='audience' && event.target.form?.id==='group-series-form'){const target=event.target.form.elements.target_sessions;const weekday=event.target.form.elements.weekday;if(target)target.value=event.target.value==='adultes'?28:30;if(weekday)weekday.value=event.target.value==='adultes'?'1':'3';}if(event.target.name==='birth_date'){ const category=event.target.form?.querySelector('[name=age_category]');if(category&&event.target.value)category.value=calculateAgeCategory(event.target.value, new Date().getFullYear());}if(event.target.matches('input[name=criterion]')){const row=event.target.closest('.criterion-measure-row');const measure=row?.querySelector('.criterion-measure');if(measure)measure.disabled=!event.target.checked;}});
 $('#dialog-content').addEventListener('input',event=>{const form=event.target.form;if(form?.id==='group-series-form'&&form.dataset.submitting!=='true')form.dataset.creationRequestId='';});
 $('#dialog-content').addEventListener('submit',async event=>{
-  event.preventDefault();const form=event.target;
-  if(form.id==='session-builder-form'){
+  event.preventDefault();const form=event.target;const formId=form.getAttribute('id')||'';
+  if(formId==='session-builder-form'){
     const button=form.querySelector('[data-generate-session]');
     if(button){button.disabled=true;button.textContent='Génération…';}
     try{
@@ -2233,7 +2233,7 @@ $('#dialog-content').addEventListener('submit',async event=>{
   submitButtons.forEach(button=>{button.dataset.originalText=button.textContent;button.disabled=true;button.classList.remove('is-saved');button.classList.add('is-saving');button.textContent='Enregistrement…';});
   const values=Object.fromEntries(new FormData(form));
   try{
-    if(form.id==='session-review-form'){
+    if(formId==='session-review-form'){
       const session=state.sessions.find(row=>row.id===values.session_id);
       if(!session)throw new Error('Séance introuvable. Actualise la page.');
       const attempts=Number(values.attempts),successes=Number(values.successes),rating=Number(values.coach_rating);
@@ -2254,17 +2254,17 @@ $('#dialog-content').addEventListener('submit',async event=>{
       }else{
         toast('Bilan enregistré et partagé dans les séances du joueur. La prochaine séance sera adaptée à ces résultats.');
       }
-    } else if(form.id==='notification-preferences-form'){
+    } else if(formId==='notification-preferences-form'){
       const preferences=Object.fromEntries(['booking_requests','booking_decisions','booking_changes','reminders_24h','messages','progress','session_changes'].map(key=>[key,form.elements[key].checked]));
       state.notificationPreferences=await notificationService.savePreferences(state.user.id,preferences);
       toast('Préférences de notifications enregistrées.');
-    } else if(form.id==='message-form'){
+    } else if(formId==='message-form'){
       const file=form.elements.attachment.files[0]||null;
       await dataService.sendMessage({coachId:state.profile.role==='coach'?state.user.id:values.coach_id,playerId:state.profile.role==='coach'?values.player_id:state.user.id,senderId:state.user.id,body:values.body.trim(),file});
       toast('Message envoyé.');
-    } else if(form.id==='invite-coach-form'){
+    } else if(formId==='invite-coach-form'){
       const {error}=await supabase.functions.invoke('manage-coaches',{body:{action:'invite',email:values.email,first_name:values.first_name,last_name:values.last_name}});if(error)throw error;toast('Invitation envoyée au coach.');
-    } else if(form.id==='availability-form'){
+    } else if(formId==='availability-form'){
       const startMinutes=Number(values.start_time.slice(0,2))*60+Number(values.start_time.slice(3,5));
       const endMinutes=Number(values.end_time.slice(0,2))*60+Number(values.end_time.slice(3,5));
       const changes={weekday:Number(values.weekday),start_time:values.start_time,end_time:values.end_time,court_number:values.court_number?Number(values.court_number):null,season_start:getCoachSeason(new Date()).start,active:true};
@@ -2272,21 +2272,21 @@ $('#dialog-content').addEventListener('submit',async event=>{
       if(!check.valid)throw new Error(check.errors.join(' '));
       if(values.availability_id){await dataService.updateAvailability(values.availability_id,state.user.id,changes);toast('Disponibilité modifiée. Les changements sont enregistrés pour ton compte.');}
       else {await dataService.createAvailability({coach_id:state.user.id,...changes});toast('Disponibilité ajoutée. Les joueurs associés pourront demander ces créneaux.');}
-    } else if(form.id==='unavailability-form'){
+    } else if(formId==='unavailability-form'){
       const check=validateOneOffCoachBlock({coachId:state.user.id,date:values.date,start_time:values.start_time,end_time:values.end_time,bookingRequests:state.bookingRequests||[],trainingSessions:state.sessions||[],groupSessions:state.groupSessions||[],unavailability:state.coachUnavailability||[]});
       if(!check.valid)throw new Error(check.errors.join(' '));
       const startsAt=new Date(values.date+'T'+values.start_time+':00');
       const endsAt=new Date(values.date+'T'+values.end_time+':00');
       await dataService.createUnavailability({starts_at:startsAt.toISOString(),ends_at:endsAt.toISOString(),private_reason:String(values.private_reason||'').trim()});
       toast('Créneau bloqué. Aucun joueur ne pourra le réserver.');
-    } else if(form.id==='player-card-form'){
+    } else if(formId==='player-card-form'){
       const playerId=values.player_id;
       const numeric=(value,label)=>{if(value==='')return null;const number=Number(value);if(!Number.isInteger(number)||number<0||number>100)throw new Error(label+' doit être compris entre 0 et 100.');return number;};
       const stats_override=Object.fromEntries(['tec','tac','phy','men'].map(key=>[key,numeric(values[key],key.toUpperCase())]).filter(([,value])=>value!==null));
       const settings=await dataService.savePlayerCardSettings(playerId,{tier:values.tier||null,overall_override:numeric(values.overall_override,'La note globale'),stats_override});
       state.playerCardSettings={...(state.playerCardSettings||{}),[playerId]:settings};
       toast('Carte évolutive enregistrée et partagée sur tous les comptes liés.');
-    } else if(form.id==='booking-form'){
+    } else if(formId==='booking-form'){
       const feedback=form.querySelector('[data-booking-feedback]');
       const fail=message=>{if(feedback){feedback.textContent=message;feedback.hidden=false;}throw new Error(message);};
       const coachId=String(values.coach_id||'').trim();
@@ -2299,9 +2299,9 @@ $('#dialog-content').addEventListener('submit',async event=>{
       if(feedback){feedback.textContent='';feedback.hidden=true;}
       await bookingService.request({coachId,date:values.date,time:values.time,duration:values.duration,court:values.court});
       toast('Demande envoyée. Elle est en attente de validation.');
-    } else if(form.id==='share-player-form'){
+    } else if(formId==='share-player-form'){
       await dataService.inviteCoachToPlayer(values.player_id,values.coach_email.trim().toLowerCase());toast('Invitation envoyée au coach. Le partage sera actif après son acceptation.');
-    } else if(form.id==='group-series-form'){
+    } else if(formId==='group-series-form'){
       if(!form.checkValidity()){
         const invalidField=form.querySelector(':invalid');
         invalidField?.focus();
@@ -2377,7 +2377,7 @@ $('#dialog-content').addEventListener('submit',async event=>{
         if(pastOccurrences)skipped.push(pastOccurrences+' date(s) passée(s) non générée(s)');
         toast(available.length+' date(s) future(s) enregistrée(s) et vérifiée(s)'+(skipped.length?' · '+skipped.join(' · '):'')+'.');
       }
-    } else if(form.id==='group-session-form'){
+    } else if(formId==='group-session-form'){
       if(values.end_time<=values.start_time) throw new Error('L’heure de fin doit être après l’heure de début.');
       const currentSeason=getCoachSeason(new Date());
       if(values.session_date>=currentSeason.start&&values.session_date<=currentSeason.end&&!isTeachingDate(values.session_date,values.audience,{coachType:currentCoachScheduleType()})) throw new Error('Ce cours collectif ne peut pas être programmé ce jour : vérifie le jour autorisé, les vacances Zone B et les jours fériés.');
@@ -2388,7 +2388,7 @@ $('#dialog-content').addEventListener('submit',async event=>{
       const groupPayload={title:values.title.trim(),theme:values.theme||'',session_date:values.session_date,start_time:values.start_time,end_time:values.end_time,court_number:null,court_count:Number(values.court_count),audience:values.audience};
       if(values.id){await dataService.updateGroupSession(values.id,groupPayload,state.user.id);toast('Cours collectif modifié.');}
       else{await dataService.createGroupSession({coach_id:state.user.id,...groupPayload,status:'scheduled'});toast('Cours collectif ajouté au planning.');}
-    } else if(form.id==='session-form'){
+    } else if(formId==='session-form'){
       if(!state.players.some(player=>player.id===values.player_id))throw new Error('Choisis un joueur associé à ton compte coach.');
       if(!values.session_date||!values.session_time||![60,90,120].includes(Number(values.duration_minutes)))throw new Error('Vérifie le joueur, la date, l’heure et la durée du cours.');
       if(!isPrivateLessonDateAllowed(values.session_date)) throw new Error('Les cours particuliers sont suspendus pendant les vacances scolaires et les jours fériés (sauf le 8 mai).');
@@ -2417,7 +2417,7 @@ $('#dialog-content').addEventListener('submit',async event=>{
         const createdSession=await dataService.createSession(payload);
         toast(createdSession.private_notes_saved===false?'Séance créée, mais la note privée n’a pas été enregistrée. Ne relance pas la création.':'Séance enregistrée.',createdSession.private_notes_saved===false?'error':undefined);
       }
-    } else if(form.id==='evaluation-form'){
+    } else if(formId==='evaluation-form'){
       const keys=['technical_score','tactical_score','physical_score','mental_score'];
       const scores=Object.fromEntries(keys.map(k=>[k,values[k]===''?null:Number(values[k])]));
       const selected=[...form.querySelectorAll('input[name=criterion]:checked')].map(input=>{
@@ -2443,7 +2443,7 @@ $('#dialog-content').addEventListener('submit',async event=>{
         toast('Le bilan est bien enregistré. Actualise la page pour voir la fiche à jour.','error');
       }
       return;
-    } else if(form.id==='library-form'){
+    } else if(formId==='library-form'){
       if(values.illustration_url && !/^https:\/\//i.test(values.illustration_url)) throw new Error('L’illustration doit utiliser une adresse HTTPS.');
       const payload={
         coach_id:state.user.id, category:values.category, title:values.title.trim(),
@@ -2459,7 +2459,7 @@ $('#dialog-content').addEventListener('submit',async event=>{
       if(values.id) await dataService.updateLibraryItem(values.id,payload,state.user.id);
       else await dataService.createLibraryItem(payload);
       toast(values.id?'Séance mise à jour.':'Séance ajoutée à la bibliothèque.');
-    } else if(form.id==='challenge-form'){
+    } else if(formId==='challenge-form'){
       const playerId=values.player_id;
       const reports=state.evaluations.filter(row=>row.player_id===playerId&&row.created_by===state.user.id);
       const observationDays=selectRecentObservationDays(reports,3);
@@ -2473,7 +2473,7 @@ $('#dialog-content').addEventListener('submit',async event=>{
       if(!suggested || suggested.criterion_id!==values.criterion_id) throw new Error('La priorité a changé. Actualise la page avant de créer le défi.');
       const target=Number(values.target_value); if(!Number.isFinite(target)) throw new Error('Saisis un objectif numérique.');
       const {error}=await supabase.from('player_challenges').insert({coach_id:state.user.id,player_id:playerId,criterion_id:values.criterion_id||null,criterion:values.criterion,objective:values.objective.trim(),comparison_operator:values.comparison_operator,target_value:target,current_value:null,tracking_mode:'measured_value',status:'active'}); if(error)throw error; toast('Défi créé.');
-    } else if(form.id==='associate-form'){
+    } else if(formId==='associate-form'){
     
 const email = String(values.email).trim().toLowerCase();
 
@@ -2488,7 +2488,7 @@ if(!playerId)throw new Error('Aucun compte joueur correspondant à cette adresse
 
 toast('Joueur associé à ton effectif.');
 
-    } else if(form.id==='player-form'){
+    } else if(formId==='player-form'){
       const {id,...changes}=values;
       if(!id||!state.players.some(player=>player.id===id))throw new Error('Ce joueur n’est plus présent dans ton effectif. Actualise la page.');
       changes.first_name=String(changes.first_name||'').trim();
@@ -2502,14 +2502,14 @@ toast('Joueur associé à ton effectif.');
     }
     submitButtons.forEach(button=>{button.classList.remove('is-saving');button.classList.add('is-saved');button.textContent='Enregistré';button.setAttribute('aria-label','Enregistrement validé');});
     await new Promise(resolve=>window.setTimeout(resolve,720));
-    const returnToPlayerSheet=form.id==='evaluation-form'?form.dataset.returnToPlayerSheet:null;
+    const returnToPlayerSheet=formId==='evaluation-form'?form.dataset.returnToPlayerSheet:null;
     closeDialog();await refreshAndRender();
     if(returnToPlayerSheet)playerSheetDialog(returnToPlayerSheet);
   }catch(error){
-    if(form.id==='group-series-form')console.error('Coach In · création du cours collectif',error);
+    if(formId==='group-series-form')console.error('Coach In · création du cours collectif',error);
     form.dataset.submitting='false';
     submitButtons.forEach(button=>{button.disabled=false;button.classList.remove('is-saving','is-saved');button.textContent=button.dataset.originalText||'Enregistrer';button.removeAttribute('aria-label');});
-    if(form.id==='booking-form'){
+    if(formId==='booking-form'){
       updateBookingDialogAvailability(form);
       const feedback=form.querySelector('[data-booking-feedback]');
       if(feedback){feedback.textContent=error.message||'Impossible d’envoyer la demande. Vérifie les informations et réessaie.';feedback.hidden=false;}
