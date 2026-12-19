@@ -65,3 +65,12 @@ La préproduction n'a été interrogée qu'en lecture seule. Aucune migration n'
 ## Rapprochement détaillé du registre distant
 
 Le rapport `docs/SUPABASE_MIGRATION_RECONCILIATION_2026-12-19.md` détaille le rapprochement du registre de préproduction avec les fichiers SQL suivis : 230 versions distantes, 209 fichiers SQL source, 131 préfixes identiques, 40 candidats au même nom mais version différente, 6 candidats sémantiques et 49 entrées sans source fiable identifiée après récupération de quatre sources dans la PR #218. Ces catégories ne constituent pas une preuve d'équivalence de contenu. Le rapport documente les quatre sources retrouvées dans la PR #218 et les objets d'idempotence observés en lecture seule sur la préproduction.
+
+
+### Vérification finale de l'état courant en préproduction (lecture seule)
+
+- La fonction exposée est bien `public.create_group_course_series_with_sessions(p_request_id uuid, p_series jsonb, p_sessions jsonb)` et `prosecdef=false` (SECURITY INVOKER).
+- La table temporaire `public.group_course_creation_requests` n'existe plus.
+- Les préférences des coachs actifs contiennent exactement un `coach_a` et un `coach_b`.
+
+Ces observations sont cohérentes avec la migration finale retrouvée dans la PR #218 et avec la séparation des identités de planning. Elles restent des contrôles d'état, pas un test de concurrence ou un essai d'écriture. Aucun enregistrement n'a été modifié.
