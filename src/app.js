@@ -40,7 +40,7 @@ const courtCalibrationSelections=new Map();
 const videoAnnotationDrafts=new Map();
 
 function currentCoachScheduleType() {
-  return getCoachScheduleType(state.profile, state.user);
+  return getCoachScheduleType(state.profile, state.user, state.coachSettings);
 }
 
 const stableInviteMatch = window.location.pathname.match(/^\/invitation\/([0-9a-f-]{36})\/?$/i);
