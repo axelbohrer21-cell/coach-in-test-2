@@ -268,6 +268,10 @@ export const dataService = {
       evaluationIds.length ? unwrap(supabase.from('evaluation_criteria').select('*').in('evaluation_id', evaluationIds)) : Promise.resolve([])
     ]);
     const playerCoaches = coachDirectory.filter(row => linkedCoachIds.includes(row.id));
+    const coachProfileRows = linkedCoachIds.length ? await unwrap(supabase.from('profiles').select('id,avatar_url').in('id',linkedCoachIds).eq('role','coach')) : [];
+    const coachAvatarById = new Map(coachProfileRows.map(row=>[row.id,row.avatar_url]));
+    for (const coach of playerCoaches) coach.avatar_url=coachAvatarById.get(coach.id)||null;
+    await Promise.all(playerCoaches.map(async coach=>{const value=String(coach.avatar_url||''),prefix='storage:coach-profile-photos:';if(value.startsWith(prefix)){const path=value.slice(prefix.length);if(path.startsWith(coach.id+'/')){const {data,error}=await supabase.storage.from('coach-profile-photos').createSignedUrl(path,3600);if(!error)coach.avatar_signed_url=data.signedUrl;}}else if(value.startsWith('https://'))coach.avatar_signed_url=value;}));
     const activeCoachIds = playerCoaches.map(row => row.id);
     const [sharedCourtOccupancy,clubCourtCapacityResult] = await Promise.all([loadSharedCourtOccupancy(activeCoachIds),activeCoachIds.length?loadClubCourtCapacity():Promise.resolve({rows:[],supported:false})]);
     const nowForLabels=new Date();
