@@ -26,7 +26,7 @@ export function normalizeCoachProfileName({ firstName, lastName } = {}) {
   if (!normalizedLastName || normalizedLastName.length > 80) {
     throw new Error('Le nom doit contenir entre 1 et 80 caractères.');
   }
-  return {\n  coach_schedule_type:['coach_a','coach_b'].includes(x.coach_schedule_type)?x.coach_schedule_type:null, firstName: normalizedFirstName, lastName: normalizedLastName };
+  return { firstName: normalizedFirstName, lastName: normalizedLastName };
 }
 
 export function normalizeCoachProfileDetails({ phone, professionalTitle, bio } = {}) {
