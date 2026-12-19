@@ -15,7 +15,8 @@
 | Versions distantes sans correspondance exacte de préfixe | 99 |
 | Parmi ces 99 : même nom normalisé, mais préfixe local différent | 40 |
 | Parmi ces 99 : candidat sémantique fort par nom, à vérifier par contenu | 6 |
-| Parmi ces 99 : aucune correspondance fiable établie | 53 |
+| Sources retrouvées dans la PR #218, hors branche main | 4 |
+| Parmi ces 99 : aucune correspondance fiable établie après cette découverte | 49 |
 
 Ces chiffres décrivent la traçabilité des versions et des noms, pas le nombre de migrations réellement manquantes. Une migration distante peut être renommée, réhorodatée, fusionnée, spécifique à la préproduction ou provenir d'un fichier qui n'est plus suivi.
 
@@ -137,7 +138,7 @@ Six autres entrées ont un fichier local dont le nom est proche, sans correspond
 | 20261219130943 | group_course_creation_idempotency |
 | 20261219131347 | restore_group_series_creation_idempotency |
 
-Plusieurs entrées portent explicitement le préfixe `preprod_` ou `planning_agent_` ; elles peuvent correspondre à des corrections propres à la préproduction ou à un travail de l'agent de planning. Les quatre dernières entrées, du 19/12/2026, sont particulièrement importantes : elles concernent la création atomique et l'idempotence des séries et séances collectives, mais aucun fichier portant ces noms n'est présent dans l'arbre SQL suivi.
+Plusieurs entrées portent explicitement le préfixe `preprod_` ou `planning_agent_` ; elles peuvent correspondre à des corrections propres à la préproduction ou à un travail de l'agent de planning. Les quatre migrations du 19/12/2026 qui concernaient la création atomique et l'idempotence des séries/séances ont depuis été retrouvées dans la branche de la PR #218 ; elles restent absentes de `main` tant que cette PR n'est pas fusionnée.
 
 ## 5. Contrôle en lecture seule des quatre migrations du 19 décembre
 
@@ -148,7 +149,15 @@ Le registre distant contient :
 - `20261219130943 group_course_creation_idempotency`
 - `20261219131347 restore_group_series_creation_idempotency`
 
-La définition actuelle de `public.create_group_course_series_with_sessions(p_request_id, p_series, p_sessions)` a été lue dans la base de préproduction. Elle vérifie la session coach et l'identifiant de tentative, crée la série et ses séances, puis traite une répétition de la même tentative en recherchant la série existante et en comparant son contenu. Une réutilisation de la clé avec un contenu différent est rejetée.
+Les quatre sources ont été retrouvées dans la PR #218 (`feat/coach-managed-group-courses`, tête `a1d4e94aa1530e29aa7f77b76e615fb96fdd70b2`) :
+- `20261219125759_atomic_group_series_creation_and_coach_schedule_identity.sql` (fichier renommé et enrichi) ;
+- `20261219130804_group_series_creation_idempotency.sql` ;
+- `20261219130943_group_course_creation_idempotency.sql` (marqueur de compatibilité sans opération SQL) ;
+- `20261219131347_restore_group_series_creation_idempotency.sql`.
+
+La PR #218 est ouverte, en brouillon et non fusionnée. Ses trois workflows observés ont réussi, mais la PR est actuellement signalée non mergeable ; aucun merge n'a été tenté. Ces quatre fichiers ne sont donc pas encore dans `main`.
+
+La définition actuelle de `public.create_group_course_series_with_sessions(p_request_id, p_series, p_sessions)` a été lue dans la base de préproduction. Elle vérifie la session coach et l'identifiant de tentative, crée la série et ses séances, puis traite une répétition de la même tentative en recherchant la série existante et en comparant son contenu. Une réutilisation de la clé avec un contenu différent est rejetée. Le code de la migration finale retrouvée dans la PR #218 correspond à cette logique.
 
 Le schéma actuel expose également :
 - `group_course_series.creation_request_id` ;
@@ -180,6 +189,6 @@ Avant un bootstrap local fidèle, établir pour chacune des 230 versions :
 4. la relation de dépendance avec les autres migrations ;
 5. le statut de la migration dans le projet cible (préproduction ou production).
 
-Priorité : retrouver les quatre fichiers du 19/12/2026 dans l'historique Git, une PR, un artefact de sauvegarde ou auprès de la source qui les a appliqués. Ensuite, documenter les 40 candidats par nom et vérifier leurs contenus. Les 53 entrées restantes doivent être qualifiées une à une.
+Priorité : préserver les quatre sources retrouvées dans la PR #218 et vérifier leur cohérence avec la base préproduction, sans fusionner automatiquement la PR. Ensuite, documenter les 40 candidats par nom et vérifier leurs contenus. Les 49 entrées restantes doivent être qualifiées une à une.
 
-**Conclusion :** la préproduction actuelle possède bien les mécanismes d'idempotence des créations de séries, mais le dépôt ne fournit pas encore une chaîne source/version suffisamment traçable pour reconstruire cette base de façon sûre. Aucun changement distant, merge ou déploiement n'a été effectué.
+**Conclusion :** les quatre sources du 19/12/2026 ont été retrouvées dans une PR distincte, mais elles ne sont pas encore dans `main`. Le dépôt dispose donc d'une source candidate pour ces changements ; la chaîne globale de traçabilité reste incomplète pour les 49 autres entrées non rapprochées. Aucun changement distant, merge ou déploiement n'a été effectué.
