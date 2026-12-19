@@ -26,7 +26,7 @@ export function createVideoAnnotation({id,tool,color,points,start_seconds,end_se
   return {id,tool,color,points:clean,...(hasWindow?{start_seconds:Number(start.toFixed(3)),end_seconds:Number(end.toFixed(3))}:{})};
 }
 export function renderVideoAnnotationSvg(value,scope='video',currentTime=null){
-  const rows=normalizeVideoAnnotations(value).filter(item=>!Number.isFinite(Number(currentTime))||item.start_seconds===undefined||(Number(currentTime)>=item.start_seconds&&Number(currentTime)<=item.end_seconds));
+  const rows=normalizeVideoAnnotations(value).filter(item=>currentTime===null||currentTime===undefined||!Number.isFinite(Number(currentTime))||item.start_seconds===undefined||(Number(currentTime)>=item.start_seconds&&Number(currentTime)<=item.end_seconds));
   const marker='video-arrow-'+String(scope).replace(/[^a-zA-Z0-9_-]/g,'');
   const markerDefs=[...new Set(rows.filter(item=>item.tool==='arrow').map(item=>item.color))].map(color=>'<marker id="'+marker+'-'+color.slice(1)+'" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L7,3 z" fill="'+color+'"/></marker>').join('');
   const shapes=rows.map(item=>{
