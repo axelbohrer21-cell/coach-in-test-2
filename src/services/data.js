@@ -496,10 +496,34 @@ export const dataService = {
     return data;
   },
   async createGroupSessionsBatch(payload) {
-    if (!payload.length) return [];
-    const { data, error } = await supabase.from('group_sessions').insert(payload).select();
+    if (!Array.isArray(payload) || !payload.length) throw new Error('Aucune séance à enregistrer pour ce créneau.');
+    const { data, error } = await supabase.from('group_sessions')
+      .insert(payload)
+      .select('id,series_id,coach_id,session_date,status');
     if (error) throw error;
-    return data || [];
+    if (!Array.isArray(data) || data.length !== payload.length) {
+      throw new Error('Enregistrement incomplet des séances : ' + (data?.length || 0) + '/' + payload.length + ' occurrence(s) confirmée(s).');
+    }
+    return data;
+  },
+  async verifyGroupSeriesCreation(seriesId, coachId, expectedSessionCount) {
+    const { data: series, error: seriesError } = await supabase.from('group_course_series')
+      .select('id,coach_id,active')
+      .eq('id', seriesId)
+      .eq('coach_id', coachId)
+      .maybeSingle();
+    if (seriesError) throw seriesError;
+    if (!series || series.active === false) throw new Error('Le créneau annuel n’a pas été retrouvé après son enregistrement.');
+    const { data: sessions, error: sessionsError } = await supabase.from('group_sessions')
+      .select('id')
+      .eq('series_id', seriesId)
+      .eq('coach_id', coachId);
+    if (sessionsError) throw sessionsError;
+    const savedCount = Array.isArray(sessions) ? sessions.length : 0;
+    if (savedCount !== expectedSessionCount) {
+      throw new Error('Vérification après enregistrement échouée : ' + savedCount + '/' + expectedSessionCount + ' séance(s) retrouvée(s).');
+    }
+    return { series, savedCount };
   },
   async deleteGroupSeries(id,coachId,today=new Date().toISOString().slice(0,10)) {
     const {data:series,error:seriesError}=await supabase.from('group_course_series')
