@@ -115,7 +115,8 @@ function drawTargetedOverlay(ctx,canvas,landmarks,previous,angles,spec){
   if(spec.labels.length){ctx.font='bold 11px system-ui';const label='CIBLÉ : '+spec.labels.join(' · ').slice(0,54);ctx.fillStyle='rgba(4,15,28,.88)';ctx.fillRect(8,canvas.height-27,Math.min(canvas.width-16,canvas.width*.82),20);ctx.fillStyle='#ffcf58';ctx.fillText(label,14,canvas.height-13);}
   ctx.restore();
 }
-\nfunction drawOverlay(canvas,video,landmarks,previous=null,timestamp=0,angles={},targetIndicators=[],handedness='right'){
+
+function drawOverlay(canvas,video,landmarks,previous=null,timestamp=0,angles={},targetIndicators=[],handedness='right'){
   const max=480,sourceWidth=video.videoWidth||video.width,sourceHeight=video.videoHeight||video.height,scale=Math.min(1,max/Math.max(sourceWidth,sourceHeight));
   canvas.width=Math.round(sourceWidth*scale);canvas.height=Math.round(sourceHeight*scale);
   const ctx=canvas.getContext('2d');ctx.drawImage(video,0,0,canvas.width,canvas.height);
