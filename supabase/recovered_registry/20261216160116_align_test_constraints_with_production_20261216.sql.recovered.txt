@@ -1,0 +1,30 @@
+-- FORENSIC RECOVERY COPY FROM PREPRODUCTION MIGRATION REGISTRY
+-- Original version: 20261216160116
+-- Original name: align_test_constraints_with_production_20261216
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+
+alter table public.coach_players
+  rename constraint coach_players_check to coach_players_distinct_users;
+
+alter table public.coach_video_correction_followups
+  rename constraint coach_video_correction_followups_analysis_id_correction_index_k
+  to coach_video_correction_followu_analysis_id_correction_index_key;
+
+alter table public.evaluations
+  add constraint evaluations_score_check check (score >= 0 and score <= 20),
+  add constraint evaluations_technical_score_check check (technical_score >= 0 and technical_score <= 20),
+  add constraint evaluations_tactical_score_check check (tactical_score >= 0 and tactical_score <= 20),
+  add constraint evaluations_physical_score_check check (physical_score >= 0 and physical_score <= 20),
+  add constraint evaluations_mental_score_check check (mental_score >= 0 and mental_score <= 20);
+
+alter table public.push_delivery_log
+  add constraint push_delivery_log_status_check
+  check (status in ('queued','sending','sent','partial','failed','no_subscriptions'));
+
+alter table public.training_sessions
+  drop constraint training_sessions_court_count_check;
+
+alter table public.training_sessions
+  add constraint training_sessions_court_count_check check (court_count >= 1 and court_count <= 4);
+

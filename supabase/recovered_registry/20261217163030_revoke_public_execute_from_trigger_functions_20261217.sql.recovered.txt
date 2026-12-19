@@ -1,0 +1,9 @@
+-- FORENSIC RECOVERY COPY FROM PREPRODUCTION MIGRATION REGISTRY
+-- Original version: 20261217163030
+-- Original name: revoke_public_execute_from_trigger_functions_20261217
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+begin;
+revoke all on function private.assert_private_booking_date_available() from public, anon, authenticated;
+revoke all on function private.notify_player_video_analysis_shared() from public, anon, authenticated;
+commit;

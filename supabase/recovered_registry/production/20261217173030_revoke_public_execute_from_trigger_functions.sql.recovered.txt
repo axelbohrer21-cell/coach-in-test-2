@@ -1,0 +1,17 @@
+-- FORENSIC RECOVERY COPY FROM PRODUCTION MIGRATION REGISTRY
+-- Original version: 20261217173030
+-- Original name: revoke_public_execute_from_trigger_functions
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+-- Trigger-only SECURITY DEFINER functions must not be callable as RPC endpoints.
+-- PostgreSQL triggers execute these functions through their attached triggers;
+-- revoking direct EXECUTE does not prevent trigger execution.
+begin;
+
+revoke all on function private.assert_private_booking_date_available()
+  from public, anon, authenticated;
+
+revoke all on function private.notify_player_video_analysis_shared()
+  from public, anon, authenticated;
+
+commit;

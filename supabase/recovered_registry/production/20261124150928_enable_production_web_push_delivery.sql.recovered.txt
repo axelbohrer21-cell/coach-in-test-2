@@ -1,0 +1,60 @@
+-- FORENSIC RECOVERY COPY FROM PRODUCTION MIGRATION REGISTRY
+-- Original version: 20261124150928
+-- Original name: enable_production_web_push_delivery
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+
+select vault.create_secret(
+  'REDACTED_VAPID_PRIVATE_KEY,
+  'coach_in_vapid_private_key',
+  'Clé privée VAPID Coach In pour les notifications push'
+);
+
+create or replace function public.get_coach_in_vapid_secret()
+returns text
+language sql
+security definer
+set search_path = vault, public
+as $$
+  select decrypted_secret
+  from vault.decrypted_secrets
+  where name = 'coach_in_vapid_private_key'
+  limit 1;
+$$;
+
+revoke all on function public.get_coach_in_vapid_secret() from public, anon, authenticated;
+grant execute on function public.get_coach_in_vapid_secret() to service_role;
+
+create or replace function public.enqueue_coach_in_push()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+begin
+  insert into public.push_delivery_log(notification_id, notification_table, status)
+  values (new.id, tg_table_name, 'queued')
+  on conflict (notification_id) do nothing;
+
+  perform net.http_post(
+    url := 'https://REDACTED_PROD_PROJECT_REF.supabase.co/functions/v1/send-web-push',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer REDACTED_TOKEN'
+    ),
+    body := jsonb_build_object('table', tg_table_name, 'record', to_jsonb(new))
+  );
+  return new;
+end;
+$$;
+
+drop trigger if exists coach_notifications_push_insert on public.coach_notifications;
+create trigger coach_notifications_push_insert
+after insert on public.coach_notifications
+for each row execute function public.enqueue_coach_in_push();
+
+drop trigger if exists player_notifications_push_insert on public.player_notifications;
+create trigger player_notifications_push_insert
+after insert on public.player_notifications
+for each row execute function public.enqueue_coach_in_push();
+

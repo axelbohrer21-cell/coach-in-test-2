@@ -1,0 +1,82 @@
+-- FORENSIC RECOVERY COPY FROM PREPRODUCTION MIGRATION REGISTRY
+-- Original version: 20261127215156
+-- Original name: capacity_guard_fix_test_only
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+create or replace function private.guard_group_shared_court_capacity()
+returns trigger
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_start timestamp;
+  v_end timestamp;
+  v_max integer;
+begin
+  if new.status in ('scheduled','completed') then
+    if new.court_count is null then raise exception 'Indique le nombre de terrains mobilisés pour ce cours collectif.'; end if;
+    v_start:=new.session_date+new.start_time;
+    v_end:=new.session_date+new.end_time;
+    perform pg_advisory_xact_lock(hashtextextended('club-courts:'||new.session_date::text,0));
+
+    if exists (
+      select 1 from public.group_sessions g
+      where g.coach_id=new.coach_id and g.session_date=new.session_date
+        and g.id is distinct from new.id
+        and g.status in ('scheduled','completed')
+        and (g.session_date+g.start_time)<v_end
+        and (g.session_date+g.end_time)>v_start
+        and not (
+          g.start_time=new.start_time and g.end_time=new.end_time
+          and g.audience=new.audience
+        )
+    ) then
+      raise exception 'Ce coach a déjà un autre cours collectif sur ce créneau.';
+    end if;
+
+    v_max:=private.max_club_court_occupancy(v_start,v_end,'group_session',new.id,new.court_count);
+    if v_max>3 then
+      raise exception 'Les terrains disponibles ne permettent pas ce cours collectif en plus des cours particuliers déjà réservés.';
+    end if;
+  end if;
+  return new;
+end;
+$function$;
+
+drop trigger if exists guard_group_shared_court_capacity on public.group_sessions;
+create trigger guard_group_shared_court_capacity
+before insert or update on public.group_sessions
+for each row execute function private.guard_group_shared_court_capacity();
+
+create or replace function private.guard_training_shared_court_capacity()
+returns trigger
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_start timestamp;
+  v_end timestamp;
+  v_max integer;
+begin
+  if new.session_time is not null
+     and lower(coalesce(new.status,'')) not in ('annulée','annulee','annule','annulé','cancelled','canceled') then
+    v_start:=new.session_date+new.session_time;
+    v_end:=v_start+make_interval(mins=>new.duration_minutes);
+    perform pg_advisory_xact_lock(hashtextextended('club-courts:'||new.session_date::text,0));
+    v_max:=private.max_club_court_occupancy(v_start,v_end,'private_session',new.id,0::smallint);
+    if v_max+1>3 then
+      raise exception 'Les trois terrains sont déjà occupés sur une partie de ce créneau.';
+    end if;
+  end if;
+  return new;
+end;
+$function$;
+
+drop trigger if exists guard_training_shared_court_capacity on public.training_sessions;
+create trigger guard_training_shared_court_capacity
+before insert or update on public.training_sessions
+for each row execute function private.guard_training_shared_court_capacity();
+
+

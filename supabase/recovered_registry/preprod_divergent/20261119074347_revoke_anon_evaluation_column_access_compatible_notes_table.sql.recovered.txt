@@ -1,0 +1,10 @@
+-- FORENSIC RECOVERY COPY FROM PREPRODUCTION MIGRATION REGISTRY
+-- Original version: 20261119074347
+-- Original name: revoke_anon_evaluation_column_access_compatible_notes_table
+-- Local same-name/semantic candidate differs at SQL-token level; this copy preserves the registry version with environment-specific values redacted.
+-- DO NOT EXECUTE: archival copy only.
+
+
+revoke select (id,player_id,session_id,evaluated_at,score,technical_score,tactical_score,physical_score,mental_score,player_visible_comment,created_by,created_at)
+on public.evaluations from anon;
+

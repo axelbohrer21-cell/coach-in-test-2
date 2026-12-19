@@ -237,3 +237,94 @@ Aucun merge, déploiement, replay de migration ou changement de schéma/données
 Le comptage précédent de 105 correspondances exactes / 90 sans préfixe exact porte uniquement sur le dossier `supabase/migrations/` (182 fichiers). Un contrôle complémentaire de l'arbre Git complet sous `supabase/` trouve 211 fichiers SQL au total, dont 2 fichiers de test/rollback ; les 209 autres sont les sources SQL hors ces deux catégories.
 
 En incluant aussi les scripts historiques placés directement sous `supabase/`, le registre production de 195 versions présente **111 correspondances de préfixe exact** et **84 versions sans préfixe exact**. Les deux vues ne se contredisent pas : six correspondances supplémentaires se trouvent hors de `supabase/migrations/`. Ce résultat reste un rapprochement de noms et de versions, pas une comparaison de hash ou de contenu SQL.
+
+
+## 9. Récupération des 49 sources depuis le registre Supabase — 19/12/2026
+
+Une inspection en lecture seule de la table `supabase_migrations.schema_migrations` a révélé que le registre conserve aussi le tableau `statements`, pas seulement les versions et les noms.
+
+Résultat pour les **49 migrations préproduction** qui n'avaient pas de source fiable dans l'arbre Git audité :
+
+- **49/49** possèdent un tableau `statements` non vide ;
+- **336 721 caractères** de SQL ont été récupérés ;
+- 49 copies d'archives ont été ajoutées dans `supabase/recovered_registry/` ;
+- les copies portent le suffixe `.sql.recovered.txt`, hors du dossier CLI `supabase/migrations/` et ne sont donc pas des migrations exécutables par la CLI ;
+- avant commit, les identifiants spécifiques à l'environnement ont été masqués : 1 JWT et son jeton Bearer, 5 UUID, 20 adresses e-mail et les références de projet détectées.
+
+**Correction importante du diagnostic précédent :** les 49 migrations n'étaient pas irrécupérables. Elles étaient absentes du dépôt, mais leur SQL était encore stocké dans le registre de préproduction. Les archives sont des copies de travail expurgées, pas des sources canoniques byte-à-byte : elles doivent être comparées aux candidats Git et aux fonctions/tables actuelles avant tout usage. Elles ne doivent pas être rejouées sur un projet distant.
+
+Le registre complet comporte par ailleurs 8 migrations sans tableau `statements` non vide (versions du 09–10/12/2026). Aucune de ces 8 entrées ne fait partie des 49 archives récupérées. Leur source doit être retrouvée dans l'historique Git ou reconstituée à partir des états historiques, sans prétendre qu'un dump actuel est le SQL original.
+
+Le manifeste détaillé et la liste des 49 archives sont dans `supabase/recovered_registry/README.md`.
+
+
+## 10. Récupération des sources de production — 19/12/2026
+
+Le même contrôle a été effectué sur le registre production `hniguulywwoakfqfxgrh`. Parmi les 30 versions sans préfixe exact et sans fichier de même nom normalisé dans l'arbre Git audité :
+
+- **30/30** possèdent un tableau `statements` non vide ;
+- **76 629 caractères** de SQL ont été récupérés ;
+- 30 copies d'archives ont été ajoutées sous `supabase/recovered_registry/production/` ;
+- les copies sont expurgées et suffixées `.sql.recovered.txt`, donc hors du chemin des migrations Supabase CLI ;
+- les redactions couvrent 1 JWT et son jeton Bearer, 6 UUID, 4 adresses e-mail et la référence du projet production lorsqu'elle apparaît.
+
+Ces 30 sources sont maintenant récupérables comme archives de travail, mais certaines sont explicitement des migrations `prod_compat` ou des ajustements propres à l'environnement. Elles ne doivent pas être intégrées au manifeste canonique sur la seule base du nom.
+
+### Bilan corrigé des sources absentes de l'arbre Git
+
+- Préproduction : les 49 sources sans fichier local fiable ont toutes été récupérées depuis le registre ; 49/49 avec SQL.
+- Production : les 30 sources sans fichier local fiable ou candidat de même nom ont toutes été récupérées depuis le registre ; 30/30 avec SQL.
+- Les 54 versions production restantes sans préfixe exact ont un candidat local de même nom normalisé ; leur équivalence doit être établie par comparaison de contenu.
+- Huit versions du registre (communes aux deux projets) n'ont aucun tableau `statements` non vide. Elles ne font pas partie des 49/30 sources récupérées et restent à retrouver dans l'historique Git ou à reconstituer séparément.
+
+Les archives sont expurgées : elles ne sont pas byte-à-byte identiques aux tableaux distants et ne doivent pas être exécutées. Le manifeste est dans `supabase/recovered_registry/README.md`.
+
+
+## 10. Récupération des sources manquantes du registre de production — 19/12/2026
+
+La même lecture du registre a été effectuée en production, sans modification de données ni de schéma.
+
+- 30 migrations sans fichier à préfixe de version exact ni candidat de même nom normalisé ont été identifiées.
+- **30/30** possèdent un tableau `statements` non vide.
+- **76 629 caractères** de SQL ont été archivés dans `supabase/recovered_production_registry/`.
+- Les fichiers ont le suffixe `.sql.recovered.txt` et sont hors du dossier des migrations CLI.
+- Les identifiants propres à l'environnement détectés ont été expurgés avant commit.
+
+Ces copies constituent des archives de travail expurgées et ne sont pas les originaux byte-à-byte. Elles ne doivent pas être rejouées sur aucun projet. Voir `supabase/recovered_production_registry/README.md`.
+
+**État actualisé du rapprochement :** pour les 195 entrées du registre de production, 111 ont un fichier à préfixe de version exact dans l'arbre SQL audité ; 54 autres ont un candidat au nom normalisé identique ; les 30 restantes ont maintenant une copie SQL archivée depuis le registre. Ces trois catégories ne prouvent pas à elles seules l'équivalence sémantique ou byte-à-byte. La validation doit comparer le SQL, les dépendances, les objets actuels et les éventuelles valeurs expurgées.
+
+
+## 11. Finding de sécurité — clé privée VAPID dans l'historique de migration
+
+Une revue ciblée du SQL de la migration de production `20261124150928_enable_production_web_push_delivery` a détecté une valeur privée fournie en littéral à `vault.create_secret`.
+
+Vérification en lecture seule :
+- la valeur extraite du registre de migration de production correspond à la valeur actuellement stockée dans `vault.decrypted_secrets` sous `coach_in_vapid_private_key` ;
+- la même valeur n'a pas été retrouvée dans les statements du registre de préproduction ;
+- les deux copies d'archives de cette migration ont été corrigées et le littéral a été remplacé par `REDACTED_VAPID_PRIVATE_KEY`.
+
+**Risque :** la clé privée VAPID active est présente dans l'historique SQL de production. Il faut considérer ce secret comme exposé dans le périmètre d'accès au registre de migrations et planifier sa rotation.
+
+**Aucune rotation n'a été effectuée.** Je n'ai modifié ni le secret Vault, ni la clé publique VAPID, ni les abonnements push, ni les Edge Functions. Une rotation coordonnée devra vérifier les variables et le code qui utilisent la clé publique, puis anticiper la réinscription éventuelle des navigateurs. La migration historique en base ne doit pas être réécrite.
+
+
+## 11. Comparaison des candidats de même nom — 19/12/2026
+
+Les tableaux `statements` des registres distants ont été comparés aux fichiers SQL locaux candidats. La comparaison supprime les commentaires et espaces SQL, puis compare les flux de jetons en conservant les littéraux, identifiants, opérateurs et ponctuation. Elle vérifie une identité lexicale, mais ne remplace pas un parseur PostgreSQL ni une revue de dépendances.
+
+| Projet | Candidats même nom | Flux de jetons identiques | Différents |
+|---|---:|---:|---:|
+| Préproduction | 40 | 32 | 8 |
+| Production | 54 | 47 | 7 |
+
+- Les **8 divergences préproduction** et les **6 candidats sémantiques** ont été archivés depuis le registre sous `supabase/recovered_registry/preprod_divergent/`.
+- Les **7 divergences production** ont été archivées sous `supabase/recovered_registry/production_divergent/`.
+- Pour la version production `20261217235303 update_coach_profile_securely`, deux fichiers locaux candidats existent ; les deux ont le même flux de jetons que le registre.
+- Les huit versions sans `statements` non vide (communes aux deux projets) possèdent chacune un fichier local avec le préfixe de version exact.
+
+### Bilan de traçabilité
+
+Les 99 versions préproduction sans préfixe exact sont maintenant couvertes par 40 candidats de même nom (dont 32 identiques et 8 divergents), 6 candidats sémantiques archivés, 4 sources de la PR #218 et 49 sources récupérées depuis le registre. Les 84 versions production sans préfixe exact sont couvertes par 54 candidats de même nom (dont 47 identiques et 7 divergents) et 30 sources récupérées depuis le registre.
+
+Il reste à examiner les **21 paires candidates divergentes** pour décider quelle version doit être considérée comme canonique et si les fichiers locaux ont été enrichis, modifiés ou ont divergé après application. Les archives sont expurgées et ne sont pas exécutables. Aucun renommage, replay, merge ou déploiement n'a été effectué.

@@ -1,0 +1,13 @@
+-- FORENSIC RECOVERY COPY FROM PRODUCTION MIGRATION REGISTRY
+-- Original version: 20261115234931
+-- Original name: 007_notification_rpc_permissions_prod_compat
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+do $$
+begin
+ if to_regprocedure('public.notify_player_new_evaluation(uuid)') is not null then
+   execute 'revoke all on function public.notify_player_new_evaluation(uuid) from public';
+   execute 'revoke all on function public.notify_player_new_evaluation(uuid) from anon';
+   execute 'grant execute on function public.notify_player_new_evaluation(uuid) to authenticated';
+ end if;
+end $$;

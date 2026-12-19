@@ -1,0 +1,6 @@
+-- FORENSIC RECOVERY COPY FROM PRODUCTION MIGRATION REGISTRY
+-- Original version: 20261119114552
+-- Original name: refresh_video_followups_schema_cache
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+comment on table public.coach_video_correction_followups is 'COACH IN — Suivi privé des corrections vidéo, accessible au coach propriétaire via RLS.'; notify pgrst, 'reload schema';

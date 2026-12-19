@@ -1,0 +1,41 @@
+-- FORENSIC RECOVERY COPY FROM PREPRODUCTION MIGRATION REGISTRY
+-- Original version: 20261115185614
+-- Original name: secure_player_views_with_invoker_rls
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+
+-- Autoriser le joueur à consulter ses propres séances et bilans via des vues invoker.
+DROP POLICY IF EXISTS training_sessions_player_select ON public.training_sessions;
+CREATE POLICY training_sessions_player_select
+ON public.training_sessions FOR SELECT TO authenticated
+USING (player_id = (SELECT auth.uid()));
+
+DROP POLICY IF EXISTS evaluations_player_select ON public.evaluations;
+CREATE POLICY evaluations_player_select
+ON public.evaluations FOR SELECT TO authenticated
+USING (player_id = (SELECT auth.uid()));
+
+-- Un coach invité peut voir uniquement les profils utiles à son invitation en attente.
+DROP POLICY IF EXISTS profiles_select_invitation_participant ON public.profiles;
+CREATE POLICY profiles_select_invitation_participant
+ON public.profiles FOR SELECT TO authenticated
+USING (
+  EXISTS (
+    SELECT 1 FROM public.coach_player_invitations i
+    WHERE i.invited_coach_id = (SELECT auth.uid())
+      AND i.status = 'pending'
+      AND (i.player_id = profiles.id OR i.inviter_coach_id = profiles.id)
+  )
+);
+
+-- Les vues respectent maintenant les droits et politiques RLS de l'utilisateur connecté.
+ALTER VIEW public.player_sessions SET (security_invoker = true);
+ALTER VIEW public.player_evaluations SET (security_invoker = true);
+ALTER VIEW public.player_evaluation_criteria SET (security_invoker = true);
+ALTER VIEW public.coach_player_invitation_inbox SET (security_invoker = true);
+
+REVOKE ALL ON public.player_sessions, public.player_evaluations,
+  public.player_evaluation_criteria, public.coach_player_invitation_inbox FROM anon;
+GRANT SELECT ON public.player_sessions, public.player_evaluations,
+  public.player_evaluation_criteria, public.coach_player_invitation_inbox TO authenticated;
+

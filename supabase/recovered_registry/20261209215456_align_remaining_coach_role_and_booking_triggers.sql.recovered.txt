@@ -1,0 +1,71 @@
+-- FORENSIC RECOVERY COPY FROM PREPRODUCTION MIGRATION REGISTRY
+-- Original version: 20261209215456
+-- Original name: align_remaining_coach_role_and_booking_triggers
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+
+create or replace function public.protect_profile_role()
+returns trigger
+language plpgsql
+set search_path to ''
+as $function$
+begin
+  if new.role is distinct from old.role
+     and current_user not in ('postgres', 'service_role') then
+    raise exception 'Role change not allowed';
+  end if;
+  return new;
+end;
+$function$;
+
+drop trigger if exists profiles_role_immutable on public.profiles;
+create trigger protect_profile_role_trigger
+before update on public.profiles
+for each row execute function public.protect_profile_role();
+
+drop function if exists public.prevent_profile_role_change();
+
+create or replace function public.link_player_to_coach_after_booking_acceptance()
+returns trigger
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+begin
+  if new.status = 'accepted' and old.status is distinct from new.status then
+    insert into public.coach_players(coach_id, player_id)
+    values(new.coach_id, new.player_id)
+    on conflict (coach_id, player_id) do nothing;
+  end if;
+  return new;
+end;
+$function$;
+revoke all on function public.link_player_to_coach_after_booking_acceptance() from public, anon, authenticated;
+drop trigger if exists link_player_to_coach_after_booking_acceptance_trigger on public.booking_requests;
+create trigger link_player_to_coach_after_booking_acceptance_trigger
+after update of status on public.booking_requests
+for each row execute function public.link_player_to_coach_after_booking_acceptance();
+
+create or replace function public.purge_expired_coach_in_notifications()
+returns integer
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_coach_deleted integer := 0;
+  v_player_deleted integer := 0;
+begin
+  delete from public.coach_notifications
+  where created_at < now() - interval '7 days';
+  get diagnostics v_coach_deleted = row_count;
+
+  delete from public.player_notifications
+  where created_at < now() - interval '7 days';
+  get diagnostics v_player_deleted = row_count;
+
+  return v_coach_deleted + v_player_deleted;
+end;
+$function$;
+revoke all on function public.purge_expired_coach_in_notifications() from public, anon, authenticated;
+

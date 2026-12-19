@@ -1,0 +1,140 @@
+-- FORENSIC RECOVERY COPY FROM PREPRODUCTION MIGRATION REGISTRY
+-- Original version: 20261127215719
+-- Original name: capacity_confirmed_counts_test_only
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+drop trigger if exists guard_group_shared_court_capacity on public.group_sessions;
+
+update public.group_sessions g set court_count=1,court_number=null
+from public.profiles p where p.id=g.coach_id and lower(p.email)='redacted-email@example.invalid';
+
+update public.group_sessions g
+set end_time=case when extract(isodow from g.session_date)::int=2 and g.start_time=time '17:30' and g.end_time=time '20:30' then time '19:00' else g.end_time end,
+    court_count=case
+      when extract(isodow from g.session_date)::int=1 and g.start_time=time '18:00' and g.end_time=time '21:00' then 3
+      when extract(isodow from g.session_date)::int=2 and g.start_time=time '12:15' and g.end_time=time '13:45' then 2
+      when extract(isodow from g.session_date)::int=2 and g.start_time=time '17:30' and g.end_time in (time '19:00',time '20:30') then 2
+      when extract(isodow from g.session_date)::int=2 and g.start_time=time '19:00' and g.end_time=time '20:30' then 3
+      when extract(isodow from g.session_date)::int=3 and g.start_time=time '09:30' and g.end_time=time '18:00' and g.audience='enfants' then 3
+      when extract(isodow from g.session_date)::int=3 and g.start_time=time '18:00' and g.end_time=time '19:30' and g.audience='adultes' then 3
+      when extract(isodow from g.session_date)::int=4 and g.start_time=time '18:00' and g.end_time=time '19:30' then 1
+      when extract(isodow from g.session_date)::int=6 and g.start_time=time '09:30' and g.end_time=time '13:30' then 3
+      else null end,
+    court_number=null
+from public.profiles p where p.id=g.coach_id and lower(p.email)='redacted-email@example.invalid';
+
+update public.group_course_series set court_number=null;
+update public.coach_weekly_availability set court_number=null;
+update public.training_sessions set court_number=null,court_count=1;
+update public.booking_requests set court_number=null,court_count=1;
+
+update public.shared_court_occupancy o
+set court_number=g.court_number,court_count=g.court_count,audience=g.audience
+from public.group_sessions g where o.source_kind='group_session' and o.source_id=g.id;
+update public.shared_court_occupancy set court_number=null,court_count=1,audience=null where source_kind in ('booking','private_session');
+
+create or replace function private.max_club_court_occupancy(
+  p_start timestamp without time zone,
+  p_end timestamp without time zone,
+  p_exclude_source_kind text default null,
+  p_exclude_source_id uuid default null,
+  p_add_group_count smallint default 0
+)
+returns integer
+language plpgsql
+stable
+security definer
+set search_path to ''
+as $function$
+declare
+  v_max integer;
+begin
+  select coalesce(max(least(3,x.group_occupied + coalesce(p_add_group_count,3)) + x.private_occupied),0)::integer
+  into v_max
+  from (
+    select points.at_time,
+      coalesce(sum(case when o.court_count is null then 3 else o.court_count end) filter (where o.source_kind='group_session'),0)::integer as group_occupied,
+      coalesce(sum(case when o.court_count is null then 3 else o.court_count end) filter (where o.source_kind<>'group_session'),0)::integer as private_occupied
+    from (
+      select p_start as at_time
+      union
+      select (o.session_date + o.start_time)::timestamp
+      from public.shared_court_occupancy o
+      where o.status in ('scheduled','pending','accepted','confirmed','completed')
+        and (p_exclude_source_kind is null or p_exclude_source_id is null or not (o.source_kind=p_exclude_source_kind and o.source_id=p_exclude_source_id))
+        and (o.session_date + o.start_time) < p_end
+        and (o.session_date + o.end_time) > p_start
+      union
+      select (o.session_date + o.end_time)::timestamp
+      from public.shared_court_occupancy o
+      where o.status in ('scheduled','pending','accepted','confirmed','completed')
+        and (p_exclude_source_kind is null or p_exclude_source_id is null or not (o.source_kind=p_exclude_source_kind and o.source_id=p_exclude_source_id))
+        and (o.session_date + o.start_time) < p_end
+        and (o.session_date + o.end_time) > p_start
+        and (o.session_date + o.end_time) < p_end
+    ) points
+    left join public.shared_court_occupancy o
+      on o.status in ('scheduled','pending','accepted','confirmed','completed')
+     and (p_exclude_source_kind is null or p_exclude_source_id is null or not (o.source_kind=p_exclude_source_kind and o.source_id=p_exclude_source_id))
+     and (o.session_date + o.start_time) <= points.at_time
+     and (o.session_date + o.end_time) > points.at_time
+    group by points.at_time
+  ) x;
+  return v_max;
+end;
+$function$;
+
+
+drop function if exists public.get_club_court_capacity(date,date);
+
+create function public.get_club_court_capacity(p_start_date date,p_end_date date)
+returns table(session_date date,slot_start time without time zone,occupied_courts integer,available_courts integer,capacity_known boolean,shared_plateau boolean)
+language plpgsql
+stable
+security definer
+set search_path to ''
+as $function$
+begin
+  if auth.uid() is null or not (public.is_coach() or public.is_player()) then
+    raise exception 'Connexion requise.';
+  end if;
+  if public.is_player() and not exists (
+    select 1 from public.coach_players cp where cp.player_id=auth.uid()
+  ) then
+    raise exception 'Aucun coach associé à ce compte.';
+  end if;
+  if p_start_date is null or p_end_date is null or p_end_date < p_start_date
+     or p_end_date > p_start_date + 366 then
+    raise exception 'Période de consultation invalide.';
+  end if;
+
+  return query
+  select d.day::date,
+         slots.slot_start::time,
+         case when coalesce(bool_or(o.id is not null and o.court_count is null),false) then 3
+              else (least(3,coalesce(sum(o.court_count) filter (where o.source_kind='group_session'),0))
+                    + coalesce(sum(o.court_count) filter (where o.source_kind<>'group_session'),0))::integer end,
+         case when coalesce(bool_or(o.id is not null and o.court_count is null),false) then 0
+              else greatest(0,3-(least(3,coalesce(sum(o.court_count) filter (where o.source_kind='group_session'),0))
+                    + coalesce(sum(o.court_count) filter (where o.source_kind<>'group_session'),0)))::integer end,
+         not coalesce(bool_or(o.id is not null and o.court_count is null),false),
+         not coalesce(bool_or(o.id is not null and o.court_count is null),false)
+           and coalesce(sum(o.court_count) filter (where o.source_kind='group_session'),0)>=3
+           and count(distinct o.coach_id) filter (where o.source_kind='group_session')>1
+  from generate_series(p_start_date::timestamp,p_end_date::timestamp,interval '1 day') as d(day)
+  cross join lateral generate_series(d.day + time '08:00',d.day + time '21:30',interval '30 minutes') as slots(slot_start)
+  left join public.shared_court_occupancy o
+    on o.status in ('scheduled','pending','accepted','confirmed','completed')
+   and (o.session_date + o.start_time) < slots.slot_start + interval '30 minutes'
+   and (o.session_date + o.end_time) > slots.slot_start
+   and o.session_date=d.day::date
+  group by d.day,slots.slot_start
+  order by d.day,slots.slot_start;
+end;
+$function$;
+
+
+revoke all on function public.get_club_court_capacity(date,date) from public,anon;
+grant execute on function public.get_club_court_capacity(date,date) to authenticated;
+create trigger guard_group_shared_court_capacity before insert or update on public.group_sessions for each row execute function private.guard_group_shared_court_capacity();
+

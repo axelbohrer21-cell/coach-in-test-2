@@ -1,0 +1,6 @@
+-- FORENSIC RECOVERY COPY FROM PRODUCTION MIGRATION REGISTRY
+-- Original version: 20261124151057
+-- Original name: install_pg_net_for_push_delivery
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+create schema if not exists extensions; create extension if not exists pg_net with schema extensions;
