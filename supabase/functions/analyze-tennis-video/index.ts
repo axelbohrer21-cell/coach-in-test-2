@@ -195,12 +195,18 @@ function buildLocalReport(pose: any, theme: string, objective: string, strokeCon
     stance_width_to_body_height_ratio:"Écartement des appuis rapporté à la taille visible",
     body_center_path_image_ratio:"Déplacement apparent du bassin dans l’image",
   };
+  const targetedMetricKeys = new Set((normalizeTargetedEvidence(strokeContext.targeted_evidence)?.indicators || []).flatMap((item: any) =>
+    (item.measurements || []).map((measurement: any) => ({
+      left_elbow: "left_elbow_interior_angle_deg",
+      right_elbow: "right_elbow_interior_angle_deg",
+    }[measurement.key] || measurement.key))
+  ));
   const technicalReadout = Object.entries(pose.summary?.metrics || {}).map(([key, value]: [string, any]) => ({
     key, label:metricLabels[key] || key, unit:key.includes("ratio") ? "ratio image" : "°",
     mean:finite(value?.mean), min:finite(value?.min), max:finite(value?.max),
     total:finite(value?.total), valid_samples:finite(value?.valid_samples) ?? 0,
     note:value?.note || "Mesure descriptive 2D dépendante du cadrage ; à interpréter avec la vidéo.",
-  })).filter((item:any)=>item.valid_samples>=4 || (item.key==="body_center_path_image_ratio"&&item.valid_samples>=4));
+  })).filter((item:any)=>targetedMetricKeys.has(item.key) && item.valid_samples>=4);
   const strengths: string[] = [];
   if (frames.length) strengths.push("Repères corporels détectés sur " + frames.length + " images échantillonnées ; " + visible.length + " présentent une visibilité suffisante pour les mesures.");
   if (meanVisibility >= 0.7) strengths.push("La silhouette est globalement bien détectée sur la séquence. Cela décrit la qualité de détection, pas la qualité du geste.");
@@ -326,9 +332,13 @@ Deno.serve(async (req: Request) => {
   const serializedPoseLength = JSON.stringify(pose).length;
   const { data: analysis, error: readError } = await supabase
     .from("coach_video_analyses")
-    .select("id,coach_id,player_id,title,stroke_type,status,analysis_result")
+    .select("id,coach_id,player_id,title,stroke_type,status,analysis_result,duration_seconds")
     .eq("id", analysisId).eq("coach_id", user.id).single();
   if (readError || !analysis) return respond({ error: "Analyse introuvable ou accès refusé." }, 404);
+  const sourceDuration = finite(analysis.duration_seconds);
+  if (sourceDuration === null || sourceDuration <= 0 || sourceDuration > 20) {
+    return respond({ error: "Analyse refusée : la vidéo source doit être identifiable et ne pas dépasser 20 secondes." }, 422);
+  }
   if (!pose.available || pose.frames.length < 3) {
     const message=pose.reason || "Détection corporelle insuffisante : aucune analyse technique fiable ne peut être produite.";
     await supabase.from("coach_video_analyses").update({status:"failed",analysis_error:message.slice(0,500),updated_at:new Date().toISOString()}).eq("id",analysisId).eq("coach_id",user.id);
