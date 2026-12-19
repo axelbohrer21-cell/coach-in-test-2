@@ -61,7 +61,6 @@ export function normalizeCoachAppPreferences(v = {}) {
  const equipment=Array.isArray(x.equipment)?x.equipment.filter(v=>['plots','échelle de coordination','haies','cordes à sauter','élastiques','haltères','médecine-ball','balles'].includes(v)):[];
  const themes=Array.isArray(x.favorite_themes)?x.favorite_themes:String(x.favorite_themes||'').split(/[\n,;]+/);
  return {
-  coach_schedule_type:['coach_a','coach_b'].includes(x.coach_schedule_type)?x.coach_schedule_type:null,
   home_page:HOME.has(x.home_page)?x.home_page:'dashboard',
   physical_age_group:AGES.has(x.physical_age_group)?x.physical_age_group:'11-14',
   physical_level:LEVELS.has(x.physical_level)?x.physical_level:'intermediaire',
