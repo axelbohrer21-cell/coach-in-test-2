@@ -3067,7 +3067,7 @@ $('#page-content').addEventListener('submit', async event => {
 let coachPhotoPreviewUrl = null;
 document.addEventListener('change', event => {
   const input = event.target;
-  if (!input.matches('#coach-profile-form input[name="avatar_file"]')) return;
+  if (!input.matches('#coach-settings-hub-form input[name="avatar_file"]')) return;
   const file = input.files?.[0];
   const container = input.form?.querySelector('[data-coach-photo-preview]');
   if (!container) return;
