@@ -204,7 +204,7 @@ test('un coach ne reçoit que la navigation coach', async ({ page }) => {
   await expect(settings).toBeVisible();
   for (const category of ['profile','planning','groups','sessions','visual']) {
     await expect(settings.locator('[data-settings-pane="'+category+'"]')).toBeAttached();
-    await expect(settings.locator('[data-settings-tab="'+category+'"]')).toBeVisible();
+    await expect(page.locator('[data-settings-tab="'+category+'"]')).toBeVisible();
   }
   await expect(settings.locator('[name="avatar_file"]')).toBeVisible();
   await expect(settings.locator('[name="planning_start"]')).toBeVisible();
