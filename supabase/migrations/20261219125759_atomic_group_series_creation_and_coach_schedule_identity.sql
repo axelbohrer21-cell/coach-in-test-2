@@ -1,22 +1,7 @@
--- Coach schedule identity is stored in coach_settings.preferences and linked by coach_id.
--- Email is used only once to initialize the existing TEST coach profiles; runtime checks use the authenticated relation.
+-- Identités stables des deux comptes coach, cohérentes avec la migration historique
+-- 20261217110341_use_stable_coach_profile_ids_for_schedule_guards.sql.
+-- Aucun e-mail ni préférence modifiable n'est utilisé pour les contrôles d'autorisation.
 begin;
-
--- Configure les profils existants par relation coach_settings -> profiles.
--- L'adresse e-mail sert uniquement à l'initialisation ; le runtime utilise coach_id.
-insert into public.coach_settings (coach_id, timezone, preferences, updated_at)
-select p.id, 'Europe/Paris', jsonb_build_object(
-  'coach_schedule_type', case lower(p.email)
-    when 'coacha@gmail.com' then 'coach_a'
-    when 'coachb@gmail.com' then 'coach_b'
-  end
-), now()
-from public.profiles p
-where p.role='coach' and p.archived_at is null
-  and lower(p.email) in ('coacha@gmail.com','coachb@gmail.com')
-on conflict (coach_id) do update
-set preferences=coalesce(coach_settings.preferences,'{}'::jsonb)||excluded.preferences,
-    updated_at=now();
 
 create or replace function public.guard_coach_in_schedule_dates()
 returns trigger
@@ -27,7 +12,6 @@ declare
   v_day integer;
   v_stage boolean := false;
   v_vacation_saturday boolean := false;
-  v_coach_schedule_type text;
   v_is_coach_b boolean := false;
   v_coach_b_vacation_saturday boolean := false;
 begin
@@ -36,9 +20,7 @@ begin
       raise exception 'Les cours particuliers sont suspendus le dimanche et les jours fériés (sauf le 8 mai).';
     end if;
   elsif tg_table_name='group_sessions' then
-    select cs.preferences->>'coach_schedule_type' into v_coach_schedule_type
-    from public.coach_settings cs where cs.coach_id=new.coach_id;
-    v_is_coach_b := v_coach_schedule_type='coach_b';
+    v_is_coach_b := new.coach_id = 'e9aae5ee-3731-4a28-a023-85567724b674'::uuid;
     if new.session_date between date '2026-09-14' and date '2027-06-20'
        and coalesce(new.status,'scheduled') <> 'cancelled' then
       v_day := extract(isodow from new.session_date)::integer;
@@ -162,12 +144,9 @@ security definer
 set search_path = ''
 as $function$
 declare
-  v_coach_schedule_type text;
   v_is_coach_b boolean;
 begin
-  select cs.preferences->>'coach_schedule_type' into v_coach_schedule_type
-  from public.coach_settings cs where cs.coach_id=new.coach_id;
-  v_is_coach_b := v_coach_schedule_type='coach_b';
+  v_is_coach_b := new.coach_id = 'e9aae5ee-3731-4a28-a023-85567724b674'::uuid;
 
   if not v_is_coach_b then
     if (new.audience = 'adultes' and new.weekday not in (1,2,3,4,5))
@@ -215,15 +194,14 @@ set search_path = ''
 as $function$
 declare
   v_weekday integer;
-  v_coach_schedule_type text;
+  v_is_coach_b boolean;
 begin
   if new.session_date < current_date then
     return new;
   end if;
 
-  select cs.preferences->>'coach_schedule_type' into v_coach_schedule_type
-  from public.coach_settings cs where cs.coach_id=new.coach_id;
-  if v_coach_schedule_type is distinct from 'coach_b' then
+  v_is_coach_b := new.coach_id = 'e9aae5ee-3731-4a28-a023-85567724b674'::uuid;
+  if not v_is_coach_b then
     return new;
   end if;
 
