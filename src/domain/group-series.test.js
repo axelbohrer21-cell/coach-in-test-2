@@ -112,6 +112,22 @@ test('agrège les lignes par terrain en un seul cours et conserve le nombre de t
  assert.equal(aggregateCourtCount([{court_count:3},{court_count:3}]),3);
 });
 
+test('compteurs journaliers : les cours sont toujours classés par heure de début',()=>{
+ const slots=[
+  {weekday:1,audience:'adultes',start:'18:00',end:'19:30',target:28},
+  {weekday:1,audience:'adultes',start:'12:00',end:'13:30',target:28},
+  {weekday:1,audience:'enfants',start:'09:30',end:'11:00',target:30}
+ ];
+ const configured=buildDailyGroupCourseSummary({counterSlots:slots,groupSessions:[],groupSeries:[],now:'2026-09-20',coachId:'c1'});
+ assert.deepEqual(configured.find(day=>day.weekday===1).courses.map(row=>row.start_time),['09:30','12:00','18:00']);
+ const definitions=[
+  {...series,id:'late',coach_id:'c1',weekday:1,start_time:'18:00',end_time:'19:30'},
+  {...series,id:'early',coach_id:'c1',weekday:1,start_time:'12:00',end_time:'13:30'}
+ ];
+ const derived=buildDailyGroupCourseSummary({groupSessions:[],groupSeries:definitions,now:'2026-09-20',coachId:'c1'});
+ assert.deepEqual(derived.find(day=>day.weekday===1).courses.map(row=>row.start_time),['12:00','18:00']);
+});
+
 test('compteur journalier : les trois terrains ne créent pas trois cours',()=>{
  const rows=[1,2,3].map(n=>({id:'g'+n,series_id:'s'+n,coach_id:'c1',session_date:'2026-09-14',start_time:'17:00',end_time:'21:00',audience:'adultes',title:'Cours collectifs adultes · Lundi · Terrain '+n,status:'scheduled',court_count:1}));
  const definitions=[1,2,3].map(n=>({id:'s'+n,coach_id:'c1',title:'Cours collectifs adultes · Lundi · Terrain '+n,audience:'adultes',weekday:1,start_time:'17:00',end_time:'21:00',court_count:1,target_sessions:28}));
