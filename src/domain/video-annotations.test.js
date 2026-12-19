@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg, updateVideoAnnotationWindow, removeVideoAnnotation, moveVideoAnnotation } from './video-annotations.js';
+import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg, updateVideoAnnotationWindow, removeVideoAnnotation, moveVideoAnnotation, moveVideoAnnotationPoint } from './video-annotations.js';
 
 test('normalizes only supported tools, safe colors and normalized points',()=>{
  const rows=normalizeVideoAnnotations([{id:'a',tool:'arrow',color:'#ff5a5f',points:[{x:0,y:0},{x:1,y:1}]},{id:'b',tool:'script',color:'url(javascript:alert(1))',points:[{x:0,y:0},{x:1,y:1}]},{id:'c',tool:'line',color:'#fff',points:[{x:-1,y:0},{x:1,y:1}]}]);
@@ -71,4 +71,17 @@ test('moves only the selected annotation while keeping all points inside the vid
  assert.deepEqual(moved[1],rows[1]);
  const clamped=moveVideoAnnotation(rows,'move',1,1);
  assert.deepEqual(clamped[0].points,[{x:1,y:1},{x:1,y:1}]);
+});
+
+test('moves one selected freehand point and clamps it to the video frame',()=>{
+ const rows=[{id:'curve',tool:'freehand',color:'#36d399',points:[{x:.1,y:.2},{x:.4,y:.5},{x:.8,y:.7}]}];
+ const edited=moveVideoAnnotationPoint(rows,'curve',1,.55,.35);
+ assert.deepEqual(edited[0].points,[{x:.1,y:.2},{x:.55,y:.35},{x:.8,y:.7}]);
+ assert.deepEqual(moveVideoAnnotationPoint(rows,'curve',9,.2,.3),rows);
+ assert.deepEqual(moveVideoAnnotationPoint(rows,'curve',1,2,-1)[0].points,[{x:.1,y:.2},{x:1,y:0},{x:.8,y:.7}]);
+});
+test('renders draggable handles for freehand points only',()=>{
+ const html=renderVideoAnnotationSvg([{id:'curve',tool:'freehand',color:'#36d399',points:[{x:.1,y:.2},{x:.4,y:.5}]}],'edit');
+ assert.match(html,/data-video-annotation-point-index="0"/);
+ assert.match(html,/data-video-annotation-point-index="1"/);
 });
