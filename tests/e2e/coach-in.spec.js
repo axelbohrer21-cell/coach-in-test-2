@@ -808,3 +808,82 @@ test('un coach personnalise son accueil et les valeurs par défaut de sa prépar
   await signIn(page);
   await expect(page.locator('#page-title')).toHaveText('Planning des coachs');
 });
+
+
+test('un coach crée un cours collectif récurrent : série, séances et compteur sont confirmés', async ({ page }) => {
+  await boot(page, 'coach');
+  await signIn(page);
+
+  await page.evaluate(async () => {
+    const [{ dataService }, { state }] = await Promise.all([
+      import('/src/services/data.js'),
+      import('/src/core/state.js')
+    ]);
+    window.__e2eGroupCreation = { series: [], sessions: [], verification: null };
+    dataService.createGroupSeries = async payload => {
+      const row = { ...payload, id: 'group-series-e2e', active: true };
+      window.__e2eGroupCreation.series.push(row);
+      return row;
+    };
+    dataService.createGroupSessionsBatch = async payload => {
+      const rows = payload.map((row, index) => ({
+        ...row, id: 'group-session-e2e-' + index, status: 'scheduled'
+      }));
+      window.__e2eGroupCreation.sessions.push(...rows);
+      return rows;
+    };
+    dataService.verifyGroupSeriesCreation = async (seriesId, coachId, expectedSessionCount) => {
+      const series = window.__e2eGroupCreation.series.find(row => row.id === seriesId && row.coach_id === coachId);
+      const sessions = window.__e2eGroupCreation.sessions.filter(row => row.series_id === seriesId && row.coach_id === coachId);
+      if (!series || sessions.length !== expectedSessionCount) throw new Error('Vérification E2E de persistance échouée.');
+      window.__e2eGroupCreation.verification = { seriesId, coachId, expectedSessionCount, savedCount: sessions.length };
+      return { series, savedCount: sessions.length };
+    };
+    dataService.loadCoachWorkspace = async coachId => {
+      state.groupSeries = window.__e2eGroupCreation.series.filter(row => row.coach_id === coachId);
+      state.groupSessions = window.__e2eGroupCreation.sessions.filter(row => row.coach_id === coachId);
+      return state;
+    };
+  });
+
+  await page.locator('#navigation [data-page="settings"]').click();
+  await page.locator('[data-settings-tab="groups"]').click();
+  await page.locator('[data-action="add-group-series"]').click();
+
+  const form = page.locator('#dialog-content #group-series-form');
+  await expect(form).toBeVisible();
+  await form.locator('[name="title"]').fill('Test adultes lundi');
+  await form.locator('[name="audience"]').selectOption('adultes');
+  await form.locator('[name="weekday"]').selectOption('1');
+  await form.locator('[name="start_time"]').fill('18:00');
+  await form.locator('[name="end_time"]').fill('19:00');
+  await form.locator('[name="court_count"]').selectOption('1');
+  await form.locator('[name="target_sessions"]').fill('28');
+  await form.locator('button[type="submit"]').click();
+
+  await expect.poll(() => page.evaluate(() => window.__e2eGroupCreation?.verification?.savedCount || 0)).toBeGreaterThan(0);
+  const result = await page.evaluate(() => window.__e2eGroupCreation);
+  expect(result.series).toHaveLength(1);
+  expect(result.series[0]).toMatchObject({
+    coach_id: 'coach-a',
+    title: 'Test adultes lundi',
+    audience: 'adultes',
+    weekday: 1,
+    start_time: '18:00',
+    end_time: '19:00',
+    court_count: 1,
+    target_sessions: 28,
+    active: true
+  });
+  expect(result.sessions.length).toBeGreaterThan(0);
+  expect(result.sessions.every(row =>
+    row.coach_id === 'coach-a'
+    && row.series_id === 'group-series-e2e'
+    && row.status === 'scheduled'
+    && row.start_time === '18:00'
+    && row.end_time === '19:00'
+  )).toBe(true);
+  expect(result.verification.savedCount).toBe(result.sessions.length);
+  await expect(page.locator('#coach-settings-hub-form')).toContainText('Test adultes lundi');
+  await expect(page.locator('#coach-settings-hub-form')).toContainText(result.sessions.length + ' date(s) matérialisée(s) dans le planning');
+});
