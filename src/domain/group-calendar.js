@@ -151,7 +151,7 @@ export function isWithinTeachingWindow(dateISO, startTime, endTime, audience = '
   // gère librement ses cours collectifs dans l'amplitude du club (08 h–22 h).
   // Les jours autorisés, vacances Zone B et jours fériés restent contrôlés séparément.
   const toMinutes = value => {
-    const match = String(value || '').slice(0,5).match(/^(\\d{2}):(\\d{2})$/);
+    const match = String(value || '').slice(0,5).match(/^(\d{2}):(\d{2})$/);
     if (!match) return null;
     const hours = Number(match[1]);
     const minutes = Number(match[2]);
