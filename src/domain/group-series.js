@@ -78,8 +78,9 @@ export function hasGroupCourtCapacity(occurrence, capacityRows = [], courtCount 
       item.session_date === occurrence.session_date && String(item.slot_start || '').slice(0, 5) === slot
     );
     const known = row?.capacity_known === true || String(row?.capacity_known ?? '').toLowerCase() === 'true' || row?.capacity_known === 1 || row?.capacity_known === '1';
+    if (!row || !known) return false;
     const available = Number(row.available_courts);
-    if (!known || !Number.isFinite(available) || available < required) return false;
+    if (!Number.isFinite(available) || available < required) return false;
   }
   return true;
 }
