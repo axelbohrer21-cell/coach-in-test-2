@@ -76,7 +76,13 @@ export function segmentGesturePhases(frames, { handedness = "right" } = {}) {
 }
 
 function summarizeMetric(pose, key) {
-  const summary = pose?.summary?.metrics?.[key];
+  const sourceKey = ({
+    left_elbow: "left_elbow_interior_angle_deg",
+    right_elbow: "right_elbow_interior_angle_deg",
+    left_arm_torso: "left_arm_torso",
+    right_arm_torso: "right_arm_torso",
+  })[key] || key;
+  const summary = pose?.summary?.metrics?.[sourceKey];
   if (summary && finite(summary.mean)) return {
     label: METRIC_LABELS[key] || key,
     mean: Number(summary.mean),
@@ -84,10 +90,8 @@ function summarizeMetric(pose, key) {
     max: finite(summary.max) ? Number(summary.max) : null,
     valid_samples: Math.max(0, Math.floor(Number(summary.valid_samples ?? summary.count ?? 0))),
   };
-  const frameKey = key.endsWith("_deg") ? key : null;
-  if (!frameKey) return null;
   const values = (pose?.frames || []).filter(frame => frame.visibility >= MIN_VISIBILITY)
-    .map(frame => frame.frame_metrics?.[frameKey] ?? frame.joint_angles?.[frameKey])
+    .map(frame => frame.frame_metrics?.[sourceKey] ?? frame.joint_angles?.[key])
     .filter(finite);
   if (!values.length) return null;
   return {
