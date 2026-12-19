@@ -385,7 +385,7 @@ test('capacité collective : exige des terrains libres sur chaque demi-heure',()
 });
 
 test('la RPC SQL refuse les occurrences incohérentes avec leur série',()=>{
- const migration=readFileSync(new URL('../../supabase/migrations/20261219171257_validate_group_series_occurrences.sql',import.meta.url),'utf8');
+ const migration=readFileSync(new URL('../../supabase/migrations/20261219174023_validate_group_series_occurrences.sql',import.meta.url),'utf8');
  assert.match(migration,/x\.session_date < \(p_series->>'season_start'\)::date/);
  assert.match(migration,/extract\(isodow from x\.session_date\)::integer/);
  assert.match(migration,/x\.start_time is distinct from \(p_series->>'start_time'\)::time/);
@@ -395,7 +395,7 @@ test('la RPC SQL refuse les occurrences incohérentes avec leur série',()=>{
 });
 
 test('la modification d’une série et de ses séances futures passe par une RPC atomique propriétaire',()=>{
- const migration=readFileSync(new URL('../../supabase/migrations/20261219172042_atomic_group_series_update.sql',import.meta.url),'utf8');
+ const migration=readFileSync(new URL('../../supabase/migrations/20261219174024_atomic_group_series_update.sql',import.meta.url),'utf8');
  assert.match(migration,/security invoker/i);
  assert.match(migration,/for update/i);
  assert.match(migration,/update public\.group_course_series/i);
