@@ -815,10 +815,43 @@ test('un coach crée un cours collectif récurrent : série, séances et compteu
   await signIn(page);
 
   await page.evaluate(async () => {
-    const [{ dataService }, { state }] = await Promise.all([
+    const [{ dataService }, { state }, { buildSeriesOccurrences }] = await Promise.all([
       import('/src/services/data.js'),
-      import('/src/core/state.js')
+      import('/src/core/state.js'),
+      import('/src/domain/group-series.js')
     ]);
+    const capacitySeries = buildSeriesOccurrences({
+      id: 'capacity-fixture',
+      coach_id: state.user.id,
+      title: 'Test adultes lundi',
+      audience: 'adultes',
+      weekday: 1,
+      start_time: '18:00',
+      end_time: '19:00',
+      court_count: 1,
+      target_sessions: 28,
+      season_start: '2026-09-14',
+      season_end: '2027-06-20'
+    }, { coachType: 'coach_a' });
+    const today = new Date().toISOString().slice(0, 10);
+    state.supportsCourtCapacity = true;
+    state.clubCourtCapacity = capacitySeries
+      .filter(row => row.session_date >= today)
+      .flatMap(row => {
+        const [startHour, startMinute] = row.start_time.split(':').map(Number);
+        const [endHour, endMinute] = row.end_time.split(':').map(Number);
+        const start = startHour * 60 + startMinute;
+        const end = endHour * 60 + endMinute;
+        return Array.from({ length: Math.ceil((end - start) / 30) }, (_, index) => {
+          const minute = start + index * 30;
+          return {
+            session_date: row.session_date,
+            slot_start: String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0') + ':00',
+            available_courts: 4,
+            capacity_known: true
+          };
+        });
+      });
     window.__e2eGroupCreation = { series: [], sessions: [], verification: null };
     dataService.createGroupSeriesWithSessions = async (seriesPayload, sessionsPayload) => {
       const series = { ...seriesPayload, id: 'group-series-e2e', active: true };
