@@ -2,6 +2,22 @@
 -- Margaux's stable profile ID is the same one used by src/domain/coach-schedule.js.
 begin;
 
+-- Configure les profils existants par relation coach_settings -> profiles.
+-- L'adresse e-mail sert uniquement à l'initialisation ; le runtime utilise coach_id.
+insert into public.coach_settings (coach_id, timezone, preferences, updated_at)
+select p.id, 'Europe/Paris', jsonb_build_object(
+  'coach_schedule_type', case lower(p.email)
+    when 'coacha@gmail.com' then 'coach_a'
+    when 'coachb@gmail.com' then 'coach_b'
+  end
+), now()
+from public.profiles p
+where p.role='coach' and p.archived_at is null
+  and lower(p.email) in ('coacha@gmail.com','coachb@gmail.com')
+on conflict (coach_id) do update
+set preferences=coalesce(coach_settings.preferences,'{}'::jsonb)||excluded.preferences,
+    updated_at=now();
+
 create or replace function public.guard_coach_in_schedule_dates()
 returns trigger
 language plpgsql
@@ -11,14 +27,19 @@ declare
   v_day integer;
   v_stage boolean := false;
   v_vacation_saturday boolean := false;
-  v_coach_schedule_type text;\n  v_is_coach_b boolean := false;
+  v_coach_schedule_type text;
+  v_is_coach_b boolean := false;
   v_coach_b_vacation_saturday boolean := false;
 begin
   if tg_table_name in ('training_sessions','booking_requests') then
     if not public.is_private_lesson_date_allowed(new.session_date) then
       raise exception 'Les cours particuliers sont suspendus le dimanche et les jours fériés (sauf le 8 mai).';
     end if;
-  elsif tg_table_name='group_sessions' then\n    select cs.preferences->>'coach_schedule_type' into v_coach_schedule_type\n    from public.coach_settings cs where cs.coach_id=new.coach_id;\n    v_is_coach_b := v_coach_schedule_type='coach_b';\n    if new.session_date between date '2026-09-14' and date '2027-06-20'
+  elsif tg_table_name='group_sessions' then
+    select cs.preferences->>'coach_schedule_type' into v_coach_schedule_type
+    from public.coach_settings cs where cs.coach_id=new.coach_id;
+    v_is_coach_b := v_coach_schedule_type='coach_b';
+    if new.session_date between date '2026-09-14' and date '2027-06-20'
        and coalesce(new.status,'scheduled') <> 'cancelled' then
       v_day := extract(isodow from new.session_date)::integer;
 
@@ -140,7 +161,13 @@ language plpgsql
 security definer
 set search_path = ''
 as $function$
-declare\n  v_coach_schedule_type text;\n  v_is_coach_b boolean;\nbegin\n  select cs.preferences->>'coach_schedule_type' into v_coach_schedule_type\n  from public.coach_settings cs where cs.coach_id=new.coach_id;\n  v_is_coach_b := v_coach_schedule_type='coach_b';
+declare
+  v_coach_schedule_type text;
+  v_is_coach_b boolean;
+begin
+  select cs.preferences->>'coach_schedule_type' into v_coach_schedule_type
+  from public.coach_settings cs where cs.coach_id=new.coach_id;
+  v_is_coach_b := v_coach_schedule_type='coach_b';
 
   if not v_is_coach_b then
     if (new.audience = 'adultes' and new.weekday not in (1,2,3,4,5))
@@ -186,12 +213,19 @@ language plpgsql
 security definer
 set search_path = ''
 as $function$
-declare\n  v_weekday integer;\n  v_coach_schedule_type text;\nbegin
+declare
+  v_weekday integer;
+  v_coach_schedule_type text;
+begin
   if new.session_date < current_date then
     return new;
   end if;
 
-  select cs.preferences->>'coach_schedule_type' into v_coach_schedule_type\n  from public.coach_settings cs where cs.coach_id=new.coach_id;\n  if v_coach_schedule_type is distinct from 'coach_b' then\n    return new;\n  end if;
+  select cs.preferences->>'coach_schedule_type' into v_coach_schedule_type
+  from public.coach_settings cs where cs.coach_id=new.coach_id;
+  if v_coach_schedule_type is distinct from 'coach_b' then
+    return new;
+  end if;
 
   v_weekday := extract(isodow from new.session_date)::integer;
 
