@@ -1,0 +1,2 @@
+-- No-op compatibility marker. The idempotent RPC is defined by 20261219130804_group_series_creation_idempotency.sql.
+-- This version was recorded in Supabase TEST during an intermediate validation and is kept for migration-history alignment.
