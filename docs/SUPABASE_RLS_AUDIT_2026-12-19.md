@@ -206,6 +206,12 @@ Sur le commit de tête audité `4119e53cb247a40483ecab4595e977a5c9eb70be`, les t
 
 Le dépôt ne contient pas encore de configuration Supabase CLI locale ni de fichiers pgTAP dans `supabase/tests`, et l'extension pgTAP n'est pas installée sur la préproduction inspectée. Une suite pgTAP CI reproductible nécessitera donc une configuration locale dédiée et une base éphémère reconstruite depuis les migrations. Aucun changement de schéma ni installation d'extension n'a été effectué sur la préproduction pour cette étape.
 
+## Première suite pgTAP versionnée — contrat de catalogue
+
+Une première suite de **18 assertions pgTAP** a été ajoutée dans `supabase/tests/rls_catalog.test.sql`, avec son guide d'exécution dans `supabase/tests/README.md`. Elle couvre l'activation RLS des tables sensibles, les cinq vues en `security_invoker`, l'absence de privilèges directs sur les notes privées et les tables de parrainage/push, ainsi que la présence des policies principales.
+
+**Cette suite est versionnée mais pas encore exécutée.** Le dépôt ne contient pas encore de configuration Supabase CLI locale complète et reproductible ; elle n'est donc pas branchée à GitHub Actions. Le guide impose une base locale isolée, interdit son exécution sur un projet distant et documente la commande psql. Les tests de comportement multi-identités, la concurrence et les suppressions Storage restent des étapes séparées.
+
 ## Statut
 
 - Audit catalogue RLS / vues / privilèges / fonctions : effectué.
@@ -213,6 +219,7 @@ Le dépôt ne contient pas encore de configuration Supabase CLI locale ni de fic
 - Tests ciblés réservation / messagerie / RPC / stockage : 22/22 réussis.
 - Fixtures : transactions annulées ; vérification post-rollback concluante (aucune fixture restante dans les tables contrôlées).
 - Extension : 26/26 assertions ciblées supplémentaires conformes (cycle de réservation, collisions inter-coachs, lectures et uploads Storage).
+- Suite pgTAP catalogue : 18 assertions écrites et versionnées, non exécutées à ce stade.
 - Suppression via API Storage et concurrence réelle multi-connexion : non testées.
 - Deuxième projet Supabase : audit catalogue effectué, test d'isolation non exécuté.
 - Correctifs SQL, migration, déploiement : aucun.
