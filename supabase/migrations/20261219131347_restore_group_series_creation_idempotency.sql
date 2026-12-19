@@ -1,5 +1,5 @@
 -- Restore the canonical idempotency implementation based on group_course_series.creation_request_id.
--- Remove the temporary request table introduced during TEST investigation.
+-- Reapply the canonical idempotent RPC without destructive schema cleanup.
 begin;
 
 -- No production table is dropped here; idempotency uses the unique key on group_course_series.
