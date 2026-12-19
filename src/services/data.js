@@ -268,7 +268,17 @@ export const dataService = {
       evaluationIds.length ? unwrap(supabase.from('evaluation_criteria').select('*').in('evaluation_id', evaluationIds)) : Promise.resolve([])
     ]);
     const playerCoaches = coachDirectory.filter(row => linkedCoachIds.includes(row.id));
-    const coachProfileRows = linkedCoachIds.length ? await unwrap(supabase.rpc('get_linked_coach_profile_photos')) : [];
+    let coachProfileRows=[];
+    if(linkedCoachIds.length){
+      const {data:photoRows,error:photoError}=await supabase.rpc('get_linked_coach_profile_photos');
+      if(photoError){
+        // La migration photo peut ne pas être encore installée sur cet environnement.
+        // L'absence de photo ne doit jamais empêcher un joueur d'ouvrir son espace.
+        console.warn('Coach In: photos des coachs liées temporairement indisponibles',photoError.message);
+      }else{
+        coachProfileRows=photoRows||[];
+      }
+    }
     const coachAvatarById = new Map(coachProfileRows.map(row=>[row.coach_id,row.avatar_url]));
     for (const coach of playerCoaches) coach.avatar_url=coachAvatarById.get(coach.id)||null;
     await Promise.all(playerCoaches.map(async coach=>{const value=String(coach.avatar_url||''),prefix='storage:coach-profile-photos:';if(value.startsWith(prefix)){const path=value.slice(prefix.length);if(path.startsWith(coach.id+'/')){const {data,error}=await supabase.storage.from('coach-profile-photos').createSignedUrl(path,3600);if(!error)coach.avatar_signed_url=data.signedUrl;}}else if(value.startsWith('https://'))coach.avatar_signed_url=value;}));
