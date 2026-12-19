@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: ['qa/**', 'feat/video-analysis-quality-2026-11-28']
+    branches: ['qa/**', 'feat/video-analysis-quality-2026-11-28', 'feature/coach-profile-photo-player-planning']
   workflow_dispatch:
 
 permissions:
