@@ -40,7 +40,7 @@ const courtCalibrationSelections=new Map();
 const videoAnnotationDrafts=new Map();
 
 function currentCoachScheduleType() {
-  return getCoachScheduleType(state.profile, state.user, state.coachSettings);
+  return getCoachScheduleType(state.profile, state.user);
 }
 
 function createRequestUuid() {
