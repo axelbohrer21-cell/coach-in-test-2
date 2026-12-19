@@ -109,6 +109,58 @@ function showAuth(message='') {
   if (message) { $('#auth-error').textContent=message; $('#auth-error').classList.remove('hidden'); }
 }
 function showApp() { $('#auth-view').classList.add('hidden'); $('#app-view').classList.remove('hidden'); }
+function cropCoachProfilePhoto(file){
+  return new Promise(async resolve=>{
+    let image;try{image=await createImageBitmap(file);}catch{resolve(null);return;}
+    const size=320,outputSize=800,base=Math.max(size/image.width,size/image.height);
+    let zoom=1,offsetX=0,offsetY=0,drag=null;
+    const overlay=document.createElement('div');
+    overlay.className='coach-photo-crop-backdrop';
+    overlay.innerHTML='<section class="coach-photo-crop" role="dialog" aria-modal="true" aria-labelledby="coach-photo-crop-title"><div class="coach-photo-crop-head"><div><p class="eyebrow">PHOTO DE PROFIL</p><h2 id="coach-photo-crop-title">Ajuster la photo</h2><p>Déplace la photo et règle le zoom pour choisir le cadrage de ta bulle.</p></div><button type="button" class="coach-photo-crop-close" aria-label="Annuler">×</button></div><div class="coach-photo-crop-stage"><canvas width="800" height="800" aria-label="Aperçu du cadrage carré"></canvas><span class="coach-photo-crop-ring"></span></div><label class="coach-photo-zoom">Zoom <input type="range" min="1" max="3" step=".01" value="1"></label><div class="coach-photo-crop-actions"><button type="button" class="btn ghost coach-photo-cancel">Annuler</button><button type="button" class="btn primary coach-photo-confirm">Utiliser cette photo</button></div></section>';
+    document.body.append(overlay);
+    const canvas=overlay.querySelector('canvas'),ctx=canvas.getContext('2d'),slider=overlay.querySelector('input');
+    const draw=()=>{const scale=base*zoom,w=image.width*scale,h=image.height*scale,cx=(size-w)/2+offsetX,cy=(size-h)/2+offsetY;ctx.clearRect(0,0,outputSize,outputSize);ctx.save();ctx.scale(outputSize/size,outputSize/size);ctx.fillStyle='#111827';ctx.fillRect(0,0,size,size);ctx.drawImage(image,cx,cy,w,h);ctx.restore();};
+    const clamp=()=>{const w=image.width*base*zoom,h=image.height*base*zoom;offsetX=Math.max(size-w,Math.min(0,offsetX));offsetY=Math.max(size-h,Math.min(0,offsetY));};
+    const close=value=>{image.close?.();overlay.remove();resolve(value);};
+    draw();slider.addEventListener('input',()=>{zoom=Number(slider.value);clamp();draw();});
+    canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,ox:offsetX,oy:offsetY};canvas.setPointerCapture(e.pointerId);});
+    canvas.addEventListener('pointermove',e=>{if(!drag)return;const rect=canvas.getBoundingClientRect(),factor=size/rect.width;offsetX=drag.ox+(e.clientX-drag.x)*factor;offsetY=drag.oy+(e.clientY-drag.y)*factor;clamp();draw();});
+    canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
+    overlay.querySelectorAll('.coach-photo-crop-close,.coach-photo-cancel').forEach(button=>button.addEventListener('click',()=>close(null)));
+    overlay.addEventListener('click',e=>{if(e.target===overlay)close(null);});
+    overlay.querySelector('.coach-photo-confirm').addEventListener('click',()=>canvas.toBlob(blob=>close(blob),'image/webp',.9));
+  });
+}
+function renderCoachAccountPhoto(){
+  const host=$('.topbar-controls');
+  if(!host||state.profile?.role!=='coach'){$('#coach-account-photo')?.remove();return;}
+  let button=$('#coach-account-photo');
+  if(!button){
+    button=document.createElement('button');button.type='button';button.id='coach-account-photo';button.className='coach-account-photo-trigger';button.setAttribute('aria-label','Ajouter ou modifier ma photo de profil');
+    button.innerHTML='<span class="coach-account-photo-image"></span><span class="coach-account-photo-edit">📷</span><input type="file" accept="image/jpeg,image/png,image/webp" hidden>';
+    host.prepend(button);const input=button.querySelector('input');
+    button.addEventListener('click',event=>{if(!event.target.closest('input'))input.click();});
+    input.addEventListener('change',async event=>{
+      const file=event.target.files?.[0];if(!file)return;
+      if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5242880){toast('Photo JPG, PNG ou WEBP de 5 Mo maximum.','error');input.value='';return;}
+      button.classList.add('is-uploading');
+      try{
+        const cropped=await cropCoachProfilePhoto(file);if(!cropped)return;
+        const prepared=new File([cropped],'coach-profile-'+Date.now()+'.webp',{type:'image/webp'});
+        const upload=await coachSettingsService.uploadProfilePhoto(prepared);
+        const old=String(state.profile.avatar_url||'');
+        const row=await coachSettingsService.updateProfile({firstName:state.profile.first_name,lastName:state.profile.last_name,avatarUrl:upload.storageValue});
+        state.profile={...state.profile,...row,avatar_signed_url:upload.signedUrl};
+        if(old.startsWith('storage:coach-profile-photos:')){const path=old.slice('storage:coach-profile-photos:'.length);if(path!==upload.path)coachSettingsService.removeProfilePhoto(path).catch(()=>{});}
+        renderCoachAccountPhoto();toast('Photo de profil mise à jour.');
+      }catch(error){toast(error.message||'Impossible d’enregistrer la photo.','error');}
+      finally{button.classList.remove('is-uploading');input.value='';}
+    });
+  }
+  const image=button.querySelector('.coach-account-photo-image');
+  image.innerHTML=state.profile.avatar_signed_url?'<img src="'+escapeHtml(state.profile.avatar_signed_url)+'" alt="Photo du coach">':'<span>'+escapeHtml((state.profile.first_name||'C').slice(0,1).toUpperCase())+'</span>';
+}
+
 
 function showFirstConnectionPermissions() {
   if (!state.user?.id) return;
@@ -189,9 +241,11 @@ async function loadWorkspace() {
     if (!isAdmin) subscribeToWorkspaceData();
     if (state.profile.role==='player') subscribeToPlayerSchedule();
     showApp();
+    if (state.profile.role === 'coach') await coachSettingsService.resolveProfilePhoto().catch(error => console.warn('Photo de profil coach indisponible', error));
     showFirstConnectionPermissions();
     const roleLabel = state.profile.role === 'coach' && isAdmin ? 'Coach · Administrateur' : state.profile.role === 'admin' ? 'Administrateur' : state.profile.role === 'coach' ? 'Coach' : 'Joueur';
     $('#account-label').textContent = `${state.profile.first_name || ''} ${state.profile.last_name || ''} · ${roleLabel}`;
+    renderCoachAccountPhoto();
     const pushDestination = new URLSearchParams(window.location.search).get('open');
     render(['bookings','notifications','messages','planning'].includes(pushDestination) ? pushDestination : (state.profile.role === 'coach' ? (state.coachSettings?.home_page || 'dashboard') : 'dashboard'));
   })();

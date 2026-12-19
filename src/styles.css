@@ -10403,3 +10403,42 @@ img, video, canvas, svg {
  .calendar-week .calendar-group-frame-label{gap:7px!important;padding:8px 7px!important;font-size:10px!important}
  .calendar-week .calendar-group-frame-label small{font-size:10px!important}
 }
+
+.coach-account-photo-trigger{position:relative;display:grid;place-items:center;width:52px;height:52px;flex:0 0 52px;padding:0;border:2px solid var(--border,#d8e0ea);border-radius:50%;background:var(--surface,#fff);cursor:pointer}
+.coach-account-photo-image,.coach-account-photo-image img{display:grid;width:100%;height:100%;place-items:center;overflow:hidden;border-radius:50%;font-weight:800}
+.coach-account-photo-image img,.player-coach-switch-avatar img{object-fit:cover}
+.coach-account-photo-edit{position:absolute;right:-3px;bottom:-3px;display:grid;place-items:center;width:23px;height:23px;border:2px solid white;border-radius:50%;background:white;font-size:12px}
+.coach-account-photo-trigger.is-uploading{opacity:.5;pointer-events:none}
+.player-coach-switch-avatar{overflow:hidden;flex-shrink:0}
+.player-coach-switch-avatar img{width:100%;height:100%;border-radius:50%}
+@media(max-width:600px){.coach-account-photo-trigger{width:44px;height:44px;flex-basis:44px}}
+
+
+/* Photo de profil : bulles plus lisibles dans les espaces coach et joueur. */
+.coach-account-photo-trigger{width:76px;height:76px;flex:0 0 76px;border:3px solid #d5e5ee;box-shadow:0 5px 18px rgba(8,25,45,.16)}
+.coach-account-photo-image img{object-fit:cover;object-position:center}
+.coach-account-photo-edit{right:-2px;bottom:-2px;width:28px;height:28px;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.player-coach-switch-avatar{width:66px!important;height:66px!important;flex:0 0 66px!important;border-radius:50%!important;overflow:hidden!important}
+.player-coach-switch-avatar img{width:100%;height:100%;object-fit:cover;object-position:center;border-radius:50%}
+.coach-photo-crop-backdrop{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:18px;background:rgba(3,10,20,.78);backdrop-filter:blur(8px)}
+.coach-photo-crop{width:min(100%,440px);max-height:min(92dvh,760px);overflow:auto;padding:22px;border:1px solid rgba(255,255,255,.13);border-radius:24px;background:#101d2d;color:#f5f8fc;box-shadow:0 24px 80px rgba(0,0,0,.4)}
+.coach-photo-crop-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.coach-photo-crop-head .eyebrow{margin:0 0 6px;color:#8de2d1;font-size:10px;font-weight:850;letter-spacing:.14em}
+.coach-photo-crop-head h2{margin:0;font-size:22px}
+.coach-photo-crop-head p:not(.eyebrow){margin:7px 0 0;color:#a8b8c8;font-size:13px;line-height:1.45}
+.coach-photo-crop-close{width:36px;height:36px;flex:none;border:0;border-radius:50%;background:#24364a;color:white;font-size:25px;cursor:pointer}
+.coach-photo-crop-stage{position:relative;width:min(100%,320px);aspect-ratio:1;margin:20px auto 16px;overflow:hidden;border-radius:18px;background:#0a1422;touch-action:none}
+.coach-photo-crop-stage canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+.coach-photo-crop-stage canvas:active{cursor:grabbing}
+.coach-photo-crop-ring{position:absolute;inset:0;border:1px solid rgba(255,255,255,.7);border-radius:50%;pointer-events:none;box-shadow:0 0 0 999px rgba(0,0,0,.13)}
+.coach-photo-zoom{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:14px;color:#dce7f1;font-size:13px;font-weight:700}
+.coach-photo-zoom input{width:100%;accent-color:#79d9c8}
+.coach-photo-crop-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+.coach-photo-crop-actions button{min-height:42px}
+@media(max-width:600px){
+ .coach-account-photo-trigger{width:66px;height:66px;flex-basis:66px}
+ .player-coach-switch-avatar{width:62px!important;height:62px!important;flex-basis:62px!important}
+ .coach-photo-crop{padding:18px}
+ .coach-photo-crop-actions{flex-direction:column-reverse}
+ .coach-photo-crop-actions button{width:100%}
+}
