@@ -202,7 +202,7 @@ export function buildDailyGroupCourseSummary({
       const eligibleDates = [...new Set([
         ...baseEligibleDates,
         ...includedDates.filter(date => /^\d{4}-\d{2}-\d{2}$/.test(String(date)) && new Date(String(date)+'T12:00:00Z').getUTCDay() === weekday)
-      ])].filter(date => date >= slot.season_start && date <= slot.season_end && !excludedDates.has(date)).sort();
+      ])].filter(date => date >= slot.season_start && date <= slot.season_end && !excludedDates.has(date) && (!slot.excludePublicHolidays || !isPublicHoliday(date))).sort();
       const eligibleSet = new Set(eligibleDates);
       const fullyCancelledDates = [...statusesByDate.entries()]
         .filter(([,statuses]) => statuses.length && statuses.every(status => ['cancelled','canceled','annulé','annulee','annulée'].includes(status)))
