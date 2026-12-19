@@ -37,7 +37,7 @@ begin
       raise exception 'Les cours particuliers sont suspendus le dimanche et les jours fériés (sauf le 8 mai).';
     end if;
   elsif tg_table_name='group_sessions' then
-    v_is_coach_b := new.coach_id = 'e9aae5ee-3731-4a28-a023-85567724b674'::uuid;
+    v_is_coach_b := new.coach_id in ('e9aae5ee-3731-4a28-a023-85567724b674'::uuid, '5360a637-eed3-4201-87f0-437f67baffac'::uuid);
     if new.session_date between date '2026-09-14' and date '2027-06-20'
        and coalesce(new.status,'scheduled') <> 'cancelled' then
       v_day := extract(isodow from new.session_date)::integer;
@@ -163,7 +163,7 @@ as $function$
 declare
   v_is_coach_b boolean;
 begin
-  v_is_coach_b := new.coach_id = 'e9aae5ee-3731-4a28-a023-85567724b674'::uuid;
+  v_is_coach_b := new.coach_id in ('e9aae5ee-3731-4a28-a023-85567724b674'::uuid, '5360a637-eed3-4201-87f0-437f67baffac'::uuid);
 
   if not v_is_coach_b then
     if (new.audience = 'adultes' and new.weekday not in (1,2,3,4,5))
@@ -217,7 +217,7 @@ begin
     return new;
   end if;
 
-  v_is_coach_b := new.coach_id = 'e9aae5ee-3731-4a28-a023-85567724b674'::uuid;
+  v_is_coach_b := new.coach_id in ('e9aae5ee-3731-4a28-a023-85567724b674'::uuid, '5360a637-eed3-4201-87f0-437f67baffac'::uuid);
   if not v_is_coach_b then
     return new;
   end if;
