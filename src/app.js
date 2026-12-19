@@ -2773,7 +2773,7 @@ function scheduleWorkspaceRefresh(userId){
       }
     })();
     await workspaceRefreshPromise;
-  },280);
+  },refreshDelay);
 }
 
 function refreshWorkspaceOnReturn(){
