@@ -22,10 +22,10 @@ test('un joueur, une identité incohérente ou un compte coach non référencé 
 test('les trois gardes SQL utilisent le même identifiant stable pour Margaux, sans dépendance e-mail', () => {
   const sql=readFileSync(new URL('../../supabase/migrations/20261219125759_atomic_group_series_creation_and_coach_schedule_identity.sql',import.meta.url),'utf8');
   assert.equal((sql.match(new RegExp(COACH_B_ID,'g'))||[]).length,3);
-  assert.doesNotMatch(sql,/coach_schedule_type|@gmail\\.com/i);
-  assert.match(sql,/function public\\.guard_coach_in_schedule_dates/);
-  assert.match(sql,/function private\\.validate_coach_b_group_schedule/);
-  assert.match(sql,/function private\\.validate_coach_b_group_session_schedule/);
+  assert.doesNotMatch(sql,/coach_schedule_type|@gmail\.com/i);
+  assert.match(sql,/function public\.guard_coach_in_schedule_dates/);
+  assert.match(sql,/function private\.validate_coach_b_group_schedule/);
+  assert.match(sql,/function private\.validate_coach_b_group_session_schedule/);
 });
 
 test('les règles Coach B permettent les jours spécifiques du planning Margaux', () => {
@@ -41,14 +41,14 @@ test('l’archivage des séries est atomique et conserve les séances passées',
   assert.ok(start>=0);
   const fn=migration.slice(start);
   assert.match(fn,/security invoker/i);
-  assert.match(fn,/auth\\.uid\\(\\)/);
+  assert.match(fn,/auth\.uid\(\)/);
   assert.match(fn,/status = 'scheduled'/);
-  assert.match(fn,/session_date >= \\(now\\(\\) at time zone 'Europe\\/Paris'\\)::date/);
-  assert.doesNotMatch(fn,/delete from public\\.group_sessions/i);
+  assert.match(fn,/session_date >= \(now\(\) at time zone 'Europe\/Paris'\)::date/);
+  assert.doesNotMatch(fn,/delete from public\.group_sessions/i);
   const service=readFileSync(new URL('../services/data.js',import.meta.url),'utf8');
   const serviceStart=service.indexOf('async deleteGroupSeries');
   const serviceEnd=service.indexOf('async setGroupCourseRainDay',serviceStart);
   const method=service.slice(serviceStart,serviceEnd);
-  assert.match(method,/rpc\\('archive_group_course_series'/);
-  assert.doesNotMatch(method,/\\.from\\('group_sessions'\\)/);
+  assert.match(method,/rpc\('archive_group_course_series'/);
+  assert.doesNotMatch(method,/\.from\('group_sessions'\)/);
 });
