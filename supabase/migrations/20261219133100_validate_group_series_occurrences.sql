@@ -40,11 +40,15 @@ begin
   if nullif(btrim(p_series->>'title'),'') is null
      or p_series->>'audience' not in ('adultes','enfants')
      or (p_series->>'weekday')::integer not between 1 and 7
-     or (p_series->>'start_time')::time is null
+     or p_series->>'start_time' is null
+     or p_series->>'end_time' is null
      or (p_series->>'end_time')::time <= (p_series->>'start_time')::time
-     or (p_series->>'season_start')::date is null
+     or p_series->>'season_start' is null
+     or p_series->>'season_end' is null
      or (p_series->>'season_end')::date < (p_series->>'season_start')::date
+     or p_series->>'target_sessions' is null
      or (p_series->>'target_sessions')::integer < 1
+     or p_series->>'court_count' is null
      or (p_series->>'court_count')::smallint not between 1 and 4 then
     raise exception 'Les paramètres de la série collective sont incomplets ou invalides.';
   end if;
