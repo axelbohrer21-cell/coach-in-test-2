@@ -56,8 +56,10 @@ export function renderVideoAnnotationSvg(value,scope='video',currentTime=null){
       return '<ellipse data-video-annotation-id="'+item.id+'" class="video-annotation-shape" pointer-events="stroke" cx="'+((a.x+b.x)*500).toFixed(1)+'" cy="'+((a.y+b.y)*500).toFixed(1)+'" rx="'+(Math.abs(a.x-b.x)*500).toFixed(1)+'" ry="'+(Math.abs(a.y-b.y)*500).toFixed(1)+'" '+common+'/>';
     }
     if(item.tool==='line'||item.tool==='arrow'){
-      const a=item.points[0],b=item.points[item.points.length-1];
-      return '<line data-video-annotation-id="'+item.id+'" class="video-annotation-shape" pointer-events="stroke" x1="'+(a.x*1000).toFixed(1)+'" y1="'+(a.y*1000).toFixed(1)+'" x2="'+(b.x*1000).toFixed(1)+'" y2="'+(b.y*1000).toFixed(1)+'" '+common+(item.tool==='arrow'?' marker-end="url(#'+marker+'-'+item.color.slice(1)+')"':'')+'/>';
+      const a=item.points[0],b=item.points[item.points.length-1],line='<line data-video-annotation-id="'+item.id+'" class="video-annotation-shape" pointer-events="stroke" x1="'+(a.x*1000).toFixed(1)+'" y1="'+(a.y*1000).toFixed(1)+'" x2="'+(b.x*1000).toFixed(1)+'" y2="'+(b.y*1000).toFixed(1)+'" '+common+(item.tool==='arrow'?' marker-end="url(#'+marker+'-'+item.color.slice(1)+')"':'')+'/>';
+      if(item.tool!=='line')return line;
+      const distance=Math.hypot(b.x-a.x,b.y-a.y)*100,middleX=(a.x+b.x)*500,middleY=(a.y+b.y)*500;
+      return '<g data-video-annotation-id="'+item.id+'" class="video-annotation-shape">'+line+'<text class="video-annotation-measurement" x="'+middleX.toFixed(1)+'" y="'+(middleY-18).toFixed(1)+'" text-anchor="middle" fill="'+item.color+'" font-size="30" font-weight="700" stroke="#071326" stroke-width="7" paint-order="stroke" vector-effect="non-scaling-stroke" pointer-events="none">'+distance.toFixed(1)+' % diag. image</text></g>';
     }
     const handles=item.points.map((point,index)=>'<circle class="video-annotation-point-handle" data-video-annotation-id="'+item.id+'" data-video-annotation-point-index="'+index+'" cx="'+(point.x*1000).toFixed(1)+'" cy="'+(point.y*1000).toFixed(1)+'" r="13" fill="#ffffff" stroke="'+item.color+'" stroke-width="5" vector-effect="non-scaling-stroke"/>').join('');
     return '<g data-video-annotation-id="'+item.id+'" class="video-annotation-shape"><polyline pointer-events="stroke" points="'+points.join(' ')+'" '+common+'/>'+handles+'</g>';
