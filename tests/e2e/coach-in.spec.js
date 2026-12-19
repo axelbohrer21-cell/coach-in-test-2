@@ -945,7 +945,10 @@ test('le formulaire de cours collectif déclenche le flux et actualise l’inter
       capacityRows: state.clubCourtCapacity?.length || 0,
       firstCapacity: state.clubCourtCapacity?.[0] || null,
       createdSeries: window.__e2eGroupCreation?.series?.length || 0,
-      createdSessions: window.__e2eGroupCreation?.sessions?.length || 0
+      createdSessions: window.__e2eGroupCreation?.sessions?.length || 0,
+      submitting: document.querySelector('#group-series-form')?.dataset.submitting || null,
+      submitDisabled: document.querySelector('#group-series-form button[type="submit"]')?.disabled ?? null,
+      formValid: document.querySelector('#group-series-form')?.checkValidity?.() ?? null
     };
   });
   console.log('GROUP SERIES E2E DEBUG', JSON.stringify(debug));
