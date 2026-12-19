@@ -806,5 +806,5 @@ test('un coach personnalise son accueil et les valeurs par défaut de sa prépar
   await expect(page.locator('#coach-settings-hub-form [name="session_duration"]')).toHaveValue('90');
   await page.reload();
   await signIn(page);
-  await expect(page.locator('#page-title')).toHaveText('Planning');
+  await expect(page.locator('#page-title')).toHaveText('Planning des coachs');
 });
