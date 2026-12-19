@@ -815,43 +815,10 @@ test('le formulaire de cours collectif déclenche le flux et actualise l’inter
   await signIn(page);
 
   await page.evaluate(async () => {
-    const [{ dataService }, { state }, { buildSeriesOccurrences }] = await Promise.all([
+    const [{ dataService }, { state }] = await Promise.all([
       import('/src/services/data.js'),
-      import('/src/core/state.js'),
-      import('/src/domain/group-series.js')
+      import('/src/core/state.js')
     ]);
-    const capacitySeries = buildSeriesOccurrences({
-      id: 'capacity-fixture',
-      coach_id: state.user.id,
-      title: 'Test adultes lundi',
-      audience: 'adultes',
-      weekday: 1,
-      start_time: '18:00',
-      end_time: '19:00',
-      court_count: 1,
-      target_sessions: 28,
-      season_start: '2026-09-14',
-      season_end: '2027-06-20'
-    }, { coachType: 'coach_a' });
-    const today = new Date().toISOString().slice(0, 10);
-    state.supportsCourtCapacity = true;
-    state.clubCourtCapacity = capacitySeries
-      .filter(row => row.session_date >= today)
-      .flatMap(row => {
-        const [startHour, startMinute] = row.start_time.split(':').map(Number);
-        const [endHour, endMinute] = row.end_time.split(':').map(Number);
-        const start = startHour * 60 + startMinute;
-        const end = endHour * 60 + endMinute;
-        return Array.from({ length: Math.ceil((end - start) / 30) }, (_, index) => {
-          const minute = start + index * 30;
-          return {
-            session_date: row.session_date,
-            slot_start: String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0') + ':00',
-            available_courts: 4,
-            capacity_known: true
-          };
-        });
-      });
     window.__e2eGroupCreation = { series: [], sessions: [], verification: null, requestIds: [] };
     state.coachSettings = { ...(state.coachSettings || {}), coach_schedule_type: 'coach_a' };
     state.supportsCourtCapacity = true;
@@ -904,68 +871,13 @@ test('le formulaire de cours collectif déclenche le flux et actualise l’inter
   await form.locator('[name="end_time"]').fill('19:00');
   await form.locator('[name="court_count"]').selectOption('1');
   await form.locator('[name="target_sessions"]').fill('28');
-  const diagnostics = await page.evaluate(async () => {
-    const [{ state }, { buildSeriesOccurrences, hasGroupCourtCapacity }, { getCoachSeason }, { getCoachScheduleType }] = await Promise.all([
-      import('/src/core/state.js'),
-      import('/src/domain/group-series.js'),
-      import('/src/domain/seasons.js'),
-      import('/src/domain/coach-schedule.js')
-    ]);
-    const form = document.querySelector('#group-series-form');
-    const values = Object.fromEntries(new FormData(form));
-    const season = getCoachSeason(new Date());
-    const coachType = getCoachScheduleType(state.profile, state.user, state.coachSettings);
-    const occurrences = buildSeriesOccurrences({
-      id: 'diagnostic-series', coach_id: state.user.id, title: values.title,
-      audience: values.audience, weekday: Number(values.weekday),
-      start_time: values.start_time, end_time: values.end_time,
-      court_count: Number(values.court_count), target_sessions: Number(values.target_sessions),
-      season_start: season.start, season_end: season.end
-    }, { coachType });
-    const today = new Date().toISOString().slice(0, 10);
-    const future = occurrences.filter(row => row.session_date >= today);
-    return {
-      valid: form.checkValidity(), values, coachType, season,
-      supportsCourtCapacity: state.supportsCourtCapacity,
-      capacityRows: state.clubCourtCapacity.length,
-      occurrences: occurrences.length,
-      future: future.length,
-      capacityMatches: future.filter(row => hasGroupCourtCapacity(row, state.clubCourtCapacity, Number(values.court_count))).length,
-      stateCounts: { sessions: state.sessions.length, groupSessions: state.groupSessions.length, bookings: state.bookingRequests.length }
-    };
-  });
-  console.log('GROUP_SERIES_E2E_DIAGNOSTICS', JSON.stringify(diagnostics));
   await page.evaluate(() => {
     const formElement = document.querySelector('#group-series-form');
     window.__e2eSubmitSeen = false;
     formElement?.addEventListener('submit', () => { window.__e2eSubmitSeen = true; }, { once: true });
   });
   await form.locator('button[type="submit"]').click();
-
-  const debug = await page.evaluate(async () => {
-    const { state } = await import('/src/core/state.js');
-    return {
-      toast: document.querySelector('#toast')?.textContent || '',
-      capacitySupported: state.supportsCourtCapacity,
-      capacityRows: state.clubCourtCapacity?.length || 0,
-      firstCapacity: state.clubCourtCapacity?.[0] || null,
-      createdSeries: window.__e2eGroupCreation?.series?.length || 0,
-      createdSessions: window.__e2eGroupCreation?.sessions?.length || 0,
-      requestIds: window.__e2eGroupCreation?.requestIds || [],
-      formId: document.querySelector('#group-series-form')?.id || null,
-      stateSeries: state.groupSeries?.length || 0,
-      stateSessions: state.groupSessions?.length || 0,
-      submitSeen: window.__e2eSubmitSeen,
-      formPresent: !!document.querySelector('#group-series-form'),
-      formDataset: document.querySelector('#group-series-form') ? { ...document.querySelector('#group-series-form').dataset } : null,
-      randomUUID: typeof crypto?.randomUUID,
-      bodyTail: document.body.innerText.slice(-250),
-      submitting: document.querySelector('#group-series-form')?.dataset.submitting || null,
-      submitDisabled: document.querySelector('#group-series-form button[type="submit"]')?.disabled ?? null,
-      formValid: document.querySelector('#group-series-form')?.checkValidity?.() ?? null
-    };
-  });
-  console.log('GROUP SERIES E2E DEBUG', JSON.stringify(debug));
+  await expect.poll(() => page.evaluate(() => window.__e2eSubmitSeen)).toBe(true);
   await expect.poll(() => page.evaluate(() => window.__e2eGroupCreation?.verification?.savedCount || 0)).toBeGreaterThan(0);
   const result = await page.evaluate(() => window.__e2eGroupCreation);
   expect(result.series).toHaveLength(1);
