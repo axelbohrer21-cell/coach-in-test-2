@@ -120,7 +120,8 @@ export function buildDailyGroupCourseSummary({
   now = new Date().toISOString().slice(0,10),
   coachId = null,
   counterSlots = null,
-  coachType = null
+  coachType = null,
+  counterPreferences = null
 } = {}) {
   const sessions = coachId ? groupSessions.filter(row => row.coach_id === coachId) : groupSessions;
   const series = (coachId ? groupSeries.filter(row => row.coach_id === coachId) : groupSeries)
@@ -145,7 +146,14 @@ export function buildDailyGroupCourseSummary({
     court_count:aggregateCourtCount(rows),
     counterFromSeries:true
   }));
-  const effectiveCounterSlots = Array.isArray(counterSlots)&&counterSlots.length ? counterSlots : derivedCounterSlots;
+  const effectiveCounterSlots = (Array.isArray(counterSlots)&&counterSlots.length ? counterSlots : derivedCounterSlots).map(slot => ({
+    ...slot,
+    season_start: counterPreferences?.counter_start || slot.season_start || GROUP_SEASON.start,
+    season_end: counterPreferences?.counter_end || slot.season_end || GROUP_SEASON.end,
+    target: slot.audience === 'enfants'
+      ? Number(counterPreferences?.children_goal ?? slot.target ?? GROUP_SEASON.childTarget)
+      : Number(counterPreferences?.adult_goal ?? slot.target ?? GROUP_SEASON.adultTarget)
+  }));
   // Les séries annuelles servent aussi à découvrir les compteurs même si leurs dates
   // n'ont pas encore toutes été générées dans group_sessions.
   const existingSeriesDates = new Set(sessions
@@ -184,11 +192,17 @@ export function buildDailyGroupCourseSummary({
         if (!statusesByDate.has(item.session_date)) statusesByDate.set(item.session_date,[]);
         statusesByDate.get(item.session_date).push(String(item.status || 'scheduled').toLowerCase());
       }
-      const eligibleDates = generateCounterTeachingDates(slot.audience,weekday,{
+      const baseEligibleDates = generateCounterTeachingDates(slot.audience,weekday,{
         start:slot.season_start || GROUP_SEASON.start,
         end:slot.season_end || GROUP_SEASON.end,
         coachType
       });
+      const includedDates = Array.isArray(counterPreferences?.counter_include_dates) ? counterPreferences.counter_include_dates : [];
+      const excludedDates = new Set(Array.isArray(counterPreferences?.counter_exclude_dates) ? counterPreferences.counter_exclude_dates : []);
+      const eligibleDates = [...new Set([
+        ...baseEligibleDates,
+        ...includedDates.filter(date => /^\d{4}-\d{2}-\d{2}$/.test(String(date)) && new Date(String(date)+'T12:00:00Z').getUTCDay() === weekday)
+      ])].filter(date => date >= slot.season_start && date <= slot.season_end && !excludedDates.has(date)).sort();
       const eligibleSet = new Set(eligibleDates);
       const fullyCancelledDates = [...statusesByDate.entries()]
         .filter(([,statuses]) => statuses.length && statuses.every(status => ['cancelled','canceled','annulé','annulee','annulée'].includes(status)))

@@ -209,7 +209,8 @@ function dashboard(isCoach) {
     now:today,
     coachId:state.user?.id||null,
     counterSlots,
-    coachType:coachScheduleType
+    coachType:coachScheduleType,
+    counterPreferences:state.coachSettings?.preferences||{}
   });
   const dayLabels = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
   const seriesHtml = dailyGroupSummary.length ? dailyGroupSummary.map(day => {
@@ -527,8 +528,13 @@ function planningPage() {
     const dayAvailability=(state.weeklyAvailability||[]).filter(row=>row.coach_id===coachId&&row.active&&Number(row.weekday)===(d.getDay()||7));
     // Les plannings coach affichent 08:00–22:00 en semaine et 08:00–20:00 le week-end.
     // Le dimanche reste visible côté coach, mais n'est jamais réservable par un joueur.
-    const gridStart=8*60;
-    const gridEnd=(d.getDay()===0||d.getDay()===6)?20*60:22*60;
+    const coachDisplayPreferences=state.coachSettings?.preferences||{};
+    const configuredStart=timeToMinutes(coachDisplayPreferences.planning_start||'08:00');
+    const configuredEnd=timeToMinutes(coachDisplayPreferences.planning_end||'22:00');
+    const gridStart=Math.min(configuredStart,...events.map(event=>timeToMinutes(event.time)));
+    const gridEnd=Math.max(Math.min(configuredEnd,(d.getDay()===0||d.getDay()===6)?20*60:22*60),
+      ...events.map(event=>timeToMinutes(event.time)+Math.max(30,Number(event.duration||60))));
+
     const slotCount=(gridEnd-gridStart)/30;
     const slots=Array.from({length:slotCount},(_,slotIndex)=>{
       const slotStart=gridStart+slotIndex*30,slotEnd=slotStart+30;
@@ -537,7 +543,12 @@ function planningPage() {
       const inSlot=events.filter(event=>timeToMinutes(event.time)>=slotStart&&timeToMinutes(event.time)<slotEnd);
       const bookingInSlot=events.find(event=>event.kind==='booking'&&timeToMinutes(event.time)<slotEnd&&timeToMinutes(event.time)+Math.max(30,Number(event.duration||60))>slotStart);
       const cards=inSlot.map(event=>{
-        const accent=(event.kind==='session'||event.kind==='booking')?playerAccent(event.playerId):event.kind==='blocked'?'#ef6b78':(event.status==='cancelled'?'#64748b':'#a78bfa');
+        const visualPreferences=state.coachSettings?.preferences||{};
+        const accent=event.kind==='booking'
+          ? (event.status==='pending'?(visualPreferences.color_pending||'#e5a23b'):(visualPreferences.color_confirmed||'#2f9e72'))
+          : event.kind==='session'?playerAccent(event.playerId)
+          : event.kind==='blocked'?(visualPreferences.color_blocked||'#65758b')
+          : (event.status==='cancelled'?(visualPreferences.color_cancelled||'#9b5962'):'#a78bfa');
         const durationLabel=event.duration?(`${Math.floor(event.duration/60)} h${event.duration%60? ` ${event.duration%60}` : ''}`):'';
         return '<div class="calendar-event '+(event.kind==='session'||event.kind==='booking'?'player-event':event.kind==='blocked'?'calendar-event-blocked':'group-event')+(event.kind==='booking'?' booking-calendar-event booking-'+event.status:'')+(event.kind==='recurring-group'?' recurring-group-event':'')+(event.status==='cancelled'?' event-cancelled':event.status==='completed'?' event-completed':'')+'" data-calendar-event data-event-kind="'+event.kind+'" data-event-id="'+escapeHtml(event.id||'')+'" tabindex="0" role="button" aria-pressed="false" aria-label="Sélectionner '+escapeHtml(event.title)+' à '+clock(event.time)+'" style="--event-accent:'+accent+';--event-slots:'+Math.max(1,Number(event.duration||60)/30)+'"><div class="calendar-event-main"><b>'+clock(event.time)+'</b><strong>'+escapeHtml(event.title)+'</strong><small>'+escapeHtml(event.kind==='booking'?(event.status==='pending'?'Demande en attente':'Cours particulier') : event.detail)+(durationLabel?' · '+durationLabel:'')+'</small></div>'+(event.kind==='booking'&&event.status==='pending'?'<div class="calendar-event-actions"><button class="btn primary" data-booking="'+event.id+'" data-status="accepted">Accepter</button><button class="btn danger" data-booking="'+event.id+'" data-status="rejected">Refuser</button></div>':event.kind==='group'&&event.status==='scheduled'?'<div class="calendar-event-actions"><button class="btn subtle" data-edit-group="'+event.id+'">Modifier</button>'+(event.date<=toLocalISO(new Date())?'<button class="btn primary" data-complete-group="'+event.id+'">Effectué</button>':'')+'<button class="btn danger" data-cancel-group="'+event.id+'">Annuler</button></div>':event.kind==='group'&&event.status==='completed'?'<span class="tag tag-green">EFFECTUÉ</span>':event.kind==='group'&&event.status==='cancelled'?'<span class="tag">ANNULÉ</span>':'')+'</div>';
       }).join('');
@@ -618,7 +629,8 @@ function groupCalendarPage() {
     now:todayKey,
     coachId:null,
     counterSlots,
-    coachType:coachScheduleType
+    coachType:coachScheduleType,
+    counterPreferences:state.coachSettings?.preferences||{}
   });
   const totalTarget = dailySummary.reduce((sum,day)=>sum+day.target,0);
   const totalCompleted = dailySummary.reduce((sum,day)=>sum+day.completed,0);

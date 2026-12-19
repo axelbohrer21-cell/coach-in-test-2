@@ -2857,6 +2857,70 @@ function subscribeToMessages(){
 // Centre de paramètres du coach : toutes les écritures restent limitées au compte connecté.
 $('#page-content').addEventListener('submit', async event => {
   const form = event.target;
+  if (form?.id === 'coach-settings-hub-form') {
+    event.preventDefault();
+    if (state.profile?.role !== 'coach') { toast('Ces réglages sont réservés au compte coach.', 'error'); return; }
+    const values = Object.fromEntries(new FormData(form).entries());
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit) { submit.disabled = true; submit.textContent = 'Enregistrement…'; }
+    try {
+      const photoFile = form.querySelector('input[name="avatar_file"]')?.files?.[0] || null;
+      const previousAvatar = String(state.profile.avatar_url || '');
+      let uploadedPhoto = null;
+      if (photoFile) uploadedPhoto = await coachSettingsService.uploadProfilePhoto(photoFile);
+      try {
+        const updatedProfile = await coachSettingsService.updateProfile({
+          firstName: values.first_name, lastName: values.last_name,
+          avatarUrl: uploadedPhoto?.storageValue ?? (previousAvatar.startsWith('storage:coach-profile-photos:') ? previousAvatar : (previousAvatar.startsWith('https://') ? previousAvatar : null))
+        });
+        state.profile = { ...state.profile, ...updatedProfile, avatar_signed_url: uploadedPhoto?.signedUrl ?? state.profile.avatar_signed_url ?? null };
+        if (uploadedPhoto && previousAvatar.startsWith('storage:coach-profile-photos:')) {
+          const oldPath = previousAvatar.slice('storage:coach-profile-photos:'.length);
+          if (oldPath !== uploadedPhoto.path) coachSettingsService.removeProfilePhoto(oldPath).catch(error => console.warn('Ancienne photo conservée temporairement', error));
+        }
+      } catch (error) {
+        if (uploadedPhoto?.path) await coachSettingsService.removeProfilePhoto(uploadedPhoto.path).catch(() => {});
+        throw error;
+      }
+      if (state.coachSettings?.profile_details_available === true) {
+        state.coachSettings = await coachSettingsService.saveProfileDetails({ phone: values.phone, professionalTitle: values.professionalTitle, bio: values.bio });
+      }
+      state.coachSettings = await coachSettingsService.save({ timezone: values.timezone });
+      const preferences = {
+        ...state.coachSettings,
+        home_page: values.home_page,
+        planning_start: values.planning_start, planning_end: values.planning_end,
+        season_start: values.season_start, season_end: values.season_end,
+        slot_activation: values.slot_activation, block_display: values.block_display,
+        counter_start: values.counter_start, counter_end: values.counter_end,
+        children_goal: values.children_goal, adult_goal: values.adult_goal,
+        counter_include_dates: values.counter_include_dates, counter_exclude_dates: values.counter_exclude_dates,
+        default_session_profile: values.default_session_profile, default_session_level: values.default_session_level,
+        session_balance: values.session_balance, session_duration: values.session_duration,
+        equipment: [...form.querySelectorAll('input[name="equipment"]:checked')].map(input => input.value),
+        favorite_themes: values.favorite_themes,
+        color_pending: values.color_pending, color_confirmed: values.color_confirmed,
+        color_cancelled: values.color_cancelled, color_blocked: values.color_blocked
+      };
+      state.coachSettings = await coachSettingsService.saveAppPreferences(preferences);
+      const notificationKeys = ['messages','progress','session_changes','club_news'];
+      const notificationValues = Object.fromEntries(notificationKeys.map(key => [key, form.elements[key]?.checked === true]));
+      state.notificationPreferences = await notificationService.savePreferences(state.user.id, {
+        ...state.notificationPreferences,
+        booking_requests: true, booking_decisions: true, booking_changes: true, reminders_24h: true,
+        ...notificationValues
+      });
+      const email = String(values.email || '').trim().toLowerCase();
+      if (email && email !== String(state.user?.email || '').trim().toLowerCase()) await authService.updateEmail(email);
+      if (values.password) await authService.updatePassword(values.password);
+      render('settings');
+      toast('Tes paramètres ont été enregistrés.');
+    } catch (error) {
+      toast(error.message || 'Impossible d’enregistrer tous les paramètres.', 'error');
+      if (submit) { submit.disabled = false; submit.textContent = 'Enregistrer les réglages'; }
+    }
+    return;
+  }
   if (form?.id === 'coach-profile-form') {
     event.preventDefault();
     if (state.profile?.role !== 'coach') { toast('Cette action est réservée au compte coach.', 'error'); return; }
@@ -3004,7 +3068,7 @@ $('#page-content').addEventListener('submit', async event => {
 let coachPhotoPreviewUrl = null;
 document.addEventListener('change', event => {
   const input = event.target;
-  if (!input.matches('#coach-profile-form input[name="avatar_file"]')) return;
+  if (!input.matches('#coach-settings-hub-form input[name="avatar_file"]')) return;
   const file = input.files?.[0];
   const container = input.form?.querySelector('[data-coach-photo-preview]');
   if (!container) return;
@@ -3039,8 +3103,11 @@ document.addEventListener('change', event => {
 });
 
 $('#page-content').addEventListener('click', event => {
-  const shortcut = event.target.closest('[data-settings-go]');
-  if (!shortcut) return;
-  const destination = shortcut.dataset.settingsGo;
-  if (['planning','group-calendar','sessions','notifications'].includes(destination)) render(destination);
+  const tab = event.target.closest('[data-settings-tab]');
+  if (!tab) return;
+  const root = tab.closest('.settings-hub');
+  if (!root) return;
+  const target = tab.dataset.settingsTab;
+  root.querySelectorAll('[data-settings-tab]').forEach(button => button.classList.toggle('is-active', button === tab));
+  root.querySelectorAll('[data-settings-pane]').forEach(pane => pane.classList.toggle('is-active', pane.dataset.settingsPane === target));
 });

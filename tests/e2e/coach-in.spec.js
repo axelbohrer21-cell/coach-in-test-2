@@ -200,12 +200,18 @@ test('un coach ne reçoit que la navigation coach', async ({ page }) => {
   await expect(page.locator('#navigation')).toContainText('Paramètres');
   await page.locator('#navigation [data-page="settings"]').click();
   await expect(page.locator('#page-title')).toHaveText('Paramètres et gestion');
-  await expect(page.locator('#coach-profile-form')).toBeVisible();
-  await expect(page.locator('#coach-profile-details-form')).toBeVisible();
-  await expect(page.locator('#coach-timezone-form')).toBeVisible();
-  await expect(page.locator('#coach-notification-preferences-form')).toBeVisible();
-  await expect(page.locator('#coach-email-form')).toBeVisible();
-  await expect(page.locator('#coach-password-form')).toBeVisible();
+  const settings = page.locator('#coach-settings-hub-form');
+  await expect(settings).toBeVisible();
+  for (const category of ['profile','planning','groups','sessions','visual']) {
+    await expect(settings.locator('[data-settings-pane="'+category+'"]')).toBeAttached();
+    await expect(page.locator('[data-settings-tab="'+category+'"]')).toBeVisible();
+  }
+  await expect(settings.locator('[name="avatar_file"]')).toBeVisible();
+  await page.locator('[data-settings-tab="planning"]').click();
+  await expect(settings.locator('[data-settings-pane="planning"] [name="planning_start"]')).toBeVisible();
+  await expect(settings.locator('[name="counter_start"]')).toBeAttached();
+  await expect(settings.locator('[name="session_balance"]')).toBeAttached();
+  await expect(settings.locator('[name="color_pending"]')).toBeAttached();
 });
 
 test('un coach peut enregistrer son profil et ses coordonnées personnelles', async ({ page }) => {
@@ -213,22 +219,22 @@ test('un coach peut enregistrer son profil et ses coordonnées personnelles', as
   await signIn(page);
   await page.locator('#navigation [data-page="settings"]').click();
 
-  await page.locator('#coach-profile-form input[name="first_name"]').fill('Axel');
-  await page.locator('#coach-profile-form input[name="last_name"]').fill('Coach');
-  // Le champ URL a été remplacé par un téléversement privé ; ce test vérifie l'enregistrement du profil sans changer la photo.
-  await page.locator('#coach-profile-form button[type="submit"]').click();
+  const form = page.locator('#coach-settings-hub-form');
+  await form.locator('input[name="first_name"]').fill('Axel');
+  await form.locator('input[name="last_name"]').fill('Coach');
+  await form.locator('input[name="phone"]').fill('06 00 00 00 00');
+  await form.locator('input[name="professionalTitle"]').fill('Coach tennis');
+  await form.locator('textarea[name="bio"]').fill('Présentation de test');
+  await form.locator('button[type="submit"]').click();
   await expect.poll(async () => page.evaluate(() => window.__e2eRpcCalls.some(call =>
     call.name === 'update_coach_profile' && call.args.p_first_name === 'Axel' && call.args.p_last_name === 'Coach'
   ))).toBe(true);
 
-  await page.locator('#coach-profile-details-form input[name="phone"]').fill('06 00 00 00 00');
-  await page.locator('#coach-profile-details-form input[name="professionalTitle"]').fill('Coach tennis');
-  await page.locator('#coach-profile-details-form textarea[name="bio"]').fill('Présentation de test');
-  await page.locator('#coach-profile-details-form button[type="submit"]').click();
   await expect.poll(async () => page.evaluate(() => window.__e2eDbCalls.some(call =>
     call.table === 'coach_settings' && call.operation === 'upsert'
       && call.payload.phone === '06 00 00 00 00'
       && call.payload.professional_title === 'Coach tennis'
+      && call.payload.bio === 'Présentation de test'
   ))).toBe(true);
 });
 
@@ -713,9 +719,9 @@ test('parcours complet interface photo coach : première photo, aperçu, remplac
   await boot(page, 'coach');
   await signIn(page);
   await page.locator('#navigation [data-page="settings"]').click();
-  const form = page.locator('#coach-profile-form');
+  const form = page.locator('#coach-settings-hub-form');
   await expect(form.locator('input[name="avatar_file"]')).toBeVisible();
-  await expect(form).toContainText('Photo stockée dans un espace privé');
+  await expect(form).toContainText('La photo est enregistrée dans ton espace privé.');
 
   await form.locator('input[name="first_name"]').fill('Axel');
   await form.locator('input[name="last_name"]').fill('Bohrer');
@@ -723,12 +729,12 @@ test('parcours complet interface photo coach : première photo, aperçu, remplac
     name: 'portrait-1.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xd9])
   });
   await form.locator('button[type="submit"]').click();
-  await expect(page.getByText('Profil du coach mis à jour.')).toBeVisible();
+  await expect(page.getByText('Tes paramètres ont été enregistrés.')).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window.__e2eStorageCalls || []).filter(call => call.operation === 'upload').length)).toBe(1);
   const first = await page.evaluate(() => ({
     upload: window.__e2eStorageCalls.find(call => call.operation === 'upload'),
     rpc: [...window.__e2eRpcCalls].reverse().find(call => call.name === 'update_coach_profile'),
-    preview: document.querySelector('#coach-profile-form .coach-profile-photo-preview')?.getAttribute('src')
+    preview: document.querySelector('#coach-settings-hub-form .coach-profile-photo-preview')?.getAttribute('src')
   }));
   expect(first.upload.bucket).toBe('coach-profile-photos');
   expect(first.upload.path).toMatch(/^coach-a\/[0-9a-f-]{36}\.jpg$/);
@@ -736,18 +742,18 @@ test('parcours complet interface photo coach : première photo, aperçu, remplac
   expect(first.preview).toContain('https://signed.coach-in.test/');
 
   await page.locator('#navigation [data-page="settings"]').click();
-  const replacementForm = page.locator('#coach-profile-form');
+  const replacementForm = page.locator('#coach-settings-hub-form');
   await replacementForm.locator('input[name="avatar_file"]').setInputFiles({
     name: 'portrait-2.webp', mimeType: 'image/webp', buffer: Buffer.from('RIFF0000WEBP')
   });
   await replacementForm.locator('button[type="submit"]').click();
-  await expect(page.getByText('Profil du coach mis à jour.')).toBeVisible();
+  await expect(page.getByText('Tes paramètres ont été enregistrés.')).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window.__e2eStorageCalls || []).filter(call => call.operation === 'remove').length)).toBe(1);
   const replacement = await page.evaluate(() => ({
     uploads: window.__e2eStorageCalls.filter(call => call.operation === 'upload'),
     removal: window.__e2eStorageCalls.find(call => call.operation === 'remove'),
     rpc: [...window.__e2eRpcCalls].reverse().find(call => call.name === 'update_coach_profile'),
-    preview: document.querySelector('#coach-profile-form .coach-profile-photo-preview')?.getAttribute('src')
+    preview: document.querySelector('#coach-settings-hub-form .coach-profile-photo-preview')?.getAttribute('src')
   }));
   expect(replacement.uploads).toHaveLength(2);
   expect(replacement.uploads[1].path).toMatch(/^coach-a\/[0-9a-f-]{36}\.webp$/);
@@ -761,7 +767,7 @@ test('la photo coach sélectionnée reste visible immédiatement avant enregistr
   await boot(page, 'coach');
   await signIn(page);
   await page.locator('#navigation [data-page="settings"]').click();
-  const form = page.locator('#coach-profile-form');
+  const form = page.locator('#coach-settings-hub-form');
   const picker = form.locator('input[name="avatar_file"]');
   await picker.setInputFiles({ name: 'portrait-preview.png', mimeType: 'image/png', buffer: Buffer.from([137,80,78,71,13,10,26,10,0,0,0,0]) });
   const preview = form.locator('[data-coach-photo-preview] img.coach-profile-photo-preview');
@@ -776,20 +782,28 @@ test('un coach personnalise son accueil et les valeurs par défaut de sa prépar
   await boot(page, 'coach');
   await signIn(page);
   await page.locator('#navigation [data-page="settings"]').click();
-  const form = page.locator('#coach-app-preferences-form');
+  const form = page.locator('#coach-settings-hub-form');
   await expect(form).toBeVisible();
   await form.locator('[name="home_page"]').selectOption('planning');
-  await form.locator('[name="physical_age_group"]').selectOption('adult');
-  await form.locator('[name="physical_level"]').selectOption('competition');
-  await form.locator('[name="physical_equipment"]').selectOption('club');
+  await page.locator('[data-settings-tab="sessions"]').click();
+  await form.locator('[name="default_session_profile"]').selectOption('adult');
+  await form.locator('[name="default_session_level"]').selectOption('competition');
+  await form.locator('[name="session_balance"]').selectOption('physical');
+  await form.locator('[name="session_duration"]').selectOption('90');
   await form.locator('button[type="submit"]').click();
-  await expect(page.getByText('Préférences de ton application enregistrées.')).toBeVisible();
+  await expect(page.getByText('Tes paramètres ont été enregistrés.')).toBeVisible();
   const saved = await page.evaluate(() => [...window.__e2eDbCalls].reverse().find(call => call.table === 'coach_settings' && call.operation === 'upsert')?.payload);
-  expect(saved.preferences).toEqual({home_page:'planning',physical_age_group:'adult',physical_level:'competition',physical_equipment:'club'});
-  await page.locator('#navigation [data-page="physical"]').click();
-  await expect(page.locator('#physical-training-form [name="ageGroup"]')).toHaveValue('adult');
-  await expect(page.locator('#physical-training-form [name="level"]')).toHaveValue('competition');
-  await expect(page.locator('#physical-training-form [name="equipment"]')).toHaveValue('club');
+  expect(saved.preferences.home_page).toBe('planning');
+  expect(saved.preferences.default_session_profile).toBe('adult');
+  expect(saved.preferences.default_session_level).toBe('competition');
+  expect(saved.preferences.session_balance).toBe('physical');
+  expect(saved.preferences.session_duration).toBe('90');
+  await page.locator('#navigation [data-page="settings"]').click();
+  await page.locator('[data-settings-tab="sessions"]').click();
+  await expect(page.locator('#coach-settings-hub-form [name="default_session_profile"]')).toHaveValue('adult');
+  await expect(page.locator('#coach-settings-hub-form [name="default_session_level"]')).toHaveValue('competition');
+  await expect(page.locator('#coach-settings-hub-form [name="session_balance"]')).toHaveValue('physical');
+  await expect(page.locator('#coach-settings-hub-form [name="session_duration"]')).toHaveValue('90');
   await page.reload();
   await signIn(page);
   await expect(page.locator('#page-title')).toHaveText('Planning des coachs');

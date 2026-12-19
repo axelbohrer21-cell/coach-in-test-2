@@ -47,7 +47,45 @@ const HOME = new Set(['dashboard','planning','players','sessions','notifications
 const AGES = new Set(['4-6','7-10','11-14','15-17','adult']);
 const LEVELS = new Set(['debutant','intermediaire','competition']);
 const GEAR = new Set(['basic','club','minimal']);
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+function dateList(value) {
+ const rows=Array.isArray(value)?value:String(value||'').split(/[\n,;]+/);
+ return [...new Set(rows.map(x=>String(x).trim()).filter(x=>DATE_RE.test(x)))].sort();
+}
 export function normalizeCoachAppPreferences(v = {}) {
- const x = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
- return {home_page:HOME.has(x.home_page)?x.home_page:'dashboard', physical_age_group:AGES.has(x.physical_age_group)?x.physical_age_group:'11-14', physical_level:LEVELS.has(x.physical_level)?x.physical_level:'intermediaire', physical_equipment:GEAR.has(x.physical_equipment)?x.physical_equipment:'basic'};
+ const x=v&&typeof v==='object'&&!Array.isArray(v)?v:{};
+ const validTime=value=>/^([01]\d|2[0-3]):[0-5]\d$/.test(String(value||''));
+ const validDate=value=>DATE_RE.test(String(value||''));
+ const number=(value,fallback,min,max)=>{const n=Number(value);return Number.isInteger(n)&&n>=min&&n<=max?n:fallback;};
+ const color=value=>/^#[0-9a-f]{6}$/i.test(String(value||''))?String(value):null;
+ const equipment=Array.isArray(x.equipment)?x.equipment.filter(v=>['plots','échelle de coordination','haies','cordes à sauter','élastiques','haltères','médecine-ball','balles'].includes(v)):[];
+ const themes=Array.isArray(x.favorite_themes)?x.favorite_themes:String(x.favorite_themes||'').split(/[\n,;]+/);
+ return {
+  home_page:HOME.has(x.home_page)?x.home_page:'dashboard',
+  physical_age_group:AGES.has(x.physical_age_group)?x.physical_age_group:'11-14',
+  physical_level:LEVELS.has(x.physical_level)?x.physical_level:'intermediaire',
+  physical_equipment:GEAR.has(x.physical_equipment)?x.physical_equipment:'basic',
+  planning_start:validTime(x.planning_start)?x.planning_start:'08:00',
+  planning_end:validTime(x.planning_end)?x.planning_end:'22:00',
+  season_start:validDate(x.season_start)?x.season_start:'2026-09-14',
+  season_end:validDate(x.season_end)?x.season_end:'2027-06-20',
+  slot_activation:x.slot_activation==='manual'?'manual':'season',
+  block_display:x.block_display==='compact'?'compact':'visible',
+  counter_start:validDate(x.counter_start)?x.counter_start:'2026-09-14',
+  counter_end:validDate(x.counter_end)?x.counter_end:'2027-06-20',
+  children_goal:number(x.children_goal,30,0,500),
+  adult_goal:number(x.adult_goal,28,0,500),
+  counter_include_dates:dateList(x.counter_include_dates),
+  counter_exclude_dates:dateList(x.counter_exclude_dates),
+  default_session_profile:['child','teen','adult'].includes(x.default_session_profile)?x.default_session_profile:'teen',
+  default_session_level:['beginner','intermediate','competition'].includes(x.default_session_level)?x.default_session_level:'intermediate',
+  session_balance:['balanced','technique','tactical','physical'].includes(x.session_balance)?x.session_balance:'balanced',
+  session_duration:['60','90','120'].includes(String(x.session_duration))?String(x.session_duration):'60',
+  equipment,
+  favorite_themes:themes.map(v=>String(v).trim()).filter(Boolean).slice(0,30),
+  color_pending:color(x.color_pending)||'#e5a23b',
+  color_confirmed:color(x.color_confirmed)||'#2f9e72',
+  color_cancelled:color(x.color_cancelled)||'#9b5962',
+  color_blocked:color(x.color_blocked)||'#65758b'
+ };
 }
