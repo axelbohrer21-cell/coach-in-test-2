@@ -122,20 +122,33 @@ function drawOverlay(canvas,video,landmarks,previous=null,timestamp=0,angles={},
   const max=480,sourceWidth=video.videoWidth||video.width,sourceHeight=video.videoHeight||video.height,scale=Math.min(1,max/Math.max(sourceWidth,sourceHeight));
   canvas.width=Math.round(sourceWidth*scale);canvas.height=Math.round(sourceHeight*scale);
   const ctx=canvas.getContext('2d');ctx.drawImage(video,0,0,canvas.width,canvas.height);
-  const px=p=>({x:p.x*canvas.width,y:p.y*canvas.height});
-  ctx.lineWidth=Math.max(2,canvas.width/260);ctx.strokeStyle='#42e8bd';ctx.fillStyle='#ffcf58';
-  for(const [a,b] of CONNECTIONS){const p=landmarks[a],q=landmarks[b];if(p.visibility>.35&&q.visibility>.35){ctx.beginPath();ctx.moveTo(p.x*canvas.width,p.y*canvas.height);ctx.lineTo(q.x*canvas.width,q.y*canvas.height);ctx.stroke();}}
-  for(const p of landmarks){if(p.visibility>.35){ctx.beginPath();ctx.arc(p.x*canvas.width,p.y*canvas.height,Math.max(4,canvas.width/145),0,Math.PI*2);ctx.fill();ctx.strokeStyle='#071326';ctx.lineWidth=1.5;ctx.stroke();ctx.strokeStyle='#42e8bd';ctx.lineWidth=Math.max(2,canvas.width/260);}}
-  // Flèches cyan : orientation/placement de chaque pied (cheville vers pointe du pied).
-  [[27,31],[28,32]].forEach(([ankle,toe])=>{if(landmarks[ankle].visibility>.35&&landmarks[toe].visibility>.35){const a=px(landmarks[ankle]),b=px(landmarks[toe]);drawArrow(ctx,a.x,a.y,b.x,b.y,'#39c9ff',Math.max(2,canvas.width/300));}});
-  // Flèches orange : déplacement observé des chevilles entre deux images échantillonnées.
-  if(previous){[[27,27],[28,28]].forEach(([oldIndex,newIndex])=>{const a=previous[oldIndex],b=landmarks[newIndex];if(a.visibility>.45&&b.visibility>.45){const start=px(a),end=px(b);if(Math.hypot(end.x-start.x,end.y-start.y)>canvas.width*.012)drawArrow(ctx,start.x,start.y,end.x,end.y,'#ff9b42',Math.max(3,canvas.width/240));}});}
   const targetSpec=getTargetedOverlaySpec(targetIndicators,handedness);
+  // Silhouette discrète pour situer le corps ; seules les zones liées aux indicateurs choisis sont mises en évidence.
+  ctx.save();ctx.lineWidth=Math.max(1.5,canvas.width/420);ctx.strokeStyle='rgba(66,232,189,.32)';ctx.lineCap='round';
+  for(const [a,b] of CONNECTIONS){
+    const p=landmarks[a],q=landmarks[b];
+    if(p.visibility>.45&&q.visibility>.45){
+      ctx.beginPath();ctx.moveTo(p.x*canvas.width,p.y*canvas.height);ctx.lineTo(q.x*canvas.width,q.y*canvas.height);ctx.stroke();
+    }
+  }
+  ctx.restore();
+  // Les flèches d’orientation des pieds n’apparaissent que si les appuis font partie des critères choisis.
+  if(targetSpec.highlightFeet){
+    [[27,31],[28,32]].forEach(([ankle,toe])=>{
+      if(landmarks[ankle].visibility>.45&&landmarks[toe].visibility>.45){
+        const a={x:landmarks[ankle].x*canvas.width,y:landmarks[ankle].y*canvas.height};
+        const b={x:landmarks[toe].x*canvas.width,y:landmarks[toe].y*canvas.height};
+        drawArrow(ctx,a.x,a.y,b.x,b.y,'#39c9ff',Math.max(2,canvas.width/300));
+      }
+    });
+  }
   drawTargetedOverlay(ctx,canvas,landmarks,previous,angles,targetSpec);
-  const labels=[['bras-tronc G',angles.left_arm_torso],['bras-tronc D',angles.right_arm_torso],['coude G',angles.left_elbow],['coude D',angles.right_elbow],['écartement jambes',angles.leg_spread]];
-  ctx.fillStyle='rgba(4,15,28,.86)';ctx.fillRect(8,8,Math.min(canvas.width-16,Math.max(230,canvas.width*.43)),Math.min(canvas.height-16,26+labels.length*17));
+  ctx.fillStyle='rgba(4,15,28,.88)';ctx.fillRect(8,8,Math.min(canvas.width-16,Math.max(125,canvas.width*.34)),24);
   ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.fillText('Coach In · '+timestamp.toFixed(2)+' s',16,25);
-  ctx.font='11px system-ui';labels.forEach((item,index)=>{ctx.fillStyle=index<2?'#a9f1ff':'#fff';ctx.fillText(item[0]+ ' : '+(item[1]===null||item[1]===undefined?'—':item[1]+'°'),16,43+index*15);});
+  if(!targetSpec.labels.length){
+    ctx.fillStyle='rgba(4,15,28,.88)';ctx.fillRect(8,canvas.height-27,Math.min(canvas.width-16,canvas.width*.82),20);
+    ctx.fillStyle='#ffcf58';ctx.font='bold 11px system-ui';ctx.fillText('OBSERVATION MANUELLE · À VALIDER',14,canvas.height-13);
+  }
   return canvas.toDataURL('image/jpeg',.42);
 }
 export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indicators=[],handedness='right'}={}){
