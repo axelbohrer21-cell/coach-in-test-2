@@ -206,3 +206,27 @@ Le fichier retrouvé initialise les préférences `coach_schedule_type` des prof
 - Les préférences des coachs actifs contiennent exactement un `coach_a` et un `coach_b`.
 
 Ces observations sont cohérentes avec la migration finale retrouvée dans la PR #218 et avec la séparation des identités de planning. Elles restent des contrôles d'état, pas un test de concurrence ou un essai d'écriture. Aucun enregistrement n'a été modifié.
+
+
+## 8. Complément de rapprochement production / préproduction — 19/12/2026, 17 h 25 (Europe/Paris)
+
+Un nouveau contrôle **en lecture seule** du registre Supabase a été effectué sur les deux projets :
+
+| Contrôle | Préproduction `whyylgiscrpqoahdzdkv` | Production `hniguulywwoakfqfxgrh` |
+|---|---:|---:|
+| Entrées du registre Supabase | 230 | 195 |
+| Fichiers sous `supabase/migrations/` dans la branche auditée | 182 | 182 |
+| Versions ayant un fichier avec le même préfixe exact | 131 | 105 |
+| Versions sans préfixe exact dans ce dossier | 99 | 90 |
+
+Le dossier horodaté `supabase/migrations/` contient 182 fichiers suivis sur la branche auditée. Les scripts historiques placés directement sous `supabase/` sont comptés séparément et ne doivent pas être confondus avec ces 182 fichiers.
+
+Les 99 entrées préproduction sans préfixe exact restent classées selon l'analyse précédente : 40 candidats au même nom normalisé, 6 candidats sémantiques, 4 sources retrouvées dans la PR #218 et 49 entrées sans source fiable identifiée. Pour la production, les 90 entrées sans préfixe exact n'ont pas encore été classées individuellement ; les 40/6/4/49 de la préproduction ne doivent pas être transposés à la production sans rapprochement propre.
+
+### État des PR après correction du conflit
+
+- PR #218, branche `feat/coach-managed-group-courses`, tête `cfe8f79056e45cf563a098f7ccd295cd0ff0482d` : ouverte, en brouillon, non fusionnée et signalée mergeable par GitHub après alignement de la ligne conflictuelle de `src/views/pages.js`.
+- Les workflows `Coach In tests`, `Coach In automated tests` et `Coach In QA campaign` sur cette tête sont tous terminés avec succès, y compris les tests navigateur Chromium et WebKit iPhone.
+- PR #219 reste ouverte, en brouillon et non fusionnée. Ses tests Node et navigateur observés sont réussis. Le workflow de sauvegarde sur pull request valide le YAML et le script d'export, mais saute volontairement la sauvegarde/restauration ; il ne constitue donc pas une exécution réelle de pgTAP.
+
+Aucun merge, déploiement, replay de migration ou changement de schéma/données sur Supabase n'a été effectué pendant ce contrôle. La reconstruction locale fidèle reste bloquée tant que les sources manquantes et l'ordre complet ne sont pas établis. La prochaine étape sûre est de qualifier séparément les 90 versions production sans préfixe exact et de rechercher les sources des 49 entrées préproduction non rapprochées, sans renommer ni rejouer de migration.
