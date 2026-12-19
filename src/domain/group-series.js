@@ -61,6 +61,28 @@ function generateCounterTeachingDates(audience, weekday, { start = GROUP_SEASON.
   return generateTeachingDates({ start, end, audience, weekday:Number(weekday), coachType });
 }
 
+/** Vérifie la capacité réelle du club sur chaque demi-heure d'une séance collective. */
+export function hasGroupCourtCapacity(occurrence, capacityRows = [], courtCount = 1) {
+  const toMinutes = value => {
+    const match = String(value || '').slice(0, 5).match(/^([01]\\d|2[0-3]):([0-5]\\d)$/);
+    return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+  };
+  const start = toMinutes(occurrence?.start_time);
+  const end = toMinutes(occurrence?.end_time);
+  const required = Number(courtCount);
+  if (!occurrence?.session_date || start === null || end === null || end <= start
+    || !Number.isInteger(required) || required < 1 || required > 4) return false;
+  for (let minute = start; minute < end; minute += 30) {
+    const slot = String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0');
+    const row = (capacityRows || []).find(item =>
+      item.session_date === occurrence.session_date && String(item.slot_start || '').slice(0, 5) === slot
+    );
+    const known = row?.capacity_known === true || String(row?.capacity_known || '').toLowerCase() === 'true';
+    if (!known || Number(row.available_courts) < required) return false;
+  }
+  return true;
+}
+
 export function normalizeGroupCourseTitle(value = '') {
   return String(value || 'Cours collectif')
     .replace(/\s*[·–-]\s*Terrain\s*\d+\s*$/i, '')
