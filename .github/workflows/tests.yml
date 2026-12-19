@@ -1,5 +1,6 @@
 name: Coach In tests
 # Runs on every branch update and pull request to main.
+# Includes video comparison renderer syntax validation.
 
 on:
   pull_request:
