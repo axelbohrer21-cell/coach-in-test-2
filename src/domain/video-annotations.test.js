@@ -35,6 +35,7 @@ test('keeps timestamped annotations visible only inside their video interval', (
   });
   assert.equal(annotation.start_seconds, 4.25);
   assert.match(renderVideoAnnotationSvg([annotation], 'clip', 5), /<line/);
+  assert.match(renderVideoAnnotationSvg([annotation], 'clip'), /<line/);
   assert.doesNotMatch(renderVideoAnnotationSvg([annotation], 'clip', 6), /<line/);
 });
 
