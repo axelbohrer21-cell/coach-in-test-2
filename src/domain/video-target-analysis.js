@@ -1,7 +1,7 @@
 const MIN_VISIBILITY = 0.45;
 
 const INDICATOR_RULES = [
-  { test: /position du coude|angle du coude|flexion du coude/i, metrics: ["left_elbow", "right_elbow"] },
+  { test: /angle du coude|flexion du coude/i, metrics: ["left_elbow", "right_elbow"] },
   { test: /angle bras.tronc|angle du bras/i, metrics: ["left_arm_torso", "right_arm_torso"] },
   { test: /flexion des jambes|flexion du genou/i, metrics: ["left_knee_flexion_proxy_deg", "right_knee_flexion_proxy_deg"] },
   { test: /placement des appuis|écartement des appuis|largeur des appuis/i, metrics: ["stance_width_to_body_height_ratio"] },
