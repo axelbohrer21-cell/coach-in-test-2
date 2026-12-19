@@ -1118,47 +1118,6 @@ $('#page-content').addEventListener('change',async event=>{
     ghostToggle.setAttribute('aria-pressed',String(active));ghostToggle.textContent=active?'Désactiver le mode fantôme':'Mode fantôme';
     return;
   }
-  if(event.target.matches('[data-video-angle-key]')){
-    const select=event.target.closest('.video-compare-panel')?.querySelector('[data-video-compare-select]');
-    if(select)select.dispatchEvent(new Event('change',{bubbles:true}));
-    return;
-  }
-  if(event.target.matches('[data-video-compare-select]')){
-    const panel=event.target.closest('.video-compare-panel'),video=panel?.querySelector('[data-video-compare-player]'),option=event.target.selectedOptions?.[0],url=option?.dataset.videoUrl||'';
-    const metricTarget=panel?.querySelector('[data-video-metric-comparison]');
-    const curveHost=panel?.querySelector('[data-video-angle-curve-comparison]'),curveTarget=curveHost?.querySelector('[data-video-angle-curve-result]');
-    if(curveTarget){
-      if(!option?.value)curveTarget.innerHTML='<small>Choisis une vidéo compatible pour afficher les deux courbes.</small>';
-      else if(option.dataset.videoMetricCompatible!=='true')curveTarget.innerHTML='<small>'+escapeHtml(option.dataset.videoMetricReason||'Vidéos non compatibles.')+'</small>';
-      else{
-        let currentCurves={},referenceCurves={};try{currentCurves=JSON.parse(curveHost.dataset.currentAngleCurves||'{}');referenceCurves=JSON.parse(option.dataset.videoAngleCurves||'{}');}catch{}
-        const key=curveHost.querySelector('[data-video-angle-key]')?.value||'right_elbow',comparison=compareAngleCurves(currentCurves[key],referenceCurves[key]);
-        if(!comparison.comparable)curveTarget.innerHTML='<small>'+escapeHtml(comparison.reason)+'</small>';
-        else{
-          const values=comparison.points.flatMap(point=>[point.current,point.reference]),low=Math.min(...values),high=Math.max(...values),span=Math.max(1,high-low);
-          const polyline=field=>comparison.points.map((point,index)=>(12+index/(comparison.points.length-1)*296).toFixed(1)+','+(76-(point[field]-low)/span*60).toFixed(1)).join(' ');
-          curveTarget.innerHTML='<b>Superposition des courbes · angle 2D</b><svg class="video-custom-angle-chart" viewBox="0 0 320 92" role="img" aria-label="Comparaison descriptive des courbes d’angles"><polyline points="'+polyline('reference')+'" fill="none" stroke="#7b9cff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><polyline points="'+polyline('current')+'" fill="none" stroke="#ffb66d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><small>Bleu : référence · orange : vidéo actuelle · écart absolu moyen : '+comparison.meanAbsoluteDifference+'° · écart maximal : '+comparison.maxAbsoluteDifference+'°</small><small>'+escapeHtml(comparison.note)+'</small>';
-        }
-      }
-    }
-    if(metricTarget){
-      if(!option?.value){
-        metricTarget.innerHTML='<small>Choisis une vidéo de référence pour comparer les repères mesurés.</small>';
-      }else if(option.dataset.videoMetricCompatible!=='true'){
-        metricTarget.innerHTML='<small>'+escapeHtml(option.dataset.videoMetricReason||'Les conditions ne permettent pas une comparaison métrique fiable.')+'</small>';
-      }else{
-        let current={},previous={};try{current=JSON.parse(panel.dataset.currentMetrics||'{}');previous=JSON.parse(option.dataset.videoMetrics||'{}');}catch{}
-        const differences=comparePoseMetricSummaries(current,previous);
-        metricTarget.innerHTML=differences.length?'<b>Écarts des repères mesurés</b><small>Variation entre deux analyses comparables · ce n’est pas une note de progrès.</small><div class="video-technical-readout">'+differences.map(item=>'<article><strong>'+item.label+'</strong><span>Δ '+(item.delta>0?'+':'')+item.delta.toFixed(2)+item.unit+'</span><small>Avant '+item.previous.toFixed(2)+item.unit+' · Maintenant '+item.current.toFixed(2)+item.unit+' · '+item.valid_samples+' images valides minimum</small></article>').join('')+'</div>':'<small>Pas assez de mesures fiables communes pour comparer ces deux vidéos. Vérifie le cadrage et la visibilité des articulations.</small>';
-      }
-    }
-    if(panel){panel.dataset.sync='false';const syncButton=panel.querySelector('[data-video-compare-sync]');if(syncButton){syncButton.setAttribute('aria-pressed','false');syncButton.textContent='Synchroniser les lectures';}const ghostButton=panel.querySelector('[data-video-ghost-toggle]');if(ghostButton){ghostButton.disabled=!url;ghostButton.setAttribute('aria-pressed','false');ghostButton.textContent='Mode fantôme';}const stage=panel.closest('.video-review-player')?.querySelector('.video-annotation-stage');stage?.classList.remove('is-ghost-comparison');if(video){const original=panel.querySelector('.video-compare-videos');if(original&&!original.contains(video))original.insertBefore(video,original.firstChild);video.classList.remove('video-compare-ghost-player');video.controls=true;video.muted=false;}}
-    if(video){
-      if(url){video.src=url;video.hidden=false;panel.querySelector('.video-compare-videos').hidden=false;video.load();}
-      else{video.pause();video.removeAttribute('src');video.load();video.hidden=true;panel.querySelector('.video-compare-videos').hidden=true;}
-    }
-    return;
-  }
   if(event.target.matches('#video-analysis-form [name="video"]')){
     const input=event.target,form=input.form,file=input.files?.[0];
     const hint=input.closest('.video-file-label')?.querySelector('small');
