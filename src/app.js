@@ -657,6 +657,25 @@ $('#page-content').addEventListener('input',event=>{
   if(player)player.style.setProperty('--video-ghost-opacity',String(Number(event.target.value)/100));
 });
 $('#page-content').addEventListener('click',event=>{
+  const poseJoint=event.target.closest('[data-pose-joint-index]');
+  const poseSeek=event.target.closest('[data-pose-seek]');
+  if(poseJoint||poseSeek){
+    const target=poseJoint||poseSeek,id=target.closest('[data-analysis-id]')?.dataset.analysisId||target.dataset.analysisId,timestamp=Number(target.closest('[data-video-segment-card]')?.dataset.timestamp||target.dataset.poseTimestamp||target.closest('.video-segment-card')?.querySelector('[data-pose-seek]')?.dataset.poseTimestamp||0),inspector=target.closest('.video-pose-panel')?.querySelector('[data-video-pose-inspector]'),output=inspector?.querySelector('[data-video-pose-inspector-result]'),measure=inspector?.querySelector('[data-pose-measure]'),player=$('[data-video-player="'+id+'"]');
+    if(player&&Number.isFinite(timestamp)){player.pause();player.currentTime=timestamp;}
+    if(poseJoint&&output){
+      const label=poseJoint.dataset.poseJointLabel||'Articulation',angle=poseJoint.dataset.poseAngle,angleLabel=poseJoint.dataset.poseAngleLabel||'Angle',delta=poseJoint.dataset.poseDelta;
+      output.innerHTML='<strong>'+escapeHtml(label)+'</strong><span>'+escapeHtml(angleLabel)+' : '+(angle!==''?escapeHtml(angle)+'°':'non calculé pour ce point')+'</span><small>'+(delta!==''?'Déplacement apparent depuis l’échantillon précédent : '+(Number(delta)*100).toFixed(2)+' % de la largeur/hauteur normalisée de l’image (distance 2D).':'Déplacement précédent indisponible.')+'</small>';
+      inspector.querySelectorAll('.video-pose-joint.is-selected').forEach(item=>item.classList.remove('is-selected'));poseJoint.classList.add('is-selected');
+      if(measure){measure.disabled=!player;measure.dataset.poseTimestamp=String(timestamp);}
+    }
+    return;
+  }
+  const measureButton=event.target.closest('[data-pose-measure]');
+  if(measureButton){
+    const id=measureButton.dataset.analysisId,player=$('[data-video-player="'+id+'"]'),tools=player?.closest('.video-review-player')?.querySelector('.video-annotation-tools'),layer=player?.closest('.video-annotation-stage')?.querySelector('[data-video-annotation-layer]'),tool=tools?.querySelector('[data-video-annotation-tool]');
+    if(player&&tools&&layer&&tool){player.pause();if(Number.isFinite(Number(measureButton.dataset.poseTimestamp)))player.currentTime=Number(measureButton.dataset.poseTimestamp);tool.value='line';layer.dataset.drawing='true';layer.dataset.moving='false';layer.dataset.editingPoints='false';layer.classList.add('is-drawing');layer.classList.remove('is-moving','is-editing-points');const draw=tools.querySelector('[data-video-annotation-toggle]');if(draw){draw.setAttribute('aria-pressed','true');draw.textContent='Terminer le dessin';}toast('Trace deux points sur la vidéo pour mesurer une distance en pixels.','info');}
+    return;
+  }
   const toggle=event.target.closest('[data-video-annotation-move-toggle],[data-video-annotation-point-toggle]');if(!toggle)return;
   const id=toggle.dataset.videoId,layer=$('[data-video-annotation-layer="'+id+'"]');if(!layer)return;
   const pointMode=toggle.hasAttribute('data-video-annotation-point-toggle');
