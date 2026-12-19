@@ -501,6 +501,23 @@ export const dataService = {
     if (error) throw error;
     return data || [];
   },
+  async deleteGroupSeries(id,coachId,today=new Date().toISOString().slice(0,10)) {
+    const {data:series,error:seriesError}=await supabase.from('group_course_series')
+      .update({active:false}).eq('id',id).eq('coach_id',coachId).select('id').maybeSingle();
+    if(seriesError)throw seriesError;
+    if(!series)throw new Error('Ce créneau collectif est introuvable ou ne t’appartient pas.');
+    const {data:cancelled,error:cancelError}=await supabase.from('group_sessions')
+      .update({status:'cancelled'}).eq('series_id',id).eq('coach_id',coachId)
+      .eq('status','scheduled').gte('session_date',today).select('id');
+    if(cancelError) {
+      // Réactive la série si l'annulation des occurrences futures a échoué.
+      const {error:rollbackError}=await supabase.from('group_course_series')
+        .update({active:true}).eq('id',id).eq('coach_id',coachId);
+      if(rollbackError)console.error('Coach In · restauration du créneau collectif impossible',rollbackError);
+      throw cancelError;
+    }
+    return {seriesDeactivated:true,futureSessionsCancelled:(cancelled||[]).length};
+  },
   async setGroupCourseRainDay({ coachId, sessionDate, audience, weekday, rainy }) {
     const query = supabase.from('group_course_cancellations');
     if (rainy) {
