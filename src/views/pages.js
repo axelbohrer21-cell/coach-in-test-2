@@ -610,7 +610,7 @@ function planningPage() {
     if(['completed','done','effectué','effectue'].includes(String(row.status||'').toLowerCase())) current.status='completed';
     recapGroupMap.set(key,current);
   });
-  const recapGroupEntries=[...recapGroupMap.values()].map(row=>({...row,detail:row.detail+(row.status==='completed'?' · effectué':'')}));
+  const recapGroupEntries=[...recapGroupMap.values()].map(row=>({...row,detail:row.detail+(row.status==='completed'?' · effectué':'' )}));
   const recapEntries=[...recapPrivate.map(row=>({time:row.session_time||'08:00',title:playerName(row.player_id),player_id:row.player_id,detail:row.theme||'Cours particulier',duration:Number(row.duration_minutes||60),kind:'session',id:row.id})),...recapBookings,...recapGroupEntries,...recapStages].sort((a,b)=>timeToMinutes(a.time)-timeToMinutes(b.time));
   const recapMinutes=recapEntries.reduce((sum,row)=>sum+row.duration,0);
   const recapDateLabel=formatDate(recapDate,{weekday:'long',day:'numeric',month:'long'});
