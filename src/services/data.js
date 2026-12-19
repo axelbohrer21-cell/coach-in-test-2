@@ -295,7 +295,7 @@ export const dataService = {
       // Ne signer que le fichier placé dans le dossier du coach lié au joueur.
       if(!path.startsWith(String(coach.id)+'/'))return;
       try{
-        const {data,error}=await supabase.storage.from('coach-profile-photos').createSignedUrl(path,3600,{transform:{width:256,height:256,resize:'contain'}});
+        const {data,error}=await supabase.storage.from('coach-profile-photos').createSignedUrl(path,3600);
         if(error)throw error;
         if(data?.signedUrl)coach.avatar_signed_url=data.signedUrl;
         else console.warn('Coach In: URL signée absente pour la photo du coach',coach.id);
