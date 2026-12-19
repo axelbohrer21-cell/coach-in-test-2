@@ -852,7 +852,7 @@ test('le formulaire de cours collectif déclenche le flux et actualise l’inter
           };
         });
       });
-    window.__e2eGroupCreation = { series: [], sessions: [], verification: null };
+    window.__e2eGroupCreation = { series: [], sessions: [], verification: null, requestIds: [] };
     state.coachSettings = { ...(state.coachSettings || {}), coach_schedule_type: 'coach_a' };
     state.supportsCourtCapacity = true;
     const capacityRows = [];
@@ -867,7 +867,8 @@ test('le formulaire de cours collectif déclenche le flux et actualise l’inter
       }
     }
     state.clubCourtCapacity = capacityRows;
-    dataService.createGroupSeriesWithSessions = async (seriesPayload, sessionsPayload) => {
+    dataService.createGroupSeriesWithSessions = async (seriesPayload, sessionsPayload, requestId) => {
+      window.__e2eGroupCreation.requestIds.push(requestId);
       const series = { ...seriesPayload, id: 'group-series-e2e', active: true };
       const sessions = sessionsPayload.map((row, index) => ({
         ...row, id: 'group-session-e2e-' + index, series_id: series.id, status: 'scheduled'
@@ -928,6 +929,8 @@ test('le formulaire de cours collectif déclenche le flux et actualise l’inter
     && row.end_time === '19:00'
   )).toBe(true);
   expect(result.verification.savedCount).toBe(result.sessions.length);
+  expect(result.requestIds).toHaveLength(1);
+  expect(result.requestIds[0]).toMatch(/^[0-9a-f-]{36}$/i);
   await expect(page.locator('#coach-settings-hub-form')).toContainText('Test adultes lundi');
   await expect(page.locator('#coach-settings-hub-form')).toContainText(result.sessions.length + ' date(s) matérialisée(s) dans le planning');
 });
