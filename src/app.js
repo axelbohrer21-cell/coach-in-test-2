@@ -83,6 +83,7 @@ let messageChannel = null;
 let scheduleChannel = null;
 let workspaceChannel = null;
 let workspaceRefreshTimer = null;
+let workspaceRefreshFirstQueuedAt = 0;
 let workspaceRefreshPromise = null;
 let workspaceRefreshQueued = false;
 let workspaceRetryCount = 0;
@@ -706,26 +707,37 @@ async function removePortraitBackground(file){
   const mask=result.categoryMask;
   if(!mask)throw new Error('Le détourage n’a pas produit de masque.');
   const labels=mask.getAsUint8Array(),mw=mask.width,mh=mask.height;
-  const source=document.createElement('canvas');source.width=image.width;source.height=image.height;
-  const sourceCtx=source.getContext('2d',{willReadFrequently:true});sourceCtx.drawImage(image,0,0);
-  const pixels=sourceCtx.getImageData(0,0,image.width,image.height);
+  const maxDimension=1024;const scale=Math.min(1,maxDimension/Math.max(image.width,image.height));
+  const outputWidth=Math.max(1,Math.round(image.width*scale)),outputHeight=Math.max(1,Math.round(image.height*scale));
+  const source=document.createElement('canvas');source.width=outputWidth;source.height=outputHeight;
+  const sourceCtx=source.getContext('2d',{willReadFrequently:true});sourceCtx.drawImage(image,0,0,outputWidth,outputHeight);
+  const pixels=sourceCtx.getImageData(0,0,outputWidth,outputHeight);
   const maskCanvas=document.createElement('canvas');maskCanvas.width=mw;maskCanvas.height=mh;
   const maskCtx=maskCanvas.getContext('2d');const maskImage=maskCtx.createImageData(mw,mh);
   for(let i=0;i<labels.length;i++){const keep=labels[i]===0?0:255;const p=i*4;maskImage.data[p]=maskImage.data[p+1]=maskImage.data[p+2]=255;maskImage.data[p+3]=keep;}
   maskCtx.putImageData(maskImage,0,0);
-  const alpha=document.createElement('canvas');alpha.width=image.width;alpha.height=image.height;
-  const alphaCtx=alpha.getContext('2d');alphaCtx.imageSmoothingEnabled=true;alphaCtx.drawImage(maskCanvas,0,0,image.width,image.height);
-  const alphaPixels=alphaCtx.getImageData(0,0,image.width,image.height).data;
+  const alpha=document.createElement('canvas');alpha.width=outputWidth;alpha.height=outputHeight;
+  const alphaCtx=alpha.getContext('2d');alphaCtx.imageSmoothingEnabled=true;alphaCtx.drawImage(maskCanvas,0,0,outputWidth,outputHeight);
+  const alphaPixels=alphaCtx.getImageData(0,0,outputWidth,outputHeight).data;
   for(let i=0;i<pixels.data.length;i+=4)pixels.data[i+3]=Math.round(pixels.data[i+3]*alphaPixels[i+3]/255);
   sourceCtx.putImageData(pixels,0,0);
-  const blob=await new Promise((resolve,reject)=>source.toBlob(value=>value?resolve(value):reject(new Error('Export PNG impossible.')),'image/png'));
+  const webpBlob=await new Promise(resolve=>source.toBlob(resolve,'image/webp',0.82));
+  const blob=webpBlob?.type==='image/webp'?webpBlob:await new Promise((resolve,reject)=>source.toBlob(value=>value?resolve(value):reject(new Error('Export du portrait impossible.')),'image/png'));
   image.close?.();
-  return {blob,url:URL.createObjectURL(blob)};
+  return {blob,contentType:blob.type||'image/png',extension:blob.type==='image/webp'?'webp':'png',url:URL.createObjectURL(blob)};
 }
-async function uploadPlayerPortrait(playerId,blob,uploadFromDialog){
+async function uploadPlayerPortrait(playerId,sourceBlob,uploadFromDialog){
   const player=state.players.find(row=>row.id===playerId);if(!player)throw new Error('Joueur introuvable dans ton effectif.');
-  const path=playerId+'/'+crypto.randomUUID()+'.png';
-  const {error:uploadError}=await supabase.storage.from('player-card-photos').upload(path,blob,{contentType:'image/png',upsert:false});
+  const image=await createImageBitmap(sourceBlob);
+  const scale=Math.min(1,1024/Math.max(image.width,image.height));
+  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
+  const context=canvas.getContext('2d');if(!context){image.close?.();throw new Error('Compression du portrait indisponible sur cet appareil.');}
+  context.drawImage(image,0,0,canvas.width,canvas.height);image.close?.();
+  const webp=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',0.82));
+  const blob=webp?.type==='image/webp'?webp:await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('Export du portrait impossible.')),'image/png'));
+  const contentType=blob.type||'image/png',extension=contentType==='image/webp'?'webp':'png';
+  const path=playerId+'/'+crypto.randomUUID()+'.'+extension;
+  const {error:uploadError}=await supabase.storage.from('player-card-photos').upload(path,blob,{contentType,upsert:false});
   if(uploadError)throw uploadError;
   const storageValue='storage:player-card-photos:'+path;
   const {data:updated,error:updateError}=await supabase.from('profiles').update({avatar_url:storageValue}).eq('id',playerId).eq('role','player').select().single();
@@ -2709,6 +2721,7 @@ function stopRealtimeChannels(){
   if(scheduleChannel){const channel=scheduleChannel;scheduleChannel=null;supabase.removeChannel(channel).catch(()=>{});}
   if(workspaceChannel){const channel=workspaceChannel;workspaceChannel=null;supabase.removeChannel(channel).catch(()=>{});}
   if(workspaceRefreshTimer){window.clearTimeout(workspaceRefreshTimer);workspaceRefreshTimer=null;}
+  workspaceRefreshFirstQueuedAt=0;
   workspaceRefreshPromise=null;workspaceRefreshQueued=false;workspaceRetryCount=0;
   scheduleRefreshPromise=null;
   if(scheduleRefreshTimer){window.clearTimeout(scheduleRefreshTimer);scheduleRefreshTimer=null;}
@@ -2720,9 +2733,13 @@ function stopRealtimeChannels(){
 
 function scheduleWorkspaceRefresh(userId){
   if(!userId||state.user?.id!==userId)return;
+  const now=Date.now();
+  if(!workspaceRefreshFirstQueuedAt)workspaceRefreshFirstQueuedAt=now;
   if(workspaceRefreshTimer)window.clearTimeout(workspaceRefreshTimer);
+  const refreshDelay=Math.min(450,Math.max(0,1600-(now-workspaceRefreshFirstQueuedAt)));
   workspaceRefreshTimer=window.setTimeout(async()=>{
     workspaceRefreshTimer=null;
+    workspaceRefreshFirstQueuedAt=0;
     if(state.user?.id!==userId||!state.profile)return;
     // iOS Safari can return from the Photos picker with a selected File while
     // the visibility/focus refresh is pending. Re-rendering here replaces the
@@ -2756,7 +2773,7 @@ function scheduleWorkspaceRefresh(userId){
       }
     })();
     await workspaceRefreshPromise;
-  },280);
+  },refreshDelay);
 }
 
 function refreshWorkspaceOnReturn(){
