@@ -112,6 +112,35 @@ function summarizeMetric(pose, key) {
   return summarizeFramesMetric(pose?.frames || [], key);
 }
 
+function targetedGuidance(indicator, measurements) {
+  const value = String(indicator || "").toLocaleLowerCase("fr");
+  const measured = (measurements || []).map(item => {
+    const unit = item.key?.includes("ratio") ? " (ratio image)" : "°";
+    const average = Number.isFinite(item.mean) ? item.mean.toFixed(1).replace(".", ",") + unit : "non disponible";
+    const range = Number.isFinite(item.min) && Number.isFinite(item.max)
+      ? " ; plage observée " + item.min.toFixed(1).replace(".", ",") + " à " + item.max.toFixed(1).replace(".", ",") + unit
+      : "";
+    return item.label + " : moyenne " + average + range + " sur " + item.valid_samples + " images exploitables.";
+  }).join(" ");
+  let focus = "Ce critère ne dispose pas encore d’une mesure automatique suffisamment fiable. Le coach doit le vérifier directement sur la vidéo et utiliser les repères de dessin pour matérialiser la zone à corriger.";
+  if (/coude|bras/.test(value)) focus = "Vérifier sur les images-clés si la position et l’angle du bras correspondent à l’intention du geste, notamment entre la préparation et l’accompagnement. Ajuster uniquement après validation visuelle du coach.";
+  else if (/épaule|rotation/.test(value)) focus = "Observer l’orientation des épaules et sa coordination avec le bassin au fil du geste. Chercher une organisation fluide et adaptée à la frappe, sans imposer un angle universel.";
+  else if (/bassin/.test(value)) focus = "Observer la coordination du bassin avec les épaules et les appuis. Vérifier si l’organisation corporelle sert bien la direction et l’intention de frappe.";
+  else if (/genou|jambe|flexion|extension/.test(value)) focus = "Vérifier la flexion pendant la préparation puis l’extension au moment de pousser. La mesure 2D décrit une posture visible, mais ne suffit pas à juger la force ni le timing exact.";
+  else if (/appui|équilibre|stance/.test(value)) focus = "Observer la largeur et la stabilité des appuis au moment où le joueur se prépare et frappe. Chercher une base adaptée à la balle, sans écarter les pieds artificiellement.";
+  else if (/tronc|inclinaison/.test(value)) focus = "Vérifier si l’inclinaison du tronc aide le joueur à garder une distance de frappe confortable et son équilibre. Comparer les images de préparation et de fin de geste.";
+  else if (/replacement|déplacement|trajectoire/.test(value)) focus = "Observer le déplacement du centre du corps et le replacement après la frappe. Vérifier si le joueur retrouve une position utile sans perdre l’équilibre.";
+  else if (/contact|hauteur|distance par rapport à la balle/.test(value)) focus = "Le point de contact et la distance à la balle ne sont pas directement mesurés de façon fiable ici. Repérer l’instant de frappe sur la vidéo, puis annoter la position de la balle, du corps et de la raquette pour vérifier le placement.";
+  else if (/raquette|poignet|lancer/.test(value)) focus = "La trajectoire de la raquette, le poignet et le lancer de balle ne sont pas suivis de façon fiable par les repères corporels actuels. Utiliser le ralenti et les annotations pour contrôler précisément cet élément.";
+  return {
+    measurement_summary: measured || "Aucune mesure automatique exploitable n’a été obtenue pour ce critère.",
+    improvement_focus: focus,
+    interpretation: measurements?.length
+      ? "Les valeurs décrivent uniquement la géométrie 2D visible dans cette prise de vue. Elles ne prouvent pas à elles seules une faute technique."
+      : "L’analyse ne dispose pas de repère fiable pour mesurer ce critère dans cette vidéo."
+  };
+}
+
 export function buildTargetedVideoEvidence(pose, { strokeType = "general", handedness = "right", indicators = [] } = {}) {
   const selected = [...new Set((Array.isArray(indicators) ? indicators : []).map(value => String(value || "").trim()).filter(Boolean))].slice(0, 20);
   const phases = segmentGesturePhases(pose?.frames || [], { handedness });
@@ -138,10 +167,12 @@ export function buildTargetedVideoEvidence(pose, { strokeType = "general", hande
         measurements: phaseMeasurements,
       };
     }).filter(phase => phase.measurements.length) : [];
+    const guidance = targetedGuidance(indicator, measurements);
     return {
       indicator,
       status: measurements.length ? "measured_context_only" : "coach_visual_review_required",
       measurements,
+      ...guidance,
       phase_evidence: phaseEvidence,
       note: measurements.length
         ? "Repères géométriques 2D descriptifs uniquement. Ils ne suffisent pas à valider la qualité technique de cet indicateur."
