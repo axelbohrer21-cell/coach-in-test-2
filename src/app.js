@@ -662,6 +662,18 @@ $('#page-content').addEventListener('input',event=>{
   if(player)player.style.setProperty('--video-ghost-opacity',String(Number(event.target.value)/100));
 });
 $('#page-content').addEventListener('click',event=>{
+  const angleReset=event.target.closest('[data-custom-angle-reset]');
+  if(angleReset){
+    const inspector=angleReset.closest('[data-video-pose-inspector]');
+    if(inspector){
+      inspector._customAngleJoints=[];
+      inspector.querySelectorAll('.video-pose-joint.is-angle-selected').forEach(item=>item.classList.remove('is-angle-selected'));
+      const status=inspector.querySelector('[data-custom-angle-status]'),result=inspector.querySelector('[data-custom-angle-result]');
+      if(status)status.textContent='Choisis trois articulations : A, sommet (B), C.';
+      if(result)result.textContent='La mesure apparaîtra après la troisième sélection.';
+    }
+    return;
+  }
   const poseJoint=event.target.closest('[data-pose-joint-index]');
   const poseSeek=event.target.closest('[data-pose-seek]');
   if(poseJoint||poseSeek){
