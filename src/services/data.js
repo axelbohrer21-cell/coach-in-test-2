@@ -97,7 +97,7 @@ async function hydratePlayerCardPhoto(profile) {
   const prefix='storage:player-card-photos:';
   const value=String(profile?.avatar_url||'');
   if(!value.startsWith(prefix))return profile;
-  const path=value.slice(prefix.length);
+      const path=value.slice(prefix.length).replace(/^\/+/, '');
   try{
     const {data,error}=await supabase.storage.from('player-card-photos').createSignedUrl(path,3600);
     if(error||!data?.signedUrl)return {...profile,avatar_url:null};
