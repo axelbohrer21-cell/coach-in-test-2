@@ -64,7 +64,7 @@ function generateCounterTeachingDates(audience, weekday, { start = GROUP_SEASON.
 /** Vérifie la capacité réelle du club sur chaque demi-heure d'une séance collective. */
 export function hasGroupCourtCapacity(occurrence, capacityRows = [], courtCount = 1) {
   const toMinutes = value => {
-    const match = String(value || '').slice(0, 5).match(/^([01]\\d|2[0-3]):([0-5]\\d)$/);
+    const match = String(value || '').slice(0, 5).match(/^([01]\d|2[0-3]):([0-5]\d)$/);
     return match ? Number(match[1]) * 60 + Number(match[2]) : null;
   };
   const start = toMinutes(occurrence?.start_time);
