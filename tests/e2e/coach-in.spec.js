@@ -821,6 +821,10 @@ test('le formulaire de cours collectif déclenche le flux et actualise l’inter
     ]);
     window.__e2eGroupCreation = { series: [], sessions: [], verification: null, requestIds: [] };
     state.coachSettings = { ...(state.coachSettings || {}), coach_schedule_type: 'coach_a' };
+    state.sessions = [];
+    state.groupSessions = [];
+    state.bookingRequests = [];
+    state.players = [];
     state.supportsCourtCapacity = true;
     const capacityRows = [];
     const capacityToday = new Date();
