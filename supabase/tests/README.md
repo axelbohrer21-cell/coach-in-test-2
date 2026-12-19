@@ -45,3 +45,18 @@ Le script exécute 18 assertions de catalogue puis termine par `ROLLBACK`. Il ne
 5. Ajouter les tests de réservation positifs et négatifs, puis deux connexions distinctes pour les collisions réellement concurrentes.
 6. Tester les suppressions Storage via l'API Storage sur un environnement jetable.
 7. Ajouter le workflow CI uniquement après validation du bootstrap complet.
+
+## Écart entre le registre de préproduction et le dépôt — vérification complémentaire
+
+Lecture seule du registre Supabase du projet de préproduction `whyylgiscrpqoahdzdkv` et comparaison avec les noms de fichiers SQL suivis dans la branche auditée :
+
+- Le registre distant contient **230 entrées de migration**.
+- Le dépôt contient **211 fichiers SQL** sous `supabase/` (ce total inclut les fichiers de test et de rollback, qui ne sont pas tous des migrations applicatives).
+- **131 versions** du registre ont un fichier local dont le nom commence exactement par la même version.
+- Parmi les **99 versions sans correspondance exacte de préfixe**, 33 ont un nom de migration identique à un fichier local mais avec une autre version ; les 66 autres n'ont pas de correspondance exacte par nom non plus.
+- Le registre distant contient notamment quatre migrations du 19/12/2026 (`atomic_group_series_creation_and_coach_schedule_identity`, `group_series_creation_idempotency`, `group_course_creation_idempotency`, `restore_group_series_creation_idempotency`) qui ne figurent pas dans l'arbre SQL suivi de cette branche.
+- Il contient aussi plusieurs migrations explicitement propres à la préproduction (`preprod_restore_missing_app_schema`, `preprod_fix_player_color_palette`, `preprod_move_privileged_rpcs_to_private`, etc.) sans fichier local portant le même nom.
+
+Ce comptage est un contrôle de traçabilité des versions et des noms, **pas une preuve que 99 scripts sont absents** : certaines versions distantes semblent correspondre à des fichiers locaux renommés ou réhorodatés. Le contenu exact appliqué pour ces versions n'est pas récupérable à partir du seul registre. Il faut donc produire une table de correspondance version distante → fichier source / commit / hash, ou retrouver les scripts originaux, avant de prétendre reconstruire la préproduction à l'identique.
+
+La préproduction n'a été interrogée qu'en lecture seule. Aucune migration n'a été rejouée, créée ou modifiée sur le projet distant.
