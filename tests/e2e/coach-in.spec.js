@@ -853,6 +853,20 @@ test('un coach crée un cours collectif récurrent : série, séances et compteu
         });
       });
     window.__e2eGroupCreation = { series: [], sessions: [], verification: null };
+    state.coachSettings = { ...(state.coachSettings || {}), coach_schedule_type: 'coach_a' };
+    state.supportsCourtCapacity = true;
+    const capacityRows = [];
+    const today = new Date();
+    const cursor = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 12));
+    const seasonEnd = new Date('2027-06-20T12:00:00Z');
+    for (; cursor <= seasonEnd; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
+      if (cursor.getUTCDay() !== 1) continue;
+      const sessionDate = cursor.toISOString().slice(0, 10);
+      for (const slotStart of ['18:00', '18:30']) {
+        capacityRows.push({ session_date: sessionDate, slot_start: slotStart, available_courts: 4, capacity_known: true });
+      }
+    }
+    state.clubCourtCapacity = capacityRows;
     dataService.createGroupSeriesWithSessions = async (seriesPayload, sessionsPayload) => {
       const series = { ...seriesPayload, id: 'group-series-e2e', active: true };
       const sessions = sessionsPayload.map((row, index) => ({
