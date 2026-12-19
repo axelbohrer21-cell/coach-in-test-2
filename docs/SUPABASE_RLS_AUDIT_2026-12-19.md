@@ -66,19 +66,70 @@ Sur la préproduction auditée, les tests confirment l'isolation des suivis et n
 
 Ce résultat valide ces scénarios RLS précis sur cette base et son schéma actuels. Il ne certifie pas encore les réservations, la messagerie, les RPC `SECURITY DEFINER`, le stockage des pièces jointes, les parcours Auth réels ou le deuxième projet Supabase.
 
+## Extension des tests — réservations, messagerie, RPC et stockage
+
+<badge>22/22 contrôles ciblés réussis</badge>
+
+Ces tests ont été exécutés uniquement sur la préproduction, avec des identités et des lignes synthétiques, dans des transactions annulées par `ROLLBACK`. Les appels RPC ont été exercés sous le rôle `authenticated` avec des claims JWT synthétiques.
+
+### Réservations et RPC
+
+| Scénario | Résultat |
+|---|---:|
+| Coach A ne lit que ses demandes de réservation | Réussi |
+| Coach B ne lit que ses demandes de réservation | Réussi |
+| Coach A ne peut pas accepter la demande de Coach B | Réussi |
+| Coach B ne peut pas accepter la demande de Coach A | Réussi |
+| Un joueur partagé voit ses demandes auprès des deux coachs | Réussi |
+| Un joueur non associé ne voit aucune demande | Réussi |
+| Un joueur ne peut pas annuler la réservation appartenant à un autre joueur | Réussi |
+| Le RPC de réservation refuse une durée non autorisée | Réussi |
+| Le RPC refuse un départ au quart d'heure | Réussi |
+| Le RPC refuse un coach auquel le joueur n'est pas lié | Réussi |
+| Une insertion directe dans `booking_requests` est refusée par RLS | Réussi |
+
+### Messagerie
+
+| Scénario | Résultat |
+|---|---:|
+| Coach A ne lit que ses messages | Réussi |
+| Coach B ne lit que ses messages | Réussi |
+| Le joueur partagé voit les messages de ses deux conversations | Réussi |
+| Le coach A ne peut pas marquer comme lu un message du coach B | Réussi |
+| Un joueur destinataire peut marquer son message comme lu | Réussi |
+| Un joueur non associé ne voit aucun message | Réussi |
+| Un joueur non associé ne peut pas marquer comme lu un message | Réussi |
+
+### Stockage des pièces jointes
+
+| Scénario | Résultat |
+|---|---:|
+| Coach A lit une pièce jointe de sa conversation | Réussi |
+| Coach B ne lit pas la pièce jointe de Coach A | Réussi |
+| Le joueur partagé lit la pièce jointe de sa conversation | Réussi |
+| Un joueur non associé ne lit pas la pièce jointe | Réussi |
+
+Les quatre buckets inspectés (`coach-in-attachments`, `coach-in-videos`, `coach-profile-photos`, `player-card-photos`) sont configurés en privé. Le test effectif de lecture des objets a porté sur le bucket `coach-in-attachments`; les autres buckets ont été inspectés au niveau de leur configuration et de leurs policies, mais pas testés par insertion/lecture d'objet synthétique.
+
+### Nettoyage et limites
+
+Après les transactions, une vérification séparée a confirmé **0 fixture restante** dans `profiles`, `coach_players`, `booking_requests`, `coach_player_messages` et `storage.objects`. Les données synthétiques n'ont donc pas été conservées.
+
+Les règles métier de réservation (calendrier, disponibilités exactes, cours collectifs, conflits inter-coachs, occupation des quatre terrains et délai minimum de 30 minutes) sont présentes dans le corps du RPC et ont été relues. Les tests fonctionnels positifs d'une réservation complète et les tests de collision concurrente ne sont pas couverts par cette campagne SQL ciblée.
+
 ## Risques et limites restants
 
-1. **Réservations :** les demandes doivent être testées avec deux coachs et deux joueurs, en lecture, insertion, modification, annulation et changement de coach.
-2. **Messagerie :** tester les conversations entre coach et joueur partagé, et empêcher l'autre coach d'accéder au fil privé du premier.
-3. **RPC SECURITY DEFINER :** tester l'usurpation d'identité et la manipulation d'identifiants de joueur, coach, réservation, message et évaluation. Ne pas retirer globalement SECURITY DEFINER : certaines fonctions de trigger ou d'accès contrôlé en dépendent.
+1. **Réservation :** les cas de lecture, isolation coach, annulation inter-joueur, validations de durée/créneau/lien coach et refus d'insertion directe sont testés. Restent les tests positifs de bout en bout, les conflits concurrentiels et les parcours réels d'acceptation/annulation.
+2. **Messagerie et pièces jointes :** les contrôles d'isolation des conversations et la lecture des pièces jointes du bucket principal sont testés. Restent les tests d'upload, suppression et autres buckets par objets synthétiques.
+3. **RPC SECURITY DEFINER :** les RPC de réservation et de lecture message ont été testés sur des scénarios ciblés. Étendre l'audit aux autres RPC exposées et aux cas de concurrence. Ne pas retirer globalement SECURITY DEFINER : certaines fonctions de trigger ou d'accès contrôlé en dépendent.
 4. **Tables sans policy :** leur absence de policy semble volontairement restrictive au vu des privilèges directs absents. Confirmer les flux de parrainage et de notifications avant toute modification. Ne pas ouvrir ces tables par défaut.
 5. **Protection des mots de passe compromis :** paramètre à activer après validation de l'impact sur les connexions et le parcours de changement de mot de passe.
 6. **Deuxième projet :** son rôle exact et sa correspondance avec Vercel restent à confirmer. Aucun test avec fixture n'y a été exécuté.
 
 ## Prochaines étapes
 
-- Étendre les tests RLS à la réservation, la messagerie, aux RPC et aux fichiers.
-- Ajouter ces scénarios à une suite pgTAP reproductible sur une base de test isolée.
+- Ajouter les scénarios SQL validés à une suite pgTAP reproductible sur une base de test isolée.
+- Compléter les tests de réservation positifs/concurrents et les tests d'upload/suppression sur chaque bucket.
 - Déterminer le rôle du second projet et la base réellement utilisée par la production.
 - Ne corriger aucune policy tant qu'un défaut concret n'est pas reproduit.
 - Ne lancer aucune migration ni aucun déploiement de production sans autorisation explicite.
@@ -87,7 +138,8 @@ Ce résultat valide ces scénarios RLS précis sur cette base et son schéma act
 
 - Audit catalogue RLS / vues / privilèges / fonctions : effectué.
 - Tests d'isolation Coach A / Coach B / joueur sur la préproduction : 16/16 réussis.
-- Fixtures : transaction annulée ; vérification post-rollback concluante.
-- Tests réservation / messagerie / RPC / stockage : non exécutés.
+- Tests ciblés réservation / messagerie / RPC / stockage : 22/22 réussis.
+- Fixtures : transactions annulées ; vérification post-rollback concluante (aucune fixture restante dans les tables contrôlées).
+- Tests complets de concurrence réservation et upload/suppression sur chaque bucket : non exécutés.
 - Deuxième projet Supabase : audit catalogue effectué, test d'isolation non exécuté.
 - Correctifs SQL, migration, déploiement : aucun.
