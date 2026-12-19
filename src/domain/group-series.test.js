@@ -393,3 +393,15 @@ test('la RPC SQL refuse les occurrences incohérentes avec leur série',()=>{
  assert.match(migration,/having count\(\*\) > 1/);
  assert.match(migration,/v_expected_count > 100/);
 });
+
+test('la modification d’une série et de ses séances futures passe par une RPC atomique propriétaire',()=>{
+ const migration=readFileSync(new URL('../../supabase/migrations/20261219172042_atomic_group_series_update.sql',import.meta.url),'utf8');
+ assert.match(migration,/security invoker/i);
+ assert.match(migration,/for update/i);
+ assert.match(migration,/update public\.group_course_series/i);
+ assert.match(migration,/update public\.group_sessions/i);
+ assert.match(migration,/session_date >= \(now\(\) at time zone 'Europe\/Paris'\)::date/);
+ assert.match(migration,/Le public et le jour d’une série existante sont verrouillés/);
+ const service=readFileSync(new URL('../services/data.js',import.meta.url),'utf8');
+ assert.match(service,/rpc\('update_group_course_series_with_sessions'/);
+});
