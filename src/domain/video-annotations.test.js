@@ -25,3 +25,28 @@ test('renders distinct arrow markers for each selected color',()=>{
  assert.match(html,/marker-end="url\(#video-arrow-colors-ff5a5f\)"/);
  assert.match(html,/marker-end="url\(#video-arrow-colors-36d399\)"/);
 });
+
+
+test('keeps timestamped annotations visible only inside their video interval', () => {
+  const annotation = createVideoAnnotation({
+    id: 'timed-arrow', tool: 'arrow', color: '#ff5a5f',
+    points: [{ x: 0.1, y: 0.2 }, { x: 0.8, y: 0.7 }],
+    start_seconds: 4.25, end_seconds: 5.75,
+  });
+  assert.equal(annotation.start_seconds, 4.25);
+  assert.match(renderVideoAnnotationSvg([annotation], 'clip', 5), /<line/);
+  assert.doesNotMatch(renderVideoAnnotationSvg([annotation], 'clip', 6), /<line/);
+});
+
+test('rejects invalid annotation time windows and preserves legacy untimed annotations', () => {
+  assert.equal(createVideoAnnotation({
+    id: 'bad', tool: 'line', color: '#ff5a5f',
+    points: [{ x: 0.1, y: 0.2 }, { x: 0.8, y: 0.7 }],
+    start_seconds: 7, end_seconds: 6,
+  }), null);
+  const legacy = createVideoAnnotation({
+    id: 'legacy', tool: 'line', color: '#ff5a5f',
+    points: [{ x: 0.1, y: 0.2 }, { x: 0.8, y: 0.7 }],
+  });
+  assert.match(renderVideoAnnotationSvg([legacy], 'clip', 19), /<line/);
+});
