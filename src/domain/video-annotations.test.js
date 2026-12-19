@@ -85,3 +85,11 @@ test('renders draggable handles for freehand points only',()=>{
  assert.match(html,/data-video-annotation-point-index="0"/);
  assert.match(html,/data-video-annotation-point-index="1"/);
 });
+
+
+test('line annotations display a normalized 2D image-distance label',()=>{
+  const svg=renderVideoAnnotationSvg([{id:'measure-1',tool:'line',color:'#ffe66d',points:[{x:.1,y:.2},{x:.4,y:.6}]}]);
+  assert.match(svg,/data-video-annotation-id="measure-1"/);
+  assert.match(svg,/class="video-annotation-measurement"/);
+  assert.match(svg,/50\.0 % diag\. image/);
+});
