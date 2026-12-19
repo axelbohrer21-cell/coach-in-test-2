@@ -493,7 +493,7 @@ function trackPresentedVideoFrames(video){
   };
   video.requestVideoFrameCallback(onFrame);
 }
-$('#page-content').addEventListener('timeupdate',event=>{\n  const video=event.target.closest?.('[data-video-player]');\n  if(!video)return;\n  const layer=video.closest('.video-annotation-stage')?.querySelector('[data-video-annotation-layer]');\n  if(!layer||layer.dataset.drawing==='true')return;\n  const id=layer.dataset.videoId;\n  const rows=videoAnnotationDrafts.get(id)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));\n  layer.innerHTML=renderVideoAnnotationSvg(rows,id,video.currentTime);\n},true);\n\n$('#page-content').addEventListener('timeupdate',event=>{
+$('#page-content').addEventListener('timeupdate',event=>{
   const video=event.target.closest?.('[data-video-player]');
   if(!video)return;
   const layer=video.closest('.video-annotation-stage')?.querySelector('[data-video-annotation-layer]');
