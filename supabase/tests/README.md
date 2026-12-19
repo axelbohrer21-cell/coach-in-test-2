@@ -26,6 +26,16 @@ Le bootstrap ne peut pas encore être lancé de façon sûre et reproductible :
 
 **Décision de sécurité :** ne pas inventer un ordre, ne pas déplacer/renommer les migrations existantes, ne pas exécuter ces scripts sur un projet distant et ne pas installer une extension sur la préproduction pour contourner ce blocage. Aucun bootstrap ni test pgTAP n'a été exécuté.
 
+## Exécution pgTAP dans le restore drill isolé
+
+Le workflow existant `.github/workflows/nightly-encrypted-backup.yml` restaure déjà une sauvegarde chiffrée dans un conteneur PostgreSQL jetable, sans connexion à Supabase pendant la restauration. La branche d'audit ajoute à cette étape :
+
+1. installation de l'extension `postgresql-17-pgtap` dans le conteneur PostgreSQL jetable ;
+2. exécution de `supabase/tests/rls_catalog.test.sql` contre la base restaurée ;
+3. échec du job si l'une des 18 assertions pgTAP échoue.
+
+Cette voie permet de tester les contrats de catalogue sur un instantané restauré et isolé, sans dépendre d'un ordre de migrations reconstruit. Elle ne constitue **pas** un bootstrap Supabase CLI local complet : Auth, Storage, Realtime et les parcours API/RLS avec identités authentifiées ne sont pas simulés par ce test. Le workflow de sauvegarde ne lance pas cette étape sur un événement `pull_request` ; elle s'exécutera après un backup réussi lors d'un lancement planifié ou manuel du workflow une fois le changement intégré. Le test ne doit jamais être redirigé vers une URL distante.
+
 ## Exécution prévue
 
 Après validation d'un manifeste de bootstrap complet et création d'une base locale isolée, exécuter :
