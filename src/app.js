@@ -22,7 +22,7 @@ import { buildVideoLearningPlan } from './domain/video-pedagogy.js';
 
 import { isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, GROUP_SEASON } from './domain/group-calendar.js';
 import { groupCriteria, recommendChallenge, hasEvaluationContent, selectRecentObservationDays } from './domain/progression.js';
-import { buildSeriesOccurrences } from './domain/group-series.js';
+import { buildSeriesOccurrences, hasGroupCourtCapacity } from './domain/group-series.js';
 import { buildPrivateSessionOccurrences } from './domain/private-session-series.js';
 import { summarizeGroupSeriesUpdate } from './domain/group-series-update.js';
 import { progressionService } from './services/progression.js';
@@ -2336,9 +2336,19 @@ $('#dialog-content').addEventListener('submit',async event=>{
       }else{
         const draftSeries={id:'draft-series',coach_id:state.user.id,...seriesPayload,season_start:currentSeason.start,season_end:currentSeason.end};
         const occurrences=buildSeriesOccurrences(draftSeries,{coachType});
-        const available=occurrences.filter(row=>!findScheduleConflict({session_date:row.session_date,session_time:row.start_time,duration_minutes:timeToMinutes(row.end_time)-timeToMinutes(row.start_time)}));
-        const conflicts=occurrences.length-available.length;
-        if(!available.length)throw new Error('Aucune date disponible pour ce créneau. Vérifie les conflits dans le planning.');
+        const today=toLocalISO(new Date());
+        const futureOccurrences=occurrences.filter(row=>row.session_date>=today);
+        const coachAvailable=futureOccurrences.filter(row=>!findScheduleConflict({
+          session_date:row.session_date,
+          session_time:row.start_time,
+          duration_minutes:timeToMinutes(row.end_time)-timeToMinutes(row.start_time)
+        }));
+        const coachConflicts=futureOccurrences.length-coachAvailable.length;
+        if(state.supportsCourtCapacity!==true)throw new Error('La capacité des terrains du club n’est pas vérifiable actuellement. Recharge le planning puis réessaie : aucune série n’a été créée.');
+        const available=coachAvailable.filter(row=>hasGroupCourtCapacity(row,state.clubCourtCapacity,Number(seriesPayload.court_count)));
+        const capacityConflicts=coachAvailable.length-available.length;
+        const pastOccurrences=occurrences.length-futureOccurrences.length;
+        if(!available.length)throw new Error('Aucune date future ne dispose à la fois du créneau coach et du nombre de terrains demandé. Vérifie les conflits et la capacité du club.');
         const creation=await dataService.createGroupSeriesWithSessions(
           {coach_id:state.user.id,...seriesPayload,season_start:currentSeason.start,season_end:currentSeason.end},
           available.map(row=>({...row,series_id:null,coach_id:state.user.id}))
@@ -2346,7 +2356,11 @@ $('#dialog-content').addEventListener('submit',async event=>{
         const createdSeries=creation.series;
         if(creation.savedCount!==available.length)throw new Error('Toutes les séances prévues n’ont pas été confirmées par la base de données.');
         await dataService.verifyGroupSeriesCreation(createdSeries.id,state.user.id,available.length);
-        toast(available.length+' date(s) enregistrée(s) et vérifiée(s)'+(conflicts?' · '+conflicts+' date(s) ignorée(s) car déjà occupée(s)':'')+'.');
+        const skipped=[];
+        if(coachConflicts)skipped.push(coachConflicts+' date(s) avec un autre cours ou une réservation du coach');
+        if(capacityConflicts)skipped.push(capacityConflicts+' date(s) sans assez de terrains au club');
+        if(pastOccurrences)skipped.push(pastOccurrences+' date(s) passée(s) non générée(s)');
+        toast(available.length+' date(s) future(s) enregistrée(s) et vérifiée(s)'+(skipped.length?' · '+skipped.join(' · '):'')+'.');
       }
     } else if(form.id==='group-session-form'){
       if(values.end_time<=values.start_time) throw new Error('L’heure de fin doit être après l’heure de début.');
