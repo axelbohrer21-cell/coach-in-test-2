@@ -23,7 +23,7 @@ Après initialisation d'une base locale isolée et application des migrations du
 psql "$LOCAL_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_catalog.test.sql
 ```
 
-Le script crée/active pgTAP dans le schéma `extensions`, exécute 17 assertions de catalogue, puis termine par `ROLLBACK`. Il ne crée aucun utilisateur, ne modifie aucune donnée métier et n'appelle aucune RPC applicative.
+Le script crée/active pgTAP dans le schéma `extensions`, exécute 18 assertions de catalogue, puis termine par `ROLLBACK`. Il ne crée aucun utilisateur, ne modifie aucune donnée métier et n'appelle aucune RPC applicative.
 
 ## Prochaine extension
 
