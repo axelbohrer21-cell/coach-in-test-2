@@ -325,3 +325,23 @@ test('paramètres coach : période, objectif et exceptions pilotent son compteur
  assert.deepEqual(row.eligibleDates,['2026-09-14','2026-09-28','2026-10-05','2026-10-12']);
  assert.equal(row.completed,4);
 });
+
+
+test('une règle hebdomadaire personnalisée génère chaque lundi à 17h30 hors jours fériés',()=>{
+ const days=buildDailyGroupCourseSummary({
+  groupSessions:[],groupSeries:[],counterSlots:[],coachId:'coach-a',coachType:'coach_a',now:'2027-05-01',
+  counterPreferences:{
+   counter_start:'2027-05-03',counter_end:'2027-05-31',adult_goal:28,
+   counter_recurring_slots:[{weekday:1,start:'17:30',end:'18:30',audience:'adultes'}],
+   counter_include_dates:['2027-05-17','2027-06-07'],
+   counter_exclude_dates:['2027-05-10']
+  }
+ });
+ const monday=days.find(day=>day.weekday===1);
+ assert.ok(monday);
+ assert.equal(monday.courses.length,1);
+ assert.deepEqual(monday.courses[0].eligibleDates,['2027-05-03','2027-05-24','2027-05-31']);
+ assert.equal(monday.courses[0].start,'17:30');
+ assert.equal(monday.courses[0].end,'18:30');
+ assert.equal(monday.courses[0].target,28);
+});
