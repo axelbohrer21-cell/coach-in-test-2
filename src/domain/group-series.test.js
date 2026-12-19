@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { buildSeriesCounters, buildSeriesOccurrences, buildDailyGroupCourseSummary, aggregateGroupSessions, aggregateCourtCount, normalizeGroupCourseTitle, hasGroupCourtCapacity } from './group-series.js';
 import { COACH_A_COUNTER_SLOTS, COACH_B_COUNTER_SLOTS } from './group-calendar.js';
 
@@ -381,4 +382,14 @@ test('capacité collective : exige des terrains libres sur chaque demi-heure',()
  assert.equal(hasGroupCourtCapacity(occurrence,capacity,3),false);
  assert.equal(hasGroupCourtCapacity(occurrence,capacity.slice(0,2),1),false);
  assert.equal(hasGroupCourtCapacity({...occurrence,session_date:'2027-01-11'},capacity,1),false);
+});
+
+test('la RPC SQL refuse les occurrences incohérentes avec leur série',()=>{
+ const migration=readFileSync(new URL('../../supabase/migrations/20261219133100_validate_group_series_occurrences.sql',import.meta.url),'utf8');
+ assert.match(migration,/x\\.session_date < \\(p_series->>'season_start'\\)::date/);
+ assert.match(migration,/extract\\(isodow from x\\.session_date\\)::integer/);
+ assert.match(migration,/x\\.start_time is distinct from \\(p_series->>'start_time'\\)::time/);
+ assert.match(migration,/x\\.audience is distinct from p_series->>'audience'/);
+ assert.match(migration,/having count\\(\\*\\) > 1/);
+ assert.match(migration,/v_expected_count > 100/);
 });
