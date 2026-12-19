@@ -4,7 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const vapidPublicKey = "BDWLCIv7_fXVqXO17_-ZVjNDU8aT4uPt12cjGQOuJOKwTenM26Dh1nHMa4whfY6xSL85v3glB_NmDGxJbOfpESM";
+const vapidPublicKey = "BGxWrCC1u_ElH8amRn1f2zlv7PmB6G7GUpEDJ6qv_wBPcKOQ7i9PfsrRCxuu7Ot6lqIEuE-xVppYp_VeWbQLcUQ";
 const vapidSubject = "mailto:Axel.bohrer21@gmail.com";
 const supabase = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });
 
