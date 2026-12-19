@@ -2339,16 +2339,13 @@ $('#dialog-content').addEventListener('submit',async event=>{
         const available=occurrences.filter(row=>!findScheduleConflict({session_date:row.session_date,session_time:row.start_time,duration_minutes:timeToMinutes(row.end_time)-timeToMinutes(row.start_time)}));
         const conflicts=occurrences.length-available.length;
         if(!available.length)throw new Error('Aucune date disponible pour ce créneau. Vérifie les conflits dans le planning.');
-        const createdSeries=await dataService.createGroupSeries({coach_id:state.user.id,...seriesPayload,season_start:currentSeason.start,season_end:currentSeason.end});
-        try{
-          const insertedSessions=await dataService.createGroupSessionsBatch(available.map(row=>({...row,series_id:createdSeries.id,coach_id:state.user.id})));
-          if(insertedSessions.length!==available.length) throw new Error('Toutes les séances prévues n’ont pas été confirmées par la base de données.');
-          await dataService.verifyGroupSeriesCreation(createdSeries.id,state.user.id,available.length);
-        }catch(error){
-          console.error('Coach In · création du créneau collectif non confirmée',error);
-          try{await dataService.deleteGroupSeries(createdSeries.id,state.user.id);}catch(rollbackError){console.error('Coach In · archivage du créneau après échec de génération',rollbackError);}
-          throw new Error('Le créneau n’a pas été enregistré complètement. '+(error?.message||'Vérifie les données et réessaie.'));
-        }
+        const creation=await dataService.createGroupSeriesWithSessions(
+          {coach_id:state.user.id,...seriesPayload,season_start:currentSeason.start,season_end:currentSeason.end},
+          available.map(row=>({...row,series_id:null,coach_id:state.user.id}))
+        );
+        const createdSeries=creation.series;
+        if(creation.savedCount!==available.length)throw new Error('Toutes les séances prévues n’ont pas été confirmées par la base de données.');
+        await dataService.verifyGroupSeriesCreation(createdSeries.id,state.user.id,available.length);
         toast(available.length+' date(s) enregistrée(s) et vérifiée(s)'+(conflicts?' · '+conflicts+' date(s) ignorée(s) car déjà occupée(s)':'')+'.');
       }
     } else if(form.id==='group-session-form'){
