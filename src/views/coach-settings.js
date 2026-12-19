@@ -29,6 +29,7 @@ export function coachSettingsPage(){
  <div class="form-grid">${field('phone','Téléphone',s.phone,'tel')}${field('professionalTitle','Présentation professionnelle',s.professional_title)}</div>
  <label class="field"><span>Biographie</span><textarea name="bio" rows="3" maxlength="1000">${escapeHtml(s.bio||'')}</textarea></label>
  ${select('timezone','Fuseau horaire',timeZones,s.timezone||'Europe/Paris')}
+ ${select('home_page','Page d’accueil au démarrage',[['dashboard','Tableau de bord'],['planning','Planning des coachs'],['players','Mes joueurs'],['sessions','Séances'],['notifications','Notifications']],p.home_page||'dashboard')}
  <div class="settings-subheading">Connexion sécurisée</div><p class="settings-help">L’adresse e-mail et le mot de passe restent gérés par Supabase Auth. Les rôles et les liens coach-joueur ne sont pas modifiables ici.</p>
  <div class="form-grid">${field('email','Adresse e-mail',email,'email')}${field('password','Nouveau mot de passe','','password','8 caractères minimum')}</div>
  </section>
