@@ -75,3 +75,9 @@ test('falls back to safe defaults for invalid coach preferences', () => {
   assert.equal(value.children_goal, 30);
   assert.equal(value.color_pending, '#e5a23b');
 });
+
+
+test('la configuration du type de planning coach est conservée et validée', () => {
+  assert.equal(normalizeCoachAppPreferences({coach_schedule_type:'coach_b'}).coach_schedule_type, 'coach_b');
+  assert.equal(normalizeCoachAppPreferences({coach_schedule_type:'unknown'}).coach_schedule_type, null);
+});
