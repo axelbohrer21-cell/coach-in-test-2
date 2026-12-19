@@ -935,6 +935,11 @@ test('le formulaire de cours collectif déclenche le flux et actualise l’inter
     };
   });
   console.log('GROUP_SERIES_E2E_DIAGNOSTICS', JSON.stringify(diagnostics));
+  await page.evaluate(() => {
+    const formElement = document.querySelector('#group-series-form');
+    window.__e2eSubmitSeen = false;
+    formElement?.addEventListener('submit', () => { window.__e2eSubmitSeen = true; }, { once: true });
+  });
   await form.locator('button[type="submit"]').click();
 
   const debug = await page.evaluate(async () => {
@@ -946,6 +951,11 @@ test('le formulaire de cours collectif déclenche le flux et actualise l’inter
       firstCapacity: state.clubCourtCapacity?.[0] || null,
       createdSeries: window.__e2eGroupCreation?.series?.length || 0,
       createdSessions: window.__e2eGroupCreation?.sessions?.length || 0,
+      submitSeen: window.__e2eSubmitSeen,
+      formPresent: !!document.querySelector('#group-series-form'),
+      formDataset: document.querySelector('#group-series-form') ? { ...document.querySelector('#group-series-form').dataset } : null,
+      randomUUID: typeof crypto?.randomUUID,
+      bodyTail: document.body.innerText.slice(-250),
       submitting: document.querySelector('#group-series-form')?.dataset.submitting || null,
       submitDisabled: document.querySelector('#group-series-form button[type="submit"]')?.disabled ?? null,
       formValid: document.querySelector('#group-series-form')?.checkValidity?.() ?? null
