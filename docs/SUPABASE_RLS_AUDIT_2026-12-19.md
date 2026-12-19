@@ -245,3 +245,12 @@ Une inspection complémentaire du dépôt a précisé pourquoi la suite pgTAP ne
 3. Démarrer une base locale isolée, appliquer le manifeste et vérifier les migrations avant d'exécuter pgTAP.
 4. Brancher GitHub Actions seulement après qu'un bootstrap propre fonctionne de bout en bout.
 
+
+
+## Écart du registre de migrations préproduction — 19 décembre 2026
+
+Une lecture seule de `supabase_migrations.schema_migrations` via le registre Supabase du projet `whyylgiscrpqoahdzdkv` a retourné 230 versions. La branche d'audit contient 211 fichiers SQL sous `supabase/` (dont des tests et un rollback). La comparaison des préfixes de version donne 131 correspondances exactes ; 99 versions distantes n'ont pas de fichier local portant le même préfixe. Parmi ces 99, 33 ont un nom de migration identique à un fichier local avec un autre préfixe/version, et 66 n'ont pas de correspondance exacte par nom.
+
+Ce résultat n'autorise pas à conclure que 99 migrations manquent : il montre que le registre distant et les fichiers du dépôt ne sont pas directement traçables par version. Certaines migrations ont été renommées/réhorodatées ou sont des corrections spécifiques à la préproduction. En particulier, les quatre migrations du 19/12/2026 `atomic_group_series_creation_and_coach_schedule_identity`, `group_series_creation_idempotency`, `group_course_creation_idempotency` et `restore_group_series_creation_idempotency` figurent dans le registre distant mais pas dans l'arbre SQL suivi de la branche auditée.
+
+**Conséquence pour le bootstrap :** un simple tri alphabétique des fichiers, ou l'exécution de tous les SQL présents, ne reconstituerait pas nécessairement la base préproduction. Il faut établir pour chaque version distante son fichier source exact, son commit et idéalement son hash, identifier les migrations préproduction-only, puis valider un manifeste de reconstruction isolé. Le registre a été consulté en lecture seule ; aucun script n'a été exécuté sur la base distante.
