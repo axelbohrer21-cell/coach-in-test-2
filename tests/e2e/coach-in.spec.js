@@ -856,12 +856,12 @@ test('un coach crée un cours collectif récurrent : série, séances et compteu
     state.coachSettings = { ...(state.coachSettings || {}), coach_schedule_type: 'coach_a' };
     state.supportsCourtCapacity = true;
     const capacityRows = [];
-    const today = new Date();
-    const cursor = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 12));
-    const seasonEnd = new Date('2027-06-20T12:00:00Z');
-    for (; cursor <= seasonEnd; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
-      if (cursor.getUTCDay() !== 1) continue;
-      const sessionDate = cursor.toISOString().slice(0, 10);
+    const capacityToday = new Date();
+    const capacityCursor = new Date(Date.UTC(capacityToday.getUTCFullYear(), capacityToday.getUTCMonth(), capacityToday.getUTCDate(), 12));
+    const capacitySeasonEnd = new Date('2027-06-20T12:00:00Z');
+    for (; capacityCursor <= capacitySeasonEnd; capacityCursor.setUTCDate(capacityCursor.getUTCDate() + 1)) {
+      if (capacityCursor.getUTCDay() !== 1) continue;
+      const sessionDate = capacityCursor.toISOString().slice(0, 10);
       for (const slotStart of ['18:00', '18:30']) {
         capacityRows.push({ session_date: sessionDate, slot_start: slotStart, available_courts: 4, capacity_known: true });
       }
