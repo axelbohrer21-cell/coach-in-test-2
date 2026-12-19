@@ -19,3 +19,23 @@ using (
       and coach_profile.archived_at is null
   )
 );
+
+-- Expose only the minimal photo field for coaches linked to the authenticated player.
+-- SECURITY DEFINER is constrained to auth.uid() and returns no other profile fields.
+create or replace function public.get_linked_coach_profile_photos()
+returns table (coach_id uuid, avatar_url text)
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select cp.coach_id, p.avatar_url
+  from public.coach_players cp
+  join public.profiles p on p.id = cp.coach_id
+  where cp.player_id = (select auth.uid())
+    and p.role = 'coach'
+    and p.archived_at is null;
+$$;
+
+revoke all on function public.get_linked_coach_profile_photos() from public, anon;
+grant execute on function public.get_linked_coach_profile_photos() to authenticated;
