@@ -2335,12 +2335,15 @@ $('#dialog-content').addEventListener('submit',async event=>{
         if(!available.length)throw new Error('Aucune date disponible pour ce créneau. Vérifie les conflits dans le planning.');
         const createdSeries=await dataService.createGroupSeries({coach_id:state.user.id,...seriesPayload,season_start:currentSeason.start,season_end:currentSeason.end});
         try{
-          await dataService.createGroupSessionsBatch(available.map(row=>({...row,series_id:createdSeries.id,coach_id:state.user.id})));
+          const insertedSessions=await dataService.createGroupSessionsBatch(available.map(row=>({...row,series_id:createdSeries.id,coach_id:state.user.id})));
+          if(insertedSessions.length!==available.length) throw new Error('Toutes les séances prévues n’ont pas été confirmées par la base de données.');
+          await dataService.verifyGroupSeriesCreation(createdSeries.id,state.user.id,available.length);
         }catch(error){
+          console.error('Coach In · création du créneau collectif non confirmée',error);
           try{await dataService.deleteGroupSeries(createdSeries.id,state.user.id);}catch(rollbackError){console.error('Coach In · archivage du créneau après échec de génération',rollbackError);}
-          throw error;
+          throw new Error('Le créneau n’a pas été enregistré complètement. '+(error?.message||'Vérifie les données et réessaie.'));
         }
-        toast(available.length+' date(s) générée(s) automatiquement'+(conflicts?' · '+conflicts+' date(s) ignorée(s) car déjà occupée(s)':'')+'.');
+        toast(available.length+' date(s) enregistrée(s) et vérifiée(s)'+(conflicts?' · '+conflicts+' date(s) ignorée(s) car déjà occupée(s)':'')+'.');
       }
     } else if(form.id==='group-session-form'){
       if(values.end_time<=values.start_time) throw new Error('L’heure de fin doit être après l’heure de début.');
