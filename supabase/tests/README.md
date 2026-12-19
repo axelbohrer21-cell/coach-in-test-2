@@ -32,7 +32,7 @@ Le workflow existant `.github/workflows/nightly-encrypted-backup.yml` restaure d
 
 1. installation de l'extension `postgresql-17-pgtap` dans le conteneur PostgreSQL jetable ;
 2. exécution de `supabase/tests/rls_catalog.test.sql` contre la base restaurée ;
-3. échec du job si l'une des 18 assertions pgTAP échoue.
+3. exécution via `pg_prove`, qui interprète le flux TAP et fait échouer le job si une assertion échoue.
 
 Cette voie permet de tester les contrats de catalogue sur un instantané restauré et isolé, sans dépendre d'un ordre de migrations reconstruit. Elle ne constitue **pas** un bootstrap Supabase CLI local complet : Auth, Storage, Realtime et les parcours API/RLS avec identités authentifiées ne sont pas simulés par ce test. Le workflow de sauvegarde ne lance pas cette étape sur un événement `pull_request` ; elle s'exécutera après un backup réussi lors d'un lancement planifié ou manuel du workflow une fois le changement intégré. Le test ne doit jamais être redirigé vers une URL distante.
 
