@@ -3,7 +3,8 @@ const MEDIAPIPE_CDN_CANDIDATES=[
   {name:'unpkg',bundle:'https://unpkg.com/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs',wasm:'https://unpkg.com/@mediapipe/tasks-vision@0.10.22/wasm'}
 ];
 const MODEL_URL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
-const MIN_SAMPLES=10,MAX_SAMPLES=120,SAMPLES_PER_SECOND=10,MAX_OVERLAYS=8,MAX_ANALYSIS_WINDOW_SECONDS=15;
+import { MAX_ANALYSIS_WINDOW_SECONDS } from './video-constraints.js';
+const MIN_SAMPLES=10,MAX_SAMPLES=120,SAMPLES_PER_SECOND=10,MAX_OVERLAYS=8;
 export function calculatePoseSampleCount(durationSeconds){
   const duration=Number(durationSeconds);
   if(!Number.isFinite(duration)||duration<1)return 0;
@@ -116,7 +117,7 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null}={})
     const analysisEnd=Math.max(analysisStart,Math.min(duration,Number.isFinite(requestedEnd)?requestedEnd:Math.min(duration,analysisStart+12)));
     const analysisDuration=analysisEnd-analysisStart;
     if(analysisDuration<1)throw new Error('Choisis une séquence d’au moins 1 seconde.');
-    if(analysisDuration>MAX_ANALYSIS_WINDOW_SECONDS)throw new Error('Pour une analyse précise, sélectionne une séquence de 15 secondes maximum.');
+    if(analysisDuration>MAX_ANALYSIS_WINDOW_SECONDS)throw new Error('La fenêtre analysée ne peut pas dépasser 20 secondes.');
     const sampleCount=calculatePoseSampleCount(analysisDuration);
     const OVERLAY_SAMPLE_INDICES=overlayIndices(sampleCount);
     const frames=[],canvas=document.createElement('canvas');analysisCanvas=document.createElement('canvas');const analysisContext=analysisCanvas.getContext('2d',{alpha:false,willReadFrequently:false});if(!analysisContext)throw new Error('Canvas indisponible pour l’analyse vidéo.');const dimensions=scaledVideoDimensions(video.videoWidth,video.videoHeight,720);analysisCanvas.width=dimensions.width;analysisCanvas.height=dimensions.height;let overlay=null,bestVisibility=0,lastTimestamp=0;
