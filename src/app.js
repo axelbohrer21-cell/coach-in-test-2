@@ -109,6 +109,8 @@ function showAuth(message='') {
   if (message) { $('#auth-error').textContent=message; $('#auth-error').classList.remove('hidden'); }
 }
 function showApp() { $('#auth-view').classList.add('hidden'); $('#app-view').classList.remove('hidden'); }
+function renderCoachAccountPhoto(){const host=$('.topbar-controls');if(!host||state.profile?.role!=='coach'){ $('#coach-account-photo')?.remove();return;}let b=$('#coach-account-photo');if(!b){b=document.createElement('button');b.type='button';b.id='coach-account-photo';b.className='coach-account-photo-trigger';b.setAttribute('aria-label','Ajouter ou modifier ma photo de profil');b.innerHTML='<span class="coach-account-photo-image"></span><span class="coach-account-photo-edit">📷</span><input type="file" accept="image/jpeg,image/png,image/webp" hidden>';host.prepend(b);b.addEventListener('click',e=>{if(!e.target.closest('input'))b.querySelector('input').click();});b.querySelector('input').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5242880){toast('Photo JPG, PNG ou WEBP de 5 Mo maximum.','error');e.target.value='';return;}b.classList.add('is-uploading');try{const up=await coachSettingsService.uploadProfilePhoto(file),old=String(state.profile.avatar_url||''),row=await coachSettingsService.updateProfile({firstName:state.profile.first_name,lastName:state.profile.last_name,avatarUrl:up.storageValue});state.profile={...state.profile,...row,avatar_signed_url:up.signedUrl};if(old.startsWith('storage:coach-profile-photos:')){const path=old.slice('storage:coach-profile-photos:'.length);if(path!==up.path)coachSettingsService.removeProfilePhoto(path).catch(()=>{});}renderCoachAccountPhoto();toast('Photo de profil mise à jour.');}catch(err){toast(err.message||'Impossible d’enregistrer la photo.','error');}finally{b.classList.remove('is-uploading');e.target.value='';}});}const el=b.querySelector('.coach-account-photo-image');el.innerHTML=state.profile.avatar_signed_url?'<img src="'+escapeHtml(state.profile.avatar_signed_url)+'" alt="Photo du coach">':'<span>'+escapeHtml((state.profile.first_name||'C').slice(0,1).toUpperCase())+'</span>';}
+
 
 function showFirstConnectionPermissions() {
   if (!state.user?.id) return;
@@ -192,6 +194,7 @@ async function loadWorkspace() {
     showFirstConnectionPermissions();
     const roleLabel = state.profile.role === 'coach' && isAdmin ? 'Coach · Administrateur' : state.profile.role === 'admin' ? 'Administrateur' : state.profile.role === 'coach' ? 'Coach' : 'Joueur';
     $('#account-label').textContent = `${state.profile.first_name || ''} ${state.profile.last_name || ''} · ${roleLabel}`;
+    renderCoachAccountPhoto();
     const pushDestination = new URLSearchParams(window.location.search).get('open');
     render(['bookings','notifications','messages','planning'].includes(pushDestination) ? pushDestination : (state.profile.role === 'coach' ? (state.coachSettings?.home_page || 'dashboard') : 'dashboard'));
   })();
