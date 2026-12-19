@@ -300,10 +300,14 @@ test('le 8 mai reste autorisé chaque année malgré son statut de jour férié'
 });
 
 
-test('les cours collectifs sont configurables dans l’amplitude du club, sans fenêtres horaires codées en dur', () => {
+test('Coach A reste configurable dans l’amplitude du club et Coach B conserve ses créneaux verrouillés', () => {
+  // Coach A peut configurer librement un créneau dans l’amplitude 08 h–22 h.
   assert.equal(isWithinTeachingWindow('2026-09-14','12:30','14:00','adultes'), true);
-  assert.equal(isWithinTeachingWindow('2026-09-14','12:30','14:00','adultes','coach_b'), true);
-  assert.equal(isWithinTeachingWindow('2026-09-15','08:00','09:00','enfants','coach_b'), true);
+  // Coach B doit respecter ses créneaux collectifs exacts, même côté domaine.
+  assert.equal(isWithinTeachingWindow('2026-09-14','18:00','19:30','adultes','coach_b'), true);
+  assert.equal(isWithinTeachingWindow('2026-09-15','17:30','19:00','enfants','coach_b'), true);
+  assert.equal(isWithinTeachingWindow('2026-09-14','12:30','14:00','adultes','coach_b'), false);
+  assert.equal(isWithinTeachingWindow('2026-09-15','08:00','09:00','enfants','coach_b'), false);
   assert.equal(isWithinTeachingWindow('2026-09-14','07:30','09:00','adultes'), false);
   assert.equal(isWithinTeachingWindow('2026-09-14','21:30','22:30','adultes'), false);
   assert.equal(isWithinTeachingWindow('2026-09-14','14:00','12:30','adultes'), false);
