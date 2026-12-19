@@ -734,7 +734,7 @@ test('parcours complet interface photo coach : première photo, aperçu, remplac
   const first = await page.evaluate(() => ({
     upload: window.__e2eStorageCalls.find(call => call.operation === 'upload'),
     rpc: [...window.__e2eRpcCalls].reverse().find(call => call.name === 'update_coach_profile'),
-    preview: document.querySelector('#coach-profile-form .coach-profile-photo-preview')?.getAttribute('src')
+    preview: document.querySelector('#coach-settings-hub-form .coach-profile-photo-preview')?.getAttribute('src')
   }));
   expect(first.upload.bucket).toBe('coach-profile-photos');
   expect(first.upload.path).toMatch(/^coach-a\/[0-9a-f-]{36}\.jpg$/);
@@ -753,7 +753,7 @@ test('parcours complet interface photo coach : première photo, aperçu, remplac
     uploads: window.__e2eStorageCalls.filter(call => call.operation === 'upload'),
     removal: window.__e2eStorageCalls.find(call => call.operation === 'remove'),
     rpc: [...window.__e2eRpcCalls].reverse().find(call => call.name === 'update_coach_profile'),
-    preview: document.querySelector('#coach-profile-form .coach-profile-photo-preview')?.getAttribute('src')
+    preview: document.querySelector('#coach-settings-hub-form .coach-profile-photo-preview')?.getAttribute('src')
   }));
   expect(replacement.uploads).toHaveLength(2);
   expect(replacement.uploads[1].path).toMatch(/^coach-a\/[0-9a-f-]{36}\.webp$/);
@@ -784,10 +784,10 @@ test('un coach personnalise son accueil et les valeurs par défaut de sa prépar
   await page.locator('#navigation [data-page="settings"]').click();
   const form = page.locator('#coach-settings-hub-form');
   await expect(form).toBeVisible();
+  await page.locator('[data-settings-tab="sessions"]').click();
   await form.locator('[name="default_session_profile"]').selectOption('adult');
   await form.locator('[name="default_session_level"]').selectOption('competition');
   await form.locator('[name="session_balance"]').selectOption('physical');
-  await page.locator('[data-settings-tab="sessions"]').click();
   await form.locator('[name="session_duration"]').selectOption('90');
   await form.locator('button[type="submit"]').click();
   await expect(page.getByText('Tes paramètres ont été enregistrés.')).toBeVisible();
