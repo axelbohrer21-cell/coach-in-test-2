@@ -3,6 +3,23 @@
 -- Aucun e-mail ni préférence modifiable n'est utilisé pour les contrôles d'autorisation.
 begin;
 
+do $
+begin
+  if not exists (
+    select 1 from public.profiles
+    where id = '74e1b0cf-10ff-46b4-86ca-d0287d24076d'::uuid and role = 'coach' and archived_at is null
+  ) then
+    raise exception 'Coach A stable profile is missing or inactive; migration aborted.';
+  end if;
+  if not exists (
+    select 1 from public.profiles
+    where id = 'e9aae5ee-3731-4a28-a023-85567724b674'::uuid and role = 'coach' and archived_at is null
+  ) then
+    raise exception 'Coach B stable profile is missing or inactive; migration aborted.';
+  end if;
+end
+$;
+
 create or replace function public.guard_coach_in_schedule_dates()
 returns trigger
 language plpgsql
