@@ -490,7 +490,21 @@ export const dataService = {
     if (error) throw error;
     return data;
   },
-  async createGroupSeriesWithSessions(seriesPayload, sessionsPayload) {\n    if (!Array.isArray(sessionsPayload) || !sessionsPayload.length) throw new Error('Aucune séance à enregistrer pour ce créneau.');\n    const { data, error } = await supabase.rpc('create_group_course_series_with_sessions', {\n      p_series: seriesPayload,\n      p_sessions: sessionsPayload\n    });\n    if (error) throw error;\n    const result = Array.isArray(data) ? data[0] : data;\n    const savedCount = Number(result?.saved_count);\n    if (!result?.series?.id || savedCount !== sessionsPayload.length) {\n      throw new Error('La base n’a pas confirmé la création complète de la série et de ses séances.');\n    }\n    return { series: result.series, savedCount };\n  },\n  async createGroupSeries(payload) {
+  async createGroupSeriesWithSessions(seriesPayload, sessionsPayload) {
+    if (!Array.isArray(sessionsPayload) || !sessionsPayload.length) throw new Error('Aucune séance à enregistrer pour ce créneau.');
+    const { data, error } = await supabase.rpc('create_group_course_series_with_sessions', {
+      p_series: seriesPayload,
+      p_sessions: sessionsPayload
+    });
+    if (error) throw error;
+    const result = Array.isArray(data) ? data[0] : data;
+    const savedCount = Number(result?.saved_count);
+    if (!result?.series?.id || savedCount !== sessionsPayload.length) {
+      throw new Error('La base n’a pas confirmé la création complète de la série et de ses séances.');
+    }
+    return { series: result.series, savedCount };
+  },
+  async createGroupSeries(payload) {
     const { data, error } = await supabase.from('group_course_series').insert(payload).select().single();
     if (error) throw error;
     return data;
