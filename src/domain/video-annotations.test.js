@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg, updateVideoAnnotationWindow, removeVideoAnnotation } from './video-annotations.js';
+import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg, updateVideoAnnotationWindow, removeVideoAnnotation, moveVideoAnnotation } from './video-annotations.js';
 
 test('normalizes only supported tools, safe colors and normalized points',()=>{
  const rows=normalizeVideoAnnotations([{id:'a',tool:'arrow',color:'#ff5a5f',points:[{x:0,y:0},{x:1,y:1}]},{id:'b',tool:'script',color:'url(javascript:alert(1))',points:[{x:0,y:0},{x:1,y:1}]},{id:'c',tool:'line',color:'#fff',points:[{x:-1,y:0},{x:1,y:1}]}]);
@@ -61,4 +61,14 @@ test('edits an annotation time window and rejects invalid timeline ranges',()=>{
 test('removes only the selected annotation from the timeline',()=>{
  const rows=['a','b'].map(id=>({id,tool:'line',color:'#ff5a5f',points:[{x:.1,y:.2},{x:.8,y:.7}]}));
  assert.deepEqual(removeVideoAnnotation(rows,'a').map(item=>item.id),['b']);
+});
+
+
+test('moves only the selected annotation while keeping all points inside the video frame',()=>{
+ const rows=[{id:'move',tool:'freehand',color:'#36d399',points:[{x:.2,y:.3},{x:.4,y:.5}]},{id:'stay',tool:'line',color:'#ff5a5f',points:[{x:.1,y:.1},{x:.9,y:.9}]}];
+ const moved=moveVideoAnnotation(rows,'move',.1,-.1);
+ assert.deepEqual(moved[0].points,[{x:.3,y:.2},{x:.5,y:.4}]);
+ assert.deepEqual(moved[1],rows[1]);
+ const clamped=moveVideoAnnotation(rows,'move',1,1);
+ assert.deepEqual(clamped[0].points,[{x:1,y:1},{x:1,y:1}]);
 });
