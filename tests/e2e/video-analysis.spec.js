@@ -5,11 +5,13 @@ import { readFile } from 'node:fs/promises';
 // Source: Wikimedia Commons, "Federer v. Clilic Practice with Crowd.webm", JC,
 // CC BY-SA 2.0: https://commons.wikimedia.org/wiki/File:Federer_v._Clilic_Practice_with_Crowd.webm
 
-test('décode un vrai clip de tennis et produit des annotations ciblées avec un runtime de pose déterministe', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'Le test MediaPipe lourd est exécuté une fois sur Chromium.');
+test('décode un vrai clip de tennis et produit des annotations ciblées avec un runtime de pose déterministe', async ({ page }, testInfo) => {
+  const isWebKit = testInfo.project.name === 'webkit-iphone';
   test.setTimeout(180_000);
 
-  const video = await readFile(new URL('./fixtures/tennis-practice.webm', import.meta.url));
+  const videoFile = isWebKit ? 'tennis-practice.mp4' : 'tennis-practice.webm';
+  const videoMime = isWebKit ? 'video/mp4' : 'video/webm';
+  const video = await readFile(new URL('./fixtures/' + videoFile, import.meta.url));
   // Le vrai clip est décodé par Chromium ; le runtime MediaPipe est simulé pour rendre
   // le test déterministe même lorsque le navigateur CI n'a pas d'accès aux CDN externes.
   const fakeLandmarks = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0 }));
@@ -47,8 +49,8 @@ test('décode un vrai clip de tennis et produit des annotations ciblées avec un
     body.append(input);
   });
   await page.locator('#tennis-video-fixture').setInputFiles({
-    name: 'tennis-practice.webm',
-    mimeType: 'video/webm',
+    name: videoFile,
+    mimeType: videoMime,
     buffer: video
   });
 
