@@ -36,6 +36,7 @@ import { buildAdaptiveTrainingProgram } from './domain/intelligence.js';
 import { getCoachScheduleType } from './domain/coach-schedule.js';
 import { analyzeVideoPose, comparePoseMetricSummaries } from './domain/video-pose.js';
 import { validateVideoDuration, validateVideoAnalysisWindow } from './domain/video-constraints.js';
+import { getVideoIndicators, normalizeVideoIndicators } from './domain/video-indicators.js';
 import { solveCourtHomography, calibratedFootDistances } from './domain/court-calibration.js';
 const courtCalibrationSelections=new Map();
 const videoAnnotationDrafts=new Map();
@@ -927,6 +928,11 @@ $('#page-content').addEventListener('change',async event=>{
     }
     return;
   }
+  if(event.target.matches('#video-analysis-form [name="stroke_type"]')){
+    const form=event.target.form,host=form?.querySelector('[data-video-indicator-options]');
+    if(host)host.innerHTML=getVideoIndicators(event.target.value).map(indicator=>'<label><input type="checkbox" name="video_indicators" value="'+escapeHtml(indicator)+'"><span>'+escapeHtml(indicator)+'</span></label>').join('');
+    return;
+  }
   if(event.target.matches('#video-analysis-form [name="video_theme"]')){
     const form=event.target.form, theme=event.target.value;
     const normalize=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -948,7 +954,7 @@ $('#page-content').addEventListener('change',async event=>{
       if(hint)hint.textContent=rows.length+' geste(s) disponible(s), réunis dans une seule liste.';
     }
     const strokeByTheme={'coup droit':'forehand','revers':'backhand','service':'serve','retour':'return','retour de service':'return','volée':'volley','déplacements':'footwork'};
-    if(form?.elements.stroke_type)form.elements.stroke_type.value=strokeByTheme[normalize(theme)]||'general';
+    if(form?.elements.stroke_type){form.elements.stroke_type.value=strokeByTheme[normalize(theme)]||'general';const host=form.querySelector('[data-video-indicator-options]');if(host)host.innerHTML=getVideoIndicators(form.elements.stroke_type.value).map(indicator=>'<label><input type="checkbox" name="video_indicators" value="'+escapeHtml(indicator)+'"><span>'+escapeHtml(indicator)+'</span></label>').join('');}
     return;
   }
   const input=event.target.closest('[data-group-rain-day]');
@@ -1292,8 +1298,8 @@ async function getVideoDuration(file){
     return duration;
   }finally{URL.revokeObjectURL(objectUrl);video.removeAttribute('src');video.load();}
 }
-async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType='general',handedness='right',cameraView='unknown',criterionId='',criterionLabel='',subtheme=''}){
-  const {data,error}=await supabase.functions.invoke('analyze-tennis-video',{body:{analysis_id:analysisId,theme,objective,pose_analysis:poseAnalysis,stroke_type:strokeType,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:criterionLabel,subtheme}});
+async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType='general',handedness='right',cameraView='unknown',criterionId='',criterionLabel='',subtheme='',indicators=[]}){
+  const {data,error}=await supabase.functions.invoke('analyze-tennis-video',{body:{analysis_id:analysisId,theme,objective,pose_analysis:poseAnalysis,stroke_type:strokeType,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:criterionLabel,subtheme,indicators:normalizeVideoIndicators(indicators)}});
   if(error||data?.error){
     const {data:latest}=await supabase.from('coach_video_analyses').select('status').eq('id',analysisId).maybeSingle();
     if(latest?.status!=='completed')throw new Error(data?.error||error?.message||'Le service d’analyse locale n’a pas répondu.');
@@ -1301,8 +1307,9 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
 }
 async function submitVideoAnalysis(form,{fromCamera=false}={}){
   const button=form.querySelector('button[type=submit]'),file=form.elements.video.files?.[0];
-  const playerId=form.elements.player_id.value,title=String(form.elements.title.value||'').trim(),stroke=form.elements.stroke_type.value,handedness=form.elements.handedness?.value||'right',cameraView=form.elements.camera_view?.value||'unknown',theme=String(form.elements.video_theme?.value||'').trim(),criterionId=String(form.elements.video_criterion?.value||'').trim(),selectedCriterion=(state.criteria||[]).find(row=>String(row.id)===criterionId),objective=String(form.elements.video_objective?.value||'').trim()||[ 'Thématique analysée : '+theme, selectedCriterion?'Geste observé : '+selectedCriterion.criterion+'. Sous-thème : '+(selectedCriterion.subtheme||theme) : '' ].filter(Boolean).join(' ');
+  const playerId=form.elements.player_id.value,title=String(form.elements.title.value||'').trim(),stroke=form.elements.stroke_type.value,handedness=form.elements.handedness?.value||'right',cameraView=form.elements.camera_view?.value||'unknown',theme=String(form.elements.video_theme?.value||'').trim(),criterionId=String(form.elements.video_criterion?.value||'').trim(),selectedCriterion=(state.criteria||[]).find(row=>String(row.id)===criterionId),indicators=normalizeVideoIndicators([...form.querySelectorAll('input[name="video_indicators"]:checked')].map(input=>input.value)),objective=String(form.elements.video_objective?.value||'').trim()||[ 'Thématique analysée : '+theme, selectedCriterion?'Geste observé : '+selectedCriterion.criterion+'. Sous-thème : '+(selectedCriterion.subtheme||theme) : '' ].filter(Boolean).join(' ');
   if(!file||!title||!playerId||!theme||!criterionId||!selectedCriterion){toast('Renseigne le joueur, le titre, la thématique, le critère observé et la vidéo.','error');return;}
+  if(!indicators.length){toast('Sélectionne au moins un indicateur technique à contrôler.','error');return;}
   const videoMime=file.type.split(';')[0].trim();
   if(!['video/mp4','video/quicktime','video/webm'].includes(videoMime)){toast('Format accepté : MP4, MOV ou WEBM.','error');return;}
   if(file.size>262144000){toast('La vidéo dépasse la limite de 250 Mo.','error');return;}
@@ -1325,14 +1332,14 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
       id:analysisId,coach_id:state.user.id,player_id:playerId,title,stroke_type:stroke,
       video_path:videoPath,video_mime:videoMime,video_size_bytes:file.size,
       duration_seconds:Number(duration.toFixed(2)),status:'uploaded',
-      analysis_result:{local_request:{theme,objective,stroke_type:stroke,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:selectedCriterion.criterion,subtheme:selectedCriterion.subtheme||theme,analysis_start_seconds:safeAnalysisStart,analysis_end_seconds:safeAnalysisEnd}}
+      analysis_result:{local_request:{theme,objective,stroke_type:stroke,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:selectedCriterion.criterion,subtheme:selectedCriterion.subtheme||theme,indicators,analysis_start_seconds:safeAnalysisStart,analysis_end_seconds:safeAnalysisEnd}}
     });
     if(insertError)throw insertError;
     recordCreated=true;
     button.textContent='Détection locale sur le téléphone…';
     const poseAnalysis=await analyzeVideoPose(file,{startSeconds:safeAnalysisStart,endSeconds:safeAnalysisEnd});
     button.textContent='Enregistrement du bilan…';
-    await runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType:stroke,handedness,cameraView,criterionId,criterionLabel:selectedCriterion.criterion,subtheme:selectedCriterion.subtheme||theme});
+    await runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType:stroke,handedness,cameraView,criterionId,criterionLabel:selectedCriterion.criterion,subtheme:selectedCriterion.subtheme||theme,indicators});
     toast('Analyse terminée. Vérifie les observations avant de les transmettre au joueur.');
     await dataService.loadCoachWorkspace(state.user.id);render('videos');
   }catch(error){
@@ -1363,7 +1370,7 @@ async function retryVideoAnalysis(analysisId){
     render('videos');
     toast('Reprise de l’analyse locale sur cet appareil…');
     const poseAnalysis=await analyzeVideoPose(file,{startSeconds:request.analysis_start_seconds??0,endSeconds:request.analysis_end_seconds??null});
-    await runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType:request.stroke_type||row.stroke_type||'general',handedness:request.handedness||'right',cameraView:request.camera_view||'unknown',criterionId:request.criterion_id||'',criterionLabel:request.criterion_label||'',subtheme:request.subtheme||''});
+    await runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType:request.stroke_type||row.stroke_type||'general',handedness:request.handedness||'right',cameraView:request.camera_view||'unknown',criterionId:request.criterion_id||'',criterionLabel:request.criterion_label||'',subtheme:request.subtheme||'',indicators:request.indicators||[]});
     await dataService.loadCoachWorkspace(state.user.id);render('videos');
     toast('Analyse terminée. Vérifie les observations avant de les transmettre au joueur.');
   }catch(error){
