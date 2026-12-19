@@ -641,6 +641,10 @@ function syncVideoComparison(event){
 }
 for(const eventName of ['play','pause','timeupdate','seeked','ratechange','loadedmetadata'])$('#page-content').addEventListener(eventName,syncVideoComparison,true);
 
+$('#page-content').addEventListener('keydown',event=>{
+  const joint=event.target.closest?.('[data-pose-joint-index]');
+  if(joint&&(event.key==='Enter'||event.key===' ')){event.preventDefault();joint.dispatchEvent(new MouseEvent('click',{bubbles:true}));}
+});
 $('#page-content').addEventListener('keydown', event=>{
   const rosterCard=event.target.closest('[data-player-card-edit]');
   if(rosterCard&&(event.key==='Enter'||event.key===' ')){event.preventDefault();playerCardDialog(rosterCard.dataset.playerCardEdit);return;}
@@ -664,7 +668,7 @@ $('#page-content').addEventListener('click',event=>{
     if(player&&Number.isFinite(timestamp)){player.pause();player.currentTime=timestamp;}
     if(poseJoint&&output){
       const label=poseJoint.dataset.poseJointLabel||'Articulation',angle=poseJoint.dataset.poseAngle,angleLabel=poseJoint.dataset.poseAngleLabel||'Angle',delta=poseJoint.dataset.poseDelta;
-      output.innerHTML='<strong>'+escapeHtml(label)+'</strong><span>'+escapeHtml(angleLabel)+' : '+(angle!==''?escapeHtml(angle)+'°':'non calculé pour ce point')+'</span><small>'+(delta!==''?'Déplacement apparent depuis l’échantillon précédent : '+(Number(delta)*100).toFixed(2)+' % de la largeur/hauteur normalisée de l’image (distance 2D).':'Déplacement précédent indisponible.')+'</small>';
+      output.innerHTML='<strong>'+escapeHtml(label)+'</strong><span>'+escapeHtml(angleLabel)+' : '+(angle!==''?escapeHtml(angle)+'°':'non calculé pour ce point')+'</span><small>'+(delta!==''?'Déplacement apparent depuis l’échantillon précédent : '+(Number(delta)*100).toFixed(2)+' % de la diagonale normalisée de l’image (distance 2D).':'Déplacement précédent indisponible.')+'</small>';
       inspector.querySelectorAll('.video-pose-joint.is-selected').forEach(item=>item.classList.remove('is-selected'));poseJoint.classList.add('is-selected');
       if(measure){measure.disabled=!player;measure.dataset.poseTimestamp=String(timestamp);}
     }
