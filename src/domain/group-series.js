@@ -201,7 +201,7 @@ export function buildDailyGroupCourseSummary({
       const excludedDates = new Set(Array.isArray(counterPreferences?.counter_exclude_dates) ? counterPreferences.counter_exclude_dates : []);
       const eligibleDates = [...new Set([
         ...baseEligibleDates,
-        ...includedDates.filter(date => /^\\d{4}-\\d{2}-\\d{2}$/.test(String(date)) && new Date(String(date)+'T12:00:00Z').getUTCDay() === weekday)
+        ...includedDates.filter(date => /^\d{4}-\d{2}-\d{2}$/.test(String(date)) && new Date(String(date)+'T12:00:00Z').getUTCDay() === weekday)
       ])].filter(date => date >= slot.season_start && date <= slot.season_end && !excludedDates.has(date)).sort();
       const eligibleSet = new Set(eligibleDates);
       const fullyCancelledDates = [...statusesByDate.entries()]
