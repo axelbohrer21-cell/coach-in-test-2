@@ -405,6 +405,22 @@ jobs:
           SQL
           echo "Application database restore completed in disposable PostgreSQL."
 
+      - name: Install pgTAP in the disposable PostgreSQL service
+        run: |
+          set -euo pipefail
+          pg_container_id="$(docker ps --filter ancestor=postgres:17 --format '{{.ID}}' | head -n 1)"
+          test -n "$pg_container_id"
+          docker exec --user root "$pg_container_id" bash -lc \
+            'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-17-pgtap && rm -rf /var/lib/apt/lists/*'
+
+      - name: Run pgTAP catalog contract tests on the disposable restore
+        env:
+          PGPASSWORD: restore_test_only
+        run: |
+          set -euo pipefail
+          psql -h 127.0.0.1 -U postgres -d coach_in_restore -v ON_ERROR_STOP=1 \
+            -f supabase/tests/rls_catalog.test.sql
+
       - name: Report managed Supabase components requiring a separate restore path
         run: |
           set -euo pipefail
