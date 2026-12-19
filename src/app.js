@@ -2106,7 +2106,7 @@ function groupSeriesDialog(seriesId='',seriesIds=[],totalCourtCount=null){
     const activeIndex=selectedIndex>=0?selectedIndex:0;
     const selected=slots[activeIndex];
     const options=slots.map((row,index)=>'<option value="'+index+'" '+(index===activeIndex?'selected':'')+'>'+days[row.weekday]+' · '+(row.audience==='adultes'?'Adultes':'Enfants')+' · '+row.start+'–'+row.end+'</option>').join('');
-    return '<label class="span-2">Créneau officiel Coach B<select name="coach_b_slot" required>'+options+'</select></label>'
+    return '<label class="span-2">'+(editing?'Créneau officiel Coach B (verrouillé)':'Créneau officiel Coach B')+'<select name="coach_b_slot" required '+(editing?'disabled':'')+'>'+options+'</select></label>'
       +'<input type="hidden" name="audience" value="'+selected.audience+'">'
       +'<input type="hidden" name="weekday" value="'+selected.weekday+'">'
       +'<input type="hidden" name="start_time" value="'+selected.start+'">'
