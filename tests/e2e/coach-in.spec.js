@@ -810,7 +810,7 @@ test('un coach personnalise son accueil et les valeurs par défaut de sa prépar
 });
 
 
-test('un coach crée un cours collectif récurrent : série, séances et compteur sont confirmés', async ({ page }) => {
+test('le formulaire de cours collectif déclenche le flux et actualise l’interface (persistance simulée)', async ({ page }) => {
   await boot(page, 'coach');
   await signIn(page);
 
@@ -879,7 +879,7 @@ test('un coach crée un cours collectif récurrent : série, séances et compteu
     dataService.verifyGroupSeriesCreation = async (seriesId, coachId, expectedSessionCount) => {
       const series = window.__e2eGroupCreation.series.find(row => row.id === seriesId && row.coach_id === coachId);
       const sessions = window.__e2eGroupCreation.sessions.filter(row => row.series_id === seriesId && row.coach_id === coachId);
-      if (!series || sessions.length !== expectedSessionCount) throw new Error('Vérification E2E de persistance échouée.');
+      if (!series || sessions.length !== expectedSessionCount) throw new Error('Vérification E2E simulée de la série et des séances échouée.');
       window.__e2eGroupCreation.verification = { seriesId, coachId, expectedSessionCount, savedCount: sessions.length };
       return { series, savedCount: sessions.length };
     };
