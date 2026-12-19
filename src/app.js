@@ -432,7 +432,8 @@ $('#page-content').addEventListener('pointerdown',event=>{
   const color=tools?.querySelector('[data-video-annotation-color]')?.value||'#ff5a5f';
   const rows=videoAnnotationDrafts.has(id)?videoAnnotationDrafts.get(id):normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));
   const video=layer.closest('.video-annotation-stage')?.querySelector('[data-video-player]');
-  const start=Number(video?.currentTime);\n  const draft=createVideoAnnotation({id:crypto.randomUUID(),tool,color,points:[point,{...point,x:Math.min(1,point.x+0.001),y:Math.min(1,point.y+0.001)}],...(Number.isFinite(start)?{start_seconds:Number(start.toFixed(3)),end_seconds:Number(Math.min(20,start+1.5).toFixed(3))}:{})});
+  const start=Number(video?.currentTime);
+  const draft=createVideoAnnotation({id:crypto.randomUUID(),tool,color,points:[point,{...point,x:Math.min(1,point.x+0.001),y:Math.min(1,point.y+0.001)}],...(Number.isFinite(start)?{start_seconds:Number(start.toFixed(3)),end_seconds:Number(Math.min(20,start+1.5).toFixed(3))}:{})});
   if(!draft)return;
   videoAnnotationDrafts.set(id,rows);
   layer._videoAnnotationDraft=draft;
