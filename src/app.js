@@ -1123,10 +1123,10 @@ $('#page-content').addEventListener('change',async event=>{
     if(!file)return;
     const mime=file.type.split(';')[0].trim();
     if(!['video/mp4','video/quicktime','video/webm'].includes(mime)){
-      toast('Format accepté : MP4, MOV ou WEBM.','error');input.value='';if(hint)hint.textContent='250 Mo maximum · 10 minutes maximum';return;
+      toast('Format accepté : MP4, MOV ou WEBM.','error');input.value='';if(hint)hint.textContent='250 Mo maximum · 20 secondes maximum';return;
     }
     if(file.size>262144000){
-      toast('La vidéo dépasse la limite de 250 Mo.','error');input.value='';if(hint)hint.textContent='250 Mo maximum · 10 minutes maximum';return;
+      toast('La vidéo dépasse la limite de 250 Mo.','error');input.value='';if(hint)hint.textContent='250 Mo maximum · 20 secondes maximum';return;
     }
     if(hint)hint.textContent=file.name+' · '+(file.size/1048576).toFixed(1)+' Mo · fichier sélectionné';
     if(form){
