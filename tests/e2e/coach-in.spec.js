@@ -937,7 +937,7 @@ test('Coach B ne peut sélectionner que ses 14 créneaux collectifs officiels', 
     end: form.elements.namedItem('end_time').value
   }));
   expect(values).toEqual({ audience: 'enfants', weekday: '2', start: '17:30', end: '19:00' });
-  await page.locator('#dialog-content [data-close]').click();
+  await page.locator('#group-series-form button[data-close]').click();
   await page.evaluate(async () => {
     const { state } = await import('/src/core/state.js');
     state.groupSeries = [{
