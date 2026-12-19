@@ -906,6 +906,18 @@ test('le formulaire de cours collectif déclenche le flux et actualise l’inter
   await form.locator('[name="target_sessions"]').fill('28');
   await form.locator('button[type="submit"]').click();
 
+  const debug = await page.evaluate(async () => {
+    const { state } = await import('/src/core/state.js');
+    return {
+      toast: document.querySelector('#toast')?.textContent || '',
+      capacitySupported: state.supportsCourtCapacity,
+      capacityRows: state.clubCourtCapacity?.length || 0,
+      firstCapacity: state.clubCourtCapacity?.[0] || null,
+      createdSeries: window.__e2eGroupCreation?.series?.length || 0,
+      createdSessions: window.__e2eGroupCreation?.sessions?.length || 0
+    };
+  });
+  console.log('GROUP SERIES E2E DEBUG', JSON.stringify(debug));
   await expect.poll(() => page.evaluate(() => window.__e2eGroupCreation?.verification?.savedCount || 0)).toBeGreaterThan(0);
   const result = await page.evaluate(() => window.__e2eGroupCreation);
   expect(result.series).toHaveLength(1);
