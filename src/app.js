@@ -83,6 +83,7 @@ let messageChannel = null;
 let scheduleChannel = null;
 let workspaceChannel = null;
 let workspaceRefreshTimer = null;
+let workspaceRefreshFirstQueuedAt = 0;
 let workspaceRefreshPromise = null;
 let workspaceRefreshQueued = false;
 let workspaceRetryCount = 0;
@@ -2720,6 +2721,7 @@ function stopRealtimeChannels(){
   if(scheduleChannel){const channel=scheduleChannel;scheduleChannel=null;supabase.removeChannel(channel).catch(()=>{});}
   if(workspaceChannel){const channel=workspaceChannel;workspaceChannel=null;supabase.removeChannel(channel).catch(()=>{});}
   if(workspaceRefreshTimer){window.clearTimeout(workspaceRefreshTimer);workspaceRefreshTimer=null;}
+  workspaceRefreshFirstQueuedAt=0;
   workspaceRefreshPromise=null;workspaceRefreshQueued=false;workspaceRetryCount=0;
   scheduleRefreshPromise=null;
   if(scheduleRefreshTimer){window.clearTimeout(scheduleRefreshTimer);scheduleRefreshTimer=null;}
@@ -2731,9 +2733,13 @@ function stopRealtimeChannels(){
 
 function scheduleWorkspaceRefresh(userId){
   if(!userId||state.user?.id!==userId)return;
+  const now=Date.now();
+  if(!workspaceRefreshFirstQueuedAt)workspaceRefreshFirstQueuedAt=now;
   if(workspaceRefreshTimer)window.clearTimeout(workspaceRefreshTimer);
+  const refreshDelay=Math.min(450,Math.max(0,1600-(now-workspaceRefreshFirstQueuedAt)));
   workspaceRefreshTimer=window.setTimeout(async()=>{
     workspaceRefreshTimer=null;
+    workspaceRefreshFirstQueuedAt=0;
     if(state.user?.id!==userId||!state.profile)return;
     // iOS Safari can return from the Photos picker with a selected File while
     // the visibility/focus refresh is pending. Re-rendering here replaces the
