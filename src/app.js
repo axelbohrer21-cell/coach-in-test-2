@@ -2327,8 +2327,12 @@ $('#dialog-content').addEventListener('submit',async event=>{
         const summary=summarizeGroupSeriesUpdate([outcome]);
         toast(summary.message,summary.kind==='warning'?'error':undefined);
       }else{
-        await dataService.createGroupSeries({coach_id:state.user.id,...seriesPayload,season_start:currentSeason.start,season_end:currentSeason.end});
-        toast('Créneau annuel créé. Tu peux maintenant générer ses dates.');
+        const createdSeries=await dataService.createGroupSeries({coach_id:state.user.id,...seriesPayload,season_start:currentSeason.start,season_end:currentSeason.end});
+        const occurrences=buildSeriesOccurrences(createdSeries,{coachType});
+        const available=occurrences.filter(row=>!findScheduleConflict({session_date:row.session_date,session_time:row.start_time,duration_minutes:timeToMinutes(row.end_time)-timeToMinutes(row.start_time)}));
+        const conflicts=occurrences.length-available.length;
+        if(available.length) await dataService.createGroupSessionsBatch(available);
+        toast(available.length+' date(s) générée(s) automatiquement'+(conflicts?' · '+conflicts+' date(s) ignorée(s) car déjà occupée(s)':'')+'.');
       }
     } else if(form.id==='group-session-form'){
       if(values.end_time<=values.start_time) throw new Error('L’heure de fin doit être après l’heure de début.');
