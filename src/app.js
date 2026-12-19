@@ -16,7 +16,7 @@ import { validateWeeklyAvailabilityChange, validateOneOffCoachBlock } from './do
 import { PLAYER_COLORS } from './domain/player-colors.js';
 import { FFT_RANKINGS } from './domain/fft-ranking.js';
 import { normalizeVideoTimestampNotes, createVideoTimestampNote, formatVideoTimestamp } from './domain/video-notes.js';
-import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg, updateVideoAnnotationWindow, removeVideoAnnotation, moveVideoAnnotation } from './domain/video-annotations.js';
+import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg, updateVideoAnnotationWindow, removeVideoAnnotation, moveVideoAnnotation, moveVideoAnnotationPoint } from './domain/video-annotations.js';
 import { videoSyncCorrection, videoSyncPlaybackAction, estimateFrameDuration } from './domain/video-compare.js';
 import { buildVideoLearningPlan } from './domain/video-pedagogy.js';
 
@@ -510,6 +510,13 @@ function videoAnnotationPoint(event,layer){
 $('#page-content').addEventListener('pointerdown',event=>{
   const layer=event.target.closest('[data-video-annotation-layer]');
   if(!layer)return;
+  const pointHandle=event.target.closest('[data-video-annotation-point-index]');
+  if(layer.dataset.editingPoints==='true'&&pointHandle){
+    const id=layer.dataset.videoId,annotationId=pointHandle.dataset.videoAnnotationId,index=Number(pointHandle.dataset.videoAnnotationPointIndex);
+    const rows=videoAnnotationDrafts.get(id)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));
+    const item=rows.find(value=>value.id===annotationId&&value.tool==='freehand');if(!item)return;
+    layer._videoPointDraft={annotationId,index};layer.setPointerCapture?.(event.pointerId);event.preventDefault();return;
+  }
   if(layer.dataset.moving==='true'){
     const shape=event.target.closest('[data-video-annotation-id]');if(!shape)return;
     const id=layer.dataset.videoId,annotationId=shape.dataset.videoAnnotationId,rows=videoAnnotationDrafts.get(id)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));
@@ -536,6 +543,11 @@ $('#page-content').addEventListener('pointerdown',event=>{
 });
 $('#page-content').addEventListener('pointermove',event=>{
   const layer=event.target.closest('[data-video-annotation-layer]');
+  if(layer?._videoPointDraft&&layer.dataset.editingPoints==='true'){
+    const edit=layer._videoPointDraft,point=videoAnnotationPoint(event,layer);
+    if(point){const id=layer.dataset.videoId,rows=videoAnnotationDrafts.get(id)||[],updated=moveVideoAnnotationPoint(rows,edit.annotationId,edit.index,point.x,point.y);videoAnnotationDrafts.set(id,updated);layer.innerHTML=renderVideoAnnotationSvg(updated,id,$('[data-video-player="'+id+'"]')?.currentTime);}
+    event.preventDefault();return;
+  }
   if(layer?._videoMoveDraft&&layer.dataset.moving==='true'){
     const move=layer._videoMoveDraft,point=videoAnnotationPoint(event,layer);
     if(point&&move.start){const dx=point.x-move.start.x,dy=point.y-move.start.y,id=layer.dataset.videoId,rows=videoAnnotationDrafts.get(id)||[];const updated=rows.map(item=>item.id===move.annotationId?{...item,points:move.original.map(original=>({x:Math.max(0,Math.min(1,original.x+dx)),y:Math.max(0,Math.min(1,original.y+dy))}))}:item);videoAnnotationDrafts.set(id,updated);layer.innerHTML=renderVideoAnnotationSvg(updated,id,$('[data-video-player="'+id+'"]')?.currentTime);}
@@ -553,6 +565,7 @@ $('#page-content').addEventListener('pointermove',event=>{
 });
 const finishVideoAnnotation=event=>{
   const layer=event.target.closest('[data-video-annotation-layer]');
+  if(layer?._videoPointDraft){delete layer._videoPointDraft;const id=layer.dataset.videoId,rows=videoAnnotationDrafts.get(id)||[];layer.innerHTML=renderVideoAnnotationSvg(rows,id,$('[data-video-player="'+id+'"]')?.currentTime);event.preventDefault();return;}
   if(layer?._videoMoveDraft){delete layer._videoMoveDraft;const id=layer.dataset.videoId,rows=videoAnnotationDrafts.get(id)||[];layer.innerHTML=renderVideoAnnotationSvg(rows,id,$('[data-video-player="'+id+'"]')?.currentTime);event.preventDefault();return;}
   const draft=layer?._videoAnnotationDraft;
   if(!layer||!draft)return;
@@ -637,7 +650,22 @@ $('#page-content').addEventListener('keydown', event=>{
   if(card&&(event.key==='Enter'||event.key===' ')){event.preventDefault();card.click();}
 });
 
-$('#page-content').addEventListener('click',event=>{const toggle=event.target.closest('[data-video-annotation-move-toggle]');if(!toggle)return;const id=toggle.dataset.videoId,layer=$('[data-video-annotation-layer="'+id+'"]');if(!layer)return;const active=layer.dataset.moving!=='true';layer.dataset.moving=String(active);layer.dataset.drawing='false';layer.classList.toggle('is-moving',active);const draw=layer.closest('.video-review-player')?.querySelector('[data-video-annotation-toggle]');if(draw){draw.setAttribute('aria-pressed','false');draw.textContent='＋ Annoter la vidéo';}toggle.setAttribute('aria-pressed',String(active));toggle.textContent=active?'✓ Déplacement actif':'↔ Déplacer un tracé';toast(active?'Sélectionne un tracé puis fais-le glisser.':'Mode déplacement désactivé.');});
+$('#page-content').addEventListener('click',event=>{
+  const toggle=event.target.closest('[data-video-annotation-move-toggle],[data-video-annotation-point-toggle]');if(!toggle)return;
+  const id=toggle.dataset.videoId,layer=$('[data-video-annotation-layer="'+id+'"]');if(!layer)return;
+  const pointMode=toggle.hasAttribute('data-video-annotation-point-toggle');
+  if(pointMode){
+    const active=layer.dataset.editingPoints!=='true';layer.dataset.editingPoints=String(active);layer.dataset.moving='false';layer.dataset.drawing='false';layer.classList.toggle('is-editing-points',active);layer.classList.remove('is-moving');
+    const move=layer.closest('.video-review-player')?.querySelector('[data-video-annotation-move-toggle]');if(move){move.setAttribute('aria-pressed','false');move.textContent='↔ Déplacer un tracé';}
+    const draw=layer.closest('.video-review-player')?.querySelector('[data-video-annotation-toggle]');if(draw){draw.setAttribute('aria-pressed','false');draw.textContent='＋ Annoter la vidéo';}
+    toggle.setAttribute('aria-pressed',String(active));toggle.textContent=active?'✓ Modification des points active':'⌖ Modifier les points';
+    toast(active?'Sélectionne un point blanc d’un tracé libre et fais-le glisser.':'Modification des points désactivée.');return;
+  }
+  const active=layer.dataset.moving!=='true';layer.dataset.moving=String(active);layer.dataset.editingPoints='false';layer.dataset.drawing='false';layer.classList.toggle('is-moving',active);layer.classList.remove('is-editing-points');
+  const point=layer.closest('.video-review-player')?.querySelector('[data-video-annotation-point-toggle]');if(point){point.setAttribute('aria-pressed','false');point.textContent='⌖ Modifier les points';}
+  const draw=layer.closest('.video-review-player')?.querySelector('[data-video-annotation-toggle]');if(draw){draw.setAttribute('aria-pressed','false');draw.textContent='＋ Annoter la vidéo';}
+  toggle.setAttribute('aria-pressed',String(active));toggle.textContent=active?'✓ Déplacement actif':'↔ Déplacer un tracé';toast(active?'Sélectionne un tracé puis fais-le glisser.':'Mode déplacement désactivé.');
+});
 $('#page-content').addEventListener('click', async event=>{
   const bookSlot=event.target.closest('[data-book-slot]');
   if(bookSlot){bookingDialog({coachId:bookSlot.dataset.coach,date:bookSlot.dataset.date,time:bookSlot.dataset.time,court:bookSlot.dataset.court,courts:String(bookSlot.dataset.courts||bookSlot.dataset.court||'1').split(',').map(Number),maxDuration:Number(bookSlot.dataset.maxDuration||120)});return;}
