@@ -888,7 +888,7 @@ test('le formulaire de cours collectif déclenche le flux et actualise l’inter
   const result = await page.evaluate(() => window.__e2eGroupCreation);
   expect(result.series).toHaveLength(1);
   expect(result.series[0]).toMatchObject({
-    coach_id: '74e1b0cf-10ff-46b4-86ca-d0287d24076d',
+    coach_id: 'f22eb57b-4299-46ca-a499-87a54888b1db',
     title: 'Test adultes lundi',
     audience: 'adultes',
     weekday: 1,
