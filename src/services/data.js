@@ -242,15 +242,15 @@ export const dataService = {
   async loadPlayerWorkspace() {
     const currentSeason = getCoachSeason(new Date());
     const [sessions, evaluations, requests, notifications, notificationPreferences, challenges, achievements, coachLinks, videoRows] = await Promise.all([
-      unwrap(supabase.from('player_sessions').select('*').order('session_date', { ascending: false })),
-      unwrap(supabase.from('player_evaluations').select('*').order('evaluated_at', { ascending: false })),
-      unwrap(supabase.from('booking_requests').select('*').order('session_date')),
+      unwrap(supabase.from('player_sessions').select('*').eq('player_id', state.user.id).order('session_date', { ascending: false })),
+      unwrap(supabase.from('player_evaluations').select('*').eq('player_id', state.user.id).order('evaluated_at', { ascending: false })),
+      unwrap(supabase.from('booking_requests').select('*').eq('player_id', state.user.id).order('session_date')),
       notificationService.listPlayer(),
       notificationService.getPreferences(state.user.id),
       unwrap(supabase.from('player_challenges').select('*').eq('player_id', state.user.id).order('created_at', { ascending: false })),
       unwrap(supabase.from('player_achievements').select('*').eq('player_id', state.user.id).order('unlocked_at', { ascending: false })),
       unwrap(supabase.from('coach_players').select('coach_id').eq('player_id', state.user.id)),
-      unwrap(supabase.from('player_video_analyses').select('*').order('created_at',{ascending:false}))
+      unwrap(supabase.from('player_video_analyses').select('*').eq('player_id', state.user.id).order('created_at',{ascending:false}))
     ]);
     const linkedCoachIds = coachLinks.map(row => row.coach_id);
     const historicalCoachIds = [...new Set([
