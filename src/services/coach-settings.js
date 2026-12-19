@@ -68,10 +68,27 @@ export const coachSettingsService = {
     const allowed = ['image/jpeg', 'image/png', 'image/webp'];
     if (!allowed.includes(file.type)) throw new Error('Format accepté : JPG, PNG ou WEBP.');
     if (file.size > 5 * 1024 * 1024) throw new Error('La photo ne doit pas dépasser 5 Mo.');
-    const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' })[file.type];
+    let uploadFile = file;
+    try {
+      const image = await createImageBitmap(file);
+      const scale = Math.min(1, 1200 / Math.max(image.width, image.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const context = canvas.getContext('2d');
+      if (context) {
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const webp = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.82));
+        if (webp?.type === 'image/webp') uploadFile = webp;
+      }
+      image.close?.();
+    } catch (compressionError) {
+      console.warn('Coach In: compression photo indisponible, fichier original conservé.', compressionError);
+    }
+    const extension = uploadFile.type === 'image/webp' ? 'webp' : ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' })[uploadFile.type] || 'jpg';
     const path = coachId + '/' + crypto.randomUUID() + '.' + extension;
-    const { error } = await supabase.storage.from(COACH_PHOTO_BUCKET).upload(path, file, {
-      contentType: file.type,
+    const { error } = await supabase.storage.from(COACH_PHOTO_BUCKET).upload(path, uploadFile, {
+      contentType: uploadFile.type || file.type,
       upsert: false
     });
     if (error) throw error;
