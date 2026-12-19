@@ -172,7 +172,12 @@ function buildLocalReport(pose: any, theme: string, objective: string, strokeCon
     smash:[["Placement sous la balle","Le joueur ajuste-t-il ses pas pour se placer sous la trajectoire ?"],["Préparation","La main libre aide-t-elle à suivre la balle et à organiser le corps ?"],["Position armée","La préparation du bras est-elle fluide et confortable ?"],["Contact","Le contact est-il haut et devant le corps ?"],["Impulsion et réception","L’impulsion est-elle maîtrisée et la réception équilibrée ?"],["Enchaînement","Le joueur retrouve-t-il rapidement une position de jeu ?"]],
   };
   const strokeType=cleanText(strokeContext.stroke_type,40)||"general";
-  const coachChecklist=(checklistTemplates[strokeType]||[["Préparation","Le joueur s’organise-t-il suffisamment tôt ?"],["Appuis et équilibre","Les appuis sont-ils adaptés à la situation ?"],["Zone de frappe","Le joueur trouve-t-il une distance de frappe confortable ?"],["Accompagnement","Le geste correspond-il à l’intention de jeu ?"],["Replacement","Le joueur retrouve-t-il une position utile ?"]]).map(([criterion,prompt],index)=>({id:"check_"+(index+1),criterion,prompt,status:"to_review",automation:"manual"}));
+  const requestedIndicators=Array.isArray(strokeContext.indicators)
+    ? [...new Set(strokeContext.indicators.map((value:any)=>cleanText(value,120)).filter(Boolean))].slice(0,20)
+    : [];
+  const coachChecklist=requestedIndicators.length
+    ? requestedIndicators.map((criterion:string,index:number)=>({id:"indicator_"+(index+1),criterion,prompt:"Observer uniquement cet indicateur sur la séquence et noter ce qui est réellement visible. Ne pas déduire d’autres défauts techniques.",status:"to_review",automation:"manual"}))
+    : (checklistTemplates[strokeType]||[["Préparation","Le joueur s’organise-t-il suffisamment tôt ?"],["Appuis et équilibre","Les appuis sont-ils adaptés à la situation ?"],["Zone de frappe","Le joueur trouve-t-il une distance de frappe confortable ?"],["Accompagnement","Le geste correspond-il à l’intention de jeu ?"],["Replacement","Le joueur retrouve-t-il une position utile ?"]]).map(([criterion,prompt],index)=>({id:"check_"+(index+1),criterion,prompt,status:"to_review",automation:"manual"}));
   if(selectedDrill&&frames.length>=7&&meanVisibility>=0.58&&detectionCoverage>=0.35){
     corrections.push({
       priority:"Priorité de travail proposée · à confirmer par le coach",
@@ -226,7 +231,7 @@ function buildLocalReport(pose: any, theme: string, objective: string, strokeCon
     limitations,
     confidence,
     pose_analysis: pose,
-    local_analysis: { method:"MediaPipe Pose Landmarker Lite · mesures géométriques 2D et règles pédagogiques explicables", theme:cleanText(theme,100), objective:cleanText(objective,300), criterion_id:cleanText(strokeContext.criterion_id,100), criterion_label:criterionLabel, subtheme, stroke_type:cleanText(strokeContext.stroke_type,40)||"general", handedness:cleanText(strokeContext.handedness,10)||"right", camera_view:cleanText(strokeContext.camera_view,20)||"unknown", camera_context_note:"La vue de caméra influence les mesures 2D. Les vues ne sont pas interchangeables et ne permettent pas de reconstituer seules la biomécanique 3D.", angle_statistics:stats, frames_with_usable_visibility:visible.length, samples_requested:requestedSamples, detection_coverage:Number(detectionCoverage.toFixed(2)) },
+    local_analysis: { method:"MediaPipe Pose Landmarker Lite · mesures géométriques 2D et règles pédagogiques explicables", theme:cleanText(theme,100), objective:cleanText(objective,300), criterion_id:cleanText(strokeContext.criterion_id,100), criterion_label:criterionLabel, subtheme, indicators:requestedIndicators, stroke_type:cleanText(strokeContext.stroke_type,40)||"general", handedness:cleanText(strokeContext.handedness,10)||"right", camera_view:cleanText(strokeContext.camera_view,20)||"unknown", camera_context_note:"La vue de caméra influence les mesures 2D. Les vues ne sont pas interchangeables et ne permettent pas de reconstituer seules la biomécanique 3D.", angle_statistics:stats, frames_with_usable_visibility:visible.length, samples_requested:requestedSamples, detection_coverage:Number(detectionCoverage.toFixed(2)) },
   };
 }
 
@@ -270,7 +275,8 @@ Deno.serve(async (req: Request) => {
   if (markError) return respond({ error: "Impossible de démarrer l’analyse." }, 500);
 
   try {
-    const report = buildLocalReport(pose, cleanText(payload?.theme,100), cleanText(payload?.objective,300), {stroke_type:payload?.stroke_type,handedness:payload?.handedness,camera_view:payload?.camera_view,criterion_id:payload?.criterion_id,criterion_label:payload?.criterion_label,subtheme:payload?.subtheme});
+    const requestedIndicators=Array.isArray(payload?.indicators)?payload.indicators.map((value:unknown)=>cleanText(value,120)).filter(Boolean).slice(0,20):[];
+    const report = buildLocalReport(pose, cleanText(payload?.theme,100), cleanText(payload?.objective,300), {stroke_type:payload?.stroke_type,handedness:payload?.handedness,camera_view:payload?.camera_view,criterion_id:payload?.criterion_id,criterion_label:payload?.criterion_label,subtheme:payload?.subtheme,indicators:requestedIndicators});
     // Preserve the original coach-selected context so interrupted analyses can be retried
     // on the exact same player, criterion, handedness, camera view and time window.
     const previousResult = analysis.analysis_result && typeof analysis.analysis_result === "object"
