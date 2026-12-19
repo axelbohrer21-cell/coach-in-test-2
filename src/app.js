@@ -417,6 +417,70 @@ $('#page-content').addEventListener('click',async event=>{
  const remove=event.target.closest('[data-physical-delete]');
  if(remove){if(!confirm('Supprimer définitivement cette séance de ta bibliothèque ?'))return;try{await dataService.deletePhysicalProgram(remove.dataset.physicalDelete);state.physicalPrograms=(state.physicalPrograms||[]).filter(x=>x.id!==remove.dataset.physicalDelete);toast('Séance supprimée.');render('physical');}catch(error){toast(error.message||'Suppression impossible.','error');}}
 });
+function updateAnnotationTrackFromPointer(event,track){
+  const row=track.closest('[data-video-annotation-row]');
+  const id=track.dataset.videoId,annotationId=track.dataset.annotationId;
+  const layer=$('[data-video-annotation-layer="'+id+'"]');
+  if(!row||!layer)return;
+  const startField=row.querySelector('[data-video-annotation-time="start"]');
+  const endField=row.querySelector('[data-video-annotation-time="end"]');
+  const currentRows=videoAnnotationDrafts.get(id)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));
+  const current=currentRows.find(item=>item.id===annotationId);if(!current)return;
+  const rect=track.getBoundingClientRect();
+  const raw=Math.max(0,Math.min(20,(event.clientX-rect.left)/Math.max(1,rect.width)*20));
+  const value=Math.round(raw*20)/20;
+  const handle=track._dragHandle;
+  let start=Number(startField.value),end=Number(endField.value);
+  if(handle==='start')start=Math.min(value,Math.max(0,end-.05));
+  else end=Math.max(value,Math.min(20,start+.05));
+  start=Number(start.toFixed(2));end=Number(end.toFixed(2));
+  startField.value=String(start);endField.value=String(end);
+  const updated=updateVideoAnnotationWindow(currentRows,annotationId,start,end);
+  videoAnnotationDrafts.set(id,updated);
+  const left=start/20*100,width=(end-start)/20*100;
+  const fill=track.querySelector('.video-annotation-track-fill');
+  const startHandle=track.querySelector('[data-video-annotation-handle="start"]');
+  const endHandle=track.querySelector('[data-video-annotation-handle="end"]');
+  if(fill){fill.style.left=left+'%';fill.style.width=width+'%';}
+  if(startHandle){startHandle.style.left=left+'%';startHandle.setAttribute('aria-label','Début à '+start+' secondes');}
+  if(endHandle){endHandle.style.left=end/20*100+'%';endHandle.setAttribute('aria-label','Fin à '+end+' secondes');}
+  layer.innerHTML=renderVideoAnnotationSvg(updated,id,$('[data-video-player="'+id+'"]')?.currentTime);
+}
+$('#page-content').addEventListener('pointerdown',event=>{
+  const handle=event.target.closest('[data-video-annotation-handle]');
+  if(!handle)return;
+  const track=handle.closest('[data-video-annotation-track]');
+  if(!track)return;
+  track._dragHandle=handle.dataset.videoAnnotationHandle;
+  handle.setPointerCapture?.(event.pointerId);
+  updateAnnotationTrackFromPointer(event,track);
+  event.preventDefault();
+});
+$('#page-content').addEventListener('pointermove',event=>{
+  const track=event.target.closest('[data-video-annotation-track]');
+  if(!track?._dragHandle)return;
+  updateAnnotationTrackFromPointer(event,track);
+  event.preventDefault();
+});
+const finishAnnotationTrackDrag=event=>{
+  const track=event.target.closest('[data-video-annotation-track]');
+  if(track?._dragHandle)delete track._dragHandle;
+};
+$('#page-content').addEventListener('pointerup',finishAnnotationTrackDrag);
+$('#page-content').addEventListener('pointercancel',finishAnnotationTrackDrag);
+$('#page-content').addEventListener('keydown',event=>{
+  const handle=event.target.closest('[data-video-annotation-handle]');
+  if(!handle||!['ArrowLeft','ArrowRight'].includes(event.key))return;
+  const track=handle.closest('[data-video-annotation-track]'),row=track?.closest('[data-video-annotation-row]');
+  if(!track||!row)return;
+  const field=row.querySelector('[data-video-annotation-time="'+handle.dataset.videoAnnotationHandle+'"]');
+  field.value=String(Math.max(0,Math.min(20,Number(field.value)+(event.key==='ArrowRight'?.25:-.25))));
+  const rows=videoAnnotationDrafts.get(track.dataset.videoId)||[];
+  const item=rows.find(value=>value.id===track.dataset.annotationId);
+  const start=Number(row.querySelector('[data-video-annotation-time="start"]').value),end=Number(row.querySelector('[data-video-annotation-time="end"]').value);
+  if(item&&start<=end){const updated=updateVideoAnnotationWindow(rows,item.id,start,end);videoAnnotationDrafts.set(track.dataset.videoId,updated);updateAnnotationTrackFromPointer({clientX:track.getBoundingClientRect().left+(Number(field.value)/20)*track.getBoundingClientRect().width},Object.assign(track,{_dragHandle:handle.dataset.videoAnnotationHandle}));delete track._dragHandle;}
+  event.preventDefault();
+});
 $('#page-content').addEventListener('change',event=>{
   const field=event.target.closest('[data-video-annotation-time]');
   if(!field)return;
