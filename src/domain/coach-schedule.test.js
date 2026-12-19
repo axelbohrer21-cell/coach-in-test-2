@@ -26,7 +26,7 @@ test('un joueur, une identité incohérente ou un compte coach non référencé 
 });
 
 test('les trois gardes SQL utilisent le même identifiant stable pour Margaux, sans dépendance e-mail', () => {
-  const sql=readFileSync(new URL('../../supabase/migrations/20261219125759_atomic_group_series_creation_and_coach_schedule_identity.sql',import.meta.url),'utf8');
+  const sql=readFileSync(new URL('../../supabase/migrations/20261219174005_atomic_group_series_creation_and_coach_schedule_identity.sql',import.meta.url),'utf8');
   assert.equal((sql.match(new RegExp(COACH_B_ID,'g'))||[]).length,4);
   assert.equal((sql.match(new RegExp(TEST_COACH_B_ID,'g'))||[]).length,4);
   assert.match(sql,new RegExp(COACH_A_ID));
@@ -45,13 +45,13 @@ test('les règles Coach B permettent les jours spécifiques du planning Margaux'
 });
 
 test('la migration finale ne supprime aucune table et conserve la RPC idempotente', () => {
-  const migration=readFileSync(new URL('../../supabase/migrations/20261219131347_restore_group_series_creation_idempotency.sql',import.meta.url),'utf8');
+  const migration=readFileSync(new URL('../../supabase/migrations/20261219174019_restore_group_series_creation_idempotency.sql',import.meta.url),'utf8');
   assert.doesNotMatch(migration,/drop\s+table/i);
   assert.match(migration,/create or replace function public\.create_group_course_series_with_sessions\(\s*p_request_id uuid/i);
 });
 
 test('l’archivage des séries est atomique et conserve les séances passées', () => {
-  const migration=readFileSync(new URL('../../supabase/migrations/20261219131347_restore_group_series_creation_idempotency.sql',import.meta.url),'utf8');
+  const migration=readFileSync(new URL('../../supabase/migrations/20261219174019_restore_group_series_creation_idempotency.sql',import.meta.url),'utf8');
   const start=migration.indexOf('create or replace function public.archive_group_course_series');
   assert.ok(start>=0);
   const fn=migration.slice(start);
