@@ -40,7 +40,7 @@ test('returns measured context only for supported indicators and manual review o
   const result = buildTargetedVideoEvidence({
     frames: frames(),
     summary: { metrics: { shoulder_tilt_deg: { mean: 7, min: 2, max: 11, valid_samples: 8 } } },
-  }, { strokeType: 'forehand', indicators: ['Angle du coude', 'Hauteur du point de contact', 'Rotation des épaules'] });
+  }, { strokeType: 'forehand', indicators: ['Angle du coude', 'Hauteur du point de contact', 'Préparation de la raquette'] });
   assert.equal(result.indicators.length, 3);
   assert.equal(result.indicators[0].status, 'measured_context_only');
   assert.equal(result.indicators[1].status, 'coach_visual_review_required');
