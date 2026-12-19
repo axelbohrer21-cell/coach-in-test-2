@@ -50,6 +50,20 @@ test('returns measured context only for supported indicators and manual review o
   assert.ok(result.indicators[0].phase_evidence.every(phase => phase.measurements.length > 0));
 });
 
+test('maps selected shoulder, pelvis and movement indicators to descriptive 2D metrics', () => {
+  const result = buildTargetedVideoEvidence({
+    frames: frames(),
+    summary: { metrics: {
+      shoulder_tilt_deg: { mean: 4, min: 1, max: 8, valid_samples: 8 },
+      pelvis_tilt_deg: { mean: 3, min: 0, max: 6, valid_samples: 8 },
+      body_center_path_image_ratio: { total: 0.42, valid_samples: 8 },
+    } },
+  }, { indicators: ['Rotation des épaules', 'Rotation du bassin', 'Replacement'] });
+  assert.equal(result.indicators[0].measurements[0].key, 'shoulder_tilt_deg');
+  assert.equal(result.indicators[1].measurements[0].key, 'pelvis_tilt_deg');
+  assert.equal(result.indicators[2].measurements[0].total, 0.42);
+});
+
 test('handles empty pose and empty indicator lists safely', () => {
   const result = buildTargetedVideoEvidence({ available: false, frames: [] }, { indicators: [] });
   assert.equal(result.indicators.length, 0);
