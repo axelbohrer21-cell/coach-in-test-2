@@ -94,6 +94,48 @@ function angleStats(frames: any[], key: string) {
 }
 function formatAngle(value: number | null) { return value === null ? "non mesurable" : Math.round(value) + "°"; }
 
+
+function normalizeTargetedEvidence(value: any) {
+  if (!value || typeof value !== "object") return null;
+  const phaseSource = value.phases && typeof value.phases === "object" ? value.phases : {};
+  const phases = Array.isArray(phaseSource.phases) ? phaseSource.phases.slice(0, 5).map((phase: any) => ({
+    id: cleanText(phase?.id, 60),
+    label: cleanText(phase?.label, 100),
+    start_seconds: finite(phase?.start_seconds),
+    end_seconds: finite(phase?.end_seconds),
+    confidence: ["faible", "moyenne", "élevée"].includes(phase?.confidence) ? phase.confidence : "faible",
+    basis: cleanText(phase?.basis, 300),
+  })) : [];
+  const indicators = Array.isArray(value.indicators) ? value.indicators.slice(0, 20).map((item: any) => ({
+    indicator: cleanText(item?.indicator, 120),
+    status: item?.status === "measured_context_only" ? "measured_context_only" : "coach_visual_review_required",
+    measurements: Array.isArray(item?.measurements) ? item.measurements.slice(0, 8).map((measurement: any) => ({
+      key: cleanText(measurement?.key, 80),
+      label: cleanText(measurement?.label, 120),
+      mean: finite(measurement?.mean),
+      min: finite(measurement?.min),
+      max: finite(measurement?.max),
+      valid_samples: Math.max(0, Math.min(120, Math.floor(finite(measurement?.valid_samples) ?? 0))),
+    })).filter((measurement: any) => measurement.key && measurement.label) : [],
+    note: cleanText(item?.note, 400),
+  })).filter((item: any) => item.indicator) : [];
+  return {
+    version: 1,
+    stroke_type: cleanText(value.stroke_type, 40) || "general",
+    handedness: value.handedness === "left" ? "left" : "right",
+    phases: {
+      available: phaseSource.available === true && phases.length > 0,
+      phases,
+      impact_detection: "not_detected",
+      note: cleanText(phaseSource.note, 500) || "Les phases sont des repères temporels approximatifs ; le contact balle-raquette n’est pas détecté.",
+    },
+    indicators,
+    measured_indicators: indicators.filter((item: any) => item.status === "measured_context_only").length,
+    manual_review_indicators: indicators.filter((item: any) => item.status !== "measured_context_only").length,
+    safety_note: cleanText(value.safety_note, 500) || "Mesures descriptives 2D uniquement ; validation du coach nécessaire.",
+  };
+}
+
 function buildLocalReport(pose: any, theme: string, objective: string, strokeContext: any = {}) {
   const frames = pose.frames || [];
   const visible = frames.filter((frame: any) => frame.visibility >= 0.45);
@@ -175,8 +217,15 @@ function buildLocalReport(pose: any, theme: string, objective: string, strokeCon
   const requestedIndicators=Array.isArray(strokeContext.indicators)
     ? [...new Set(strokeContext.indicators.map((value:any)=>cleanText(value,120)).filter(Boolean))].slice(0,20)
     : [];
+  const targetedEvidence=normalizeTargetedEvidence(strokeContext.targeted_evidence);
+  const evidenceByIndicator=new Map((targetedEvidence?.indicators||[]).map((item:any)=>[item.indicator,item]));
   const coachChecklist=requestedIndicators.length
-    ? requestedIndicators.map((criterion:string,index:number)=>({id:"indicator_"+(index+1),criterion,prompt:"Observer uniquement cet indicateur sur la séquence et noter ce qui est réellement visible. Ne pas déduire d’autres défauts techniques.",status:"to_review",automation:"manual"}))
+    ? requestedIndicators.map((criterion:string,index:number)=>({
+        id:"indicator_"+(index+1),criterion,
+        prompt:"Observer uniquement cet indicateur sur la séquence et noter ce qui est réellement visible. Ne pas déduire d’autres défauts techniques.",
+        status:"to_review",automation:"manual",
+        evidence:evidenceByIndicator.get(criterion)||null,
+      }))
     : (checklistTemplates[strokeType]||[["Préparation","Le joueur s’organise-t-il suffisamment tôt ?"],["Appuis et équilibre","Les appuis sont-ils adaptés à la situation ?"],["Zone de frappe","Le joueur trouve-t-il une distance de frappe confortable ?"],["Accompagnement","Le geste correspond-il à l’intention de jeu ?"],["Replacement","Le joueur retrouve-t-il une position utile ?"]]).map(([criterion,prompt],index)=>({id:"check_"+(index+1),criterion,prompt,status:"to_review",automation:"manual"}));
   if(selectedDrill&&frames.length>=7&&meanVisibility>=0.58&&detectionCoverage>=0.35){
     corrections.push({
@@ -231,7 +280,7 @@ function buildLocalReport(pose: any, theme: string, objective: string, strokeCon
     limitations,
     confidence,
     pose_analysis: pose,
-    local_analysis: { method:"MediaPipe Pose Landmarker Lite · mesures géométriques 2D et règles pédagogiques explicables", theme:cleanText(theme,100), objective:cleanText(objective,300), criterion_id:cleanText(strokeContext.criterion_id,100), criterion_label:criterionLabel, subtheme, indicators:requestedIndicators, stroke_type:cleanText(strokeContext.stroke_type,40)||"general", handedness:cleanText(strokeContext.handedness,10)||"right", camera_view:cleanText(strokeContext.camera_view,20)||"unknown", camera_context_note:"La vue de caméra influence les mesures 2D. Les vues ne sont pas interchangeables et ne permettent pas de reconstituer seules la biomécanique 3D.", angle_statistics:stats, frames_with_usable_visibility:visible.length, samples_requested:requestedSamples, detection_coverage:Number(detectionCoverage.toFixed(2)) },
+    local_analysis: { method:"MediaPipe Pose Landmarker Lite · mesures géométriques 2D et règles pédagogiques explicables", theme:cleanText(theme,100), objective:cleanText(objective,300), criterion_id:cleanText(strokeContext.criterion_id,100), criterion_label:criterionLabel, subtheme, indicators:requestedIndicators, targeted_evidence:targetedEvidence, phase_segmentation:targetedEvidence?.phases||null, stroke_type:cleanText(strokeContext.stroke_type,40)||"general", handedness:cleanText(strokeContext.handedness,10)||"right", camera_view:cleanText(strokeContext.camera_view,20)||"unknown", camera_context_note:"La vue de caméra influence les mesures 2D. Les vues ne sont pas interchangeables et ne permettent pas de reconstituer seules la biomécanique 3D.", angle_statistics:stats, frames_with_usable_visibility:visible.length, samples_requested:requestedSamples, detection_coverage:Number(detectionCoverage.toFixed(2)) },
   };
 }
 
@@ -276,7 +325,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const requestedIndicators=Array.isArray(payload?.indicators)?payload.indicators.map((value:unknown)=>cleanText(value,120)).filter(Boolean).slice(0,20):[];
-    const report = buildLocalReport(pose, cleanText(payload?.theme,100), cleanText(payload?.objective,300), {stroke_type:payload?.stroke_type,handedness:payload?.handedness,camera_view:payload?.camera_view,criterion_id:payload?.criterion_id,criterion_label:payload?.criterion_label,subtheme:payload?.subtheme,indicators:requestedIndicators});
+    const report = buildLocalReport(pose, cleanText(payload?.theme,100), cleanText(payload?.objective,300), {stroke_type:payload?.stroke_type,handedness:payload?.handedness,camera_view:payload?.camera_view,criterion_id:payload?.criterion_id,criterion_label:payload?.criterion_label,subtheme:payload?.subtheme,indicators:requestedIndicators,targeted_evidence:payload?.targeted_evidence});
     // Preserve the original coach-selected context so interrupted analyses can be retried
     // on the exact same player, criterion, handedness, camera view and time window.
     const previousResult = analysis.analysis_result && typeof analysis.analysis_result === "object"
