@@ -595,18 +595,21 @@ function planningPage() {
   const recapCancelled=aggregateGroupSessions(recapGroups.filter(row=>['cancelled','canceled','annulé','annulee','annulée'].includes(String(row.status||'').toLowerCase()))).length;
   const recapStages=[];
   const recapBookings=(state.bookingRequests||[]).filter(row=>row.coach_id===coachId&&row.session_date===recapISO&&['pending','accepted','confirmed'].includes(String(row.status||'').toLowerCase())).map(row=>({time:row.start_time||'08:00',title:playerName(row.player_id),player_id:row.player_id,detail:row.status==='pending'?'Demande à valider':'Cours particulier réservé',duration:Number(row.duration_minutes||60),kind:'booking',id:row.id,status:row.status}));
-  // Découpe le récapitulatif selon les séquences pédagogiques configurées pour chaque coach,
-  // sans répéter une ligne par terrain. Les séances réelles confirment qu'un bloc est actif.
-  const recapWeekday=recapDate.getDay()||7;
-  const recapGroupEntries=counterSlots.filter(slot=>Number(slot.weekday)===recapWeekday).flatMap(slot=>{
-    const slotStart=timeToMinutes(slot.start),slotEnd=timeToMinutes(slot.end);
-    const matching=recapGroupActive.filter(row=>row.audience===slot.audience&&timeToMinutes(row.start_time)<slotEnd&&timeToMinutes(row.end_time)>slotStart);
-    if(!matching.length)return [];
-    const completed=matching.every(row=>['completed','done','effectué','effectue'].includes(String(row.status||'').toLowerCase()));
-    const title='Cours collectif';
-    const audienceLabel=slot.audience==='enfants'?'Enfants':'Adultes';
-    return [{time:slot.start,title,detail:audienceLabel+(completed?' · effectué':''),duration:slotEnd-slotStart,kind:'group',id:matching[0].id,status:completed?'completed':'scheduled',audience:slot.audience}];
+  // Le récapitulatif reprend les vrais créneaux enregistrés, pas uniquement
+  // les créneaux-types du compteur : un cours ajouté en cours de saison doit
+  // apparaître à sa véritable heure et ne pas être décalé sur un ancien modèle.
+  const recapGroupMap=new Map();
+  recapGroupActive.forEach(row=>{
+    const time=String(row.start_time||'08:00').slice(0,5);
+    const end=String(row.end_time||'09:00').slice(0,5);
+    const audience=row.audience||'adultes';
+    const key=[time,end,audience].join('|');
+    const current=recapGroupMap.get(key)||{time,title:'Cours collectif',detail:audience==='enfants'?'Enfants':'Adultes',duration:timeToMinutes(end)-timeToMinutes(time),kind:'group',id:row.id,status:'scheduled',audience,court_count:0};
+    current.court_count+=Number(row.court_count||1);
+    if(['completed','done','effectué','effectue'].includes(String(row.status||'').toLowerCase())) current.status='completed';
+    recapGroupMap.set(key,current);
   });
+  const recapGroupEntries=[...recapGroupMap.values()].map(row=>({...row,detail:row.detail+(row.status==='completed'?' · effectué':'' )}));
   const recapEntries=[...recapPrivate.map(row=>({time:row.session_time||'08:00',title:playerName(row.player_id),player_id:row.player_id,detail:row.theme||'Cours particulier',duration:Number(row.duration_minutes||60),kind:'session',id:row.id})),...recapBookings,...recapGroupEntries,...recapStages].sort((a,b)=>timeToMinutes(a.time)-timeToMinutes(b.time));
   const recapMinutes=recapEntries.reduce((sum,row)=>sum+row.duration,0);
   const recapDateLabel=formatDate(recapDate,{weekday:'long',day:'numeric',month:'long'});
