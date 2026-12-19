@@ -7,6 +7,14 @@ function decodeApplicationServerKey(value) {
   return Uint8Array.from(raw, char => char.charCodeAt(0));
 }
 
+function hasCurrentApplicationServerKey(subscription, value) {
+  const current = subscription?.options?.applicationServerKey;
+  if (!current) return false;
+  const expected = decodeApplicationServerKey(value);
+  const actual = new Uint8Array(current);
+  return actual.length === expected.length && actual.every((byte, index) => byte === expected[index]);
+}
+
 export async function getPushFunctionError(error, fallback = 'Erreur lors de la communication avec le service push.') {
   const response = error?.context;
   let payload = null;
@@ -36,9 +44,12 @@ export const pushService = {
     if (permission !== 'granted') throw new Error('Tu n’as pas autorisé les notifications.');
     const registration = await navigator.serviceWorker.ready;
     let subscription = await registration.pushManager.getSubscription();
-    if (subscription && forceRenew) {
+    // A VAPID key rotation invalidates subscriptions created with the previous public key.
+    // Renew them automatically on the next authenticated app start.
+    if (subscription && (forceRenew || !hasCurrentApplicationServerKey(subscription, CONFIG.vapidPublicKey))) {
       const removed = await subscription.unsubscribe();
-      if (removed) subscription = null;
+      if (!removed) throw new Error('Impossible de renouveler l’abonnement push de cet appareil. Réessaie depuis les réglages.');
+      subscription = null;
     }
     if (!subscription) {
       subscription = await registration.pushManager.subscribe({
