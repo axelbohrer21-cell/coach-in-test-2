@@ -11,17 +11,22 @@ export function normalizeVideoAnnotations(value){
     const points=Array.isArray(item?.points)?item.points.map(validPoint).filter(Boolean).slice(0,240):[];
     const color=COLORS.has(item?.color)?item.color:'#ff5a5f';
     if(!tool||points.length<(tool==='circle'||tool==='line'||tool==='arrow'?2:2))return null;
-    const start=Number(item.start_seconds),end=Number(item.end_seconds);\n    const hasWindow=Number.isFinite(start)&&start>=0&&Number.isFinite(end)&&end>=start&&end<=20;\n    return {id:typeof item.id==='string'?item.id:'',tool,color,points,...(hasWindow?{start_seconds:Number(start.toFixed(3)),end_seconds:Number(end.toFixed(3))}:{})};
+    const start=Number(item.start_seconds),end=Number(item.end_seconds);
+    const hasWindow=Number.isFinite(start)&&start>=0&&Number.isFinite(end)&&end>=start&&end<=20;
+    return {id:typeof item.id==='string'?item.id:'',tool,color,points,...(hasWindow?{start_seconds:Number(start.toFixed(3)),end_seconds:Number(end.toFixed(3))}:{})};
   }).filter(Boolean).slice(-100);
 }
 export function createVideoAnnotation({id,tool,color,points,start_seconds,end_seconds}){
   if(typeof id!=='string'||!id||!TOOLS.has(tool)||!COLORS.has(color)||!Array.isArray(points))return null;
   const clean=points.map(validPoint).filter(Boolean).slice(0,240);
   if(clean.length<2)return null;
-  const start=Number(start_seconds),end=Number(end_seconds);\n  const hasWindow=start_seconds!==undefined&&end_seconds!==undefined&&Number.isFinite(start)&&start>=0&&Number.isFinite(end)&&end>=start&&end<=20;\n  if((start_seconds!==undefined||end_seconds!==undefined)&&!hasWindow)return null;\n  return {id,tool,color,points:clean,...(hasWindow?{start_seconds:Number(start.toFixed(3)),end_seconds:Number(end.toFixed(3))}:{})};
+  const start=Number(start_seconds),end=Number(end_seconds);
+  const hasWindow=start_seconds!==undefined&&end_seconds!==undefined&&Number.isFinite(start)&&start>=0&&Number.isFinite(end)&&end>=start&&end<=20;
+  if((start_seconds!==undefined||end_seconds!==undefined)&&!hasWindow)return null;
+  return {id,tool,color,points:clean,...(hasWindow?{start_seconds:Number(start.toFixed(3)),end_seconds:Number(end.toFixed(3))}:{})};
 }
-export function renderVideoAnnotationSvg(value,scope='video'){
-  const rows=normalizeVideoAnnotations(value);
+export function renderVideoAnnotationSvg(value,scope='video',currentTime=null){
+  const rows=normalizeVideoAnnotations(value).filter(item=>!Number.isFinite(Number(currentTime))||item.start_seconds===undefined||(Number(currentTime)>=item.start_seconds&&Number(currentTime)<=item.end_seconds));
   const marker='video-arrow-'+String(scope).replace(/[^a-zA-Z0-9_-]/g,'');
   const markerDefs=[...new Set(rows.filter(item=>item.tool==='arrow').map(item=>item.color))].map(color=>'<marker id="'+marker+'-'+color.slice(1)+'" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L7,3 z" fill="'+color+'"/></marker>').join('');
   const shapes=rows.map(item=>{
