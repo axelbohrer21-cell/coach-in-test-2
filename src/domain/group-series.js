@@ -250,6 +250,10 @@ export function buildDailyGroupCourseSummary({
       const remaining = Math.max(0,target-completed);
       const matchingSeries = activeSeries.filter(item => item.audience === slot.audience && Number(item.weekday) === weekday
         && timeKey(item.start_time) === timeKey(slot.start) && timeKey(item.end_time) === timeKey(slot.end));
+      const hasArchivedOnlySeries = matchingSeries.length === 0 && series.some(item =>
+        item.active === false && item.audience === slot.audience && Number(item.weekday) === weekday
+        && timeKey(item.start_time) === timeKey(slot.start) && timeKey(item.end_time) === timeKey(slot.end)
+      );
       const sessionDatesByDate = new Map();
       for (const item of matchingSessions) {
         if (!sessionDatesByDate.has(item.session_date)) sessionDatesByDate.set(item.session_date,[]);
@@ -278,7 +282,7 @@ export function buildDailyGroupCourseSummary({
         expectedByNow: Math.min(target,completed),
         paceGap: 0,
         remaining,
-        toSchedule: Math.max(0,target-completed-planned),
+        toSchedule: hasArchivedOnlySeries ? 0 : Math.max(0,target-completed-planned),
         court_count: courtCount,
         counterOnly: true,
         series_ids: matchingSeries.map(item=>item.id).filter(Boolean),
