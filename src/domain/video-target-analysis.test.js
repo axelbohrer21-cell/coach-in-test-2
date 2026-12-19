@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildTargetedVideoEvidence, segmentGesturePhases } from './video-target-analysis.js';
+
+function frames(count = 8) {
+  return Array.from({ length: count }, (_, index) => {
+    const x = index < 4 ? index * 0.02 : 0.08 + (index - 4) * 0.12;
+    const landmarks = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.9 }));
+    landmarks[16] = { x, y: 0.4, visibility: 0.95 };
+    return {
+      timestamp: index * 0.1,
+      visibility: 0.9,
+      landmarks,
+      joint_angles: { right_elbow: 110 + index, left_elbow: 95 },
+      frame_metrics: {
+        shoulder_tilt_deg: { mean: 7, valid_samples: 8 },
+        left_knee_flexion_proxy_deg: 35,
+        right_knee_flexion_proxy_deg: 42,
+        trunk_lean_from_vertical_deg: 9,
+      },
+    };
+  });
+}
+
+test('segments phases from dominant wrist motion without claiming ball contact', () => {
+  const result = segmentGesturePhases(frames());
+  assert.equal(result.available, true);
+  assert.equal(result.phases.length, 3);
+  assert.equal(result.impact_detection, 'not_detected');
+  assert.match(result.note, /ne mesure ni vitesse de raquette/);
+});
+
+test('refuses phase segmentation when the dominant wrist is not visible', () => {
+  const hidden = frames().map(frame => ({ ...frame, landmarks: frame.landmarks.map((point, index) => index === 16 ? { ...point, visibility: 0.1 } : point) }));
+  assert.equal(segmentGesturePhases(hidden).available, false);
+});
+
+test('returns measured context only for supported indicators and manual review otherwise', () => {
+  const result = buildTargetedVideoEvidence({
+    frames: frames(),
+    summary: { metrics: { shoulder_tilt_deg: { mean: 7, min: 2, max: 11, valid_samples: 8 } } },
+  }, { strokeType: 'forehand', indicators: ['Rotation des épaules', 'Hauteur du point de contact', 'Placement des appuis'] });
+  assert.equal(result.indicators.length, 3);
+  assert.equal(result.indicators[0].status, 'measured_context_only');
+  assert.equal(result.indicators[1].status, 'coach_visual_review_required');
+  assert.equal(result.indicators[2].status, 'coach_visual_review_required');
+});
+
+test('handles empty pose and empty indicator lists safely', () => {
+  const result = buildTargetedVideoEvidence({ available: false, frames: [] }, { indicators: [] });
+  assert.equal(result.indicators.length, 0);
+  assert.equal(result.phases.available, false);
+});
