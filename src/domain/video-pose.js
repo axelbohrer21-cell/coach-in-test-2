@@ -84,7 +84,38 @@ function drawArrow(ctx,x1,y1,x2,y2,color,width=4){
   ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
   ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-head*Math.cos(angle-Math.PI/6),y2-head*Math.sin(angle-Math.PI/6));ctx.lineTo(x2-head*Math.cos(angle+Math.PI/6),y2-head*Math.sin(angle+Math.PI/6));ctx.closePath();ctx.fill();
 }
-function drawOverlay(canvas,video,landmarks,previous=null,timestamp=0,angles={}){
+export function getTargetedOverlaySpec(indicators=[],handedness='right'){
+  const dominant=handedness==='left'?'left':'right',opposite=dominant==='left'?'right':'left';
+  const side=(name,part)=>({shoulder:name==='left'?11:12,elbow:name==='left'?13:14,wrist:name==='left'?15:16,hip:name==='left'?23:24,knee:name==='left'?25:26,ankle:name==='left'?27:28})[part];
+  const spec={segments:[],angleTriplets:[],highlightShoulderLine:false,highlightFeet:false,highlightTrunk:false,highlightPelvisPath:false,labels:[]};
+  const addArm=name=>{const sh=side(name,'shoulder'),el=side(name,'elbow'),wr=side(name,'wrist');spec.segments.push([sh,el],[el,wr]);spec.angleTriplets.push({a:sh,b:el,c:wr,key:name==='left'?'left_elbow':'right_elbow'});};
+  const addLeg=name=>{const hip=side(name,'hip'),knee=side(name,'knee'),ankle=side(name,'ankle');spec.segments.push([hip,knee],[knee,ankle]);spec.angleTriplets.push({a:hip,b:knee,c:ankle,key:name==='left'?'left_knee':'right_knee'});};
+  for(const raw of Array.isArray(indicators)?indicators:[]){
+    const value=String(raw||'').trim();if(!value)continue;
+    if(/bras non dominant|bras libre/i.test(value)){addArm(opposite);spec.labels.push(value);}
+    else if(/position du coude|angle du coude|flexion du coude|angle bras.tronc|angle du bras/i.test(value)){addArm(dominant);spec.labels.push(value);}
+    else if(/flexion des jambes|extension des jambes|genou/i.test(value)){addLeg('left');addLeg('right');spec.labels.push(value);}
+    else if(/orientation des épaules|rotation des épaules/i.test(value)){spec.highlightShoulderLine=true;spec.labels.push(value);}
+    else if(/placement des appuis|position d'attente|split.step|premier pas|équilibre/i.test(value)){spec.highlightFeet=true;spec.labels.push(value);}
+    else if(/position du tronc|inclinaison du tronc/i.test(value)){spec.highlightTrunk=true;spec.labels.push(value);}
+    else if(/replacement|déplacement latéral/i.test(value)){spec.highlightPelvisPath=true;spec.highlightFeet=true;spec.labels.push(value);}
+  }
+  return {...spec,labels:[...new Set(spec.labels)].slice(0,3)};
+}
+function drawTargetedOverlay(ctx,canvas,landmarks,previous,angles,spec){
+  const px=p=>({x:p.x*canvas.width,y:p.y*canvas.height}),valid=ids=>ids.every(id=>(landmarks[id]?.visibility??0)>=.45);
+  const width=Math.max(3,canvas.width/150);
+  ctx.save();ctx.strokeStyle='#ffcf58';ctx.fillStyle='#ffcf58';ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';
+  for(const [a,b] of spec.segments){if(!valid([a,b]))continue;const p=px(landmarks[a]),q=px(landmarks[b]);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();[p,q].forEach(point=>{ctx.beginPath();ctx.arc(point.x,point.y,width*1.6,0,Math.PI*2);ctx.fill();});}
+  for(const item of spec.angleTriplets){if(!valid([item.a,item.b,item.c]))continue;const a=px(landmarks[item.a]),b=px(landmarks[item.b]),c=px(landmarks[item.c]);const start=Math.atan2(a.y-b.y,a.x-b.x),end=Math.atan2(c.y-b.y,c.x-b.x);ctx.beginPath();ctx.arc(b.x,b.y,Math.max(13,canvas.width*.045),start,end,false);ctx.stroke();const value=angles[item.key];if(Number.isFinite(value)){ctx.font='bold 12px system-ui';ctx.fillText(Math.round(value)+'°',b.x+8,b.y-8);}}
+  if(spec.highlightShoulderLine&&valid([11,12])){const a=px(landmarks[11]),b=px(landmarks[12]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+  if(spec.highlightFeet&&valid([27,28])){const a=px(landmarks[27]),b=px(landmarks[28]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();[a,b].forEach(point=>{ctx.beginPath();ctx.arc(point.x,point.y,width*2.2,0,Math.PI*2);ctx.stroke();});}
+  if(spec.highlightTrunk&&valid([11,12,23,24])){const shoulder={x:(landmarks[11].x+landmarks[12].x)/2,y:(landmarks[11].y+landmarks[12].y)/2},hip={x:(landmarks[23].x+landmarks[24].x)/2,y:(landmarks[23].y+landmarks[24].y)/2};const a=px(shoulder),b=px(hip);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+  if(spec.highlightPelvisPath&&previous&&valid([23,24])&&(previous[23]?.visibility??0)>=.45&&(previous[24]?.visibility??0)>=.45){const old={x:(previous[23].x+previous[24].x)/2,y:(previous[23].y+previous[24].y)/2},now={x:(landmarks[23].x+landmarks[24].x)/2,y:(landmarks[23].y+landmarks[24].y)/2},a=px(old),b=px(now);drawArrow(ctx,a.x,a.y,b.x,b.y,'#ffcf58',width);}
+  if(spec.labels.length){ctx.font='bold 11px system-ui';const label='CIBLÉ : '+spec.labels.join(' · ').slice(0,54);ctx.fillStyle='rgba(4,15,28,.88)';ctx.fillRect(8,canvas.height-27,Math.min(canvas.width-16,canvas.width*.82),20);ctx.fillStyle='#ffcf58';ctx.fillText(label,14,canvas.height-13);}
+  ctx.restore();
+}
+\nfunction drawOverlay(canvas,video,landmarks,previous=null,timestamp=0,angles={},targetIndicators=[],handedness='right'){
   const max=480,sourceWidth=video.videoWidth||video.width,sourceHeight=video.videoHeight||video.height,scale=Math.min(1,max/Math.max(sourceWidth,sourceHeight));
   canvas.width=Math.round(sourceWidth*scale);canvas.height=Math.round(sourceHeight*scale);
   const ctx=canvas.getContext('2d');ctx.drawImage(video,0,0,canvas.width,canvas.height);
@@ -96,13 +127,15 @@ function drawOverlay(canvas,video,landmarks,previous=null,timestamp=0,angles={})
   [[27,31],[28,32]].forEach(([ankle,toe])=>{if(landmarks[ankle].visibility>.35&&landmarks[toe].visibility>.35){const a=px(landmarks[ankle]),b=px(landmarks[toe]);drawArrow(ctx,a.x,a.y,b.x,b.y,'#39c9ff',Math.max(2,canvas.width/300));}});
   // Flèches orange : déplacement observé des chevilles entre deux images échantillonnées.
   if(previous){[[27,27],[28,28]].forEach(([oldIndex,newIndex])=>{const a=previous[oldIndex],b=landmarks[newIndex];if(a.visibility>.45&&b.visibility>.45){const start=px(a),end=px(b);if(Math.hypot(end.x-start.x,end.y-start.y)>canvas.width*.012)drawArrow(ctx,start.x,start.y,end.x,end.y,'#ff9b42',Math.max(3,canvas.width/240));}});}
+  const targetSpec=getTargetedOverlaySpec(targetIndicators,handedness);
+  drawTargetedOverlay(ctx,canvas,landmarks,previous,angles,targetSpec);
   const labels=[['bras-tronc G',angles.left_arm_torso],['bras-tronc D',angles.right_arm_torso],['coude G',angles.left_elbow],['coude D',angles.right_elbow],['écartement jambes',angles.leg_spread]];
   ctx.fillStyle='rgba(4,15,28,.86)';ctx.fillRect(8,8,Math.min(canvas.width-16,Math.max(230,canvas.width*.43)),Math.min(canvas.height-16,26+labels.length*17));
   ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.fillText('Coach In · '+timestamp.toFixed(2)+' s',16,25);
   ctx.font='11px system-ui';labels.forEach((item,index)=>{ctx.fillStyle=index<2?'#a9f1ff':'#fff';ctx.fillText(item[0]+ ' : '+(item[1]===null||item[1]===undefined?'—':item[1]+'°'),16,43+index*15);});
   return canvas.toDataURL('image/jpeg',.42);
 }
-export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null}={}){
+export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indicators=[],handedness='right'}={}){
   let landmarker,video,objectUrl,analysisCanvas;
   try{
     const {mp,vision,source:runtimeSource}=await loadMediaPipeRuntime();
@@ -139,7 +172,7 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null}={})
       const jointAngles={left_knee:leftKnee,right_knee:rightKnee,left_elbow:leftElbow,right_elbow:rightElbow,left_hip:leftHip,right_hip:rightHip,left_arm_torso:leftArmTorso,right_arm_torso:rightArmTorso,leg_spread:legSpread};
       const frameMetrics=calculateFrameMetrics(landmarks);
       const previous=frames.length?frames[frames.length-1].landmarks:null;
-      const frameOverlay=OVERLAY_SAMPLE_INDICES.has(i)&&visible>.35?drawOverlay(canvas,analysisCanvas,landmarks,previous,seconds,jointAngles):null;
+      const frameOverlay=OVERLAY_SAMPLE_INDICES.has(i)&&visible>.35?drawOverlay(canvas,analysisCanvas,landmarks,previous,seconds,jointAngles,indicators,handedness):null;
       frames.push({timestamp:Number(seconds.toFixed(2)),visibility:Number(visible.toFixed(2)),landmarks,joint_angles:jointAngles,frame_metrics:frameMetrics,foot_spacing_image_ratio:footSpacing,overlay_data_url:frameOverlay});
       if(frameOverlay&&visible>bestVisibility&&visible>.48){bestVisibility=visible;overlay=frameOverlay;}
     }
