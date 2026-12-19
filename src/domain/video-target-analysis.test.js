@@ -44,7 +44,7 @@ test('returns measured context only for supported indicators and manual review o
   assert.equal(result.indicators[0].status, 'measured_context_only');
   assert.equal(result.indicators[1].status, 'coach_visual_review_required');
   assert.equal(result.indicators[2].status, 'coach_visual_review_required');
-  assert.ok(result.indicators[0].measurements.some(item => item.key === 'left_elbow'));
+  assert.ok(result.indicators[0].measurements.some(item => item.key === 'right_elbow'));
 });
 
 test('handles empty pose and empty indicator lists safely', () => {
