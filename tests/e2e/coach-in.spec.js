@@ -820,7 +820,9 @@ test('le formulaire de cours collectif déclenche le flux et actualise l’inter
       import('/src/core/state.js')
     ]);
     window.__e2eGroupCreation = { series: [], sessions: [], verification: null, requestIds: [] };
-    state.coachSettings = { ...(state.coachSettings || {}), coach_schedule_type: 'coach_a' };
+    const coachAId = '74e1b0cf-10ff-46b4-86ca-d0287d24076d';
+    state.user = { ...(state.user || {}), id: coachAId };
+    state.profile = { ...(state.profile || {}), id: coachAId, role: 'coach' };
     state.sessions = [];
     state.groupSessions = [];
     state.bookingRequests = [];
@@ -886,7 +888,7 @@ test('le formulaire de cours collectif déclenche le flux et actualise l’inter
   const result = await page.evaluate(() => window.__e2eGroupCreation);
   expect(result.series).toHaveLength(1);
   expect(result.series[0]).toMatchObject({
-    coach_id: 'coach-a',
+    coach_id: '74e1b0cf-10ff-46b4-86ca-d0287d24076d',
     title: 'Test adultes lundi',
     audience: 'adultes',
     weekday: 1,
@@ -898,7 +900,7 @@ test('le formulaire de cours collectif déclenche le flux et actualise l’inter
   });
   expect(result.sessions.length).toBeGreaterThan(0);
   expect(result.sessions.every(row =>
-    row.coach_id === 'coach-a'
+    row.coach_id === '74e1b0cf-10ff-46b4-86ca-d0287d24076d'
     && row.series_id === 'group-series-e2e'
     && row.status === 'scheduled'
     && row.start_time === '18:00'
