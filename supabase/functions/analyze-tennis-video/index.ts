@@ -344,6 +344,11 @@ Deno.serve(async (req: Request) => {
     await supabase.from("coach_video_analyses").update({status:"failed",analysis_error:message.slice(0,500),updated_at:new Date().toISOString()}).eq("id",analysisId).eq("coach_id",user.id);
     return respond({ error: message }, 422);
   }
+  const analysisStart = finite(pose.summary?.analysis_start_seconds);
+  const analysisEnd = finite(pose.summary?.analysis_end_seconds);
+  if (analysisStart === null || analysisEnd === null || analysisStart < 0 || analysisEnd > sourceDuration || analysisEnd <= analysisStart || analysisEnd - analysisStart > 20) {
+    return respond({ error: "Fenêtre d’analyse invalide : elle doit rester dans la vidéo source et ne pas dépasser 20 secondes." }, 422);
+  }
   if (serializedPoseLength > 7_000_000) return respond({ error: "Les repères calculés sont trop volumineux. Essaie une vidéo plus courte." }, 413);
 
   const { error: markError } = await supabase.from("coach_video_analyses")
