@@ -4,7 +4,7 @@ function buildRuntimeConfig(value) {
     supabaseUrl: value.supabaseUrl,
     supabaseAnonKey: value.supabaseAnonKey,
     appName: 'Coach In',
-    vapidPublicKey: 'BDWLCIv7_fXVqXO17_-ZVjNDU8aT4uPt12cjGQOuJOKwTenM26Dh1nHMa4whfY6xSL85v3glB_NmDGxJbOfpESM',
+    vapidPublicKey: 'BGxWrCC1u_ElH8amRn1f2zlv7PmB6G7GUpEDJ6qv_wBPcKOQ7i9PfsrRCxuu7Ot6lqIEuE-xVppYp_VeWbQLcUQ',
     timezone: 'Europe/Paris',
     coachEmail: 'Axel.bohrer21@gmail.com'
   });
