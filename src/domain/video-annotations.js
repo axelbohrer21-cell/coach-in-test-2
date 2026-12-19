@@ -37,7 +37,7 @@ export function removeVideoAnnotation(value,id){
 export function moveVideoAnnotation(value,id,dx,dy){
   const rows=normalizeVideoAnnotations(value),x=Number(dx),y=Number(dy);
   if(!Number.isFinite(x)||!Number.isFinite(y))return rows;
-  return rows.map(item=>item.id===id?{...item,points:item.points.map(point=>validPoint({x:point.x+x,y:point.y+y})||point)}:item);
+  return rows.map(item=>item.id===id?{...item,points:item.points.map(point=>({x:Number(Math.max(0,Math.min(1,point.x+x)).toFixed(4)),y:Number(Math.max(0,Math.min(1,point.y+y)).toFixed(4))}))}:item);
 }
 export function renderVideoAnnotationSvg(value,scope='video',currentTime=null){
   const rows=normalizeVideoAnnotations(value).filter(item=>currentTime===null||currentTime===undefined||!Number.isFinite(Number(currentTime))||item.start_seconds===undefined||(Number(currentTime)>=item.start_seconds&&Number(currentTime)<=item.end_seconds));
