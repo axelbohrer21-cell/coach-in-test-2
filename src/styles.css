@@ -10508,3 +10508,5 @@ img, video, canvas, svg {
 .video-custom-angle-tools>[data-custom-angle-result] span{font-size:11px}
 .video-custom-angle-tools>[data-custom-angle-result] small{font-size:10px;color:var(--muted)}
 .video-custom-angle-tools .btn{justify-self:start}
+
+.video-custom-angle-chart{display:block;width:100%;max-width:420px;height:92px;margin-top:3px;overflow:visible}
