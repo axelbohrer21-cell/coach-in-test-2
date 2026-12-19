@@ -16,5 +16,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check frontend JavaScript syntax
+        run: |
+          node --check src/app.js
+          node --check src/views/pages.js
+          node --check src/domain/video-pose.js
+          node --check src/domain/video-target-analysis.js
       - name: Run domain tests
         run: npm test
