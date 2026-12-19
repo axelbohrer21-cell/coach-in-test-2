@@ -191,6 +191,7 @@ async function loadWorkspace() {
     if (!isAdmin) subscribeToWorkspaceData();
     if (state.profile.role==='player') subscribeToPlayerSchedule();
     showApp();
+    if (state.profile.role === 'coach') await coachSettingsService.resolveProfilePhoto().catch(error => console.warn('Photo de profil coach indisponible', error));
     showFirstConnectionPermissions();
     const roleLabel = state.profile.role === 'coach' && isAdmin ? 'Coach · Administrateur' : state.profile.role === 'admin' ? 'Administrateur' : state.profile.role === 'coach' ? 'Coach' : 'Joueur';
     $('#account-label').textContent = `${state.profile.first_name || ''} ${state.profile.last_name || ''} · ${roleLabel}`;
