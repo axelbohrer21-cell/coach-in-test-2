@@ -293,7 +293,7 @@ export const dataService = {
     ]);
     const [playerProfileDetails, matchJournal, clubEvents] = await Promise.all([
       supabase.from('player_profile_details').select('*').eq('player_id',state.user.id).maybeSingle().then(({data,error})=>{if(error)throw error;return data;}),
-      unwrap(supabase.from('player_match_journal').select('*').order('match_date',{ascending:false})),
+      unwrap(supabase.from('player_match_journal').select('*').eq('player_id',state.user.id).order('match_date',{ascending:false})),
       unwrap(supabase.from('club_events').select('*').order('starts_at'))
     ]);
     state.profile=await hydratePlayerCardPhoto(state.profile);
