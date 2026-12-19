@@ -79,6 +79,26 @@ test('highlights only the dominant elbow for a handedness-aware overlay', () => 
   assert.equal(left.angleTriplets[0].key, 'left_elbow');
 });
 
+test('targets shoulder and pelvis reference lines without claiming 3D rotation', () => {
+  const shoulders = getTargetedOverlaySpec(['Rotation des épaules']);
+  assert.equal(shoulders.highlightShoulderLine, true);
+  const pelvis = getTargetedOverlaySpec(['Rotation du bassin']);
+  assert.equal(pelvis.highlightPelvisLine, true);
+});
+
+test('maps coach wording for elbow height and leg extension to measurable context', () => {
+  const result = buildTargetedVideoEvidence({
+    frames: frames(),
+    summary: { metrics: {
+      right_elbow_interior_angle_deg: { mean: 118, min: 110, max: 125, valid_samples: 8 },
+      left_knee_flexion_proxy_deg: { mean: 34, min: 29, max: 41, valid_samples: 8 },
+      right_knee_flexion_proxy_deg: { mean: 37, min: 30, max: 43, valid_samples: 8 },
+    } },
+  }, { indicators: ['Hauteur du coude', 'Extension des jambes'] });
+  assert.equal(result.indicators[0].status, 'measured_context_only');
+  assert.equal(result.indicators[1].status, 'measured_context_only');
+});
+
 test('does not draw a false racket-ball contact annotation for an unmeasurable indicator', () => {
   const spec = getTargetedOverlaySpec(['Hauteur du point de contact', 'Trajectoire de la raquette']);
   assert.deepEqual(spec.segments, []);
