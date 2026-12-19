@@ -230,3 +230,10 @@ Les 99 entrées préproduction sans préfixe exact restent classées selon l'ana
 - PR #219 reste ouverte, en brouillon et non fusionnée. Ses tests Node et navigateur observés sont réussis. Le workflow de sauvegarde sur pull request valide le YAML et le script d'export, mais saute volontairement la sauvegarde/restauration ; il ne constitue donc pas une exécution réelle de pgTAP.
 
 Aucun merge, déploiement, replay de migration ou changement de schéma/données sur Supabase n'a été effectué pendant ce contrôle. La reconstruction locale fidèle reste bloquée tant que les sources manquantes et l'ordre complet ne sont pas établis. La prochaine étape sûre est de qualifier séparément les 90 versions production sans préfixe exact et de rechercher les sources des 49 entrées préproduction non rapprochées, sans renommer ni rejouer de migration.
+
+
+### Précision sur le périmètre des fichiers de production
+
+Le comptage précédent de 105 correspondances exactes / 90 sans préfixe exact porte uniquement sur le dossier `supabase/migrations/` (182 fichiers). Un contrôle complémentaire de l'arbre Git complet sous `supabase/` trouve 211 fichiers SQL au total, dont 2 fichiers de test/rollback ; les 209 autres sont les sources SQL hors ces deux catégories.
+
+En incluant aussi les scripts historiques placés directement sous `supabase/`, le registre production de 195 versions présente **111 correspondances de préfixe exact** et **84 versions sans préfixe exact**. Les deux vues ne se contredisent pas : six correspondances supplémentaires se trouvent hors de `supabase/migrations/`. Ce résultat reste un rapprochement de noms et de versions, pas une comparaison de hash ou de contenu SQL.
