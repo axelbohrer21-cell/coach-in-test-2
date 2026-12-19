@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSeriesCounters, buildSeriesOccurrences, buildDailyGroupCourseSummary, aggregateGroupSessions, aggregateCourtCount, normalizeGroupCourseTitle } from './group-series.js';
+import { buildSeriesCounters, buildSeriesOccurrences, buildDailyGroupCourseSummary, aggregateGroupSessions, aggregateCourtCount, normalizeGroupCourseTitle, hasGroupCourtCapacity } from './group-series.js';
 import { COACH_A_COUNTER_SLOTS, COACH_B_COUNTER_SLOTS } from './group-calendar.js';
 
 const series = { id:'s1', coach_id:'c1', title:'Adultes lundi', audience:'adultes', weekday:1, start_time:'18:00', end_time:'19:30', court_count:2, target_sessions:28 };
@@ -349,4 +349,19 @@ test('un nouveau créneau personnalisé apparaît en plus des compteurs historiq
  const monday=days.find(day=>day.weekday===1);
  assert.ok(monday.courses.some(row=>row.start==='12:30'&&row.end==='14:00'));
  assert.equal(monday.courses.length,slots.length+1);
+});
+
+
+test('capacité collective : exige des terrains libres sur chaque demi-heure',()=>{
+ const occurrence={session_date:'2027-01-04',start_time:'17:00',end_time:'18:30'};
+ const capacity=[
+  {session_date:'2027-01-04',slot_start:'17:00:00',available_courts:4,capacity_known:true},
+  {session_date:'2027-01-04',slot_start:'17:30:00',available_courts:4,capacity_known:true},
+  {session_date:'2027-01-04',slot_start:'18:00:00',available_courts:2,capacity_known:true}
+ ];
+ assert.equal(hasGroupCourtCapacity(occurrence,capacity,1),true);
+ assert.equal(hasGroupCourtCapacity(occurrence,capacity,2),true);
+ assert.equal(hasGroupCourtCapacity(occurrence,capacity,3),false);
+ assert.equal(hasGroupCourtCapacity(occurrence,capacity.slice(0,2),1),false);
+ assert.equal(hasGroupCourtCapacity({...occurrence,session_date:'2027-01-11'},capacity,1),false);
 });
