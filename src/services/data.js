@@ -541,22 +541,21 @@ export const dataService = {
     }
     return { series, savedCount };
   },
-  async deleteGroupSeries(id,coachId,today=new Date().toISOString().slice(0,10)) {
-    const {data:series,error:seriesError}=await supabase.from('group_course_series')
-      .update({active:false}).eq('id',id).eq('coach_id',coachId).select('id').maybeSingle();
-    if(seriesError)throw seriesError;
-    if(!series)throw new Error('Ce créneau collectif est introuvable ou ne t’appartient pas.');
-    const {data:cancelled,error:cancelError}=await supabase.from('group_sessions')
-      .update({status:'cancelled'}).eq('series_id',id).eq('coach_id',coachId)
-      .eq('status','scheduled').gte('session_date',today).select('id');
-    if(cancelError) {
-      // Réactive la série si l'annulation des occurrences futures a échoué.
-      const {error:rollbackError}=await supabase.from('group_course_series')
-        .update({active:true}).eq('id',id).eq('coach_id',coachId);
-      if(rollbackError)console.error('Coach In · restauration du créneau collectif impossible',rollbackError);
-      throw cancelError;
+  async deleteGroupSeries(id,coachId) {
+    if (state.profile?.role !== 'coach' || !state.user?.id || coachId !== state.user.id) {
+      throw new Error('Action réservée au coach propriétaire du créneau.');
     }
-    return {seriesDeactivated:true,futureSessionsCancelled:(cancelled||[]).length};
+    if (!id) throw new Error('Identifiant du créneau collectif manquant.');
+    const { data, error } = await supabase.rpc('archive_group_course_series', { p_series_id: id });
+    if (error) throw error;
+    const result = Array.isArray(data) ? data[0] : data;
+    if (result?.series_deactivated !== true || !Number.isInteger(Number(result?.future_sessions_cancelled))) {
+      throw new Error('La base n’a pas confirmé l’archivage complet du cours collectif.');
+    }
+    return {
+      seriesDeactivated: true,
+      futureSessionsCancelled: Number(result.future_sessions_cancelled)
+    };
   },
   async setGroupCourseRainDay({ coachId, sessionDate, audience, weekday, rainy }) {
     const query = supabase.from('group_course_cancellations');
