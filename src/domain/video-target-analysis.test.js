@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTargetedVideoEvidence, segmentGesturePhases } from './video-target-analysis.js';
+import { getTargetedOverlaySpec } from './video-pose.js';
 
 function frames(count = 8) {
   return Array.from({ length: count }, (_, index) => {
@@ -51,4 +52,19 @@ test('handles empty pose and empty indicator lists safely', () => {
   const result = buildTargetedVideoEvidence({ available: false, frames: [] }, { indicators: [] });
   assert.equal(result.indicators.length, 0);
   assert.equal(result.phases.available, false);
+});
+
+test('highlights only the dominant elbow for a handedness-aware overlay', () => {
+  const right = getTargetedOverlaySpec(['Position du coude'], 'right');
+  assert.deepEqual(right.segments, [[12, 14], [14, 16]]);
+  assert.equal(right.angleTriplets[0].key, 'right_elbow');
+  const left = getTargetedOverlaySpec(['Position du coude'], 'left');
+  assert.deepEqual(left.segments, [[11, 13], [13, 15]]);
+  assert.equal(left.angleTriplets[0].key, 'left_elbow');
+});
+
+test('does not draw a false racket-ball contact annotation for an unmeasurable indicator', () => {
+  const spec = getTargetedOverlaySpec(['Hauteur du point de contact', 'Trajectoire de la raquette']);
+  assert.deepEqual(spec.segments, []);
+  assert.equal(spec.angleTriplets.length, 0);
 });
