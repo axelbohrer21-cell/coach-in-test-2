@@ -254,3 +254,12 @@ Une lecture seule de `supabase_migrations.schema_migrations` via le registre Sup
 Ce résultat n'autorise pas à conclure que 99 migrations manquent : il montre que le registre distant et les fichiers du dépôt ne sont pas directement traçables par version. Certaines migrations ont été renommées/réhorodatées ou sont des corrections spécifiques à la préproduction. En particulier, les quatre migrations du 19/12/2026 `atomic_group_series_creation_and_coach_schedule_identity`, `group_series_creation_idempotency`, `group_course_creation_idempotency` et `restore_group_series_creation_idempotency` figurent dans le registre distant mais pas dans l'arbre SQL suivi de la branche auditée.
 
 **Conséquence pour le bootstrap :** un simple tri alphabétique des fichiers, ou l'exécution de tous les SQL présents, ne reconstituerait pas nécessairement la base préproduction. Il faut établir pour chaque version distante son fichier source exact, son commit et idéalement son hash, identifier les migrations préproduction-only, puis valider un manifeste de reconstruction isolé. Le registre a été consulté en lecture seule ; aucun script n'a été exécuté sur la base distante.
+
+
+## Rapprochement détaillé du registre de migrations — 19 décembre 2026
+
+Le rapport dédié `docs/SUPABASE_MIGRATION_RECONCILIATION_2026-12-19.md` contient le rapprochement version par version et ses limites. Contrôle : 230 versions distantes ; 209 fichiers SQL de migration suivis (hors tests et rollback) ; 131 correspondances exactes de préfixe ; parmi les 99 autres, 40 correspondances de nom normalisé avec un autre préfixe, 6 candidats sémantiques et 53 entrées sans source fiable identifiée. Les correspondances de nom ne prouvent pas que les corps SQL sont identiques.
+
+La définition actuelle de `public.create_group_course_series_with_sessions`, les colonnes `creation_request_id` et les index uniques partiels associés ont été inspectés en lecture seule sur la préproduction. Cela confirme que le schéma courant possède des garde-fous d'idempotence pour la création de séries/séances. Les quatre migrations du 19/12/2026 qui les ont introduits ou restaurés n'ont toutefois pas de fichier source correspondant dans l'arbre GitHub examiné. Le SQL exact d'origine ne peut donc pas être reconstruit avec certitude à partir du registre et de l'état courant.
+
+Aucune migration n'a été exécutée ou réparée sur un projet distant. Aucun changement de schéma, aucune donnée modifiée, aucun merge ou déploiement.
