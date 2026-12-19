@@ -12,7 +12,7 @@ test('décode un vrai clip de tennis et produit des annotations ciblées avec un
   const videoFile = isWebKit ? 'tennis-practice.mp4' : 'tennis-practice.webm';
   const videoMime = isWebKit ? 'video/mp4' : 'video/webm';
   const video = await readFile(new URL('./fixtures/' + videoFile, import.meta.url));
-  // Le vrai clip est décodé par Chromium ; le runtime MediaPipe est simulé pour rendre
+  // Le vrai clip est décodé par le navigateur ; le runtime MediaPipe est simulé pour rendre
   // le test déterministe même lorsque le navigateur CI n'a pas d'accès aux CDN externes.
   const fakeLandmarks = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0 }));
   const visible = {
