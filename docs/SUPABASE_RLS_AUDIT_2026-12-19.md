@@ -263,3 +263,12 @@ Le rapport dédié `docs/SUPABASE_MIGRATION_RECONCILIATION_2026-12-19.md` contie
 La définition actuelle de `public.create_group_course_series_with_sessions`, les colonnes `creation_request_id` et les index uniques partiels associés ont été inspectés en lecture seule sur la préproduction. Cela confirme que le schéma courant possède des garde-fous d'idempotence pour la création de séries/séances. Les quatre migrations du 19/12/2026 qui les ont introduits ou restaurés n'ont toutefois pas de fichier source correspondant dans l'arbre GitHub examiné. Le SQL exact d'origine ne peut donc pas être reconstruit avec certitude à partir du registre et de l'état courant.
 
 Aucune migration n'a été exécutée ou réparée sur un projet distant. Aucun changement de schéma, aucune donnée modifiée, aucun merge ou déploiement.
+
+
+## Retrouvaille des sources du 19 décembre dans la PR #218
+
+La recherche dans les PR ouvertes a permis de retrouver les quatre fichiers SQL des versions `20261219125759`, `20261219130804`, `20261219130943` et `20261219131347` dans la branche `feat/coach-managed-group-courses` de la PR #218 (tête `a1d4e94aa1530e29aa7f77b76e615fb96fdd70b2`). La première est un fichier renommé/enrichi ; la deuxième ajoute l'identifiant de requête et l'index unique partiel ; la troisième est un marqueur de compatibilité no-op ; la quatrième restaure la fonction canonique et retire la table temporaire.
+
+La PR #218 reste ouverte, en brouillon et non fusionnée, et est signalée non mergeable au dernier contrôle. Ses trois workflows étaient réussis. Les quatre sources ne sont donc pas encore dans `main`. Le rapport de rapprochement a été corrigé : sur les 99 versions sans préfixe local exact dans la branche auditée, 40 ont un nom normalisé identique, 6 ont un candidat sémantique, 4 sources ont été retrouvées dans la PR #218 et 49 restent sans source fiable identifiée. Aucun merge n'a été tenté.
+
+La fonction courante de création de série et ses index idempotents observés en préproduction concordent avec la logique de la dernière migration retrouvée. Aucun SQL n'a été appliqué sur la préproduction ou la production durant cette recherche.
