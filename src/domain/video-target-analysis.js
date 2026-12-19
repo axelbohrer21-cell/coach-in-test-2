@@ -20,7 +20,7 @@ const METRIC_LABELS = {
   right_knee_flexion_proxy_deg: "Flexion 2D estimée du genou droit",
   stance_width_to_body_height_ratio: "Écartement relatif des appuis dans l’image",
   trunk_lean_from_vertical_deg: "Inclinaison apparente du tronc",
-  body_center_path_image_ratio: "Déplacement apparent du bassin dans l’image",
+  body_center_path_image_ratio: "Trajectoire apparente du bassin dans l’image",
 };
 
 const finite = value => typeof value === "number" && Number.isFinite(value);
@@ -99,9 +99,10 @@ function summarizeFramesMetric(frames, key) {
 function summarizeMetric(pose, key) {
   const sourceKey = sourceMetricKey(key);
   const summary = pose?.summary?.metrics?.[sourceKey];
-  if (summary && finite(summary.mean)) return {
+  if (summary && (finite(summary.mean) || finite(summary.total))) return {
     label: METRIC_LABELS[key] || key,
-    mean: Number(summary.mean),
+    mean: finite(summary.mean) ? Number(summary.mean) : null,
+    total: finite(summary.total) ? Number(summary.total) : null,
     min: finite(summary.min) ? Number(summary.min) : null,
     max: finite(summary.max) ? Number(summary.max) : null,
     valid_samples: Math.max(0, Math.floor(Number(summary.valid_samples ?? summary.count ?? 0))),
