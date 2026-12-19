@@ -10498,3 +10498,13 @@ img, video, canvas, svg {
 .video-annotation-layer.is-editing-points{pointer-events:auto;cursor:crosshair;touch-action:none}
 .video-annotation-layer.is-editing-points .video-annotation-shape{pointer-events:visiblePainted}
 .video-annotation-tools [data-video-annotation-point-toggle][aria-pressed="true"]{border-color:var(--accent,#4bd7c4);background:rgba(66,215,196,.13);color:var(--accent,#4bd7c4)}
+
+.video-pose-joint.is-angle-selected{fill:#fff;stroke:#ff8b38;stroke-width:11}
+.video-custom-angle-tools{display:grid;gap:6px;padding:10px;border:1px solid rgba(255,176,88,.28);border-radius:10px;background:rgba(255,151,57,.06)}
+.video-custom-angle-tools>b{font-size:12px;color:#ffc17d}
+.video-custom-angle-tools>small{font-size:10px;line-height:1.4;color:var(--muted)}
+.video-custom-angle-tools>[data-custom-angle-result]{display:grid;gap:3px;min-height:32px}
+.video-custom-angle-tools>[data-custom-angle-result] strong{font-size:22px;color:#ffc17d;font-variant-numeric:tabular-nums}
+.video-custom-angle-tools>[data-custom-angle-result] span{font-size:11px}
+.video-custom-angle-tools>[data-custom-angle-result] small{font-size:10px;color:var(--muted)}
+.video-custom-angle-tools .btn{justify-self:start}
