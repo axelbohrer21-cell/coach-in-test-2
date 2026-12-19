@@ -133,6 +133,9 @@ function normalizeTargetedEvidence(value: any) {
       })).filter((measurement: any) => measurement.key && measurement.label) : [],
     })).filter((phase: any) => phase.phase_id && phase.phase_label) : [],
     note: cleanText(item?.note, 400),
+    measurement_summary: cleanText(item?.measurement_summary, 700),
+    improvement_focus: cleanText(item?.improvement_focus, 900),
+    interpretation: cleanText(item?.interpretation, 500),
   })).filter((item: any) => item.indicator) : [];
   return {
     version: 1,
