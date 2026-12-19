@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { CANCELLED_GROUP_DATES, generateTeachingDates, isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, isPublicHoliday, isSchoolHoliday, buildDaySeriesOverview, buildHolidayStageOccurrences, isHolidayStageCourtBlocked, GROUP_SEASON, getWeekProgram, COACH_A_COUNTER_SLOTS, COACH_B_GROUP_BLOCKS, COACH_B_COUNTER_SLOTS, ZONE_B_HOLIDAYS_2027_2028, SPECIAL_VACATION_SATURDAYS } from './group-calendar.js';
 
 
-test('planning Coach B : créneaux historiques conservés, horaires personnalisables', () => {
+test('planning Coach B : 14 créneaux exacts verrouillés', () => {
   assert.equal(COACH_B_GROUP_BLOCKS.length,14);
   assert.equal(COACH_B_COUNTER_SLOTS.length,14);
   assert.deepEqual(COACH_B_GROUP_BLOCKS.find(row=>row.key==='b-mar-enf-1730'), {
@@ -12,8 +12,9 @@ test('planning Coach B : créneaux historiques conservés, horaires personnalisa
   assert.equal(isTeachingDate('2026-09-15','enfants',{coachType:'coach_b'}),true);
   assert.equal(isTeachingDate('2026-09-15','enfants'),false);
   assert.equal(isWithinTeachingWindow('2026-09-15','17:30','19:00','enfants','coach_b'),true);
-  assert.equal(isWithinTeachingWindow('2026-09-15','17:30','18:30','enfants','coach_b'),true);
-  assert.equal(isWithinTeachingWindow('2026-09-16','12:30','13:30','enfants','coach_b'),true);
+  assert.equal(isWithinTeachingWindow('2026-09-15','17:30','18:30','enfants','coach_b'),false);
+  assert.equal(isWithinTeachingWindow('2026-09-16','12:30','13:30','enfants','coach_b'),false);
+  assert.equal(isWithinTeachingWindow('2026-09-14','12:30','14:00','adultes','coach_a'),true);
   assert.equal(isTeachingDate('2027-05-08','adultes',{coachType:'coach_b'}),true);
   assert.deepEqual(generateTeachingDates({
     start:'2026-12-08',end:'2026-12-15',audience:'enfants',weekday:2,coachType:'coach_b'
