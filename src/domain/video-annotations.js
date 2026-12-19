@@ -11,14 +11,14 @@ export function normalizeVideoAnnotations(value){
     const points=Array.isArray(item?.points)?item.points.map(validPoint).filter(Boolean).slice(0,240):[];
     const color=COLORS.has(item?.color)?item.color:'#ff5a5f';
     if(!tool||points.length<(tool==='circle'||tool==='line'||tool==='arrow'?2:2))return null;
-    return {id:typeof item.id==='string'?item.id:'',tool,color,points};
+    const start=Number(item.start_seconds),end=Number(item.end_seconds);\n    const hasWindow=Number.isFinite(start)&&start>=0&&Number.isFinite(end)&&end>=start&&end<=20;\n    return {id:typeof item.id==='string'?item.id:'',tool,color,points,...(hasWindow?{start_seconds:Number(start.toFixed(3)),end_seconds:Number(end.toFixed(3))}:{})};
   }).filter(Boolean).slice(-100);
 }
-export function createVideoAnnotation({id,tool,color,points}){
+export function createVideoAnnotation({id,tool,color,points,start_seconds,end_seconds}){
   if(typeof id!=='string'||!id||!TOOLS.has(tool)||!COLORS.has(color)||!Array.isArray(points))return null;
   const clean=points.map(validPoint).filter(Boolean).slice(0,240);
   if(clean.length<2)return null;
-  return {id,tool,color,points:clean};
+  const start=Number(start_seconds),end=Number(end_seconds);\n  const hasWindow=start_seconds!==undefined&&end_seconds!==undefined&&Number.isFinite(start)&&start>=0&&Number.isFinite(end)&&end>=start&&end<=20;\n  if((start_seconds!==undefined||end_seconds!==undefined)&&!hasWindow)return null;\n  return {id,tool,color,points:clean,...(hasWindow?{start_seconds:Number(start.toFixed(3)),end_seconds:Number(end.toFixed(3))}:{})};
 }
 export function renderVideoAnnotationSvg(value,scope='video'){
   const rows=normalizeVideoAnnotations(value);
