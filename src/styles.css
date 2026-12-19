@@ -5057,21 +5057,6 @@ body.camera-fullscreen-open{overflow:hidden}
 .video-checklist-form>button{justify-self:start}
 
 
-.video-compare-panel{display:grid;gap:9px;padding:12px;border:1px solid var(--border-color,rgba(150,170,190,.22));border-radius:12px}
-.video-compare-panel label{display:grid;gap:6px;font-size:11px}
-.video-compare-videos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}
-.video-compare-videos video{width:100%;max-height:260px;background:#05090e;border-radius:9px}
-.video-compare-videos small{grid-column:1/-1;font-size:10px;opacity:.7}
-.video-ghost-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-.video-ghost-controls label{display:flex;align-items:center;gap:8px;min-width:170px}
-.video-ghost-controls input[type="range"]{width:110px;accent-color:var(--accent,#4cc9f0)}
-.video-annotation-stage.is-ghost-comparison{isolation:isolate}
-.video-annotation-stage .video-compare-ghost-player{position:absolute;inset:0;z-index:2;width:100%;height:100%;max-height:none;object-fit:contain;opacity:var(--video-ghost-opacity,.5);mix-blend-mode:screen;pointer-events:none;border-radius:0}
-.video-annotation-stage.is-ghost-comparison .video-annotation-layer{z-index:3}
-
-@media(max-width:680px){.video-compare-videos{grid-template-columns:1fr}}
-
-
 /* Repères horodatés de l’analyse vidéo */
 .video-timestamp-notes{display:grid;gap:12px;margin:14px 0;padding:14px;border:1px solid var(--line,#26364b);border-radius:16px;background:rgba(12,24,40,.42)}
 .video-timestamp-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
