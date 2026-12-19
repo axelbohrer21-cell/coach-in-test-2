@@ -119,7 +119,7 @@ Les règles métier de réservation (calendrier, disponibilités exactes, cours 
 
 ## Extension complémentaire — parcours positifs de réservation et Storage
 
-<badge>23/23 assertions ciblées conformes</badge>
+<badge>26/26 assertions ciblées conformes</badge>
 
 Toujours sur la préproduction, avec fixtures synthétiques et rollback :
 
@@ -133,6 +133,18 @@ Toujours sur la préproduction, avec fixtures synthétiques et rollback :
 | Coach B ne peut pas réserver simultanément le même terrain au même horaire | Réussi |
 
 Le RPC sérialise les décisions de terrain par date avec un verrou transactionnel consulté dans le code. Les tests exécutés confirment les refus de chevauchement sur le même coach et le conflit inter-coachs sur un même terrain. Ils ne constituent pas une simulation de deux transactions réellement concurrentes lancées depuis deux connexions.
+
+### Cycle positif de réservation
+
+Trois tests supplémentaires ont parcouru un cycle complet dans la même transaction de test :
+
+| Scénario | Résultat |
+|---|---:|
+| Le joueur crée une demande valide | Réussi |
+| Le coach associé accepte sa propre demande | Réussi |
+| Le joueur annule son propre cours accepté, à plus de 24 h du début | Réussi |
+
+Le statut a bien évolué `pending → accepted → cancelled`. La transaction a été annulée après vérification ; aucune demande n'a été conservée.
 
 ### Storage — lecture et upload
 
@@ -188,7 +200,7 @@ Toutes les fixtures de cette extension ont été créées dans des transactions 
 - Tests d'isolation Coach A / Coach B / joueur sur la préproduction : 16/16 réussis.
 - Tests ciblés réservation / messagerie / RPC / stockage : 22/22 réussis.
 - Fixtures : transactions annulées ; vérification post-rollback concluante (aucune fixture restante dans les tables contrôlées).
-- Extension : 23/23 assertions ciblées supplémentaires conformes (demandes positives, collisions inter-coachs, lectures et uploads Storage).
+- Extension : 26/26 assertions ciblées supplémentaires conformes (cycle de réservation, collisions inter-coachs, lectures et uploads Storage).
 - Suppression via API Storage et concurrence réelle multi-connexion : non testées.
 - Deuxième projet Supabase : audit catalogue effectué, test d'isolation non exécuté.
 - Correctifs SQL, migration, déploiement : aucun.
