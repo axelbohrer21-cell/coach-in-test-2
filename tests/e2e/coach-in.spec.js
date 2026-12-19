@@ -820,17 +820,14 @@ test('un coach crée un cours collectif récurrent : série, séances et compteu
       import('/src/core/state.js')
     ]);
     window.__e2eGroupCreation = { series: [], sessions: [], verification: null };
-    dataService.createGroupSeries = async payload => {
-      const row = { ...payload, id: 'group-series-e2e', active: true };
-      window.__e2eGroupCreation.series.push(row);
-      return row;
-    };
-    dataService.createGroupSessionsBatch = async payload => {
-      const rows = payload.map((row, index) => ({
-        ...row, id: 'group-session-e2e-' + index, status: 'scheduled'
+    dataService.createGroupSeriesWithSessions = async (seriesPayload, sessionsPayload) => {
+      const series = { ...seriesPayload, id: 'group-series-e2e', active: true };
+      const sessions = sessionsPayload.map((row, index) => ({
+        ...row, id: 'group-session-e2e-' + index, series_id: series.id, status: 'scheduled'
       }));
-      window.__e2eGroupCreation.sessions.push(...rows);
-      return rows;
+      window.__e2eGroupCreation.series.push(series);
+      window.__e2eGroupCreation.sessions.push(...sessions);
+      return { series, savedCount: sessions.length };
     };
     dataService.verifyGroupSeriesCreation = async (seriesId, coachId, expectedSessionCount) => {
       const series = window.__e2eGroupCreation.series.find(row => row.id === seriesId && row.coach_id === coachId);
