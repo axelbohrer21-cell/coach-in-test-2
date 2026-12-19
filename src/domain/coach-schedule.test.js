@@ -34,3 +34,21 @@ test('les règles Coach B permettent les jours spécifiques du planning Margaux'
   assert.deepEqual(tuesday.map(row=>row.session_date),['2026-12-08','2026-12-15']);
   assert.deepEqual(saturday.map(row=>row.session_date),['2027-05-08']);
 });
+
+test('l’archivage des séries est atomique et conserve les séances passées', () => {
+  const migration=readFileSync(new URL('../../supabase/migrations/20261219131347_restore_group_series_creation_idempotency.sql',import.meta.url),'utf8');
+  const start=migration.indexOf('create or replace function public.archive_group_course_series');
+  assert.ok(start>=0);
+  const fn=migration.slice(start);
+  assert.match(fn,/security invoker/i);
+  assert.match(fn,/auth\\.uid\\(\\)/);
+  assert.match(fn,/status = 'scheduled'/);
+  assert.match(fn,/session_date >= \\(now\\(\\) at time zone 'Europe\\/Paris'\\)::date/);
+  assert.doesNotMatch(fn,/delete from public\\.group_sessions/i);
+  const service=readFileSync(new URL('../services/data.js',import.meta.url),'utf8');
+  const serviceStart=service.indexOf('async deleteGroupSeries');
+  const serviceEnd=service.indexOf('async setGroupCourseRainDay',serviceStart);
+  const method=service.slice(serviceStart,serviceEnd);
+  assert.match(method,/rpc\\('archive_group_course_series'/);
+  assert.doesNotMatch(method,/\\.from\\('group_sessions'\\)/);
+});
