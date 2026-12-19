@@ -25,6 +25,15 @@ export function createVideoAnnotation({id,tool,color,points,start_seconds,end_se
   if((start_seconds!==undefined||end_seconds!==undefined)&&!hasWindow)return null;
   return {id,tool,color,points:clean,...(hasWindow?{start_seconds:Number(start.toFixed(3)),end_seconds:Number(end.toFixed(3))}:{})};
 }
+export function updateVideoAnnotationWindow(value,id,start_seconds,end_seconds){
+  const rows=normalizeVideoAnnotations(value);
+  const start=Number(start_seconds),end=Number(end_seconds);
+  if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<start||end>20)return rows;
+  return rows.map(item=>item.id===id?{...item,start_seconds:Number(start.toFixed(3)),end_seconds:Number(end.toFixed(3))}:item);
+}
+export function removeVideoAnnotation(value,id){
+  return normalizeVideoAnnotations(value).filter(item=>item.id!==id);
+}
 export function renderVideoAnnotationSvg(value,scope='video',currentTime=null){
   const rows=normalizeVideoAnnotations(value).filter(item=>currentTime===null||currentTime===undefined||!Number.isFinite(Number(currentTime))||item.start_seconds===undefined||(Number(currentTime)>=item.start_seconds&&Number(currentTime)<=item.end_seconds));
   const marker='video-arrow-'+String(scope).replace(/[^a-zA-Z0-9_-]/g,'');
