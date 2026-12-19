@@ -1,7 +1,7 @@
 import { GROUP_SEASON, generateTeachingDates, isWithinTeachingWindow, SPECIAL_VACATION_SATURDAYS, buildDaySeriesOverview, isSchoolHoliday } from './group-calendar.js';
 
 export function buildSeriesCounters(series, sessions, today = new Date().toISOString().slice(0,10), manualCancellations = [], coachType = null) {
-  return series.filter(item => item.active !== false).map(item => {
+  return series.map(item => {
     const rows = sessions.filter(row => row.series_id === item.id);
     const target = Number(item.target_sessions || (item.audience === 'adultes' ? GROUP_SEASON.adultTarget : GROUP_SEASON.childTarget));
     const eligibleDates = generateTeachingDates({ start: item.season_start || GROUP_SEASON.start, end: item.season_end || GROUP_SEASON.end, audience: item.audience, weekday: Number(item.weekday), coachType });
@@ -124,8 +124,9 @@ export function buildDailyGroupCourseSummary({
   counterPreferences = null
 } = {}) {
   const sessions = coachId ? groupSessions.filter(row => row.coach_id === coachId) : groupSessions;
-  const series = (coachId ? groupSeries.filter(row => row.coach_id === coachId) : groupSeries)
-    .filter(row => row.active !== false);
+  // Les séries archivées restent dans les compteurs pour conserver l'historique.
+  // buildSeriesOccurrences ignore déjà les séries inactives : aucune date future n'est recréée.
+  const series = coachId ? groupSeries.filter(row => row.coach_id === coachId) : groupSeries;
   // Pour une nouvelle saison, chaque compteur est déduit des séries créées pour
   // cette saison. Les créneaux historiques codés en dur ne sont jamais reconduits.
   const derivedGroups = new Map();
@@ -330,3 +331,18 @@ export function buildDailyGroupCourseSummary({
     };
   }).filter(day => day.courses.length);
 }
+
+
+test('une série archivée conserve son historique sans régénérer les cours futurs', () => {
+ const archived={...series,id:'archived',active:false,season_start:'2026-09-14',season_end:'2026-09-28'};
+ const sessions=[{series_id:'archived',status:'cancelled',session_date:'2026-09-28'}];
+ const counter=buildSeriesCounters([archived],sessions,'2026-09-22')[0];
+ assert.equal(counter.completed,2);
+ assert.equal(counter.planned,0);
+ assert.equal(buildSeriesOccurrences(archived).length,0);
+ const days=buildDailyGroupCourseSummary({groupSessions:sessions,groupSeries:[archived],now:'2026-09-22',coachId:'c1'});
+ const monday=days.find(day=>day.weekday===1);
+ assert.ok(monday);
+ assert.equal(monday.courses.length,1);
+ assert.equal(monday.courses[0].completed,2);
+});
