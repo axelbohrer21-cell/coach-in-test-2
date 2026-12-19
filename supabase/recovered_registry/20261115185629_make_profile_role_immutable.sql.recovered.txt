@@ -1,0 +1,27 @@
+-- FORENSIC RECOVERY COPY FROM PREPRODUCTION MIGRATION REGISTRY
+-- Original version: 20261115185629
+-- Original name: make_profile_role_immutable
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+
+CREATE OR REPLACE FUNCTION public.prevent_profile_role_change()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  IF NEW.role IS DISTINCT FROM OLD.role THEN
+    RAISE EXCEPTION 'Le rôle du compte ne peut pas être modifié depuis le profil.';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS profiles_role_immutable ON public.profiles;
+CREATE TRIGGER profiles_role_immutable
+BEFORE UPDATE OF role ON public.profiles
+FOR EACH ROW
+EXECUTE FUNCTION public.prevent_profile_role_change();
+
+REVOKE ALL ON FUNCTION public.prevent_profile_role_change() FROM PUBLIC, anon, authenticated;
+

@@ -1,0 +1,11 @@
+-- FORENSIC RECOVERY COPY FROM PREPRODUCTION MIGRATION REGISTRY
+-- Original version: 20261216161139
+-- Original name: align_test_player_lookup_indexes_with_production_20261216
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+
+drop index if exists public.idx_coach_players_player;
+drop index if exists public.idx_evaluations_player_date;
+drop index if exists public.idx_training_sessions_player_date;
+create index if not exists idx_coach_players_player_id on public.coach_players using btree (player_id);
+

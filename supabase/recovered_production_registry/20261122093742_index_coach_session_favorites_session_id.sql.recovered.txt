@@ -1,0 +1,6 @@
+-- FORENSIC RECOVERY COPY FROM PRODUCTION MIGRATION REGISTRY
+-- Original version: 20261122093742
+-- Original name: index_coach_session_favorites_session_id
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+create index if not exists idx_coach_session_favorites_session_id on public.coach_session_favorites(session_id);

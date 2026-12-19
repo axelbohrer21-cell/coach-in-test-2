@@ -1,0 +1,95 @@
+-- FORENSIC RECOVERY COPY FROM PRODUCTION MIGRATION REGISTRY
+-- Original version: 20261119112926
+-- Original name: deduplicate_player_notifications
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+alter table public.player_notifications
+  add column if not exists source_id uuid;
+
+create unique index if not exists player_notifications_source_once_uidx
+  on public.player_notifications (player_id, notification_type, coach_id, source_id)
+  where source_id is not null;
+
+create or replace function public.notify_player_achievement_unlocked(p_achievement_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_player_id uuid;
+  v_coach_id uuid;
+  v_criterion text;
+begin
+  if auth.uid() is null or not public.is_coach() then
+    raise exception 'Action réservée à un coach.';
+  end if;
+
+  select a.player_id, a.coach_id, a.criterion
+    into v_player_id, v_coach_id, v_criterion
+  from public.player_achievements a
+  join public.coach_players cp
+    on cp.player_id = a.player_id and cp.coach_id = a.coach_id
+  where a.id = p_achievement_id and a.coach_id = auth.uid();
+
+  if v_player_id is null then
+    raise exception 'Réussite introuvable ou non attribuée par ce coach.';
+  end if;
+
+  insert into public.player_notifications
+    (player_id, coach_id, notification_type, title, body, target_path, source_id)
+  values
+    (v_player_id, v_coach_id, 'achievement_unlocked',
+     'Nouvelle réussite débloquée !',
+     'Bravo ! Tu as validé la compétence « ' || v_criterion || ' » dans au moins trois bilans distincts. Retrouve-la dans ton parcours.',
+     'reports', p_achievement_id)
+  on conflict (player_id, notification_type, coach_id, source_id)
+    where source_id is not null
+    do nothing;
+end;
+$function$;
+
+create or replace function public.notify_player_existing_evaluation(p_evaluation_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_player_id uuid;
+  v_coach_id uuid;
+  v_evaluated_at timestamptz;
+begin
+  if auth.uid() is null or not public.is_coach() then
+    raise exception 'Action réservée à un coach.';
+  end if;
+
+  select e.player_id, e.created_by, e.evaluated_at
+    into v_player_id, v_coach_id, v_evaluated_at
+  from public.evaluations e
+  join public.coach_players cp
+    on cp.player_id = e.player_id and cp.coach_id = auth.uid()
+  where e.id = p_evaluation_id
+    and e.created_by = auth.uid();
+
+  if v_player_id is null then
+    raise exception 'Bilan introuvable ou non créé par ce coach.';
+  end if;
+
+  insert into public.player_notifications
+    (player_id, coach_id, notification_type, title, body, target_path, source_id)
+  values
+    (v_player_id, v_coach_id, 'evaluation_shared',
+     'Ton bilan est disponible !',
+     'Ton coach vient de te partager un bilan du ' ||
+       pg_catalog.to_char(v_evaluated_at at time zone 'Europe/Paris', 'DD/MM/YYYY') ||
+       '. Consulte ton parcours pour le découvrir.',
+     'reports', p_evaluation_id)
+  on conflict (player_id, notification_type, coach_id, source_id)
+    where source_id is not null
+    do nothing;
+end;
+$function$;
+
+comment on function public.add_existing_player_to_coach(text) is
+'Legacy direct-link helper. Intentionally prevents silently linking a player already assigned to another coach; use coach-player invitation flow for shared access.';

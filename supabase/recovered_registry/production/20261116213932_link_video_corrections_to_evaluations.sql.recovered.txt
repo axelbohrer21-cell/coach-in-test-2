@@ -1,0 +1,64 @@
+-- FORENSIC RECOVERY COPY FROM PRODUCTION MIGRATION REGISTRY
+-- Original version: 20261116213932
+-- Original name: link_video_corrections_to_evaluations
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+create table if not exists public.coach_video_correction_followups (
+  id uuid primary key default gen_random_uuid(),
+  coach_id uuid not null references auth.users(id) on delete cascade,
+  player_id uuid not null references public.profiles(id) on delete cascade,
+  analysis_id uuid not null references public.coach_video_analyses(id) on delete cascade,
+  correction_index integer not null check (correction_index >= 0),
+  evaluation_id uuid null references public.evaluations(id) on delete set null,
+  session_id uuid null references public.training_sessions(id) on delete set null,
+  status text not null default 'pending' check (status in ('pending','in_progress','verified','not_achieved')),
+  coach_observation text not null default '',
+  correction_data jsonb not null default '{}'::jsonb,
+  checked_at timestamptz null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (analysis_id, correction_index)
+);
+create index if not exists coach_video_followups_coach_player_idx
+  on public.coach_video_correction_followups(coach_id, player_id, status, created_at desc);
+alter table public.coach_video_correction_followups enable row level security;
+drop policy if exists "Coach manages own video correction followups" on public.coach_video_correction_followups;
+create policy "Coach manages own video correction followups"
+on public.coach_video_correction_followups
+for all
+to authenticated
+using (
+  coach_id = auth.uid()
+  and exists (
+    select 1 from public.coach_video_analyses a
+    where a.id = analysis_id and a.coach_id = auth.uid() and a.player_id = player_id
+  )
+  and exists (
+    select 1 from public.coach_players cp
+    where cp.coach_id = auth.uid() and cp.player_id = player_id
+  )
+)
+with check (
+  coach_id = auth.uid()
+  and exists (
+    select 1 from public.coach_video_analyses a
+    where a.id = analysis_id and a.coach_id = auth.uid() and a.player_id = player_id
+  )
+  and exists (
+    select 1 from public.coach_players cp
+    where cp.coach_id = auth.uid() and cp.player_id = player_id
+  )
+  and (
+    evaluation_id is null or exists (
+      select 1 from public.evaluations e
+      where e.id = evaluation_id and e.player_id = player_id and e.created_by = auth.uid()
+    )
+  )
+  and (
+    session_id is null or exists (
+      select 1 from public.training_sessions s
+      where s.id = session_id and s.player_id = player_id and s.created_by = auth.uid()
+    )
+  )
+);
+

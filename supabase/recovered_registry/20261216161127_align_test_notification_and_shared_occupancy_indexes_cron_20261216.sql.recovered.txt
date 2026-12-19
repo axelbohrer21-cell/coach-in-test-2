@@ -1,0 +1,25 @@
+-- FORENSIC RECOVERY COPY FROM PREPRODUCTION MIGRATION REGISTRY
+-- Original version: 20261216161127
+-- Original name: align_test_notification_and_shared_occupancy_indexes_cron_20261216
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+
+create index if not exists coach_notifications_created_at_retention_idx
+  on public.coach_notifications using btree (created_at);
+
+create index if not exists coach_video_followups_coach_player_idx
+  on public.coach_video_correction_followups using btree (coach_id,player_id,status,created_at desc);
+
+create index if not exists player_notifications_created_at_retention_idx
+  on public.player_notifications using btree (created_at);
+
+create index if not exists idx_shared_court_occupancy_shared_activity
+  on public.shared_court_occupancy using btree (shared_activity_id)
+  where shared_activity_id is not null;
+
+select cron.schedule(
+  'coach-in-notification-retention',
+  '17 * * * *',
+  'select public.purge_expired_coach_in_notifications();'
+);
+

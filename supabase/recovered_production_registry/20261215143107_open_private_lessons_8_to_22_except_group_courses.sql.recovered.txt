@@ -1,0 +1,85 @@
+-- FORENSIC RECOVERY COPY FROM PRODUCTION MIGRATION REGISTRY
+-- Original version: 20261215143107
+-- Original name: open_private_lessons_8_to_22_except_group_courses
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+CREATE OR REPLACE FUNCTION public.guard_coach_weekly_availability_write()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path TO 'public', 'pg_temp'
+AS $function$
+BEGIN
+  IF TG_OP = 'UPDATE' AND NEW.coach_id <> OLD.coach_id THEN
+    RAISE EXCEPTION 'Un créneau ne peut pas être transféré vers un autre coach.';
+  END IF;
+  IF NEW.weekday NOT BETWEEN 1 AND 6 THEN
+    RAISE EXCEPTION 'Les disponibilités récurrentes sont autorisées du lundi au samedi.';
+  END IF;
+  IF NEW.start_time < TIME '08:00' OR NEW.end_time > TIME '22:00' OR NEW.end_time <= NEW.start_time THEN
+    RAISE EXCEPTION 'Les horaires doivent être compris entre 8 h et 22 h et la fin après le début.';
+  END IF;
+  IF MOD((EXTRACT(HOUR FROM NEW.start_time)::integer * 60 + EXTRACT(MINUTE FROM NEW.start_time)::integer),30) <> 0
+     OR MOD((EXTRACT(HOUR FROM NEW.end_time)::integer * 60 + EXTRACT(MINUTE FROM NEW.end_time)::integer),30) <> 0 THEN
+    RAISE EXCEPTION 'Les horaires doivent respecter des pas de 30 minutes.';
+  END IF;
+  IF NEW.court_number IS NOT NULL AND NEW.court_number NOT BETWEEN 1 AND 4 THEN
+    RAISE EXCEPTION 'Terrain invalide : choisis un terrain de 1 à 4.';
+  END IF;
+  -- La plage 08:00–22:00 est la disponibilité de base du coach.
+  -- Les cours collectifs, réservations et indisponibilités ponctuelles restent bloquants.
+  IF NEW.active
+     AND NOT (NEW.start_time = TIME '08:00' AND NEW.end_time = TIME '22:00' AND NEW.court_number IS NULL)
+     AND EXISTS (
+       SELECT 1
+       FROM public.coach_weekly_availability a
+       WHERE a.coach_id = NEW.coach_id
+         AND a.weekday = NEW.weekday
+         AND a.active
+         AND a.id <> NEW.id
+         AND (NEW.court_number IS NULL OR a.court_number IS NULL OR a.court_number = NEW.court_number)
+         AND NEW.start_time < a.end_time
+         AND NEW.end_time > a.start_time
+     ) THEN
+    RAISE EXCEPTION 'Cette plage chevauche déjà une disponibilité publiée sur un terrain commun.';
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
+DO $$
+DECLARE
+  v_coach_id uuid;
+  v_weekday integer;
+  v_keep_id uuid;
+BEGIN
+  FOREACH v_coach_id IN ARRAY ARRAY[
+    'REDACTED_UUID'::uuid,
+    'REDACTED_UUID'::uuid
+  ] LOOP
+    FOR v_weekday IN 1..6 LOOP
+      SELECT id INTO v_keep_id
+      FROM public.coach_weekly_availability
+      WHERE coach_id=v_coach_id AND weekday=v_weekday
+      ORDER BY start_time,id
+      LIMIT 1;
+
+      IF v_keep_id IS NULL THEN
+        INSERT INTO public.coach_weekly_availability
+          (coach_id,weekday,start_time,end_time,court_number,active)
+        VALUES (v_coach_id,v_weekday,TIME '08:00',TIME '22:00',NULL,true);
+      ELSE
+        UPDATE public.coach_weekly_availability
+        SET start_time=TIME '08:00',
+            end_time=TIME '22:00',
+            court_number=NULL,
+            active=true
+        WHERE id=v_keep_id;
+
+        DELETE FROM public.coach_weekly_availability
+        WHERE coach_id=v_coach_id
+          AND weekday=v_weekday
+          AND id<>v_keep_id;
+      END IF;
+    END LOOP;
+  END LOOP;
+END $$;

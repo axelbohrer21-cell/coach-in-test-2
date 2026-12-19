@@ -1,0 +1,6 @@
+-- FORENSIC RECOVERY COPY FROM PREPRODUCTION MIGRATION REGISTRY
+-- Original version: 20261209215336
+-- Original name: remove_legacy_integer_player_card_rpc
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+drop function if exists public.save_player_card_settings(uuid,text,integer,jsonb);

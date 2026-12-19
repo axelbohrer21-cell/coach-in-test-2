@@ -1,0 +1,25 @@
+-- FORENSIC RECOVERY COPY FROM PRODUCTION MIGRATION REGISTRY
+-- Original version: 20261122103426
+-- Original name: coach_physical_training_library
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+create table if not exists public.coach_physical_programs (
+ id uuid primary key default gen_random_uuid(),
+ coach_id uuid not null references auth.users(id) on delete cascade,
+ title text not null,
+ program_type text not null default 'generated' check (program_type in ('template','generated','cycle')),
+ focus_criteria text[] not null default '{}',
+ group_size integer not null default 4 check (group_size between 4 and 10),
+ age_group text not null default '11-14',
+ level text not null default 'intermediaire',
+ equipment text not null default 'basic',
+ duration_minutes integer not null default 60 check (duration_minutes=60),
+ content jsonb not null default '{}'::jsonb,
+ created_at timestamptz not null default now(),
+ updated_at timestamptz not null default now()
+);
+alter table public.coach_physical_programs enable row level security;
+drop policy if exists coach_physical_programs_owner_all on public.coach_physical_programs;
+create policy coach_physical_programs_owner_all on public.coach_physical_programs for all to authenticated using (coach_id=(select auth.uid()) and private.is_coach()) with check (coach_id=(select auth.uid()) and private.is_coach());
+create index if not exists coach_physical_programs_coach_created_idx on public.coach_physical_programs(coach_id,created_at desc);
+grant select,insert,update,delete on public.coach_physical_programs to authenticated;

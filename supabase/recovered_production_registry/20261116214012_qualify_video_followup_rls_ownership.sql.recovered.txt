@@ -1,0 +1,53 @@
+-- FORENSIC RECOVERY COPY FROM PRODUCTION MIGRATION REGISTRY
+-- Original version: 20261116214012
+-- Original name: qualify_video_followup_rls_ownership
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+drop policy if exists "Coach manages own video correction followups" on public.coach_video_correction_followups;
+create policy "Coach manages own video correction followups"
+on public.coach_video_correction_followups
+for all to authenticated
+using (
+  coach_video_correction_followups.coach_id = auth.uid()
+  and exists (
+    select 1 from public.coach_video_analyses a
+    where a.id = coach_video_correction_followups.analysis_id
+      and a.coach_id = auth.uid()
+      and a.player_id = coach_video_correction_followups.player_id
+  )
+  and exists (
+    select 1 from public.coach_players cp
+    where cp.coach_id = auth.uid()
+      and cp.player_id = coach_video_correction_followups.player_id
+  )
+)
+with check (
+  coach_video_correction_followups.coach_id = auth.uid()
+  and exists (
+    select 1 from public.coach_video_analyses a
+    where a.id = coach_video_correction_followups.analysis_id
+      and a.coach_id = auth.uid()
+      and a.player_id = coach_video_correction_followups.player_id
+  )
+  and exists (
+    select 1 from public.coach_players cp
+    where cp.coach_id = auth.uid()
+      and cp.player_id = coach_video_correction_followups.player_id
+  )
+  and (
+    evaluation_id is null or exists (
+      select 1 from public.evaluations e
+      where e.id = coach_video_correction_followups.evaluation_id
+        and e.player_id = coach_video_correction_followups.player_id
+        and e.created_by = auth.uid()
+    )
+  )
+  and (
+    session_id is null or exists (
+      select 1 from public.training_sessions s
+      where s.id = coach_video_correction_followups.session_id
+        and s.player_id = coach_video_correction_followups.player_id
+        and s.created_by = auth.uid()
+    )
+  )
+);

@@ -1,0 +1,41 @@
+-- FORENSIC RECOVERY COPY FROM PRODUCTION MIGRATION REGISTRY
+-- Original version: 20261124161426
+-- Original name: personalize_evaluation_notifications
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+
+create or replace function public.filter_coach_in_app_notification()
+returns trigger language plpgsql security definer set search_path=''
+as $function$
+declare v_enabled boolean:=true; v_user_id uuid; v_column text;
+begin
+ if tg_table_name='player_notifications' then v_user_id:=new.player_id; else v_user_id:=new.coach_id; end if;
+ v_column:=case new.notification_type
+ when 'booking_request' then 'booking_requests' when 'booking_decision' then 'booking_decisions'
+ when 'booking_cancelled' then 'booking_changes' when 'booking_reminder' then 'reminders_24h'
+ when 'new_message' then 'messages' when 'challenge_created' then 'progress'
+ when 'challenge_completed' then 'progress' when 'achievement_unlocked' then 'progress'
+ when 'session_created' then 'session_changes' when 'session_updated' then 'session_changes'
+ when 'session_cancelled' then 'session_changes' when 'club_news' then 'club_news'
+ when 'evaluation_shared' then 'progress' else null end;
+ if v_column is not null then execute format('select %I from public.notification_preferences where user_id=$1',v_column) into v_enabled using v_user_id; v_enabled:=coalesce(v_enabled,true); end if;
+ if not coalesce(v_enabled,true) then return null; end if; return new;
+end;$function$;
+create or replace function private.notify_player_existing_evaluation(p_evaluation_id uuid)
+returns void language plpgsql security definer set search_path=''
+as $function$
+declare v_player_id uuid; v_coach_id uuid; v_evaluated_at timestamptz; v_first_name text;
+begin
+ if auth.uid() is null or not public.is_coach() then raise exception 'Action réservée à un coach.'; end if;
+ select e.player_id,e.created_by,e.evaluated_at into v_player_id,v_coach_id,v_evaluated_at
+ from public.evaluations e join public.coach_players cp on cp.player_id=e.player_id and cp.coach_id=auth.uid()
+ where e.id=p_evaluation_id and e.created_by=auth.uid();
+ if v_player_id is null then raise exception 'Bilan introuvable ou non créé par ce coach.'; end if;
+ select coalesce(nullif(trim(first_name),''),'') into v_first_name from public.profiles where id=v_player_id;
+ insert into public.player_notifications(player_id,coach_id,notification_type,title,body,target_path,source_id)
+ values(v_player_id,v_coach_id,'evaluation_shared',
+  case when v_first_name<>'' then v_first_name||', ton bilan est disponible !' else 'Ton bilan est disponible !' end,
+  'Ton coach vient de te partager un bilan du '||pg_catalog.to_char(v_evaluated_at at time zone 'Europe/Paris','DD/MM/YYYY')||'. Consulte ton parcours pour le découvrir.','reports',p_evaluation_id)
+ on conflict(player_id,notification_type,coach_id,source_id) where source_id is not null do nothing;
+end;$function$;
+

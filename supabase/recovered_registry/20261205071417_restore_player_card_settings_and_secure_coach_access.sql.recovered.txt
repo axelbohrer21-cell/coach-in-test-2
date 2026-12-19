@@ -1,0 +1,116 @@
+-- FORENSIC RECOVERY COPY FROM PREPRODUCTION MIGRATION REGISTRY
+-- Original version: 20261205071417
+-- Original name: restore_player_card_settings_and_secure_coach_access
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+
+create table if not exists public.player_card_settings (
+  player_id uuid primary key references public.profiles(id) on delete cascade,
+  tier text null check (tier is null or tier in ('bronze','silver','gold','platinum')),
+  overall_override integer null check (overall_override is null or overall_override between 0 and 100),
+  stats_override jsonb not null default '{}'::jsonb check (jsonb_typeof(stats_override) = 'object'),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.player_card_settings enable row level security;
+
+grant select, insert, update on public.player_card_settings to authenticated;
+
+drop policy if exists player_card_settings_select_self_or_linked_coach on public.player_card_settings;
+create policy player_card_settings_select_self_or_linked_coach
+on public.player_card_settings
+for select to authenticated
+using (
+  player_id = (select auth.uid())
+  or exists (
+    select 1 from public.coach_players cp
+    where cp.coach_id = (select auth.uid())
+      and cp.player_id = player_card_settings.player_id
+  )
+);
+
+drop policy if exists player_card_settings_insert_linked_coach on public.player_card_settings;
+create policy player_card_settings_insert_linked_coach
+on public.player_card_settings
+for insert to authenticated
+with check (
+  exists (
+    select 1 from public.profiles p
+    where p.id = (select auth.uid()) and p.role = 'coach'
+  )
+  and exists (
+    select 1 from public.coach_players cp
+    where cp.coach_id = (select auth.uid())
+      and cp.player_id = player_card_settings.player_id
+  )
+);
+
+drop policy if exists player_card_settings_update_linked_coach on public.player_card_settings;
+create policy player_card_settings_update_linked_coach
+on public.player_card_settings
+for update to authenticated
+using (
+  exists (
+    select 1 from public.profiles p
+    where p.id = (select auth.uid()) and p.role = 'coach'
+  )
+  and exists (
+    select 1 from public.coach_players cp
+    where cp.coach_id = (select auth.uid())
+      and cp.player_id = player_card_settings.player_id
+  )
+)
+with check (
+  exists (
+    select 1 from public.profiles p
+    where p.id = (select auth.uid()) and p.role = 'coach'
+  )
+  and exists (
+    select 1 from public.coach_players cp
+    where cp.coach_id = (select auth.uid())
+      and cp.player_id = player_card_settings.player_id
+  )
+);
+
+create or replace function public.save_player_card_settings(
+  p_player_id uuid,
+  p_tier text default null,
+  p_overall integer default null,
+  p_stats jsonb default '{}'::jsonb
+)
+returns public.player_card_settings
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  saved public.player_card_settings;
+begin
+  if p_tier is not null and p_tier not in ('bronze','silver','gold','platinum') then
+    raise exception 'Palier de carte invalide.';
+  end if;
+  if p_overall is not null and (p_overall < 0 or p_overall > 100) then
+    raise exception 'La note globale doit être comprise entre 0 et 100.';
+  end if;
+  if p_stats is null or jsonb_typeof(p_stats) <> 'object' then
+    raise exception 'Les statistiques doivent être un objet JSON.';
+  end if;
+
+  insert into public.player_card_settings (player_id, tier, overall_override, stats_override, updated_at)
+  values (p_player_id, p_tier, p_overall, p_stats, now())
+  on conflict (player_id) do update
+    set tier = excluded.tier,
+        overall_override = excluded.overall_override,
+        stats_override = excluded.stats_override,
+        updated_at = now()
+  returning * into saved;
+
+  return saved;
+end;
+$$;
+
+revoke all on function public.save_player_card_settings(uuid,text,integer,jsonb) from public, anon;
+grant execute on function public.save_player_card_settings(uuid,text,integer,jsonb) to authenticated;
+
+notify pgrst, 'reload schema';
+

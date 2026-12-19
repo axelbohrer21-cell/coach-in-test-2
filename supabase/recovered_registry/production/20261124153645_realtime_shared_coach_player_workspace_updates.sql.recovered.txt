@@ -1,0 +1,23 @@
+-- FORENSIC RECOVERY COPY FROM PRODUCTION MIGRATION REGISTRY
+-- Original version: 20261124153645
+-- Original name: realtime_shared_coach_player_workspace_updates
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+alter publication supabase_realtime add table
+  public.profiles,
+  public.training_sessions,
+  public.evaluations,
+  public.evaluation_criteria,
+  public.player_challenges,
+  public.player_achievements,
+  public.player_profile_details,
+  public.booking_requests,
+  public.group_sessions,
+  public.group_course_series,
+  public.group_course_cancellations,
+  public.coach_unavailability,
+  public.club_events,
+  public.coach_video_analyses,
+  public.coach_video_correction_followups,
+  public.coach_player_invitations;
+

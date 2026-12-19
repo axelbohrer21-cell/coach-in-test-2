@@ -1,0 +1,6 @@
+-- FORENSIC RECOVERY COPY FROM PREPRODUCTION MIGRATION REGISTRY
+-- Original version: 20261211083057
+-- Original name: add_player_card_tennis_identity_fields
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+alter table public.player_profile_details add column if not exists fft_ranking text not null default ''; alter table public.player_profile_details add column if not exists favorite_stroke text not null default ''; alter table public.player_profile_details add column if not exists ambition text not null default ''; comment on column public.player_profile_details.fft_ranking is 'Player-entered FFT ranking displayed on the player card'; comment on column public.player_profile_details.favorite_stroke is 'Player favorite tennis stroke'; comment on column public.player_profile_details.ambition is 'Player tennis ambition';

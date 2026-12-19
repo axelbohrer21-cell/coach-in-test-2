@@ -1,0 +1,14 @@
+-- FORENSIC RECOVERY COPY FROM PREPRODUCTION MIGRATION REGISTRY
+-- Original version: 20261205102507
+-- Original name: allow_coach_a_children_collective_days
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+ALTER TABLE public.group_course_series
+  DROP CONSTRAINT group_course_series_check1;
+ALTER TABLE public.group_course_series
+  ADD CONSTRAINT group_course_series_check1
+  CHECK (
+    (audience='adultes' AND weekday=ANY(ARRAY[1,2,3,4,5,6]))
+    OR
+    (audience='enfants' AND weekday=ANY(ARRAY[1,2,3,5,6]))
+  );
