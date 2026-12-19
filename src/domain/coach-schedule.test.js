@@ -21,7 +21,7 @@ test('un joueur, une identité incohérente ou un compte coach non référencé 
 
 test('les trois gardes SQL utilisent le même identifiant stable pour Margaux, sans dépendance e-mail', () => {
   const sql=readFileSync(new URL('../../supabase/migrations/20261219125759_atomic_group_series_creation_and_coach_schedule_identity.sql',import.meta.url),'utf8');
-  assert.equal((sql.match(new RegExp(COACH_B_ID,'g'))||[]).length,3);
+  assert.equal((sql.match(new RegExp(COACH_B_ID,'g'))||[]).length,4);
   assert.doesNotMatch(sql,/coach_schedule_type|@gmail\.com/i);
   assert.match(sql,/function public\.guard_coach_in_schedule_dates/);
   assert.match(sql,/function private\.validate_coach_b_group_schedule/);
