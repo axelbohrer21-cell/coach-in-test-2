@@ -784,6 +784,7 @@ test('un coach personnalise son accueil et les valeurs par défaut de sa prépar
   await page.locator('#navigation [data-page="settings"]').click();
   const form = page.locator('#coach-settings-hub-form');
   await expect(form).toBeVisible();
+  await form.locator('[name="home_page"]').selectOption('planning');
   await page.locator('[data-settings-tab="sessions"]').click();
   await form.locator('[name="default_session_profile"]').selectOption('adult');
   await form.locator('[name="default_session_level"]').selectOption('competition');
@@ -792,6 +793,7 @@ test('un coach personnalise son accueil et les valeurs par défaut de sa prépar
   await form.locator('button[type="submit"]').click();
   await expect(page.getByText('Tes paramètres ont été enregistrés.')).toBeVisible();
   const saved = await page.evaluate(() => [...window.__e2eDbCalls].reverse().find(call => call.table === 'coach_settings' && call.operation === 'upsert')?.payload);
+  expect(saved.preferences.home_page).toBe('planning');
   expect(saved.preferences.default_session_profile).toBe('adult');
   expect(saved.preferences.default_session_level).toBe('competition');
   expect(saved.preferences.session_balance).toBe('physical');
