@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { getCoachScheduleType } from './coach-schedule.js';
 import { buildSeriesOccurrences } from './group-series.js';
 
-const COACH_A_ID='74e1b0cf-10ff-46b4-86ca-d0287d24076d';
+const COACH_A_ID='f22eb57b-4299-46ca-a499-87a54888b1db';
 const COACH_B_ID='e9aae5ee-3731-4a28-a023-85567724b674';
 const TEST_COACH_A_ID='080c4568-6140-4ba0-8252-8fcdb023a64d';
 const TEST_COACH_B_ID='5360a637-eed3-4201-87f0-437f67baffac';
