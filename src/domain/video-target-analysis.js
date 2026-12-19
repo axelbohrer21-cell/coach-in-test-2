@@ -74,13 +74,30 @@ export function segmentGesturePhases(frames, { handedness = "right" } = {}) {
   };
 }
 
-function summarizeMetric(pose, key) {
-  const sourceKey = ({
+function sourceMetricKey(key) {
+  return ({
     left_elbow: "left_elbow_interior_angle_deg",
     right_elbow: "right_elbow_interior_angle_deg",
-    left_arm_torso: "left_arm_torso",
-    right_arm_torso: "right_arm_torso",
   })[key] || key;
+}
+
+function summarizeFramesMetric(frames, key) {
+  const sourceKey = sourceMetricKey(key);
+  const values = (frames || []).filter(frame => frame.visibility >= MIN_VISIBILITY)
+    .map(frame => frame.frame_metrics?.[sourceKey] ?? frame.joint_angles?.[key])
+    .filter(finite);
+  if (values.length < 3) return null;
+  return {
+    label: METRIC_LABELS[key] || key,
+    mean: Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(2)),
+    min: Math.min(...values),
+    max: Math.max(...values),
+    valid_samples: values.length,
+  };
+}
+
+function summarizeMetric(pose, key) {
+  const sourceKey = sourceMetricKey(key);
   const summary = pose?.summary?.metrics?.[sourceKey];
   if (summary && finite(summary.mean)) return {
     label: METRIC_LABELS[key] || key,
@@ -89,17 +106,7 @@ function summarizeMetric(pose, key) {
     max: finite(summary.max) ? Number(summary.max) : null,
     valid_samples: Math.max(0, Math.floor(Number(summary.valid_samples ?? summary.count ?? 0))),
   };
-  const values = (pose?.frames || []).filter(frame => frame.visibility >= MIN_VISIBILITY)
-    .map(frame => frame.frame_metrics?.[sourceKey] ?? frame.joint_angles?.[key])
-    .filter(finite);
-  if (!values.length) return null;
-  return {
-    label: METRIC_LABELS[key] || key,
-    mean: Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(2)),
-    min: Math.min(...values),
-    max: Math.max(...values),
-    valid_samples: values.length,
-  };
+  return summarizeFramesMetric(pose?.frames || [], key);
 }
 
 export function buildTargetedVideoEvidence(pose, { strokeType = "general", handedness = "right", indicators = [] } = {}) {
@@ -114,10 +121,25 @@ export function buildTargetedVideoEvidence(pose, { strokeType = "general", hande
       key.startsWith(dominantSide + "_")
     );
     const measurements = metricsForPlayer.map(key => ({ key, ...summarizeMetric(pose, key) })).filter(item => item.label && item.valid_samples >= 3);
+    const phaseEvidence = phases.available ? phases.phases.map(phase => {
+      const phaseFrames = (pose?.frames || []).filter(frame =>
+        Number(frame.timestamp) >= phase.start_seconds && Number(frame.timestamp) <= phase.end_seconds
+      );
+      const phaseMeasurements = metricsForPlayer.map(key => ({ key, ...summarizeFramesMetric(phaseFrames, key) }))
+        .filter(item => item.label && item.valid_samples >= 3);
+      return {
+        phase_id: phase.id,
+        phase_label: phase.label,
+        start_seconds: phase.start_seconds,
+        end_seconds: phase.end_seconds,
+        measurements: phaseMeasurements,
+      };
+    }).filter(phase => phase.measurements.length) : [];
     return {
       indicator,
       status: measurements.length ? "measured_context_only" : "coach_visual_review_required",
       measurements,
+      phase_evidence: phaseEvidence,
       note: measurements.length
         ? "Repères géométriques 2D descriptifs uniquement. Ils ne suffisent pas à valider la qualité technique de cet indicateur."
         : "Aucune mesure automatique fiable n’est disponible pour cet indicateur avec les repères corporels actuels. Vérification visuelle par le coach requise.",
