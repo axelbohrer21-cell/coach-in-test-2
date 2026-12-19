@@ -77,6 +77,7 @@ export function normalizeCoachAppPreferences(v = {}) {
   adult_goal:number(x.adult_goal,28,0,500),
   counter_include_dates:dateList(x.counter_include_dates),
   counter_exclude_dates:dateList(x.counter_exclude_dates),
+  counter_recurring_slots:recurringSlots,
   default_session_profile:['child','teen','adult'].includes(x.default_session_profile)?x.default_session_profile:'teen',
   default_session_level:['beginner','intermediate','competition'].includes(x.default_session_level)?x.default_session_level:'intermediate',
   session_balance:['balanced','technique','tactical','physical'].includes(x.session_balance)?x.session_balance:'balanced',
