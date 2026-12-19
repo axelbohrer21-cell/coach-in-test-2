@@ -109,18 +109,66 @@ Ces tests ont été exécutés uniquement sur la préproduction, avec des identi
 | Le joueur partagé lit la pièce jointe de sa conversation | Réussi |
 | Un joueur non associé ne lit pas la pièce jointe | Réussi |
 
-Les quatre buckets inspectés (`coach-in-attachments`, `coach-in-videos`, `coach-profile-photos`, `player-card-photos`) sont configurés en privé. Le test effectif de lecture des objets a porté sur le bucket `coach-in-attachments`; les autres buckets ont été inspectés au niveau de leur configuration et de leurs policies, mais pas testés par insertion/lecture d'objet synthétique.
+Les quatre buckets inspectés (`coach-in-attachments`, `coach-in-videos`, `coach-profile-photos`, `player-card-photos`) sont configurés en privé. Des lectures et uploads synthétiques ont été testés sur les quatre buckets. Les suppressions effectives restent non testées, car le trigger Supabase interdit les DELETE SQL directs et l'API Storage n'était pas disponible dans cette session.
 
 ### Nettoyage et limites
 
 Après les transactions, une vérification séparée a confirmé **0 fixture restante** dans `profiles`, `coach_players`, `booking_requests`, `coach_player_messages` et `storage.objects`. Les données synthétiques n'ont donc pas été conservées.
 
-Les règles métier de réservation (calendrier, disponibilités exactes, cours collectifs, conflits inter-coachs, occupation des quatre terrains et délai minimum de 30 minutes) sont présentes dans le corps du RPC et ont été relues. Les tests fonctionnels positifs d'une réservation complète et les tests de collision concurrente ne sont pas couverts par cette campagne SQL ciblée.
+Les règles métier de réservation (calendrier, disponibilités exactes, cours collectifs, conflits inter-coachs, occupation des quatre terrains et délai minimum de 30 minutes) sont présentes dans le corps du RPC et ont été relues. Des demandes positives et des conflits de chevauchement ont été testés sous transaction, mais pas la concurrence réelle à deux connexions.
+
+## Extension complémentaire — parcours positifs de réservation et Storage
+
+<badge>23/23 assertions ciblées conformes</badge>
+
+Toujours sur la préproduction, avec fixtures synthétiques et rollback :
+
+### Réservations
+
+| Scénario | Résultat |
+|---|---:|
+| Un joueur lié peut créer une demande sur une disponibilité publiée valide | Réussi |
+| Une seconde demande chevauchant celle du même coach est refusée | Réussi |
+| Coach A peut obtenir une demande sur un terrain libre | Réussi |
+| Coach B ne peut pas réserver simultanément le même terrain au même horaire | Réussi |
+
+Le RPC sérialise les décisions de terrain par date avec un verrou transactionnel consulté dans le code. Les tests exécutés confirment les refus de chevauchement sur le même coach et le conflit inter-coachs sur un même terrain. Ils ne constituent pas une simulation de deux transactions réellement concurrentes lancées depuis deux connexions.
+
+### Storage — lecture et upload
+
+| Scénario | Résultat |
+|---|---:|
+| Coach lit sa vidéo et sa photo de profil | Réussi |
+| Coach lit la photo de fiche d'un joueur qui lui est lié | Réussi |
+| Un autre coach ne lit ni la vidéo ni la photo privée du premier coach | Réussi |
+| Un autre coach ne lit pas la photo de fiche d'un joueur auquel il n'est pas lié | Réussi |
+| Le joueur lit la photo de sa fiche | Réussi |
+| Le joueur ne lit pas la photo de profil du coach | Réussi |
+| Le joueur lit une vidéo explicitement partagée par son coach | Réussi |
+| Le joueur ne lit pas une vidéo non partagée | Réussi |
+| Un joueur non associé ne lit pas la vidéo partagée | Réussi |
+| Un joueur non associé ne lit pas la photo de fiche | Réussi |
+| Coach peut téléverser une pièce jointe dans sa conversation | Réussi |
+| Joueur peut téléverser une pièce jointe dans sa conversation | Réussi |
+| Coach peut téléverser une vidéo pour son joueur lié | Réussi |
+| Coach peut téléverser sa photo de profil | Réussi |
+| Coach peut téléverser la photo de fiche de son joueur lié | Réussi |
+| Un joueur non associé ne peut pas téléverser dans une conversation tierce | Réussi |
+
+Les tests d'upload ont été effectués sous le rôle `authenticated` et les policies RLS de `storage.objects`, pas en appelant l'API HTTP Storage. Les quatre buckets restent privés.
+
+### Suppression — limite identifiée
+
+La suppression directe d'une ligne de `storage.objects` par SQL est bloquée par le trigger de protection Supabase (`storage.protect_delete()`), qui impose de passer par l'API Storage. Aucun outil Storage API compatible n'était disponible dans cette session : **les suppressions effectives n'ont donc pas été testées**.
+
+À la lecture des policies, `coach-in-attachments` ne possède pas de policy DELETE pour `authenticated`. Les autres buckets ont des policies DELETE limitées au coach propriétaire/coach associé selon le chemin de l'objet. Il faut confirmer si l'absence de suppression des pièces jointes est voulue avant de modifier quoi que ce soit. Aucun changement de policy n'a été effectué.
+
+Toutes les fixtures de cette extension ont été créées dans des transactions annulées. Aucun fichier ni compte synthétique n'a été conservé.
 
 ## Risques et limites restants
 
-1. **Réservation :** les cas de lecture, isolation coach, annulation inter-joueur, validations de durée/créneau/lien coach et refus d'insertion directe sont testés. Restent les tests positifs de bout en bout, les conflits concurrentiels et les parcours réels d'acceptation/annulation.
-2. **Messagerie et pièces jointes :** les contrôles d'isolation des conversations et la lecture des pièces jointes du bucket principal sont testés. Restent les tests d'upload, suppression et autres buckets par objets synthétiques.
+1. **Réservation :** les tests positifs de demande, les conflits de chevauchement même coach et de même terrain entre coachs sont validés. Restent les tests réellement concurrents depuis deux connexions, les conflits sur les quatre terrains, et les parcours réels d'acceptation/annulation.
+2. **Messagerie et pièces jointes :** isolation des conversations et upload des pièces jointes par coach et joueur associés validés. La suppression des pièces jointes n'a pas été testée via l'API Storage ; aucune policy DELETE n'est définie pour le bucket `coach-in-attachments`.
 3. **RPC SECURITY DEFINER :** les RPC de réservation et de lecture message ont été testés sur des scénarios ciblés. Étendre l'audit aux autres RPC exposées et aux cas de concurrence. Ne pas retirer globalement SECURITY DEFINER : certaines fonctions de trigger ou d'accès contrôlé en dépendent.
 4. **Tables sans policy :** leur absence de policy semble volontairement restrictive au vu des privilèges directs absents. Confirmer les flux de parrainage et de notifications avant toute modification. Ne pas ouvrir ces tables par défaut.
 5. **Protection des mots de passe compromis :** paramètre à activer après validation de l'impact sur les connexions et le parcours de changement de mot de passe.
@@ -140,6 +188,7 @@ Les règles métier de réservation (calendrier, disponibilités exactes, cours 
 - Tests d'isolation Coach A / Coach B / joueur sur la préproduction : 16/16 réussis.
 - Tests ciblés réservation / messagerie / RPC / stockage : 22/22 réussis.
 - Fixtures : transactions annulées ; vérification post-rollback concluante (aucune fixture restante dans les tables contrôlées).
-- Tests complets de concurrence réservation et upload/suppression sur chaque bucket : non exécutés.
+- Extension : 23/23 assertions ciblées supplémentaires conformes (demandes positives, collisions inter-coachs, lectures et uploads Storage).
+- Suppression via API Storage et concurrence réelle multi-connexion : non testées.
 - Deuxième projet Supabase : audit catalogue effectué, test d'isolation non exécuté.
 - Correctifs SQL, migration, déploiement : aucun.
