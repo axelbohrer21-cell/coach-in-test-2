@@ -952,6 +952,7 @@ test('Coach B ne peut sélectionner que ses 14 créneaux collectifs officiels', 
     edit.click();
   });
   const lockedSlot = page.locator('#group-series-form select[name="coach_b_slot"]');
+  await expect(lockedSlot).toBeVisible();
   await expect(lockedSlot).toBeDisabled();
   await expect(lockedSlot).toHaveValue('3');
 });
