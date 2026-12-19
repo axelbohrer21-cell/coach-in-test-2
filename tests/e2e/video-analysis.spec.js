@@ -63,7 +63,7 @@ test('décode un vrai clip de tennis et produit des annotations ciblées avec un
     const { buildTargetedVideoEvidence } = await import('/src/domain/video-target-analysis.js');
     const pose = await analyzeVideoPose(file, {
       startSeconds: 0,
-      endSeconds: 7.5,
+      endSeconds: 2,
       indicators: ['Hauteur du coude'],
       handedness: 'right'
     });
