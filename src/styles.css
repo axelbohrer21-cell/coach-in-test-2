@@ -10470,3 +10470,5 @@ img, video, canvas, svg {
 .video-annotation-row input{width:100%;min-width:0;padding:6px;border:1px solid #34516e;border-radius:7px;background:#08182b;color:#f5fbff;font-size:11px;font-variant-numeric:tabular-nums}
 .video-annotation-row .btn{min-height:30px;padding:6px 8px;font-size:10px}
 @media(max-width:680px){.video-annotation-row{grid-template-columns:1fr 1fr;gap:8px}.video-annotation-row-label,.video-annotation-track{grid-column:1/-1}.video-annotation-row .btn{justify-self:start}}
+
+.video-annotation-layer.is-moving{pointer-events:auto;cursor:grab;touch-action:none}.video-annotation-layer.is-moving .video-annotation-shape{cursor:grab;pointer-events:stroke}.video-annotation-tools [data-video-annotation-move-toggle][aria-pressed="true"]{border-color:var(--accent,#4bd7c4);background:rgba(66,215,196,.13);color:var(--accent,#4bd7c4)}
