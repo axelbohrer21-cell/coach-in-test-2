@@ -937,4 +937,21 @@ test('Coach B ne peut sélectionner que ses 14 créneaux collectifs officiels', 
     end: form.elements.namedItem('end_time').value
   }));
   expect(values).toEqual({ audience: 'enfants', weekday: '2', start: '17:30', end: '19:00' });
+  await page.locator('#dialog-content [data-close]').click();
+  await page.evaluate(async () => {
+    const { state } = await import('/src/core/state.js');
+    state.groupSeries = [{
+      id: 'series-coach-b-e2e', coach_id: state.user.id, title: 'Cours enfants',
+      audience: 'enfants', weekday: 2, start_time: '17:30:00', end_time: '19:00:00',
+      court_count: 1, target_sessions: 30, season_start: '2026-09-14',
+      season_end: '2027-06-20', active: true
+    }];
+    const edit = document.createElement('button');
+    edit.dataset.editSeries = 'series-coach-b-e2e';
+    document.body.appendChild(edit);
+    edit.click();
+  });
+  const lockedSlot = page.locator('#group-series-form select[name="coach_b_slot"]');
+  await expect(lockedSlot).toBeDisabled();
+  await expect(lockedSlot).toHaveValue('3');
 });
