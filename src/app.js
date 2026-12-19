@@ -433,6 +433,11 @@ $('#page-content').addEventListener('change',event=>{
   videoAnnotationDrafts.set(id,updated);
   layer.innerHTML=renderVideoAnnotationSvg(updated,id,$('[data-video-player="'+id+'"]')?.currentTime);
 });
+function syncVideoAnnotationTimeline(id,rows){
+  const host=$('[data-video-annotation-layer="'+id+'"]')?.closest('.video-review-player')?.querySelector('.video-annotation-timeline');
+  if(!host)return;
+  host.innerHTML='<div class="video-annotation-timeline-heading"><b>Timeline des tracés</b><small>Modifie les temps ou retire un tracé, puis enregistre.</small></div>'+(rows.length?rows.map((item,index)=>{const start=Number.isFinite(item.start_seconds)?item.start_seconds:0;const end=Number.isFinite(item.end_seconds)?item.end_seconds:Math.min(20,start+1.5);return '<div class="video-annotation-row" data-video-annotation-row><span class="video-annotation-row-label">#'+(index+1)+' · '+escapeHtml(item.tool)+'</span><label>Début (s)<input type="number" min="0" max="20" step="0.05" value="'+start+'" data-video-annotation-time="start" data-video-id="'+id+'" data-annotation-id="'+escapeHtml(item.id)+'"></label><label>Fin (s)<input type="number" min="0" max="20" step="0.05" value="'+end+'" data-video-annotation-time="end" data-video-id="'+id+'" data-annotation-id="'+escapeHtml(item.id)+'"></label><button type="button" class="btn subtle" data-video-annotation-delete data-video-id="'+id+'" data-annotation-id="'+escapeHtml(item.id)+'">Supprimer</button></div>';}).join(''):'<p class="tiny muted">Aucun tracé pour le moment.</p>');
+}
 function videoAnnotationPoint(event,layer){
   const rect=layer.getBoundingClientRect();
   if(!rect.width||!rect.height)return null;
@@ -480,6 +485,7 @@ const finishVideoAnnotation=event=>{
   if(final){rows.push(final);videoAnnotationDrafts.set(id,rows);}
   const video=layer.closest('.video-annotation-stage')?.querySelector('[data-video-player]');
   layer.innerHTML=renderVideoAnnotationSvg(rows,id,video?.currentTime);
+  syncVideoAnnotationTimeline(id,rows);
   event.preventDefault();
 };
 $('#page-content').addEventListener('pointerup',finishVideoAnnotation);
@@ -600,7 +606,7 @@ $('#page-content').addEventListener('click', async event=>{
   const videoAnnotationDelete=event.target.closest('[data-video-annotation-delete]');
   if(videoAnnotationDelete){
     const id=videoAnnotationDelete.dataset.videoId,annotationId=videoAnnotationDelete.dataset.annotationId,layer=$('[data-video-annotation-layer="'+id+'"]');
-    if(layer){const rows=removeVideoAnnotation(videoAnnotationDrafts.get(id)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]')),annotationId);videoAnnotationDrafts.set(id,rows);layer.innerHTML=renderVideoAnnotationSvg(rows,id,$('[data-video-player="'+id+'"]')?.currentTime);videoAnnotationDelete.closest('[data-video-annotation-row]')?.remove();}
+    if(layer){const rows=removeVideoAnnotation(videoAnnotationDrafts.get(id)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]')),annotationId);videoAnnotationDrafts.set(id,rows);layer.innerHTML=renderVideoAnnotationSvg(rows,id,$('[data-video-player="'+id+'"]')?.currentTime);syncVideoAnnotationTimeline(id,rows);}
     return;
   }
   const videoAnnotationSave=event.target.closest('[data-video-annotation-save]');
