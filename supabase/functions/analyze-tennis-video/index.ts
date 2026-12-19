@@ -117,6 +117,20 @@ function normalizeTargetedEvidence(value: any) {
       max: finite(measurement?.max),
       valid_samples: Math.max(0, Math.min(120, Math.floor(finite(measurement?.valid_samples) ?? 0))),
     })).filter((measurement: any) => measurement.key && measurement.label) : [],
+    phase_evidence: Array.isArray(item?.phase_evidence) ? item.phase_evidence.slice(0, 5).map((phase: any) => ({
+      phase_id: cleanText(phase?.phase_id, 60),
+      phase_label: cleanText(phase?.phase_label, 100),
+      start_seconds: finite(phase?.start_seconds),
+      end_seconds: finite(phase?.end_seconds),
+      measurements: Array.isArray(phase?.measurements) ? phase.measurements.slice(0, 8).map((measurement: any) => ({
+        key: cleanText(measurement?.key, 80),
+        label: cleanText(measurement?.label, 120),
+        mean: finite(measurement?.mean),
+        min: finite(measurement?.min),
+        max: finite(measurement?.max),
+        valid_samples: Math.max(0, Math.min(120, Math.floor(finite(measurement?.valid_samples) ?? 0))),
+      })).filter((measurement: any) => measurement.key && measurement.label) : [],
+    })).filter((phase: any) => phase.phase_id && phase.phase_label) : [],
     note: cleanText(item?.note, 400),
   })).filter((item: any) => item.indicator) : [];
   return {
