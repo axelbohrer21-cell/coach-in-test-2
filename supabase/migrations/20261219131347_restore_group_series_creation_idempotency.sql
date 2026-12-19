@@ -136,4 +136,59 @@ revoke all on function public.create_group_course_series_with_sessions(uuid, jso
 grant execute on function public.create_group_course_series_with_sessions(uuid, jsonb, jsonb)
   to authenticated;
 
+
+-- Archivage atomique : la série et toutes ses occurrences futures sont modifiées
+-- dans une seule transaction. Les séances passées et leur historique restent intacts.
+create or replace function public.archive_group_course_series(p_series_id uuid)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = ''
+as $function$
+declare
+  v_coach_id uuid := auth.uid();
+  v_series_id uuid;
+  v_cancelled_count integer := 0;
+begin
+  if v_coach_id is null then
+    raise exception 'Session coach absente ou expirée. Reconnecte-toi puis réessaie.';
+  end if;
+  if p_series_id is null then
+    raise exception 'Identifiant du créneau collectif manquant.';
+  end if;
+
+  update public.group_course_series
+  set active = false
+  where id = p_series_id and coach_id = v_coach_id
+  returning id into v_series_id;
+
+  if v_series_id is null then
+    select id into v_series_id
+    from public.group_course_series
+    where id = p_series_id and coach_id = v_coach_id;
+  end if;
+
+  if v_series_id is null then
+    raise exception 'Ce créneau collectif est introuvable ou ne t’appartient pas.';
+  end if;
+
+  update public.group_sessions
+  set status = 'cancelled'
+  where series_id = v_series_id
+    and coach_id = v_coach_id
+    and status = 'scheduled'
+    and session_date >= (now() at time zone 'Europe/Paris')::date;
+
+  get diagnostics v_cancelled_count = row_count;
+
+  return jsonb_build_object(
+    'series_deactivated', true,
+    'future_sessions_cancelled', v_cancelled_count
+  );
+end;
+$function$;
+
+revoke all on function public.archive_group_course_series(uuid) from public, anon;
+grant execute on function public.archive_group_course_series(uuid) to authenticated;
+
 commit;
