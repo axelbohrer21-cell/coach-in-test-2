@@ -3,7 +3,9 @@ import { CONFIG, validateConfig } from '../config.js';
 
 validateConfig();
 
-export const supabase = createClient(
+export const supabase = (typeof window !== 'undefined' && window.supabase?.createClient
+  ? window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey)
+  : createClient(
   CONFIG.supabaseUrl,
   CONFIG.supabaseAnonKey,
   {
@@ -14,4 +16,4 @@ export const supabase = createClient(
       storageKey: 'coach-in-auth'
     }
   }
-);
+));
