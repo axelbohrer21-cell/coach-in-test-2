@@ -28,21 +28,21 @@ test('décode un vrai clip de tennis et produit des annotations ciblées avec un
   for (const [index, point] of Object.entries(visible)) {
     fakeLandmarks[Number(index)] = { x: point[0], y: point[1], z: 0, visibility: 0.98, presence: 0.98 };
   }
-  await page.route('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs', route => route.fulfill({
-    status: 200,
-    contentType: 'text/javascript',
-    headers: { 'access-control-allow-origin': '*' },
-    body: `
-      const points = ${JSON.stringify(fakeLandmarks)};
-      export const FilesetResolver = { forVisionTasks: async () => ({}) };
-      export const PoseLandmarker = {
-        createFromOptions: async () => ({
-          detectForVideo: () => ({ landmarks: [points.map(point => ({ ...point }))] }),
-          close: () => {}
-        })
-      };
-    `
-  }));
+  await page.goto('/');
+  await page.evaluate((points) => {
+    window.__COACH_IN_POSE_RUNTIME__ = {
+      mp: {
+        PoseLandmarker: {
+          createFromOptions: async () => ({
+            detectForVideo: () => ({ landmarks: [points.map(point => ({ ...point }))] }),
+            close: () => {}
+          })
+        }
+      },
+      vision: {},
+      source: 'runtime déterministe E2E'
+    };
+  }, fakeLandmarks);
 
   await page.goto('/');
   await page.locator('body').evaluate(body => {
@@ -59,7 +59,8 @@ test('décode un vrai clip de tennis et produit des annotations ciblées avec un
 
   const result = await page.evaluate(async () => {
     const file = document.querySelector('#tennis-video-fixture').files[0];
-    const { analyzeVideoPose } = await import('/src/domain/video-pose.js');
+    const { analyzeVideoPose, setPoseRuntimeForTests } = await import('/src/domain/video-pose.js');
+    setPoseRuntimeForTests(window.__COACH_IN_POSE_RUNTIME__);
     const { buildTargetedVideoEvidence } = await import('/src/domain/video-target-analysis.js');
     const pose = await analyzeVideoPose(file, {
       startSeconds: 0,
