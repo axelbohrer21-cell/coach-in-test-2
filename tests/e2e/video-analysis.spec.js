@@ -43,8 +43,6 @@ test('décode un vrai clip de tennis et produit des annotations ciblées avec un
       source: 'runtime déterministe E2E'
     };
   }, fakeLandmarks);
-
-  await page.goto('/');
   await page.locator('body').evaluate(body => {
     const input = document.createElement('input');
     input.type = 'file';
