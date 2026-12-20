@@ -19,6 +19,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install runtime dependencies for domain tests
+        run: npm install --ignore-scripts
       - name: Run domain tests
         run: npm test
       - name: Check JavaScript syntax
