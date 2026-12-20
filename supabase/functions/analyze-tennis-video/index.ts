@@ -1,5 +1,4 @@
 import { mergeVideoAnalysisReport } from "../_shared/video-analysis-preservation.js";
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
 
 const ALLOWED_ORIGINS = new Set([
