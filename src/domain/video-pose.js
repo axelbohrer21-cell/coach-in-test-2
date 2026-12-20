@@ -1,8 +1,5 @@
-const MEDIAPIPE_CDN_CANDIDATES=[
-  {name:'jsDelivr',bundle:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs',wasm:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm'},
-  {name:'unpkg',bundle:'https://unpkg.com/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs',wasm:'https://unpkg.com/@mediapipe/tasks-vision@0.10.22/wasm'},
-  {name:'esm.sh',bundle:'https://esm.sh/@mediapipe/tasks-vision@0.10.22',wasm:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm'}
-];
+import * as mediaPipeTasksVision from '@mediapipe/tasks-vision';
+const MEDIAPIPE_WASM_PATH='/mediapipe/wasm';
 const MODEL_URL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 import { MAX_ANALYSIS_WINDOW_SECONDS, validateVideoDuration } from './video-constraints.js';
 const MIN_SAMPLES=10,MAX_SAMPLES=120,SAMPLES_PER_SECOND=10,MAX_OVERLAYS=8;
@@ -56,18 +53,15 @@ export function summarizeFrameMetrics(frames){
   return metrics;
 }
 async function loadMediaPipeRuntime(){
-  const failures=[];
-  for(const candidate of MEDIAPIPE_CDN_CANDIDATES){
-    try{
-      const mp=await import(/* @vite-ignore */ candidate.bundle);
-      if(!mp?.FilesetResolver||!mp?.PoseLandmarker)throw new Error('API MediaPipe incomplète.');
-      const vision=await mp.FilesetResolver.forVisionTasks(candidate.wasm);
-      return {mp,vision,source:candidate.name};
-    }catch(error){
-      failures.push(candidate.name+': '+(error?.message||'chargement impossible'));
-    }
+  const mp=mediaPipeTasksVision;
+  if(!mp?.FilesetResolver||!mp?.PoseLandmarker)throw new Error('Le moteur MediaPipe local est incomplet dans cette version de Coach In.');
+  try{
+    const vision=await mp.FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_PATH);
+    return {mp,vision,source:'Coach In (moteur intégré)'};
+  }catch(error){
+    const detail=error?.message||String(error);
+    throw new Error('Le moteur MediaPipe intégré n’a pas pu initialiser ses fichiers WASM locaux. Recharge Coach In puis réessaie. Détails : '+detail);
   }
-  throw new Error('Le moteur MediaPipe ne peut pas être chargé sur cet appareil. Vérifie le réseau, désactive temporairement le bloqueur de contenu puis réessaie. Détails : '+failures.join(' · '));
 }
 const CONNECTIONS=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[27,31],[28,30],[28,32],[15,17],[15,19],[16,18],[16,20]];
 export const calculateAngle2D=(a,b,c)=>{if(!a||!b||!c||[a,b,c].some(p=>(p.visibility??1)<.35))return null;const u=[a.x-b.x,a.y-b.y],v=[c.x-b.x,c.y-b.y],d=Math.hypot(...u)*Math.hypot(...v);if(!d)return null;return Math.round(Math.acos(Math.max(-1,Math.min(1,(u[0]*v[0]+u[1]*v[1])/d)))*180/Math.PI);};
