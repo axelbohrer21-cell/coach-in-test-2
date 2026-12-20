@@ -1,6 +1,6 @@
 import * as mediaPipeTasksVision from '@mediapipe/tasks-vision';
 const MEDIAPIPE_WASM_PATH='/mediapipe/wasm';
-const MODEL_URL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const MODEL_URL='/mediapipe/pose_landmarker_lite.task';
 import { MAX_ANALYSIS_WINDOW_SECONDS, validateVideoDuration } from './video-constraints.js';
 const MIN_SAMPLES=10,MAX_SAMPLES=120,SAMPLES_PER_SECOND=10,MAX_OVERLAYS=8;
 export function calculatePoseSampleCount(durationSeconds){
