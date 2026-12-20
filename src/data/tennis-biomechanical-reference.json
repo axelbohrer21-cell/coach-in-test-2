@@ -365,7 +365,7 @@
       "id": "forehand_volley_racket_forearm_angle",
       "stroke": "volley_forehand",
       "phase": "contact_window",
-      "label": "Angle raquette-avant-bras pendant le mouvement de volée",
+      "label": "Angle raquette-avant-bras observé entre début du takeback et impact",
       "unit": "deg",
       "mean": null,
       "sd": null,
@@ -375,13 +375,14 @@
         "volley_forehand_mitsuhashi_2021"
       ],
       "camera_requirement": "Vue latérale/oblique calibrée avec suivi de l'axe de raquette et de l'avant-bras",
-      "status": "published_phase_range",
+      "status": "published_observed_range",
       "reported_range": {
-        "start_mean": 97.9,
-        "start_sd": 9.9,
-        "end_mean": 108.5,
-        "end_sd": 12.2,
-        "unit": "deg"
+        "lower_mean": 97.9,
+        "lower_sd": 9.9,
+        "upper_mean": 108.5,
+        "upper_sd": 12.2,
+        "unit": "deg",
+        "time_description": "Plage rapportée entre le début du takeback et l'impact; l'étude indique l'absence de différence entre groupes experts et non experts."
       }
     },
     {
@@ -496,7 +497,7 @@
       "doi": "10.34351/tennis.29.0_1",
       "url": "https://www.jstage.jst.go.jp/article/tennis/29/0/29_1/_article/-char/en",
       "evidence_level": "kinematic_comparative_study",
-      "notes": "15 joueurs masculins étudiants; étude de la volée coup droit. Les données quantitatives spécifiques à la volée restent rares."
+      "notes": "15 joueurs masculins étudiants de niveaux différents. L'étude signale elle-même le manque de données quantitatives sur la volée. L'angle raquette-avant-bras est rapporté entre 97.9 ± 9.9° et 108.5 ± 12.2° de début de takeback à impact, sans différence entre niveaux; le groupe expert montre une rotation du haut du tronc supérieure dans certaines phases et un takeback de raquette à -47.2 ± 15.0° contre -66.8 ± 10.0° chez les non experts."
     },
     {
       "id": "return_spatiotemporal_navia_2022",
