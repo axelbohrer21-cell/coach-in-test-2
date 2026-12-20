@@ -80,9 +80,8 @@
     }
   ],
   "review": {
-    "double_annotated": false,
     "second_annotator_id": null,
-    "adjudication_status": "not_required",
-    "notes": "Synthetic template only; not a real clip or validated annotation."
+    "agreement_status": "not_reviewed",
+    "arbitration_notes": "Synthetic template only; not a real clip or validated annotation."
   }
 }
