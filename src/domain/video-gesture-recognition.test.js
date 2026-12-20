@@ -30,7 +30,10 @@ test('recognizes a serve-like overhead sequence with a raised non-dominant arm',
   }));
   const result = detectTennisGesture(frames, { handedness: 'right' });
   assert.equal(result.status, 'detected');
-  assert.equal(result.gesture, 'serve');
+  assert.equal(result.gesture, 'serve_candidate');
+  assert.equal(result.subtype, 'serve');
+  assert.equal(result.subtype_status, 'candidate_only');
+  assert.equal(result.score_type, 'heuristic_not_probability');
   assert.ok(result.confidence >= 0.58);
   assert.ok(result.evidence.some(item => item.includes('bras non dominant levé')));
 });
@@ -56,4 +59,36 @@ test('returns a confidence and ranked alternatives for review', () => {
   const result = detectTennisGesture(frames);
   assert.ok(result.confidence >= 0 && result.confidence <= 1);
   assert.ok(result.candidates.length >= 2);
+});
+
+test('does not pretend to distinguish forehand from backhand with ambiguous 2D orientation', () => {
+  const frames = Array.from({ length: 24 }, (_, index) => {
+    const frame = poseFrame(index, { overhead: false });
+    const x = 0.28 + (index / 23) * 0.42;
+    frame.landmarks[16] = { x, y: 0.42 - Math.sin(index / 23 * Math.PI) * 0.16, z: 0, visibility: 0.98 };
+    return frame;
+  });
+  const result = detectTennisGesture(frames);
+  if (result.gesture_family === 'groundstroke') {
+    assert.equal(result.subtype_status, 'forehand_or_backhand_unresolved');
+    assert.equal(result.subtype, null);
+  }
+});
+
+test('rejects irregular frame timing instead of manufacturing a classification', () => {
+  const frames = Array.from({ length: 20 }, (_, index) => {
+    const frame = poseFrame(index, { overhead: index > 5 && index < 15 });
+    frame.timestamp = index === 12 ? 4 : index * 0.1;
+    return frame;
+  });
+  const result = detectTennisGesture(frames);
+  assert.equal(result.status, 'insufficient_timing');
+  assert.equal(result.gesture, null);
+});
+
+test('all candidate scores are explicitly heuristic and bounded', () => {
+  const frames = Array.from({ length: 24 }, (_, index) => poseFrame(index, { overhead: index >= 6 && index <= 18 }));
+  const result = detectTennisGesture(frames);
+  assert.equal(result.score_type, 'heuristic_not_probability');
+  assert.ok(result.candidates.every(item => item.score >= 0 && item.score <= 1));
 });
