@@ -486,7 +486,7 @@
       "doi": "10.1080/14763140208522786",
       "url": "https://pubmed.ncbi.nlm.nih.gov/14658135/",
       "evidence_level": "comparative_high_speed_video_biomechanics_study",
-      "notes": "18 joueurs universitaires masculins de haut niveau; deux caméras à 200 Hz; mesures comparatives SH/DH de l'alignement des épaules, du point de contact et du début d'accélération de raquette."
+      "notes": "18 joueurs universitaires masculins de haut niveau (SH n=6; DH n=12); deux caméras synchronisées 200 Hz, axe optique ~60°, marqueurs anatomiques, erreurs de calibration rapportées. Comparaison séparée des techniques une et deux mains."
     },
     {
       "id": "volley_forehand_mitsuhashi_2021",
@@ -535,11 +535,93 @@
       "url": "https://pubmed.ncbi.nlm.nih.gov/22303789/",
       "evidence_level": "subject_specific_musculoskeletal_simulation",
       "notes": "Comparaison topspin/slice pour un joueur élite; différences cinématiques principalement à l'épaule, mais aucune moyenne populationnelle généralisable n'est fournie."
+    },
+    {
+      "id": "smash_forehand_overhead_model_2024",
+      "title": "How execution of tennis forehand overhead smash changes the shoulder complex kinematics: musculoskeletal modeling",
+      "year": 2024,
+      "publication": "Journal of Biomechanics",
+      "url": "https://www.sciencedirect.com/science/article/pii/S0966636223009487",
+      "evidence_level": "subject_specific_musculoskeletal_model",
+      "notes": "Modèle musculosquelettique spécifique, trois vitesses et trois modèles d'épaule; contact défini à 70 ± 5 % du mouvement; erreurs de marqueurs dépendantes du modèle. Pas une norme populationnelle."
     }
   ],
   "unsupported_strokes": [
     "slice",
     "smash"
   ],
-  "note": "Les données quantitatives sont désormais enrichies pour les deux revers, les volées coup droit/revers et le retour de service. Le slice et le smash restent documentés par des sources descriptives ou des cas spécifiques, mais sans normes chiffrées populationnelles robustes dans les sources vérifiées ici. Ne pas extrapoler."
+  "note": "Référentiel scientifique conservateur. Le slice et le smash sont couverts par des profils qualitatifs sans fausses normes chiffrées. Chaque mesure quantitative reste attachée à son protocole, échantillon et limites.",
+  "research_policy": {
+    "minimum_requirements_for_reference_comparison": [
+      "Same operational definition, coordinate system, and anatomical convention",
+      "Same stroke variant, direction, incoming-ball context, and phase",
+      "Camera geometry compatible with the source measurement",
+      "Calibration and scale for spatial/linear measures",
+      "Sufficient frame rate and synchronization for velocity/timing measures",
+      "Visible, non-occluded landmarks and racket/ball when required",
+      "Measurement uncertainty reported"
+    ],
+    "evidence_tiers": {
+      "A": "Systematic review/meta-analysis or replicated high-quality 3D studies",
+      "B": "Peer-reviewed primary study with explicit sample, protocol, and quantitative results",
+      "C": "Peer-reviewed descriptive or subject-specific study; hypothesis only, not population norm",
+      "D": "Coaching video/commercial analysis; pedagogical illustration only"
+    },
+    "display_rules": [
+      "Always show sample size, sex/age/skill level, context, method, camera setup, mean and SD where published.",
+      "Never merge one-handed and two-handed backhand data.",
+      "Never merge different stroke directions or serve types when context differs.",
+      "A group mean is never an individual target, pass/fail threshold, or injury-risk threshold.",
+      "Prioritize within-player repeatability across comparable clips over distance to an elite group mean.",
+      "Show incompatible studies side-by-side; do not pool them."
+    ],
+    "video_capture_recommendations": {
+      "pose_2d": "Only planar projected angles and normalized image-space trajectories; never claim 3D joint rotation.",
+      "calibrated_2d": "Known court dimensions or calibration object required for planar distances; report plane and calibration error.",
+      "multi_view_3d": "Required for most transverse-plane rotations, joint angular velocities, and laboratory-comparable segment sequencing.",
+      "high_speed": "High frame rates and synchronized timestamps required for contact timing, racket speed, and short event intervals; standard 30/60 fps is insufficient for many peak-velocity measures."
+    }
+  },
+  "evidence_profiles": {
+    "slice": {
+      "status": "qualitative_or_subject_specific_evidence_only",
+      "sources": [
+        "slice_elbow_loading_2012"
+      ],
+      "findings": [
+        "A subject-specific elite-player model found broadly comparable wrist and elbow angle-time histories for topspin and slice one-handed backhands under matched impact conditions.",
+        "Major kinematic differences were reported at the shoulder.",
+        "No population reference means or generalizable coaching thresholds are available."
+      ],
+      "permitted_use": "Qualitative shoulder-focused review only.",
+      "prohibited_use": "No numeric population norm; do not infer elbow load or injury risk from ordinary 2D video."
+    },
+    "smash": {
+      "status": "limited_descriptive_evidence",
+      "sources": [
+        "smash_zhang_2011",
+        "smash_forehand_overhead_model_2024"
+      ],
+      "findings": [
+        "A 3D descriptive tennis-overhead study reported the shoulder angular-velocity peak before elbow and wrist peaks, with elbow and wrist peaks nearly synchronous.",
+        "A subject-specific forehand-overhead musculoskeletal model reports joint-angle trajectories and model-dependent marker errors; it is not a population norm."
+      ],
+      "permitted_use": "Qualitative sequencing review; model-specific curves only if the full protocol is reproduced.",
+      "prohibited_use": "No universal peak-angle or peak-velocity threshold."
+    },
+    "volley": {
+      "status": "quantitative_3d_group_comparison_available",
+      "sources": [
+        "volley_forehand_mitsuhashi_2021",
+        "volley_backhand_forehand_2026"
+      ],
+      "findings": [
+        "A 2026 three-camera 3D study of 12 experienced and 8 less-experienced players measured bilateral shoulder rotation, pelvic rotation, shoulder-pelvis twist, and racket-forearm angle at backswing and impact.",
+        "Skill-related effects were found for selected backhand-volley variables; forehand-volley differences were not identical.",
+        "Exact means/SDs must be extracted from full tables before adding numeric norms."
+      ],
+      "permitted_use": "Track named variables and study contrasts.",
+      "prohibited_use": "Do not derive numeric means from p-values or effect sizes."
+    }
+  }
 }
