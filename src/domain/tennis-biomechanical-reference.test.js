@@ -5,6 +5,7 @@ import {
   getBiomechanicalMeasure,
   getBiomechanicalSources,
   compareWithPublishedMeasure,
+  assessMeasurementCapture,
   TENNIS_BIOMECHANICAL_REFERENCE,
 } from "./tennis-biomechanical-reference.js";
 
@@ -51,4 +52,34 @@ test("refuse les unités incompatibles", () => {
     compatibleView: true,
   });
   assert.equal(result.status, "not_comparable");
+});
+
+test("rejette une capture incomplète sans interpréter les données", () => {
+  const result = assessMeasurementCapture("forehand_racket_velocity_impact_elite", {
+    definitionMatched: true,
+    coordinateSystemMatched: true,
+    cameraCompatible: true,
+    landmarksVisible: true,
+    highSpeedCapture: false,
+    timestampsSynchronized: true,
+    racketTracked: false,
+  });
+  assert.equal(result.status, "rejected");
+  assert.ok(result.reasons.includes("high_speed_capture_not_confirmed"));
+  assert.ok(result.reasons.includes("racket_tracking_missing"));
+});
+
+test("exige une validation humaine même après les contrôles de capture", () => {
+  const result = assessMeasurementCapture("serve_trophy_front_knee_flexion", {
+    definitionMatched: true,
+    coordinateSystemMatched: true,
+    cameraCompatible: true,
+    landmarksVisible: true,
+  });
+  assert.equal(result.status, "coach_review_required");
+  assert.match(result.warning, /Validation humaine obligatoire/);
+});
+
+test("rejette les mesures inconnues", () => {
+  assert.equal(assessMeasurementCapture("unknown").status, "rejected");
 });
