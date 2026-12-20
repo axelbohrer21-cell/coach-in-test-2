@@ -52,7 +52,10 @@ export function summarizeFrameMetrics(frames){
   }
   return metrics;
 }
+let poseRuntimeOverride=null;
+export function setPoseRuntimeForTests(runtime){poseRuntimeOverride=runtime||null;}
 async function loadMediaPipeRuntime(){
+  if(poseRuntimeOverride)return poseRuntimeOverride;
   const mp=mediaPipeTasksVision;
   if(!mp?.FilesetResolver||!mp?.PoseLandmarker)throw new Error('Le moteur MediaPipe local est incomplet dans cette version de Coach In.');
   try{
