@@ -609,14 +609,33 @@ function trackPresentedVideoFrames(video){
   };
   video.requestVideoFrameCallback(onFrame);
 }
+function renderVideoPosePlaybackOverlay(layer,video){
+  let frames=[];
+  try{frames=JSON.parse(layer.dataset.poseFrames||'[]');}catch{return '';}
+  if(!Array.isArray(frames)||!frames.length)return '';
+  const time=Number(video.currentTime);
+  let frame=frames[0],distance=Math.abs(Number(frame.timestamp||0)-time);
+  for(const candidate of frames){const next=Math.abs(Number(candidate.timestamp||0)-time);if(next<distance){frame=candidate;distance=next;}}
+  const landmarks=Array.isArray(frame?.landmarks)?frame.landmarks:[];
+  if(!landmarks.length)return '';
+  const links=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+  const visible=(index)=>{const point=landmarks[index];return point&&Number.isFinite(Number(point.x))&&Number.isFinite(Number(point.y))&&Number(point.visibility??1)>=0.35;};
+  const lines=links.filter(([a,b])=>visible(a)&&visible(b)).map(([a,b])=>'<line x1="'+(landmarks[a].x*1000)+'" y1="'+(landmarks[a].y*1000)+'" x2="'+(landmarks[b].x*1000)+'" y2="'+(landmarks[b].y*1000)+'" stroke="#62e6c1" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>').join('');
+  const joints=[11,12,13,14,15,16,23,24,25,26,27,28].filter(visible).map(index=>'<circle cx="'+(landmarks[index].x*1000)+'" cy="'+(landmarks[index].y*1000)+'" r="8" fill="#ffe66d" stroke="#071326" stroke-width="3" vector-effect="non-scaling-stroke"/>').join('');
+  const angles=frame.joint_angles||{};
+  const angleText=[['left_elbow','Coude G'],['right_elbow','Coude D'],['left_knee','Genou G'],['right_knee','Genou D']].filter(([key])=>Number.isFinite(Number(angles[key]))).map(([key,label],i)=>'<text x="24" y="'+(48+i*38)+'" fill="#ffffff" font-size="27" font-weight="700" stroke="#071326" stroke-width="5" paint-order="stroke">'+label+' '+Math.round(Number(angles[key]))+'°</text>').join('');
+  return '<g class="video-auto-pose-overlay" pointer-events="none">'+lines+joints+angleText+'</g>';
+}
+function renderVideoPlaybackOverlay(layer,video){
+  const annotations=videoAnnotationDrafts.get(layer.dataset.videoId)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));
+  layer.innerHTML=renderVideoAnnotationSvg(annotations,layer.dataset.videoId,video.currentTime)+renderVideoPosePlaybackOverlay(layer,video);
+}
 $('#page-content').addEventListener('timeupdate',event=>{
   const video=event.target.closest?.('[data-video-player]');
   if(!video)return;
   const layer=video.closest('.video-annotation-stage')?.querySelector('[data-video-annotation-layer]');
   if(!layer||layer.dataset.drawing==='true')return;
-  const id=layer.dataset.videoId;
-  const rows=videoAnnotationDrafts.get(id)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));
-  layer.innerHTML=renderVideoAnnotationSvg(rows,id,video.currentTime);
+  renderVideoPlaybackOverlay(layer,video);
 },true);
 
 $('#page-content').addEventListener('play',event=>{
