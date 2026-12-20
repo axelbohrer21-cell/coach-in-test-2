@@ -364,9 +364,46 @@ Deno.serve(async (req: Request) => {
     const previousResult = analysis.analysis_result && typeof analysis.analysis_result === "object"
       ? analysis.analysis_result
       : {};
+    // Keep coach-authored checklist decisions when a new machine analysis is generated.
+    // Generated measurements and recommendations are refreshed; human review state is not.
+    const previousChecklist = Array.isArray(previousResult.coach_checklist)
+      ? previousResult.coach_checklist
+      : [];
+    const generatedChecklist = Array.isArray(report.coach_checklist)
+      ? report.coach_checklist
+      : [];
+    const reviewedByKey = new Map<string, any>();
+    for (const item of previousChecklist) {
+      if (!item || typeof item !== "object") continue;
+      const key = String(item.criterion || item.id || "").trim().toLocaleLowerCase();
+      if (key) reviewedByKey.set(key, item);
+    }
+    const mergedChecklist = generatedChecklist.map((item: any) => {
+      const key = String(item?.criterion || item?.id || "").trim().toLocaleLowerCase();
+      const previous = key ? reviewedByKey.get(key) : null;
+      if (!previous) return item;
+      reviewedByKey.delete(key);
+      return {
+        ...item,
+        status: previous.status || item.status || "to_review",
+        coach_note: typeof previous.coach_note === "string" ? previous.coach_note : (item.coach_note || ""),
+        reviewed_at: previous.reviewed_at || item.reviewed_at || null,
+      };
+    });
+    // Retain coach-reviewed criteria even if the new generated checklist no longer emits them.
+    for (const item of previousChecklist) {
+      if (!item || typeof item !== "object") continue;
+      const key = String(item.criterion || item.id || "").trim().toLocaleLowerCase();
+      if (key && reviewedByKey.has(key) &&
+          (item.status !== "to_review" || String(item.coach_note || "").trim())) {
+        mergedChecklist.push(item);
+      }
+    }
     const finalReport = {
       ...previousResult,
       ...report,
+      coach_checklist: mergedChecklist,
+      coach_checklist_reviewed_at: previousResult.coach_checklist_reviewed_at || null,
       local_request: previousResult.local_request || null,
     };
     const { error: saveError } = await supabase.from("coach_video_analyses").update({
