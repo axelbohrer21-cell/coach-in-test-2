@@ -79,8 +79,7 @@ export function detectTennisGesture(frames, { handedness = "right" } = {}) {
   const groundstrokeScore = clamp01(Math.min(1, lateralRange / 0.3) * 0.42 + Math.min(1, verticalRange / 0.22) * 0.2 + (1 - overheadRatio) * 0.38);
   const compactScore = clamp01((1 - Math.min(1, lateralRange / 0.42)) * 0.45 + (1 - Math.min(1, verticalRange / 0.38)) * 0.35 + (1 - overheadRatio) * 0.2);
   const candidates = [
-    { gesture: "serve", label: "Service", score: overheadScore * (0.72 + serveContext * 0.28), clues: ["bras dominant au-dessus de l'épaule", "extension du coude", ...(nonDominantRaised > 0.2 ? ["bras non dominant levé"] : []), ...(kneeRange > 12 ? ["variation de flexion des jambes"] : [])] },
-    { gesture: "overhead", label: "Geste aérien (service ou smash)", score: overheadScore, clues: ["bras dominant au-dessus de l'épaule", "mouvement du bras ample"] },
+    { gesture: "serve", label: "Service", score: overheadScore * (0.62 + serveContext * 0.38), clues: ["bras dominant au-dessus de l'épaule", "extension du coude", ...(nonDominantRaised > 0.2 ? ["bras non dominant levé"] : []), ...(kneeRange > 12 ? ["variation de flexion des jambes"] : [])] },
     { gesture: "forehand", label: "Coup droit", score: groundstrokeScore * 0.96, clues: ["déplacement latéral du bras", "bras dominant principalement sous l'épaule"] },
     { gesture: "backhand", label: "Revers", score: groundstrokeScore * 0.9, clues: ["déplacement latéral du bras", "bras dominant principalement sous l'épaule"] },
     { gesture: "volley", label: "Volée", score: compactScore * 0.82, clues: ["mouvement relativement compact"] },
@@ -88,7 +87,7 @@ export function detectTennisGesture(frames, { handedness = "right" } = {}) {
   const best = candidates[0], runnerUp = candidates[1];
   const confidence = Number(best.score.toFixed(2));
   const margin = best.score - runnerUp.score;
-  if (confidence < 0.58 || margin < 0.1) {
+  if (confidence < 0.58 || margin < 0.1 || (best.gesture === "serve" && serveContext < 0.2)) {
     return { status: "ambiguous", gesture: null, confidence, candidates: candidates.slice(0, 3).map(item => ({ ...item, score: Number(item.score.toFixed(2)) })), reason: "Les indices visuels ne permettent pas de distinguer le geste avec assez de fiabilité. Choisis ou confirme le geste manuellement." };
   }
   return {
