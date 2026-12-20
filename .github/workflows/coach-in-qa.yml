@@ -68,5 +68,7 @@ jobs:
           sudo apt-get install -y ffmpeg
           curl --fail --location --retry 3 --output tests/e2e/fixtures/tennis-practice.webm 'https://upload.wikimedia.org/wikipedia/commons/b/bd/Federer_v._Clilic_Practice_with_Crowd.webm'
           ffmpeg -y -i tests/e2e/fixtures/tennis-practice.webm -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart tests/e2e/fixtures/tennis-practice.mp4
+      - name: Prepare local MediaPipe WASM and model for real inference
+        run: node scripts/prepare-mediapipe.mjs
       - name: Run browser E2E tests
         run: npm run test:e2e
