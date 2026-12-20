@@ -357,7 +357,7 @@ Deno.serve(async (req: Request) => {
   if (markError) return respond({ error: "Impossible de démarrer l’analyse." }, 500);
 
   try {
-    const requestedIndicators=Array.isArray(payload?.indicators)?payload.indicators.map((value:unknown)=>cleanText(value,120)).filter(Boolean).slice(0,20):[];
+    const requestedIndicators: string[]=Array.isArray(payload?.indicators)?payload.indicators.map((value:unknown)=>cleanText(value,120)).filter((value:string)=>Boolean(value)).slice(0,20):[];
     const report = buildLocalReport(pose, cleanText(payload?.theme,100), cleanText(payload?.objective,300), {stroke_type:payload?.stroke_type,handedness:payload?.handedness,camera_view:payload?.camera_view,criterion_id:payload?.criterion_id,criterion_label:payload?.criterion_label,subtheme:payload?.subtheme,indicators:requestedIndicators,targeted_evidence:payload?.targeted_evidence});
     // Preserve the original coach-selected context so interrupted analyses can be retried
     // on the exact same player, criterion, handedness, camera view and time window.
