@@ -93,3 +93,49 @@ test('décode un vrai clip de tennis et produit des annotations ciblées avec un
   expect(result.measurementCount).toBeGreaterThan(0);
   expect(result.measurementKeys).toContain('right_elbow');
 });
+
+
+test('initialise le vrai modèle MediaPipe local et infère sur une séquence de tennis', async ({ page }, testInfo) => {
+  test.setTimeout(240_000);
+  const isWebKit = testInfo.project.name === 'webkit-iphone';
+  const videoFile = isWebKit ? 'tennis-practice.mp4' : 'tennis-practice.webm';
+  const videoMime = isWebKit ? 'video/mp4' : 'video/webm';
+  const video = await readFile(new URL('./fixtures/' + videoFile, import.meta.url));
+  await page.goto('/');
+  await page.locator('body').evaluate(body => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.id = 'real-mediapipe-video';
+    body.append(input);
+  });
+  await page.locator('#real-mediapipe-video').setInputFiles({
+    name: videoFile,
+    mimeType: videoMime,
+    buffer: video
+  });
+
+  const result = await page.evaluate(async () => {
+    const file = document.querySelector('#real-mediapipe-video').files[0];
+    const { analyzeVideoPose } = await import('/src/domain/video-pose.js');
+    const pose = await analyzeVideoPose(file, {
+      startSeconds: 0,
+      endSeconds: 2,
+      indicators: ['Hauteur du coude'],
+      handedness: 'right'
+    });
+    return {
+      available: pose.available,
+      reason: pose.reason || null,
+      model: pose.model || null,
+      frames: pose.frames?.length || 0,
+      annotatedImages: pose.summary?.annotated_images || 0,
+      meanVisibility: pose.summary?.mean_visibility || 0
+    };
+  });
+
+  expect(result.available, result.reason || 'MediaPipe réel ne retourne aucune pose.').toBe(true);
+  expect(result.model).toContain('moteur intégré');
+  expect(result.frames).toBeGreaterThanOrEqual(3);
+  expect(result.annotatedImages).toBeGreaterThan(0);
+  expect(result.meanVisibility).toBeGreaterThan(0.35);
+});
