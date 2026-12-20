@@ -5,25 +5,9 @@ const showBootError = (message) => {
   errorBox.classList.remove('hidden');
 };
 
-const loadScript = (src) => new Promise((resolve, reject) => {
-  const script = document.createElement('script');
-  script.src = src;
-  script.crossOrigin = 'anonymous';
-  script.async = true;
-  script.onload = resolve;
-  script.onerror = () => reject(new Error('Le CDN Supabase a refusé ou n’a pas terminé le chargement du script.'));
-  document.head.appendChild(script);
-});
-
 try {
-  // Version explicitement figée. L'ancienne empreinte SRI ne correspond pas
-  // au fichier réellement servi et empêchait Safari d'exécuter le script.
-  await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js');
-
-  if (!window.supabase?.createClient) {
-    throw new Error('Le script Supabase a été téléchargé mais createClient est absent.');
-  }
-
+  // Supabase est maintenant inclus dans le bundle Vite de Coach In.
+  // Aucun script UMD distant ni CDN tiers n'est requis au démarrage.
   await import('./app.js');
 } catch (error) {
   console.error('Coach In : démarrage impossible', error);
