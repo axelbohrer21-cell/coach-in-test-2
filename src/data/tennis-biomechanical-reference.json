@@ -1,0 +1,289 @@
+{
+  "schema_version": "1.0.0",
+  "title": "Coach In — Référentiel biomécanique quantitatif du tennis",
+  "updated_at": "2026-12-21",
+  "status": "research_seed_not_individual_diagnostic",
+  "policy": {
+    "use": "Comparer des mesures vidéo uniquement lorsque le repère anatomique, la phase, le plan caméra et la méthode sont compatibles avec l'étude.",
+    "interpretation": "Les moyennes et écarts-types publiés décrivent les groupes étudiés. Ils ne constituent pas des normes obligatoires ni des seuils de correction pour chaque joueur.",
+    "uncertainty": "Une vidéo monoculaire 2D ne reproduit pas une capture 3D multi-caméras ou des capteurs inertiels. Afficher la provenance et le niveau de fiabilité avec chaque mesure.",
+    "no_data_rule": "Ne pas fabriquer de valeurs de référence pour les gestes ou indicateurs sans source quantitative adéquate."
+  },
+  "measures": [
+    {
+      "id": "serve_trophy_trunk_inclination",
+      "stroke": "serve",
+      "phase": "loading",
+      "label": "Inclinaison du tronc en position trophée",
+      "unit": "deg",
+      "mean": 25,
+      "sd": 7.1,
+      "population": "Joueurs de tennis des études incluses dans une revue systématique et méta-analyse",
+      "method": "Angles articulaires harmonisés selon conventions ISB; synthèse de plusieurs études",
+      "source_ids": [
+        "serve_meta_2024"
+      ],
+      "camera_requirement": "Mesure 3D ou vue strictement compatible avec la définition angulaire; la 2D oblique ne suffit pas",
+      "status": "published_group_mean"
+    },
+    {
+      "id": "serve_trophy_front_knee_flexion",
+      "stroke": "serve",
+      "phase": "loading",
+      "label": "Flexion du genou avant en position trophée",
+      "unit": "deg",
+      "mean": 64.5,
+      "sd": 9.7,
+      "population": "Joueurs de tennis des études incluses dans une revue systématique et méta-analyse",
+      "method": "Angles articulaires harmonisés; synthèse de 11 études",
+      "source_ids": [
+        "serve_meta_2024"
+      ],
+      "camera_requirement": "Vue latérale calibrée ou capture 3D; identifier sans ambiguïté le genou avant",
+      "status": "published_group_mean"
+    },
+    {
+      "id": "serve_trophy_back_knee_flexion",
+      "stroke": "serve",
+      "phase": "loading",
+      "label": "Flexion du genou arrière en position trophée",
+      "unit": "deg",
+      "mean": 67.4,
+      "sd": 16.4,
+      "population": "Joueurs de tennis des études incluses dans une revue systématique et méta-analyse",
+      "method": "Synthèse de 8 études",
+      "source_ids": [
+        "serve_meta_2024"
+      ],
+      "camera_requirement": "Vue latérale calibrée ou capture 3D",
+      "status": "published_group_mean"
+    },
+    {
+      "id": "serve_racket_low_point_shoulder_rotation",
+      "stroke": "serve",
+      "phase": "racket_drop",
+      "label": "Rotation latérale de l'épaule au point bas de raquette",
+      "unit": "deg",
+      "mean": 130.1,
+      "sd": 26.5,
+      "population": "Joueurs de tennis des études incluses dans une revue systématique et méta-analyse",
+      "method": "Synthèse de 9 études; définition dépendante du repère anatomique",
+      "source_ids": [
+        "serve_meta_2024"
+      ],
+      "camera_requirement": "Capture 3D recommandée; non déductible de façon fiable d'une vue 2D unique",
+      "status": "published_group_mean"
+    },
+    {
+      "id": "serve_impact_shoulder_elevation",
+      "stroke": "serve",
+      "phase": "contact_window",
+      "label": "Élévation de l'épaule à l'impact",
+      "unit": "deg",
+      "mean": 110.7,
+      "sd": 16.9,
+      "population": "Joueurs de tennis des études incluses dans une revue systématique et méta-analyse",
+      "method": "Synthèse principale de 8 études; analyse de sensibilité rapportée à 104.6 ± 6.1°",
+      "source_ids": [
+        "serve_meta_2024"
+      ],
+      "camera_requirement": "Capture 3D; ne pas assimiler à l'angle apparent du bras sur une image",
+      "status": "published_group_mean"
+    },
+    {
+      "id": "serve_impact_elbow_flexion",
+      "stroke": "serve",
+      "phase": "contact_window",
+      "label": "Flexion du coude à l'impact",
+      "unit": "deg",
+      "mean": 30.1,
+      "sd": 15.9,
+      "population": "Joueurs de tennis des études incluses dans une revue systématique et méta-analyse",
+      "method": "Synthèse principale de 9 études; analyse de sensibilité rapportée à 29.2 ± 9.9°",
+      "source_ids": [
+        "serve_meta_2024"
+      ],
+      "camera_requirement": "Vue latérale calibrée ou capture 3D; coude et épaule visibles",
+      "status": "published_group_mean"
+    },
+    {
+      "id": "forehand_pelvis_angular_velocity_impact_elite",
+      "stroke": "forehand",
+      "phase": "forward_swing",
+      "label": "Vitesse angulaire du bassin à l'impact — groupe élite",
+      "unit": "deg_per_s",
+      "mean": 295,
+      "sd": null,
+      "population": "6 joueurs élite ATP; coups droits croisés et long de ligne analysés",
+      "method": "Analyse cinématique 3D; valeurs rapportées en comparaison avec joueurs high-performance",
+      "source_ids": [
+        "forehand_skill_2010"
+      ],
+      "camera_requirement": "Capture 3D; estimation 2D non comparable",
+      "status": "published_group_value",
+      "comparison_group": {
+        "label": "High-performance",
+        "mean": 168,
+        "unit": "deg_per_s"
+      }
+    },
+    {
+      "id": "forehand_upper_trunk_angular_velocity_impact_elite",
+      "stroke": "forehand",
+      "phase": "forward_swing",
+      "label": "Vitesse angulaire du tronc supérieur à l'impact — groupe élite",
+      "unit": "deg_per_s",
+      "mean": 453,
+      "sd": null,
+      "population": "6 joueurs élite ATP; coups droits croisés et long de ligne analysés",
+      "method": "Analyse cinématique 3D",
+      "source_ids": [
+        "forehand_skill_2010"
+      ],
+      "camera_requirement": "Capture 3D; estimation 2D non comparable",
+      "status": "published_group_value",
+      "comparison_group": {
+        "label": "High-performance",
+        "mean": 292,
+        "unit": "deg_per_s"
+      }
+    },
+    {
+      "id": "forehand_shoulder_linear_velocity_impact_elite",
+      "stroke": "forehand",
+      "phase": "forward_swing",
+      "label": "Vitesse linéaire de l'épaule à l'impact — groupe élite",
+      "unit": "m_per_s",
+      "mean": 2,
+      "sd": null,
+      "population": "6 joueurs élite ATP; coups droits croisés et long de ligne analysés",
+      "method": "Analyse cinématique 3D",
+      "source_ids": [
+        "forehand_skill_2010"
+      ],
+      "camera_requirement": "Capture 3D; estimation 2D non comparable",
+      "status": "published_group_value",
+      "comparison_group": {
+        "label": "High-performance",
+        "mean": 1.2,
+        "unit": "m_per_s"
+      }
+    },
+    {
+      "id": "forehand_racket_velocity_impact_elite",
+      "stroke": "forehand",
+      "phase": "forward_swing",
+      "label": "Vitesse de raquette à l'impact — groupe élite",
+      "unit": "m_per_s",
+      "mean": 33.1,
+      "sd": 2.4,
+      "population": "6 joueurs élite ATP; coups droits croisés et long de ligne analysés",
+      "method": "Analyse cinématique 3D; moyenne et écart-type publiés",
+      "source_ids": [
+        "forehand_timing_2010"
+      ],
+      "camera_requirement": "Système calibré de suivi de raquette; pas mesurable à partir du seul squelette 2D",
+      "status": "published_group_mean",
+      "comparison_group": {
+        "label": "High-performance",
+        "mean": 31.1,
+        "sd": 1.9,
+        "unit": "m_per_s"
+      }
+    },
+    {
+      "id": "forehand_pelvis_peak_velocity_timing_elite",
+      "stroke": "forehand",
+      "phase": "forward_swing",
+      "label": "Moment du pic de vitesse angulaire du bassin avant l'impact — groupe élite",
+      "unit": "ms_before_impact",
+      "mean": 75,
+      "sd": 8,
+      "population": "6 joueurs élite ATP",
+      "method": "Système Vicon 8 caméras à 400 Hz; timing moyen ± écart-type",
+      "source_ids": [
+        "forehand_timing_2010"
+      ],
+      "camera_requirement": "Vidéo haute fréquence synchronisée et suivi cinématique; pas estimable proprement depuis une vidéo standard",
+      "status": "published_group_mean",
+      "comparison_group": {
+        "label": "High-performance",
+        "mean": 93,
+        "sd": 12,
+        "unit": "ms_before_impact"
+      }
+    },
+    {
+      "id": "forehand_trunk_peak_velocity_timing_elite",
+      "stroke": "forehand",
+      "phase": "forward_swing",
+      "label": "Moment du pic de vitesse angulaire du tronc avant l'impact — groupe élite",
+      "unit": "ms_before_impact",
+      "mean": 57,
+      "sd": 4,
+      "population": "6 joueurs élite ATP",
+      "method": "Système Vicon 8 caméras à 400 Hz",
+      "source_ids": [
+        "forehand_timing_2010"
+      ],
+      "camera_requirement": "Vidéo haute fréquence synchronisée et suivi cinématique",
+      "status": "published_group_mean",
+      "comparison_group": {
+        "label": "High-performance",
+        "mean": 75,
+        "sd": 11,
+        "unit": "ms_before_impact"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "id": "serve_meta_2024",
+      "title": "Kinematics characteristics of key point of interest during tennis serve among tennis players: a systematic review and meta-analysis",
+      "year": 2024,
+      "publication": "Frontiers in Sports and Active Living",
+      "doi": "10.3389/fspor.2024.1432030",
+      "url": "https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2024.1432030/full",
+      "evidence_level": "systematic_review_meta_analysis",
+      "notes": "Valeurs moyennes regroupées à des points clés du service; les auteurs signalent une hétérogénéité et des paramètres non quantifiés."
+    },
+    {
+      "id": "forehand_skill_2010",
+      "title": "Kinematic differences of elite and high-performance tennis players in the cross court and down the line forehand",
+      "year": 2011,
+      "publication": "Journal of Sports Sciences",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/21309302/",
+      "evidence_level": "comparative_3d_biomechanics_study",
+      "notes": "Comparaison de groupes élite et high-performance; les valeurs varient selon direction du coup."
+    },
+    {
+      "id": "forehand_timing_2010",
+      "title": "Key Factors and Timing Patterns in the Tennis Forehand of Different Skill Levels",
+      "year": 2010,
+      "publication": "Journal of Sports Science and Medicine",
+      "url": "https://www.jssm.org/hf.php?id=jssm-09-643.xml",
+      "evidence_level": "comparative_3d_biomechanics_study",
+      "notes": "6 joueurs ATP élite et 7 joueurs high-performance; Vicon 8 caméras, 400 Hz; 12 coups par joueur."
+    },
+    {
+      "id": "serve_world_class_2003",
+      "title": "Kinematics used by world class tennis players to produce high-velocity serves",
+      "year": 2003,
+      "publication": "Sports Biomechanics",
+      "doi": "10.1080/14763140308522807",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/14658245/",
+      "evidence_level": "3d_competition_biomechanics_study",
+      "notes": "20 joueurs en compétition aux Jeux olympiques de Sydney 2000; deux caméras synchronisées 200 Hz; 20 repères corporels et raquette."
+    }
+  ],
+  "unsupported_strokes": [
+    "backhand_two_handed",
+    "backhand_one_handed",
+    "slice",
+    "volley_forehand",
+    "volley_backhand",
+    "smash",
+    "return"
+  ],
+  "note": "Ne pas extrapoler les chiffres du coup droit au revers, au slice, à la volée ou au smash. Ajouter une mesure seulement après identification d'une source adaptée."
+}
