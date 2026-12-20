@@ -142,6 +142,7 @@ async function mockBootstrap(page, { configStatus = 200 } = {}) {
         body: `${supabaseStub}
           try {
             await import('./app.js');
+            window.__coachInAppLoaded = true;
           } catch (error) {
             const box = document.getElementById('auth-error');
             if (box) {
@@ -169,15 +170,15 @@ async function boot(page, role = 'player') {
 }
 
 async function signIn(page) {
+  await expect.poll(() => page.evaluate(() => window.__coachInAppLoaded === true), { timeout: 10000 }).toBe(true);
   const bootError = (await page.locator('#auth-error').textContent())?.trim();
   if (bootError) throw new Error('Application boot failed: ' + bootError);
   await page.locator('input[name="email"]').fill('test@coach-in.test');
   await page.locator('input[name="password"]').fill('test-password-123');
   await page.locator('#auth-submit').click();
-  await page.waitForTimeout(250);
+  await expect(page.locator('#navigation .nav-item').first()).toBeVisible({ timeout: 10000 });
   const authError = (await page.locator('#auth-error').textContent())?.trim();
   if (authError) throw new Error('Mock authentication/workspace error: ' + authError);
-  await expect(page.locator('#navigation .nav-item').first()).toBeVisible();
 }
 
 test('configuration indisponible : l’application échoue proprement sans basculer vers une autre base', async ({ page }) => {
