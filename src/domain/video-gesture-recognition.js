@@ -87,7 +87,7 @@ export function detectTennisGesture(frames, { handedness = "right" } = {}) {
   const best = candidates[0], runnerUp = candidates[1];
   const confidence = Number(best.score.toFixed(2));
   const margin = best.score - runnerUp.score;
-  if (confidence < 0.58 || margin < 0.1 || (best.gesture === "serve" && serveContext < 0.2)) {
+  if (confidence < 0.58 || margin < 0.1 || (best.gesture === "serve" && serveContext < 0.42)) {
     return { status: "ambiguous", gesture: null, confidence, candidates: candidates.slice(0, 3).map(item => ({ ...item, score: Number(item.score.toFixed(2)) })), reason: "Les indices visuels ne permettent pas de distinguer le geste avec assez de fiabilité. Choisis ou confirme le geste manuellement." };
   }
   return {
