@@ -184,6 +184,7 @@ export function buildTargetedVideoEvidence(pose, { strokeType = "general", hande
     stroke_type: String(strokeType || "general"),
     handedness: handedness === "left" ? "left" : "right",
     phases,
+    gesture_detection: pose?.gesture_detection || null,
     indicators: evidence,
     measured_indicators: evidence.filter(item => item.status === "measured_context_only").length,
     manual_review_indicators: evidence.filter(item => item.status !== "measured_context_only").length,
