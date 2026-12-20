@@ -1,9 +1,8 @@
-const CACHE_NAME = "coach-in-shell-v59";
+const CACHE_NAME = "coach-in-shell-v60";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./src/styles.css",
-  "./icons/coach-in.svg"
+
 ];
 
 self.addEventListener("install", event => {
