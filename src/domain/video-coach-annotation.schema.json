@@ -5,50 +5,169 @@
   "description": "Annotation d'une séquence tennis de 20 secondes maximum. Les annotations humaines sont séparées des estimations automatiques.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "clip", "gesture", "camera_view", "phases", "events"],
+  "required": [
+    "schema_version",
+    "clip",
+    "gesture",
+    "camera_view",
+    "phases",
+    "events"
+  ],
   "properties": {
-    "schema_version": { "type": "string", "const": "1.0.0" },
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
     "clip": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["clip_id", "duration_ms", "consent_status"],
+      "required": [
+        "clip_id",
+        "duration_ms",
+        "consent_status"
+      ],
       "properties": {
-        "clip_id": { "type": "string", "minLength": 1 },
-        "duration_ms": { "type": "integer", "minimum": 1, "maximum": 20000 },
-        "consent_status": { "type": "string", "enum": ["documented", "pending", "not_required"] },
-        "source_reference": { "type": ["string", "null"] },
-        "player_reference": { "type": ["string", "null"], "description": "Identifiant pseudonymisé uniquement." },
-        "session_reference": { "type": ["string", "null"] }
+        "clip_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20000
+        },
+        "consent_status": {
+          "type": "string",
+          "enum": [
+            "documented",
+            "pending",
+            "not_required"
+          ]
+        },
+        "source_reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "player_reference": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Identifiant pseudonymisé uniquement."
+        },
+        "session_reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
     },
     "gesture": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["gesture_id", "coach_confirmed"],
+      "required": [
+        "gesture_id",
+        "coach_confirmed"
+      ],
       "properties": {
         "gesture_id": {
           "type": "string",
-          "enum": ["forehand", "backhand_two_handed", "backhand_one_handed", "slice", "serve", "volley_forehand", "volley_backhand", "smash", "return", "unknown"]
+          "enum": [
+            "forehand",
+            "backhand_two_handed",
+            "backhand_one_handed",
+            "slice",
+            "serve",
+            "volley_forehand",
+            "volley_backhand",
+            "smash",
+            "return",
+            "unknown"
+          ]
         },
-        "coach_confirmed": { "type": "boolean" },
-        "handedness": { "type": "string", "enum": ["right", "left", "unknown"], "default": "unknown" },
-        "variation": { "type": ["string", "null"] },
-        "player_level": { "type": ["string", "null"] }
+        "coach_confirmed": {
+          "type": "boolean"
+        },
+        "handedness": {
+          "type": "string",
+          "enum": [
+            "right",
+            "left",
+            "unknown"
+          ],
+          "default": "unknown"
+        },
+        "variation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "player_level": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
     },
     "camera_view": {
       "type": "string",
-      "enum": ["lateral", "rear", "front", "oblique", "unknown"]
+      "enum": [
+        "lateral",
+        "rear",
+        "front",
+        "oblique",
+        "unknown"
+      ]
     },
     "video_quality": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "body_visibility": { "type": "string", "enum": ["full", "partial", "poor", "unknown"] },
-        "racket_visibility": { "type": "string", "enum": ["full", "partial", "poor", "unknown"] },
-        "ball_visibility": { "type": "string", "enum": ["full", "partial", "poor", "unknown"] },
-        "frame_rate_fps": { "type": ["number", "null"], "exclusiveMinimum": 0 },
-        "resolution": { "type": ["string", "null"] }
+        "body_visibility": {
+          "type": "string",
+          "enum": [
+            "full",
+            "partial",
+            "poor",
+            "unknown"
+          ]
+        },
+        "racket_visibility": {
+          "type": "string",
+          "enum": [
+            "full",
+            "partial",
+            "poor",
+            "unknown"
+          ]
+        },
+        "ball_visibility": {
+          "type": "string",
+          "enum": [
+            "full",
+            "partial",
+            "poor",
+            "unknown"
+          ]
+        },
+        "frame_rate_fps": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "resolution": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
     },
     "phases": {
@@ -56,22 +175,79 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["phase_id", "start_ms", "end_ms", "visibility", "confidence", "annotator_id"],
+        "required": [
+          "phase_id",
+          "start_ms",
+          "end_ms",
+          "visibility",
+          "confidence",
+          "annotator_id"
+        ],
         "properties": {
-          "phase_id": { "type": "string", "minLength": 1 },
-          "start_ms": { "type": "integer", "minimum": 0, "maximum": 20000 },
-          "end_ms": { "type": "integer", "minimum": 0, "maximum": 20000 },
-          "visibility": { "type": "string", "enum": ["visible", "partial", "occluded"] },
-          "confidence": { "type": "string", "enum": ["certain", "probable", "uncertain"] },
-          "quality": { "type": "string", "enum": ["good", "medium", "low", "unknown"], "default": "unknown" },
+          "phase_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "start_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20000
+          },
+          "end_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20000
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "visible",
+              "partial",
+              "occluded"
+            ]
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "certain",
+              "probable",
+              "uncertain"
+            ]
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "good",
+              "medium",
+              "low",
+              "unknown"
+            ],
+            "default": "unknown"
+          },
           "evidence_type": {
             "type": "array",
             "uniqueItems": true,
-            "items": { "type": "string", "enum": ["direct_visual", "pose_2d", "tracked_racket", "tracked_ball", "coach_context"] }
+            "items": {
+              "type": "string",
+              "enum": [
+                "direct_visual",
+                "pose_2d",
+                "tracked_racket",
+                "tracked_ball",
+                "coach_context"
+              ]
+            }
           },
-          "coach_observation": { "type": "string" },
-          "notes": { "type": "string" },
-          "annotator_id": { "type": "string", "minLength": 1 }
+          "coach_observation": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "annotator_id": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       }
     },
@@ -80,27 +256,104 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["event_id", "timestamp_ms", "status", "confidence", "annotator_id"],
+        "required": [
+          "event_id",
+          "timestamp_ms",
+          "status",
+          "confidence",
+          "annotator_id"
+        ],
         "properties": {
-          "event_id": { "type": "string", "enum": ["ball_release", "racket_low_point", "ball_racket_contact", "split_step", "first_movement"] },
-          "timestamp_ms": { "type": "integer", "minimum": 0, "maximum": 20000 },
-          "status": { "type": "string", "enum": ["confirmed", "estimated", "not_observable"] },
-          "confidence": { "type": "string", "enum": ["certain", "probable", "uncertain"] },
-          "evidence_type": { "type": "array", "uniqueItems": true, "items": { "type": "string", "enum": ["direct_visual", "tracked_racket", "tracked_ball", "coach_context"] } },
-          "annotator_id": { "type": "string", "minLength": 1 },
-          "notes": { "type": "string" }
+          "event_id": {
+            "type": "string",
+            "enum": [
+              "ball_release",
+              "racket_low_point",
+              "ball_racket_contact",
+              "split_step",
+              "first_movement"
+            ]
+          },
+          "timestamp_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20000
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "estimated",
+              "not_observable"
+            ]
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "certain",
+              "probable",
+              "uncertain"
+            ]
+          },
+          "evidence_type": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "direct_visual",
+                "tracked_racket",
+                "tracked_ball",
+                "coach_context"
+              ]
+            }
+          },
+          "annotator_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "notes": {
+            "type": "string"
+          }
         },
         "allOf": [
           {
-            "if": { "properties": { "event_id": { "const": "ball_racket_contact" }, "status": { "const": "confirmed" } }, "required": ["event_id", "status"] },
+            "if": {
+              "properties": {
+                "event_id": {
+                  "const": "ball_racket_contact"
+                },
+                "status": {
+                  "const": "confirmed"
+                }
+              },
+              "required": [
+                "event_id",
+                "status"
+              ]
+            },
             "then": {
               "properties": {
                 "evidence_type": {
-                  "contains": { "const": "tracked_racket" },
-                  "minContains": 1
+                  "allOf": [
+                    {
+                      "contains": {
+                        "const": "tracked_racket"
+                      },
+                      "minContains": 1
+                    },
+                    {
+                      "contains": {
+                        "const": "tracked_ball"
+                      },
+                      "minContains": 1
+                    }
+                  ]
                 }
               },
-              "required": ["evidence_type"]
+              "required": [
+                "evidence_type"
+              ]
             }
           }
         ]
@@ -110,9 +363,25 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "second_annotator_id": { "type": ["string", "null"] },
-        "agreement_status": { "type": "string", "enum": ["not_reviewed", "agreement", "disagreement", "arbitrated"], "default": "not_reviewed" },
-        "arbitration_notes": { "type": "string" }
+        "second_annotator_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "agreement_status": {
+          "type": "string",
+          "enum": [
+            "not_reviewed",
+            "agreement",
+            "disagreement",
+            "arbitrated"
+          ],
+          "default": "not_reviewed"
+        },
+        "arbitration_notes": {
+          "type": "string"
+        }
       }
     }
   }
