@@ -39,6 +39,7 @@ import { analyzeVideoPose } from './domain/video-pose.js';
 import { validateVideoDuration, validateVideoAnalysisWindow } from './domain/video-constraints.js';
 import { getVideoIndicators, normalizeVideoIndicators } from './domain/video-indicators.js';
 import { buildTargetedVideoEvidence } from './domain/video-target-analysis.js';
+import { detectTennisGesture } from './domain/video-gesture-recognition.js';
 import { solveCourtHomography, calibratedFootDistances } from './domain/court-calibration.js';
 const courtCalibrationSelections=new Map();
 const videoAnnotationDrafts=new Map();
@@ -1513,6 +1514,7 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
     recordCreated=true;
     button.textContent='Détection locale sur le téléphone…';
     const poseAnalysis=await analyzeVideoPose(file,{startSeconds:safeAnalysisStart,endSeconds:safeAnalysisEnd,indicators,handedness});
+    if(poseAnalysis.available)poseAnalysis.gesture_detection=detectTennisGesture(poseAnalysis.frames,{handedness});
     button.textContent='Enregistrement du bilan…';
     await runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType:stroke,handedness,cameraView,criterionId,criterionLabel:selectedCriterion.criterion,subtheme:selectedCriterion.subtheme||theme,indicators});
     toast('Analyse terminée. Vérifie les observations avant de les transmettre au joueur.');
@@ -1545,6 +1547,7 @@ async function retryVideoAnalysis(analysisId){
     render('videos');
     toast('Reprise de l’analyse locale sur cet appareil…');
     const poseAnalysis=await analyzeVideoPose(file,{startSeconds:request.analysis_start_seconds??0,endSeconds:request.analysis_end_seconds??null,indicators:request.indicators||[],handedness:request.handedness||'right'});
+    if(poseAnalysis.available)poseAnalysis.gesture_detection=detectTennisGesture(poseAnalysis.frames,{handedness:request.handedness||'right'});
     await runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType:request.stroke_type||row.stroke_type||'general',handedness:request.handedness||'right',cameraView:request.camera_view||'unknown',criterionId:request.criterion_id||'',criterionLabel:request.criterion_label||'',subtheme:request.subtheme||'',indicators:request.indicators||[]});
     await dataService.loadCoachWorkspace(state.user.id);render('videos');
     toast('Analyse terminée. Vérifie les observations avant de les transmettre au joueur.');
