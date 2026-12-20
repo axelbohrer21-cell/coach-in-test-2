@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeVideoAnalysisReport } from './video-analysis-preservation.js';
+import { mergeVideoAnalysisReport } from '../../supabase/functions/_shared/video-analysis-preservation.js';
 
 test('reanalysis refreshes machine output while preserving coach review on matching criteria', () => {
   const previous = {
