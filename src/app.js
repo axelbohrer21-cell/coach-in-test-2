@@ -386,6 +386,8 @@ $('#page-actions').addEventListener('click', event => {
 });
 
 $('#page-content').addEventListener('submit',async event=>{
+ const videoForm=event.target.closest('#video-analysis-form');
+ if(videoForm){event.preventDefault();event.stopPropagation();await submitVideoAnalysis(videoForm);return;}
  const form=event.target.closest('#unavailability-form');
  if(!form)return;
  event.preventDefault();
