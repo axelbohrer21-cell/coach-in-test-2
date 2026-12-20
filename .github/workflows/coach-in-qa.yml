@@ -33,6 +33,19 @@ jobs:
         run: |
           find src -type f -name '*.js' -print0 | xargs -0 -n1 node --check
 
+  edge-function-check:
+    name: Supabase Edge Function type check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check video analysis Edge Function
+        run: deno check supabase/functions/analyze-tennis-video/index.ts
+
   browser-e2e:
     name: Browser smoke, auth invitation and role separation (Chromium + WebKit iPhone)
     runs-on: ubuntu-latest
