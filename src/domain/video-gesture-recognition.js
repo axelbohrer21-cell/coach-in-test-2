@@ -79,7 +79,7 @@ export function detectTennisGesture(frames, { handedness = "right" } = {}) {
   const groundstrokeScore = clamp01(Math.min(1, lateralRange / 0.3) * 0.42 + Math.min(1, verticalRange / 0.22) * 0.2 + (1 - overheadRatio) * 0.38);
   const compactScore = clamp01((1 - Math.min(1, lateralRange / 0.42)) * 0.45 + (1 - Math.min(1, verticalRange / 0.38)) * 0.35 + (1 - overheadRatio) * 0.2);
   const candidates = [
-    { gesture: "serve", label: "Service", score: overheadScore * (0.62 + serveContext * 0.38), clues: ["bras dominant au-dessus de l'épaule", "extension du coude", ...(nonDominantRaised > 0.2 ? ["bras non dominant levé"] : []), ...(kneeRange > 12 ? ["variation de flexion des jambes"] : [])] },
+    { gesture: "serve", label: "Service", score: overheadScore * (0.85 + serveContext * 0.15), clues: ["bras dominant au-dessus de l'épaule", "extension du coude", ...(nonDominantRaised > 0.2 ? ["bras non dominant levé"] : []), ...(kneeRange > 12 ? ["variation de flexion des jambes"] : [])] },
     { gesture: "forehand", label: "Coup droit", score: groundstrokeScore * 0.96, clues: ["déplacement latéral du bras", "bras dominant principalement sous l'épaule"] },
     { gesture: "backhand", label: "Revers", score: groundstrokeScore * 0.9, clues: ["déplacement latéral du bras", "bras dominant principalement sous l'épaule"] },
     { gesture: "volley", label: "Volée", score: compactScore * 0.82, clues: ["mouvement relativement compact"] },
