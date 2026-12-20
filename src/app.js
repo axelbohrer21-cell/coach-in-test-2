@@ -1474,6 +1474,9 @@ async function getVideoDuration(file){
   }finally{URL.revokeObjectURL(objectUrl);video.removeAttribute('src');video.load();}
 }
 async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType='general',handedness='right',cameraView='unknown',criterionId='',criterionLabel='',subtheme='',indicators=[]}){
+  if(!poseAnalysis?.available||!Array.isArray(poseAnalysis.frames)||poseAnalysis.frames.length<3){
+    throw new Error(poseAnalysis?.reason||'Détection corporelle insuffisante : vérifie que le joueur est entièrement visible et que la vidéo est lisible sur cet appareil.');
+  }
   const targetedEvidence=buildTargetedVideoEvidence(poseAnalysis,{strokeType,handedness,indicators:normalizeVideoIndicators(indicators)});
   const {data,error}=await supabase.functions.invoke('analyze-tennis-video',{body:{analysis_id:analysisId,theme,objective,pose_analysis:poseAnalysis,targeted_evidence:targetedEvidence,stroke_type:strokeType,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:criterionLabel,subtheme,indicators:normalizeVideoIndicators(indicators)}});
   if(error||data?.error){
