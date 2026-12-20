@@ -23,3 +23,8 @@ test("aggregate avoids claiming gesture accuracy with no confirmed labels",()=>{
   const result=aggregateVideoBenchmarks([evaluateVideoAnalysis({clip:{duration_ms:1000},gesture:{gesture_id:"unknown",coach_confirmed:false},phases:[],events:[]},{})]);
   assert.equal(result.gesture.accuracy,null);
 });
+
+test("does not match different phase labels",()=>{
+  const result=matchPhaseIntervals([{phase_id:"preparation",start_ms:0,end_ms:1000}],[{phase_id:"acceleration",start_ms:0,end_ms:1000}],0.5);
+  assert.equal(result.matches.length,0); assert.equal(result.falseNegatives,1); assert.equal(result.falsePositives,1);
+});
