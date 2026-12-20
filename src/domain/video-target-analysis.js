@@ -1,3 +1,5 @@
+import { segmentGesturePhases as segmentMotionPhases } from "./video-motion-segmentation.js";
+
 const MIN_VISIBILITY = 0.45;
 
 const INDICATOR_RULES = [
@@ -37,43 +39,8 @@ function wristFor(frame, handedness) {
  * Segments a clip into observable movement phases using dominant-wrist image motion.
  * The peak is explicitly a movement proxy, never a detected racket-ball impact.
  */
-export function segmentGesturePhases(frames, { handedness = "right" } = {}) {
-  if (!Array.isArray(frames) || frames.length < 4) return {
-    available: false,
-    reason: "Pas assez d’images fiables pour segmenter le mouvement.",
-    phases: [],
-    impact_detection: "not_available",
-  };
-  const samples = frames.map((frame, index) => ({ frame, index, wrist: wristFor(frame, handedness) }));
-  const speeds = samples.map((sample, index) => {
-    if (!sample.wrist || index === 0 || !samples[index - 1].wrist) return null;
-    const previous = samples[index - 1];
-    const dt = Number(sample.frame.timestamp) - Number(previous.frame.timestamp);
-    if (!(dt > 0)) return null;
-    return Math.hypot(sample.wrist.x - previous.wrist.x, sample.wrist.y - previous.wrist.y) / dt;
-  });
-  const valid = speeds.map((speed, index) => ({ speed, index })).filter(row => finite(row.speed));
-  if (valid.length < 3) return {
-    available: false,
-    reason: "Poignet dominant insuffisamment visible pour estimer les phases.",
-    phases: [],
-    impact_detection: "not_available",
-  };
-  const peak = valid.reduce((best, row) => row.speed > best.speed ? row : best, valid[0]);
-  const peakRatio = peak.speed > 0 ? valid.filter(row => row.speed >= peak.speed * 0.65).length / valid.length : 0;
-  const first = frames[0], last = frames[frames.length - 1], peakFrame = frames[peak.index];
-  const phases = [
-    { id: "preparation", label: "Préparation présumée", start_seconds: Number(first.timestamp), end_seconds: Number(peakFrame.timestamp), confidence: "faible", basis: "Début de séquence jusqu’au pic de déplacement du poignet." },
-    { id: "acceleration_proxy", label: "Phase dynamique présumée", start_seconds: Number(peakFrame.timestamp), end_seconds: Number(last.timestamp), confidence: peakRatio >= 0.2 ? "moyenne" : "faible", basis: "Pic de déplacement du poignet dominant ; ne mesure ni vitesse de raquette ni accélération réelle." },
-    { id: "follow_through", label: "Fin de geste / accompagnement présumé", start_seconds: Number(last.timestamp), end_seconds: Number(last.timestamp), confidence: "faible", basis: "Dernier échantillon disponible ; la fin réelle du geste n’est pas identifiée par détection de balle." },
-  ];
-  return {
-    available: true,
-    phases,
-    peak_wrist_motion: { timestamp_seconds: Number(peakFrame.timestamp), image_units_per_second: Number(peak.speed.toFixed(4)), sample_count: valid.length },
-    impact_detection: "not_detected",
-    note: "Aucun contact raquette-balle n’est détecté. Le pic du poignet est uniquement un repère cinématique 2D approximatif.",
-  };
+export function segmentGesturePhases(frames, options = {}) {
+  return segmentMotionPhases(frames, options);
 }
 
 function sourceMetricKey(key) {
