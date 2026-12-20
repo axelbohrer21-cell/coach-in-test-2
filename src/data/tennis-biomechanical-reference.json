@@ -234,6 +234,209 @@
         "sd": 11,
         "unit": "ms_before_impact"
       }
+    },
+    {
+      "id": "backhand_one_handed_shoulder_alignment_end_backswing",
+      "stroke": "backhand_one_handed",
+      "phase": "unit_turn",
+      "label": "Alignement des épaules à la fin de l'armement",
+      "unit": "deg",
+      "mean": 119.1,
+      "sd": null,
+      "population": "6 joueurs universitaires masculins de haut niveau en revers à une main",
+      "method": "Deux caméras haute vitesse à 200 Hz; angle d'alignement des épaules à la fin du backswing",
+      "source_ids": [
+        "backhand_reid_elliott_2002"
+      ],
+      "camera_requirement": "Vue arrière calibrée ou capture 3D; angle défini selon la convention de l'étude",
+      "status": "published_group_value",
+      "comparison_group": {
+        "label": "Revers à deux mains",
+        "mean": 83.4,
+        "unit": "deg"
+      }
+    },
+    {
+      "id": "backhand_two_handed_shoulder_alignment_end_backswing",
+      "stroke": "backhand_two_handed",
+      "phase": "unit_turn",
+      "label": "Alignement des épaules à la fin de l'armement",
+      "unit": "deg",
+      "mean": 83.4,
+      "sd": null,
+      "population": "12 joueurs universitaires masculins de haut niveau en revers à deux mains",
+      "method": "Deux caméras haute vitesse à 200 Hz; angle d'alignement des épaules à la fin du backswing",
+      "source_ids": [
+        "backhand_reid_elliott_2002"
+      ],
+      "camera_requirement": "Vue arrière calibrée ou capture 3D; angle défini selon la convention de l'étude",
+      "status": "published_group_value",
+      "comparison_group": {
+        "label": "Revers à une main",
+        "mean": 119.1,
+        "unit": "deg"
+      }
+    },
+    {
+      "id": "backhand_one_handed_contact_forward_distance",
+      "stroke": "backhand_one_handed",
+      "phase": "contact_window",
+      "label": "Distance du contact devant le corps",
+      "unit": "m",
+      "mean": 0.59,
+      "sd": null,
+      "population": "6 joueurs universitaires masculins de haut niveau en revers à une main",
+      "method": "Mesure spatiale au contact dans l'étude comparative SH/DH",
+      "source_ids": [
+        "backhand_reid_elliott_2002"
+      ],
+      "camera_requirement": "Repère spatial calibré; nécessite échelle et orientation du joueur",
+      "status": "published_group_value",
+      "comparison_group": {
+        "label": "Revers à deux mains",
+        "mean": 0.4,
+        "unit": "m"
+      }
+    },
+    {
+      "id": "backhand_two_handed_contact_forward_distance",
+      "stroke": "backhand_two_handed",
+      "phase": "contact_window",
+      "label": "Distance du contact devant le corps",
+      "unit": "m",
+      "mean": 0.4,
+      "sd": null,
+      "population": "12 joueurs universitaires masculins de haut niveau en revers à deux mains",
+      "method": "Mesure spatiale au contact dans l'étude comparative SH/DH",
+      "source_ids": [
+        "backhand_reid_elliott_2002"
+      ],
+      "camera_requirement": "Repère spatial calibré; nécessite échelle et orientation du joueur",
+      "status": "published_group_value",
+      "comparison_group": {
+        "label": "Revers à une main",
+        "mean": 0.59,
+        "unit": "m"
+      }
+    },
+    {
+      "id": "backhand_one_handed_racket_acceleration_onset",
+      "stroke": "backhand_one_handed",
+      "phase": "forward_swing",
+      "label": "Début de l'accélération horizontale de la raquette avant impact",
+      "unit": "s_before_impact",
+      "mean": 0.13,
+      "sd": null,
+      "population": "6 joueurs universitaires masculins de haut niveau en revers à une main",
+      "method": "Analyse temporelle avec vidéo haute vitesse 200 Hz",
+      "source_ids": [
+        "backhand_reid_elliott_2002"
+      ],
+      "camera_requirement": "Suivi raquette et impact synchronisé; fréquence d'image élevée",
+      "status": "published_group_value",
+      "comparison_group": {
+        "label": "Revers à deux mains",
+        "mean": 0.08,
+        "unit": "s_before_impact"
+      }
+    },
+    {
+      "id": "backhand_two_handed_racket_acceleration_onset",
+      "stroke": "backhand_two_handed",
+      "phase": "forward_swing",
+      "label": "Début de l'accélération horizontale de la raquette avant impact",
+      "unit": "s_before_impact",
+      "mean": 0.08,
+      "sd": null,
+      "population": "12 joueurs universitaires masculins de haut niveau en revers à deux mains",
+      "method": "Analyse temporelle avec vidéo haute vitesse 200 Hz",
+      "source_ids": [
+        "backhand_reid_elliott_2002"
+      ],
+      "camera_requirement": "Suivi raquette et impact synchronisé; fréquence d'image élevée",
+      "status": "published_group_value",
+      "comparison_group": {
+        "label": "Revers à une main",
+        "mean": 0.13,
+        "unit": "s_before_impact"
+      }
+    },
+    {
+      "id": "forehand_volley_racket_forearm_angle",
+      "stroke": "volley_forehand",
+      "phase": "contact_window",
+      "label": "Angle raquette-avant-bras pendant le mouvement de volée",
+      "unit": "deg",
+      "mean": null,
+      "sd": null,
+      "population": "15 joueurs masculins étudiants de niveaux différents; étude cinématique de la volée coup droit",
+      "method": "Analyse cinématique; valeurs rapportées entre 97.9 ± 9.9° et 108.5 ± 12.2° du début de l'armement à l'impact, groupes expert et non expert",
+      "source_ids": [
+        "volley_forehand_mitsuhashi_2021"
+      ],
+      "camera_requirement": "Vue latérale/oblique calibrée avec suivi de l'axe de raquette et de l'avant-bras",
+      "status": "published_phase_range",
+      "reported_range": {
+        "start_mean": 97.9,
+        "start_sd": 9.9,
+        "end_mean": 108.5,
+        "end_sd": 12.2,
+        "unit": "deg"
+      }
+    },
+    {
+      "id": "forehand_volley_takeback_racket_angle_expert",
+      "stroke": "volley_forehand",
+      "phase": "unit_turn",
+      "label": "Angle de la raquette à la fin de l'armement — groupe expert",
+      "unit": "deg",
+      "mean": -47.2,
+      "sd": 15,
+      "population": "Groupe expert de l'étude sur la volée coup droit; 15 joueurs masculins au total dans l'étude",
+      "method": "Angle de déplacement de raquette à la fin du backswing selon la convention de l'étude",
+      "source_ids": [
+        "volley_forehand_mitsuhashi_2021"
+      ],
+      "camera_requirement": "Vue et repère angulaire identiques à l'étude; convention de signe indispensable",
+      "status": "published_group_mean",
+      "comparison_group": {
+        "label": "Groupe non expert",
+        "mean": -66.8,
+        "sd": 10,
+        "unit": "deg"
+      }
+    },
+    {
+      "id": "return_split_step_landing_after_server_contact",
+      "stroke": "return",
+      "phase": "split_step",
+      "label": "Atterrissage du split-step après contact serveur-raquette/balle",
+      "unit": "ms_after_server_contact",
+      "mean": 133,
+      "sd": null,
+      "population": "12 joueurs experts masculins en retour de première balle sur surface dure",
+      "method": "11 variables temporelles mesurées à 300 Hz; organisation temporelle référencée au contact service-raquette/balle",
+      "source_ids": [
+        "return_spatiotemporal_navia_2022"
+      ],
+      "camera_requirement": "Vidéo haute fréquence synchronisée avec l'instant de contact du serveur",
+      "status": "published_group_value"
+    },
+    {
+      "id": "return_lateral_movement_onset_after_server_contact",
+      "stroke": "return",
+      "phase": "first_movement",
+      "label": "Début du déplacement latéral après contact du serveur",
+      "unit": "ms_after_server_contact",
+      "mean": 177,
+      "sd": null,
+      "population": "12 joueurs experts masculins en retour de première balle sur surface dure",
+      "method": "Début moyen du déplacement latéral vers la balle, sans erreur de réponse",
+      "source_ids": [
+        "return_spatiotemporal_navia_2022"
+      ],
+      "camera_requirement": "Vidéo haute fréquence synchronisée avec l'instant de contact du serveur",
+      "status": "published_group_value"
     }
   ],
   "sources": [
@@ -274,16 +477,69 @@
       "url": "https://pubmed.ncbi.nlm.nih.gov/14658245/",
       "evidence_level": "3d_competition_biomechanics_study",
       "notes": "20 joueurs en compétition aux Jeux olympiques de Sydney 2000; deux caméras synchronisées 200 Hz; 20 repères corporels et raquette."
+    },
+    {
+      "id": "backhand_reid_elliott_2002",
+      "title": "The one- and two-handed backhands in tennis",
+      "year": 2002,
+      "publication": "Sports Biomechanics",
+      "doi": "10.1080/14763140208522786",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/14658135/",
+      "evidence_level": "comparative_high_speed_video_biomechanics_study",
+      "notes": "18 joueurs universitaires masculins de haut niveau; deux caméras à 200 Hz; mesures comparatives SH/DH de l'alignement des épaules, du point de contact et du début d'accélération de raquette."
+    },
+    {
+      "id": "volley_forehand_mitsuhashi_2021",
+      "title": "A Study on the Characteristics of Upper Limb Movements in Forehand Volley",
+      "year": 2021,
+      "publication": "Journal of Tennis Science",
+      "doi": "10.34351/tennis.29.0_1",
+      "url": "https://www.jstage.jst.go.jp/article/tennis/29/0/29_1/_article/-char/en",
+      "evidence_level": "kinematic_comparative_study",
+      "notes": "15 joueurs masculins étudiants; étude de la volée coup droit. Les données quantitatives spécifiques à la volée restent rares."
+    },
+    {
+      "id": "return_spatiotemporal_navia_2022",
+      "title": "The spatiotemporal control of expert tennis players when returning first serves: A perception-action perspective",
+      "year": 2022,
+      "publication": "Journal of Sports Sciences",
+      "doi": "10.1080/02640414.2021.1976484",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/34530683/",
+      "evidence_level": "expert_perception_action_timing_study",
+      "notes": "12 joueurs experts masculins; 11 variables temporelles analysées à 300 Hz; split-step et premier déplacement latéral référencés au contact du serveur."
+    },
+    {
+      "id": "volley_backhand_forehand_2026",
+      "title": "Analysis of Upper-Limb Movement Characteristics in Tennis Volleys Based on Skill-Level Differences: Kinematic Features of the Backhand Versus Forehand Volley",
+      "year": 2026,
+      "publication": "Journal of Functional Morphology and Kinesiology",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13214886/",
+      "evidence_level": "three_dimensional_comparative_kinematic_study",
+      "notes": "12 joueurs expérimentés et 8 peu expérimentés; trois caméras et reconstruction 3D; mesure rotation épaules/bassin, torsion épaules-bassin et angle raquette-avant-bras. Les valeurs numériques détaillées ne sont pas reprises ici faute de vérification du tableau complet."
+    },
+    {
+      "id": "smash_zhang_2011",
+      "title": "Kinematical Analysis on the Technology of Overhead Smash between Badminton and Tennis",
+      "year": 2011,
+      "publication": "Applied Mechanics and Materials",
+      "doi": "10.4028/www.scientific.net/AMM.117-119.158",
+      "url": "https://www.scientific.net/AMM.117-119.158",
+      "evidence_level": "3d_kinematic_study",
+      "notes": "Étude cinématique 3D descriptive du smash tennis et badminton; résumé accessible décrit l'ordre des pics de vitesse angulaire épaule-coude-poignet mais ne fournit pas de valeurs numériques utilisables ici."
+    },
+    {
+      "id": "slice_elbow_loading_2012",
+      "title": "Subject-specific computer simulation model for determining elbow loading in one-handed tennis backhand groundstrokes",
+      "year": 2012,
+      "publication": "Journal of Applied Biomechanics",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/22303789/",
+      "evidence_level": "subject_specific_musculoskeletal_simulation",
+      "notes": "Comparaison topspin/slice pour un joueur élite; différences cinématiques principalement à l'épaule, mais aucune moyenne populationnelle généralisable n'est fournie."
     }
   ],
   "unsupported_strokes": [
-    "backhand_two_handed",
-    "backhand_one_handed",
     "slice",
-    "volley_forehand",
-    "volley_backhand",
-    "smash",
-    "return"
+    "smash"
   ],
-  "note": "Ne pas extrapoler les chiffres du coup droit au revers, au slice, à la volée ou au smash. Ajouter une mesure seulement après identification d'une source adaptée."
+  "note": "Les données quantitatives sont désormais enrichies pour les deux revers, les volées coup droit/revers et le retour de service. Le slice et le smash restent documentés par des sources descriptives ou des cas spécifiques, mais sans normes chiffrées populationnelles robustes dans les sources vérifiées ici. Ne pas extrapoler."
 }
