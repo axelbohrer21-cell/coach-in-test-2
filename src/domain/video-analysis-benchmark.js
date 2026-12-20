@@ -19,6 +19,7 @@ export function intervalIoU(a, b) {
 export function matchPhaseIntervals(reference, predicted, threshold = 0.5) {
   const pairs = [];
   reference.forEach((truth, ri) => predicted.forEach((guess, pi) => {
+    if (truth.phase_id && guess.phase_id && truth.phase_id !== guess.phase_id) return;
     const score = intervalIoU(truth, guess);
     if (score >= threshold) pairs.push({ri,pi,score});
   }));
@@ -57,9 +58,11 @@ export function evaluateVideoAnalysis(reference, prediction, { phaseIoUThreshold
 
   const refEvents = (reference.events || []).filter(e => e.status === "confirmed" && Number.isFinite(e.timestamp_ms));
   const predEvents = (prediction?.events || []).filter(e => Number.isFinite(e.timestamp_ms));
+  const usedPredictedEvents = new Set();
   const eventResults = refEvents.map(event => {
-    const candidates = predEvents.filter(p=>p.event_id===event.event_id).map(p=>({p,error:Math.abs(p.timestamp_ms-event.timestamp_ms)})).sort((a,b)=>a.error-b.error);
+    const candidates = predEvents.map((p,index)=>({p,index,error:Math.abs(p.timestamp_ms-event.timestamp_ms)})).filter(item=>item.p.event_id===event.event_id && !usedPredictedEvents.has(item.index)).sort((a,b)=>a.error-b.error);
     const best = candidates[0];
+    if (best) usedPredictedEvents.add(best.index);
     return {event_id:event.event_id, reference_ms:event.timestamp_ms, predicted_ms:best?.p.timestamp_ms ?? null, absolute_error_ms:best?.error ?? null, within_tolerance:Boolean(best && best.error<=eventToleranceMs)};
   });
   const errors = eventResults.filter(e=>e.absolute_error_ms!==null).map(e=>e.absolute_error_ms);
