@@ -196,10 +196,9 @@ function buildLocalReport(pose: any, theme: string, objective: string, strokeCon
     body_center_path_image_ratio:"Déplacement apparent du bassin dans l’image",
   };
   const targetedMetricKeys = new Set((normalizeTargetedEvidence(strokeContext.targeted_evidence)?.indicators || []).flatMap((item: any) =>
-    (item.measurements || []).map((measurement: any) => ({
-      left_elbow: "left_elbow_interior_angle_deg",
-      right_elbow: "right_elbow_interior_angle_deg",
-    }[measurement.key] || measurement.key))
+    (item.measurements || []).map((measurement: any) =>
+      measurement.key === "left_elbow" ? "left_elbow_interior_angle_deg" :
+      measurement.key === "right_elbow" ? "right_elbow_interior_angle_deg" : measurement.key)
   ));
   const technicalReadout = Object.entries(pose.summary?.metrics || {}).map(([key, value]: [string, any]) => ({
     key, label:metricLabels[key] || key, unit:key.includes("ratio") ? "ratio image" : "°",
@@ -238,8 +237,8 @@ function buildLocalReport(pose: any, theme: string, objective: string, strokeCon
     smash:[["Placement sous la balle","Le joueur ajuste-t-il ses pas pour se placer sous la trajectoire ?"],["Préparation","La main libre aide-t-elle à suivre la balle et à organiser le corps ?"],["Position armée","La préparation du bras est-elle fluide et confortable ?"],["Contact","Le contact est-il haut et devant le corps ?"],["Impulsion et réception","L’impulsion est-elle maîtrisée et la réception équilibrée ?"],["Enchaînement","Le joueur retrouve-t-il rapidement une position de jeu ?"]],
   };
   const strokeType=cleanText(strokeContext.stroke_type,40)||"general";
-  const requestedIndicators=Array.isArray(strokeContext.indicators)
-    ? [...new Set(strokeContext.indicators.map((value:any)=>cleanText(value,120)).filter(Boolean))].slice(0,20)
+  const requestedIndicators: string[]=Array.isArray(strokeContext.indicators)
+    ? [...new Set<string>(strokeContext.indicators.map((value:any)=>cleanText(value,120)).filter((value:string)=>Boolean(value)))].slice(0,20)
     : [];
   const targetedEvidence=normalizeTargetedEvidence(strokeContext.targeted_evidence);
   const evidenceByIndicator=new Map((targetedEvidence?.indicators||[]).map((item:any)=>[item.indicator,item]));
