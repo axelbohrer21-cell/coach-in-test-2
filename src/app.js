@@ -658,6 +658,15 @@ $('#page-content').addEventListener('timeupdate',event=>{
   }
 },true);
 
+$('#page-content').addEventListener('seeking',event=>{
+  const video=event.target.closest?.('[data-video-player]');
+  if(!video)return;
+  try{
+    const keyframes=JSON.parse(video.dataset.poseKeyframes||'[]').map(Number).filter(Number.isFinite).sort((a,b)=>a-b);
+    video.dataset.nextKeyframeIndex=String(keyframes.findIndex(time=>time>video.currentTime+.02)<0?keyframes.length:keyframes.findIndex(time=>time>video.currentTime+.02));
+  }catch{video.dataset.nextKeyframeIndex='0';}
+},true);
+
 $('#page-content').addEventListener('play',event=>{
   const video=event.target.closest?.('[data-video-player]');
   if(video)trackPresentedVideoFrames(video);
