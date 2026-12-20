@@ -24,5 +24,7 @@ jobs:
           node --check src/views/pages.js
           node --check src/domain/video-pose.js
           node --check src/domain/video-target-analysis.js
+      - name: Install runtime dependencies for domain tests
+        run: npm install --ignore-scripts
       - name: Run domain tests
         run: npm test
