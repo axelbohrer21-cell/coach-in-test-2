@@ -1,0 +1,24 @@
+{
+  "corpus_version": "pilot-0.1",
+  "schema_version": "1.0.0",
+  "annotation_guide_version": "1.0",
+  "status": "template_not_a_real_dataset",
+  "partitions": {
+    "development": 0.6,
+    "validation": 0.2,
+    "test_locked": 0.2
+  },
+  "split_unit": "player_reference",
+  "consent_policy": "Only clips with documented authorization for model evaluation are eligible.",
+  "storage_policy": "Video files and signed consent records are stored privately; never commit them to Git.",
+  "double_annotation_target": 0.2,
+  "strata_fields": [
+    "gesture.gesture_id",
+    "gesture.player_level",
+    "gesture.handedness",
+    "camera_view",
+    "video_quality.frame_rate_fps"
+  ],
+  "clips": [],
+  "notes": "Empty manifest template. Do not populate with invented clips."
+}
