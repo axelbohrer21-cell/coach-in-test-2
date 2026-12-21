@@ -38,7 +38,7 @@ import { getCoachScheduleType } from './domain/coach-schedule.js';
 import { analyzeVideoPose, selectTargetedPoseKeyframes, segmentTargetedKeyframesByTime, segmentTargetedKeyframesByKinematics } from './domain/video-pose.js';
 import { validateVideoDuration, validateVideoAnalysisWindow } from './domain/video-constraints.js';
 import { getVideoIndicators, normalizeVideoIndicators } from './domain/video-indicators.js';
-import { buildTargetedVideoEvidence } from './domain/video-target-analysis.js';
+import { buildTargetedVideoEvidence, describeTargetedKeyframeCriterion } from './domain/video-target-analysis.js';
 import { buildBiomechanicalToolPlan } from './domain/video-biomechanical-decision.js';
 import { detectTennisGesture } from './domain/video-gesture-recognition.js';
 import { solveCourtHomography, calibratedFootDistances } from './domain/court-calibration.js';
@@ -1695,6 +1695,10 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     joint_angles_2d:Object.fromEntries(Object.entries(frame.joint_angles||{}).filter(([key,value])=>normalizedIndicators.some(criterion=>measurementKeyMatches(key,criterion))&&typeof value==='number'&&Number.isFinite(value))),
     frame_metrics_2d:Object.fromEntries(Object.entries(frame.frame_metrics||{}).filter(([key,value])=>normalizedIndicators.some(criterion=>measurementKeyMatches(key,criterion))&&typeof value==='number'&&Number.isFinite(value))),
     criterion_measurements:Object.fromEntries(normalizedIndicators.map(criterion=>[criterion,{...filterMeasurements(frame.joint_angles,criterion),...filterMeasurements(frame.frame_metrics,criterion)}]).filter(([,values])=>Object.keys(values).length>0)),
+    criterion_observations:normalizedIndicators.map(criterion=>({
+      criterion,
+      ...describeTargetedKeyframeCriterion(criterion,{...filterMeasurements(frame.joint_angles,criterion),...filterMeasurements(frame.frame_metrics,criterion)},handedness)
+    })),
     overlay_available:Boolean(frame.overlay_data_url),
     evidence_status:'2d_pose_annotation_for_coach_review',
     limitations:['Repères 2D issus de la pose estimée.','Aucune validation du contact balle-raquette.','Perspective et occultations peuvent modifier les angles apparents.']
