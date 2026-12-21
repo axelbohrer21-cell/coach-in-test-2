@@ -35,7 +35,7 @@ const coachObjectives=()=>state.sessionObjectives?.length?state.sessionObjective
 import { buildSessionProgression } from './domain/session-progression.js';
 import { buildAdaptiveTrainingProgram } from './domain/intelligence.js';
 import { getCoachScheduleType } from './domain/coach-schedule.js';
-import { analyzeVideoPose, selectTargetedPoseKeyframes } from './domain/video-pose.js';
+import { analyzeVideoPose, selectTargetedPoseKeyframes, segmentTargetedKeyframesByTime } from './domain/video-pose.js';
 import { validateVideoDuration, validateVideoAnalysisWindow } from './domain/video-constraints.js';
 import { getVideoIndicators, normalizeVideoIndicators } from './domain/video-indicators.js';
 import { buildTargetedVideoEvidence } from './domain/video-target-analysis.js';
@@ -1591,6 +1591,11 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
       return Object.values(m).some(v=>typeof v==='number'&&Number.isFinite(v))||Object.values(a).some(v=>typeof v==='number'&&Number.isFinite(v));
     })
   };
+  targetedEvidence.temporal_phase_map=segmentTargetedKeyframesByTime(
+    selectedKeyframes,
+    poseAnalysis.summary?.analysis_start_seconds ?? selectedKeyframes[0]?.timestamp,
+    poseAnalysis.summary?.analysis_end_seconds ?? selectedKeyframes[selectedKeyframes.length-1]?.timestamp
+  );
   targetedEvidence.tool_selection_policy="Outils sélectionnés selon le geste, le critère et les preuves réellement disponibles. Les suivis balle/raquette restent indisponibles tant qu'un détecteur dédié n'est pas intégré.";
   targetedEvidence.capture_evidence=captureEvidence;
   const {data,error}=await supabase.functions.invoke('analyze-tennis-video',{body:{analysis_id:analysisId,theme,objective,pose_analysis:poseAnalysis,targeted_evidence:targetedEvidence,stroke_type:strokeType,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:criterionLabel,subtheme,indicators:normalizeVideoIndicators(indicators)}});
