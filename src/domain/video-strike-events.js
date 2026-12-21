@@ -77,14 +77,21 @@ export function detectStrikeCandidates(frames, { handedness = "right", minVisibi
       return denom > 0 ? Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1]) / denom))) * 180 / Math.PI : null;
     }).filter(finite);
     const elbowChange = elbowAngles.length >= 4 ? Math.max(...elbowAngles) - Math.min(...elbowAngles) : 0;
-    if (elbowChange < 8) {
-      rejected.push({ index: i, timestamp: current.timestamp, reason: "no_supporting_elbow_dynamics" });
+    const elbowSpeeds = window.slice(1).map((row, index) => {
+      const previous = window[index], dt = row.timestamp - previous.timestamp;
+      const delta = distance(row.elbow, previous.elbow);
+      return delta !== null && finite(dt) && dt > 0 ? delta / dt / row.scale : null;
+    }).filter(finite);
+    const maxElbowSpeed = elbowSpeeds.length ? Math.max(...elbowSpeeds) : 0;
+    if (elbowChange < 8 || maxElbowSpeed < 0.12) {
+      rejected.push({ index: i, timestamp: current.timestamp, reason: "no_supporting_elbow_dynamics", elbow_angle_range_deg: Number(elbowChange.toFixed(1)), elbow_peak_speed_body_widths_per_second: Number(maxElbowSpeed.toFixed(2)) });
       continue;
     }
     peaks.push({
       timestamp_seconds: Number(current.timestamp.toFixed(3)),
       peak_speed_body_widths_per_second: Number(current.value.toFixed(2)),
       elbow_angle_range_deg: Number(elbowChange.toFixed(1)),
+      elbow_peak_speed_body_widths_per_second: Number(maxElbowSpeed.toFixed(2)),
       evidence: ["pic de vitesse 2D du poignet dominant", "continuité locale poignet-coude-épaule", "variation de l'angle du coude"],
       limitations: ["Aucun contact balle-raquette observé", "Un mouvement rapide sans frappe peut produire un candidat", "La perspective caméra influence les vitesses 2D"],
       status: "candidate",
