@@ -1,4 +1,4 @@
-import reference from "../data/tennis-biomechanical-reference.json";
+import reference from "../data/tennis-biomechanical-reference.json" with { type: "json" };
 
 export const TENNIS_BIOMECHANICAL_REFERENCE = reference;
 
