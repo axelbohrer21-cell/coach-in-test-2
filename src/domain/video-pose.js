@@ -279,6 +279,42 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8) {
  * Associe les images clés aux trois fenêtres temporelles du geste.
  * Ces fenêtres sont des repères de navigation, pas une reconnaissance biomécanique des phases.
  */
+export function segmentTargetedKeyframesByKinematics(frames, { handedness = 'right', startSeconds = null, endSeconds = null } = {}) {
+  const empty = { available:false, method:'landmark_kinematics_peak_velocity', phases:[], impact_detection:'not_detected', coach_validation_required:true };
+  if (!Array.isArray(frames) || frames.length < 8) return { ...empty, note:'Au moins huit images de pose sont nécessaires pour estimer les variations cinématiques.' };
+  const dominantWrist = handedness === 'left' ? 15 : 16;
+  const dominantShoulder = handedness === 'left' ? 11 : 12;
+  const dominantElbow = handedness === 'left' ? 13 : 14;
+  const point = (frame,id) => {
+    const p = frame?.landmarks?.[id];
+    return p && (p.visibility ?? 0) >= .55 && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null;
+  };
+  const rows = frames.map((frame,index) => {
+    const wrist=point(frame,dominantWrist), shoulder=point(frame,dominantShoulder), elbow=point(frame,dominantElbow);
+    const previous=frames[index-1], priorWrist=previous?point(previous,dominantWrist):null;
+    const dt=previous?Number(frame.timestamp)-Number(previous.timestamp):null;
+    const speed=wrist&&priorWrist&&Number.isFinite(dt)&&dt>0&&dt<=.5?Math.hypot(wrist.x-priorWrist.x,wrist.y-priorWrist.y)/dt:null;
+    const elbowAngle=wrist&&shoulder&&elbow?calculateAngle2D(shoulder,elbow,wrist):null;
+    const knees=['left','right'].map(side=>frame?.frame_metrics?.[side+'_knee_flexion_proxy_deg']).filter(Number.isFinite);
+    return { index,timestamp:Number(frame.timestamp),visibility:Number(frame.visibility)||0,speed,elbowAngle,kneeFlexion:knees.length?knees.reduce((a,b)=>a+b,0)/knees.length:null };
+  }).filter(row=>Number.isFinite(row.timestamp));
+  const usable=rows.filter(row=>Number.isFinite(row.speed));
+  if(usable.length<Math.max(5,Math.ceil(frames.length*.45))) return { ...empty, note:'Visibilité ou continuité temporelle insuffisante du poignet dominant ; aucune phase cinématique proposée.' };
+  const smoothed=usable.map((row,i)=>({...row,speed:usable.slice(Math.max(0,i-1),Math.min(usable.length,i+2)).reduce((sum,item)=>sum+item.speed,0)/usable.slice(Math.max(0,i-1),Math.min(usable.length,i+2)).length}));
+  const peak=smoothed.reduce((best,row)=>row.speed>best.speed?row:best,smoothed[0]);
+  const first=rows[0].timestamp,last=rows[rows.length-1].timestamp;
+  if(!(last>first)) return { ...empty, note:'Horodatages invalides ou non croissants.' };
+  const peakIndex=peak.index, peakTime=peak.timestamp;
+  const before=rows.filter(row=>row.index<peakIndex), after=rows.filter(row=>row.index>peakIndex);
+  const meanMetric=(items,key)=>{const values=items.map(row=>row[key]).filter(Number.isFinite);return values.length?Number((values.reduce((a,b)=>a+b,0)/values.length).toFixed(2)):null;};
+  const phases=[
+    {id:'pre_peak_motion',label:'Pré-pic de mouvement',start_seconds:first,end_seconds:peakTime,keyframe_timestamps:before.map(r=>r.timestamp),keyframe_count:before.length,indicators:{mean_elbow_angle_deg:meanMetric(before,'elbowAngle'),mean_knee_flexion_proxy_deg:meanMetric(before,'kneeFlexion')}},
+    {id:'peak_wrist_motion',label:'Pic de vitesse apparente du poignet',start_seconds:peakTime,end_seconds:peakTime,keyframe_timestamps:[peakTime],keyframe_count:1,indicators:{wrist_speed_image_ratio_per_second:Number(peak.speed.toFixed(3)),elbow_angle_deg:peak.elbowAngle,knee_flexion_proxy_deg:peak.kneeFlexion}},
+    {id:'post_peak_motion',label:'Après le pic de mouvement',start_seconds:peakTime,end_seconds:last,keyframe_timestamps:after.map(r=>r.timestamp),keyframe_count:after.length,indicators:{mean_elbow_angle_deg:meanMetric(after,'elbowAngle'),mean_knee_flexion_proxy_deg:meanMetric(after,'kneeFlexion')}}
+  ];
+  return {available:true,method:'landmark_kinematics_peak_velocity',phases,peak_wrist_motion_seconds:peakTime,usable_wrist_speed_samples:usable.length,total_pose_frames:frames.length,confidence:'indicative',evidence_status:'kinematic_candidate_only',impact_detection:'not_detected',coach_validation_required:true,limitations:['La vitesse est calculée dans le plan de l’image, sans calibration spatiale.','Le pic du poignet ne prouve pas l’accélération de la raquette ni le contact.','Les phases ne sont pas assimilées automatiquement aux phases techniques du geste.','Les angles 2D dépendent de la perspective et de la visibilité des articulations.'],note:'Segmentation candidate fondée sur le pic de vitesse apparente du poignet dominant et des mesures articulaires disponibles. Validation obligatoire par le coach.'};
+}
+
 export function segmentTargetedKeyframesByTime(keyframes, startSeconds, endSeconds) {
   if (!Array.isArray(keyframes)) return { available: false, phases: [], note: 'Aucune image clé disponible.' };
   const start = Number(startSeconds), end = Number(endSeconds);
