@@ -1248,7 +1248,8 @@ $('#page-content').addEventListener('change',async event=>{
       if(hint)hint.textContent=rows.length+' geste(s) disponible(s), réunis dans une seule liste.';
     }
     const strokeByTheme={'coup droit':'forehand','revers':'backhand','service':'serve','retour':'return','retour de service':'return','volée':'volley','déplacements':'footwork'};
-    if(form?.elements.stroke_type){form.elements.stroke_type.value=strokeByTheme[normalize(theme)]||'general';const host=form.querySelector('[data-video-indicator-options]');if(host)host.innerHTML=getVideoIndicators(form.elements.stroke_type.value).map(indicator=>'<label><input type="checkbox" name="video_indicators" value="'+escapeHtml(indicator)+'"><span>'+escapeHtml(indicator)+'</span></label>').join('');}
+    const stroke=strokeByTheme[normalize(theme)]||'general';
+    if(form?.elements.stroke_type){form.elements.stroke_type.value=stroke;const host=form.querySelector('[data-video-indicator-options]');if(host)host.innerHTML=getVideoIndicators(stroke).map(indicator=>'<label><input type="checkbox" name="video_indicators" value="'+escapeHtml(indicator)+'"><span>'+escapeHtml(indicator)+'</span></label>').join('');}
     return;
   }
   const input=event.target.closest('[data-group-rain-day]');
