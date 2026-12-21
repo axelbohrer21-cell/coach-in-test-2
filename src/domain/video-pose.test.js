@@ -108,12 +108,12 @@ test('best pose overlay is null when no frame image was exported',()=>{
 
 import { calculatePoseSampleCount } from './video-pose.js';
 
-test('pose sampling never exceeds twelve requested frames per second',()=>{
-  assert.equal(calculatePoseSampleCount(1),12);
-  assert.equal(calculatePoseSampleCount(5.29),63);
-  assert.equal(calculatePoseSampleCount(15),180);
-  assert.equal(calculatePoseSampleCount(20),240);
-  assert.equal(calculatePoseSampleCount(30),240);
+test('pose sampling targets twenty-four requested frames per second and caps at 480',()=>{
+  assert.equal(calculatePoseSampleCount(1),24);
+  assert.equal(calculatePoseSampleCount(5.29),126);
+  assert.equal(calculatePoseSampleCount(15),360);
+  assert.equal(calculatePoseSampleCount(20),480);
+  assert.equal(calculatePoseSampleCount(30),480);
 });
 test('pose sampling rejects windows shorter than one second and invalid durations',()=>{
   assert.equal(calculatePoseSampleCount(.99),0);
