@@ -1860,7 +1860,10 @@ async function trackVideoObjectFromCoachSeed(analysisId,objectType,x,y){
       const capture={...(evidence.capture_evidence||{}),ballTracked:Number(next.ball?.tracked_frames||0)>1,racketTracked:Number(next.racket_axis?.tracked_frames||0)>1};
       const requested=evidence.criterion_scope?.requested_indicators||current.local_request?.indicators||[];
       const plans=requested.map(indicator=>buildBiomechanicalToolPlan({strokeType:current.local_request?.stroke_type||current.stroke_type||'general',criterionLabel:indicator,capture}));
-      return {...current,local_object_tracking:next,local_analysis:{...localAnalysis,targeted_evidence:{...evidence,object_tracking:next,capture_evidence:capture,biomechanical_tool_plans:plans}}};
+      // Recompute the displayed proximity evidence from the freshly saved coach tracks.
+      // This remains a 2D proximity candidate; it never confirms physical contact.
+      const ballRacketProximity=proposeBallRacketHeadProximity(next.ball,next.racket_head,next.racket_handle);
+      return {...current,local_object_tracking:next,local_analysis:{...localAnalysis,targeted_evidence:{...evidence,object_tracking:next,ball_racket_proximity:ballRacketProximity,capture_evidence:capture,biomechanical_tool_plans:plans}}};
     });
     await dataService.loadCoachWorkspace(state.user.id);render('videos');
     const refreshedPlayer=$('[data-video-player="'+analysisId+'"]');
