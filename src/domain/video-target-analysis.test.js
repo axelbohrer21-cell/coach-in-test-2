@@ -7,6 +7,10 @@ function frames(count = 8) {
   return Array.from({ length: count }, (_, index) => {
     const x = index < 4 ? index * 0.02 : 0.08 + (index - 4) * 0.12;
     const landmarks = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.9 }));
+    landmarks[11] = { x: 0.42, y: 0.32, visibility: 0.95 };
+    landmarks[12] = { x: 0.58, y: 0.32, visibility: 0.95 };
+    landmarks[23] = { x: 0.45, y: 0.55, visibility: 0.95 };
+    landmarks[24] = { x: 0.55, y: 0.55, visibility: 0.95 };
     landmarks[16] = { x, y: 0.4, visibility: 0.95 };
     return {
       timestamp: index * 0.1,
