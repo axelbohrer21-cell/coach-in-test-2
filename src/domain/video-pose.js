@@ -260,7 +260,7 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8) {
   if (!Array.isArray(frames)) return [];
   const limit = Math.max(0, Math.min(8, Math.floor(Number(max) || 0)));
   if (!limit) return [];
-  const labels = (Array.isArray(indicators) ? indicators : []).map(value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
+  const labels = (Array.isArray(indicators) ? indicators : []).map(value => String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase());
   const requested = {
     elbowAngle: labels.some(v => /angle du coude|flexion du coude|elbow angle/.test(v)),
     elbowHeight: labels.some(v => /hauteur du coude|elbow height/.test(v)),
@@ -270,7 +270,7 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8) {
     foot: labels.some(v => /appui|pied|placement des pieds|foot/.test(v))
   };
   if (!Object.values(requested).some(Boolean)) return [];
-  const annotated = frames.filter(frame => Number.isFinite(frame?.timestamp) && typeof frame?.overlay_data_url === 'string' && /^data:image\/jpeg;base64,/.test(frame.overlay_data_url));
+  const annotated = frames.filter(frame => Number.isFinite(frame?.timestamp) && typeof frame?.overlay_data_url === 'string' && /^data:image\\/jpeg;base64,/.test(frame.overlay_data_url));
   const metricFor = frame => {
     const m = frame.frame_metrics || {}, angles = frame.joint_angles || {}, values = [];
     if (requested.elbowAngle) values.push(angles.left_elbow, angles.right_elbow, m.left_elbow_interior_angle_deg, m.right_elbow_interior_angle_deg);
@@ -284,16 +284,39 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8) {
   };
   const ranked = annotated.map((frame, index) => ({ frame, index, score: metricFor(frame) })).filter(item => item.score !== null);
   if (!ranked.length) return [];
+  const byScore = (a, b) => b.score - a.score || a.index - b.index;
   const chosen = [];
-  for (const item of [...ranked].sort((a, b) => b.score - a.score || a.index - b.index)) {
+
+  // For the Coach In three-moment review, first cover the beginning, middle,
+  // and end of the clip. This avoids spending all three pauses on one short
+  // interval. If a third has no measurable candidate, fill from the remaining
+  // criterion-matched frames; never fabricate a frame or unrelated evidence.
+  if (limit === 3 && ranked.length >= 3) {
+    const first = Math.min(...ranked.map(item => item.frame.timestamp));
+    const last = Math.max(...ranked.map(item => item.frame.timestamp));
+    const duration = last - first;
+    if (duration > 0) {
+      for (let third = 0; third < 3; third += 1) {
+        const lower = first + duration * third / 3;
+        const upper = first + duration * (third + 1) / 3;
+        const candidates = ranked.filter(item =>
+          item.frame.timestamp >= lower &&
+          (third === 2 ? item.frame.timestamp <= upper : item.frame.timestamp < upper)
+        ).sort(byScore);
+        if (candidates.length) chosen.push(candidates[0]);
+      }
+    }
+  }
+
+  for (const item of [...ranked].sort(byScore)) {
     if (chosen.length >= limit) break;
-    if (chosen.every(other => Math.abs(other.frame.timestamp - item.frame.timestamp) >= 0.25)) chosen.push(item);
+    if (!chosen.includes(item) && chosen.every(other => Math.abs(other.frame.timestamp - item.frame.timestamp) >= 0.25)) chosen.push(item);
   }
   for (const item of ranked) {
     if (chosen.length >= limit) break;
     if (!chosen.includes(item)) chosen.push(item);
   }
-  return chosen.map(item => item.frame).sort((a, b) => a.timestamp - b.timestamp);
+  return chosen.slice(0, limit).map(item => item.frame).sort((a, b) => a.timestamp - b.timestamp);
 }
 
 /**
