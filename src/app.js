@@ -43,6 +43,7 @@ import { buildBiomechanicalToolPlan } from './domain/video-biomechanical-decisio
 import { createCoachFeedbackSnapshot } from './domain/video-coach-annotation.js';
 import { detectTennisGesture } from './domain/video-gesture-recognition.js';
 import { detectStrikeCandidates } from './domain/video-strike-events.js';
+import { detectBallNearHandCandidates } from './domain/video-ball-hand-proximity.js';
 import { solveCourtHomography, calibratedFootDistances } from './domain/court-calibration.js';
 import { trackSeededVideoObject, proposeBallRacketContact, combineRacketPointTracks } from './domain/video-object-tracking.js';
 const courtCalibrationSelections=new Map();
@@ -1682,6 +1683,8 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
   const poseFrames=Array.isArray(poseAnalysis.frames)?poseAnalysis.frames:[];
   // Mouvement du bras = candidat uniquement : aucun contact balle-raquette n'est inféré.
   targetedEvidence.strike_event_detection=detectStrikeCandidates(poseFrames,{handedness});
+  const ballTrack=poseAnalysis.object_detection?.ball;
+  targetedEvidence.ball_hand_proximity=detectBallNearHandCandidates(poseFrames,ballTrack,{handedness});
   const previousObjectTracking=(state.videoAnalyses||[]).find(row=>row.id===analysisId)?.analysis_result?.local_object_tracking||{};
   const visibleLandmarks=poseFrames.filter(frame=>Array.isArray(frame.landmarks)&&frame.landmarks.length>=33);
   const visibilityFor=ids=>visibleLandmarks.length>0&&visibleLandmarks.filter(frame=>ids.every(id=>(frame.landmarks[id]?.visibility??0)>=0.45)).length>=Math.max(3,Math.ceil(visibleLandmarks.length*0.5));
@@ -1897,7 +1900,7 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
     if(insertError)throw insertError;
     recordCreated=true;
     button.textContent='Suivi du joueur et analyse automatique…';
-    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:safeAnalysisStart,endSeconds:safeAnalysisEnd,indicators:[],handedness});
+    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:safeAnalysisStart,endSeconds:safeAnalysisEnd,indicators:[],handedness,enableObjectDetection:true});
     if(poseAnalysis.available)poseAnalysis.gesture_detection=detectTennisGesture(poseAnalysis.frames,{handedness});
     const detected=poseAnalysis.gesture_detection||{};
     // A heuristic gesture is only a candidate. It must not silently select
@@ -1935,7 +1938,7 @@ async function retryVideoAnalysis(analysisId){
     render('videos');
     toast('Reprise de l’analyse locale sur cet appareil…');
     const handedness=request.handedness||'right';
-    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:request.analysis_start_seconds??0,endSeconds:request.analysis_end_seconds??null,indicators:request.indicators||[],handedness});
+    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:request.analysis_start_seconds??0,endSeconds:request.analysis_end_seconds??null,indicators:request.indicators||[],handedness,enableObjectDetection:true});
     if(poseAnalysis.available)poseAnalysis.gesture_detection=detectTennisGesture(poseAnalysis.frames,{handedness});
     // Keep the analysis scope neutral until the coach explicitly confirms
     // a gesture; a heuristic candidate is evidence for review, not a decision.
