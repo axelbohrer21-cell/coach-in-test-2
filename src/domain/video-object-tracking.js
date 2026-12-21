@@ -136,6 +136,13 @@ export function proposeBallRacketContact(ballTrack, racketTrack, options = {}) {
 }
 
 
+const frameTimestamp = (frame, fallback) => {
+  const ms = Number(frame?.timestamp_ms);
+  if (Number.isFinite(ms) && ms >= 0) return Math.round(ms);
+  const seconds = Number(frame?.timestamp);
+  return Number.isFinite(seconds) && seconds >= 0 ? Math.round(seconds * 1000) : fallback;
+};
+
 const TEMPLATE_DEFAULTS = Object.freeze({
   ball: { radius: 4, searchRadius: 56, minCorrelation: 0.62, updateCorrelation: 0.82, maxStep: 72 },
   racket_head: { radius: 8, searchRadius: 64, minCorrelation: 0.58, updateCorrelation: 0.8, maxStep: 84 },
@@ -224,7 +231,7 @@ export function trackSeededVideoObject(frames, seed, {
   const range = Math.max(8, Math.min(128, Math.round(Number(searchRadius ?? defaults.searchRadius))));
   const threshold = Math.max(0.3, Math.min(0.98, Number(minCorrelation ?? defaults.minCorrelation)));
   const observations = [{
-    timestamp_ms: Math.max(0, Math.round(Number(frames[index].timestamp_ms ?? frames[index].timestamp * 1000 ?? 0))),
+    timestamp_ms: frameTimestamp(frames[index], index),
     x: Number((x / first.width).toFixed(5)), y: Number((y / first.height).toFixed(5)),
     confidence: 1, status: "coach_seeded", source: "coach_seed"
   }];
@@ -247,7 +254,7 @@ export function trackSeededVideoObject(frames, seed, {
     }
     const step = Math.hypot(best.x - previousX, best.y - previousY);
     const valid = best.score >= threshold && step <= defaults.maxStep;
-    const timestamp = Math.max(0, Math.round(Number(frames[frameIndex].timestamp_ms ?? frames[frameIndex].timestamp * 1000 ?? frameIndex)));
+    const timestamp = frameTimestamp(frames[frameIndex], frameIndex);
     if (!valid) {
       observations.push({ timestamp_ms: timestamp, x: null, y: null, confidence: Number(Math.max(0, best.score).toFixed(3)), status: "not_observable" });
       lostCount += 1;
