@@ -837,8 +837,8 @@ $('#page-content').addEventListener('click', async event=>{
     if(!video)return;
     video.pause();video.dataset.objectSeedMode=trackSeedButton.dataset.videoTrackSeed||'';
     const status=video.closest('.video-review-player')?.querySelector('[data-video-track-status]');
-    if(status)status.textContent='Mode de sélection actif : clique sur '+(video.dataset.objectSeedMode==='ball'?'le centre de la balle':'la tête de raquette')+' dans l’image.';
-    toast('Sélectionne le point de '+(video.dataset.objectSeedMode==='ball'?'la balle':'la tête de raquette')+' sur l’image en pause.','info');
+    if(status)status.textContent='Mode de sélection actif : clique sur '+(video.dataset.objectSeedMode==='ball'?'le centre de la balle':video.dataset.objectSeedMode==='racket_handle'?'le manche de raquette':'la tête de raquette')+' dans l’image.';
+    toast('Sélectionne le point de '+(video.dataset.objectSeedMode==='ball'?'la balle':video.dataset.objectSeedMode==='racket_handle'?'le manche de raquette':'la tête de raquette')+' sur l’image en pause.','info');
     return;
   }
   const seedStage=event.target.closest('.video-annotation-stage');
@@ -850,7 +850,7 @@ $('#page-content').addEventListener('click', async event=>{
     const objectType=seedVideo.dataset.objectSeedMode;
     seedVideo.dataset.objectSeedMode='';
     const status=seedStage.closest('.video-review-player')?.querySelector('[data-video-track-status]');
-    if(status)status.textContent='Calcul local du suivi '+(objectType==='ball'?'de la balle':'de la tête de raquette')+'…';
+    if(status)status.textContent='Calcul local du suivi '+(objectType==='ball'?'de la balle':objectType==='racket_handle'?'du manche de raquette':'de la tête de raquette')+'…';
     await trackVideoObjectFromCoachSeed(seedVideo.dataset.videoPlayer,objectType,x,y);
     return;
   }
