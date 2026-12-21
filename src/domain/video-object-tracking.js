@@ -238,9 +238,15 @@ export function trackSeededVideoObject(frames, seed, {
   }];
   let previousX = x, previousY = y, lostCount = 0;
   for (let frameIndex = index + 1; frameIndex < images.length; frameIndex += 1) {
+    const timestamp = frameTimestamp(frames[frameIndex], frameIndex);
+    // Fail closed: once the template loses the object, require a new coach seed.
+    if (lostCount > 0) {
+      observations.push({ timestamp_ms: timestamp, x: null, y: null, confidence: 0, status: "not_observable", reason: "tracking_stopped_after_loss" });
+      continue;
+    }
     const image = images[frameIndex];
     if (image.width !== first.width || image.height !== first.height) {
-      observations.push({ timestamp_ms: frameTimestamp(frames[frameIndex], frameIndex), x: null, y: null, confidence: 0, status: "frame_dimensions_changed" });
+      observations.push({ timestamp_ms: timestamp, x: null, y: null, confidence: 0, status: "frame_dimensions_changed" });
       lostCount += 1;
       continue;
     }
@@ -263,7 +269,6 @@ export function trackSeededVideoObject(frames, seed, {
     }
     const step = Math.hypot(best.x - previousX, best.y - previousY);
     const valid = best.score >= threshold && step <= defaults.maxStep;
-    const timestamp = frameTimestamp(frames[frameIndex], frameIndex);
     if (!valid) {
       observations.push({ timestamp_ms: timestamp, x: null, y: null, confidence: Number(Math.max(0, best.score).toFixed(3)), status: "not_observable" });
       lostCount += 1;
