@@ -232,7 +232,8 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8) {
   if (!limit) return [];
   const labels = (Array.isArray(indicators) ? indicators : []).map(value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
   const requested = {
-    elbow: labels.some(v => /coude|elbow/.test(v)),
+    elbowAngle: labels.some(v => /angle du coude|flexion du coude|elbow angle/.test(v)),
+    elbowHeight: labels.some(v => /hauteur du coude|elbow height/.test(v)),
     knee: labels.some(v => /genou|jambe|knee/.test(v)),
     trunk: labels.some(v => /tronc|posture|inclinaison/.test(v)),
     foot: labels.some(v => /appui|pied|placement des pieds|foot/.test(v))
@@ -241,7 +242,8 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8) {
   const annotated = frames.filter(frame => Number.isFinite(frame?.timestamp) && typeof frame?.overlay_data_url === 'string' && /^data:image\/jpeg;base64,/.test(frame.overlay_data_url));
   const metricFor = frame => {
     const m = frame.frame_metrics || {}, angles = frame.joint_angles || {}, values = [];
-    if (requested.elbow) values.push(angles.left_elbow, angles.right_elbow, m.left_elbow_interior_angle_deg, m.right_elbow_interior_angle_deg);
+    if (requested.elbowAngle) values.push(angles.left_elbow, angles.right_elbow, m.left_elbow_interior_angle_deg, m.right_elbow_interior_angle_deg);
+    if (requested.elbowHeight) values.push(m.left_elbow_height_relative_to_shoulder_ratio, m.right_elbow_height_relative_to_shoulder_ratio);
     if (requested.knee) values.push(angles.left_knee, angles.right_knee, m.left_knee_flexion_proxy_deg, m.right_knee_flexion_proxy_deg);
     if (requested.trunk) values.push(m.trunk_lean_from_vertical_deg);
     if (requested.foot) values.push(frame.foot_spacing_image_ratio, m.foot_spacing_image_ratio);
