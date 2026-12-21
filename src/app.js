@@ -40,6 +40,7 @@ import { validateVideoDuration, validateVideoAnalysisWindow } from './domain/vid
 import { getVideoIndicators, normalizeVideoIndicators } from './domain/video-indicators.js';
 import { buildTargetedVideoEvidence, describeTargetedKeyframeCriterion } from './domain/video-target-analysis.js';
 import { buildBiomechanicalToolPlan } from './domain/video-biomechanical-decision.js';
+import { createCoachFeedbackSnapshot } from './domain/video-coach-annotation.js';
 import { detectTennisGesture } from './domain/video-gesture-recognition.js';
 import { solveCourtHomography, calibratedFootDistances } from './domain/court-calibration.js';
 import { trackSeededVideoObject, proposeBallRacketContact, combineRacketPointTracks } from './domain/video-object-tracking.js';
@@ -1971,19 +1972,15 @@ async function patchVideoAnalysisResult(analysisId,patch,columns={}){
 async function saveVideoChecklist(form){
   const id=form.elements.analysis_id.value;
   const row=(state.videoAnalyses||[]).find(item=>item.id===id);
-  if(!row||!Array.isArray(row.analysis_result?.coach_checklist)){toast('Grille technique introuvable.','error');return;}
+  if(!row||row.coach_id!==state.user.id||!Array.isArray(row.analysis_result?.coach_checklist)){toast('Grille technique introuvable ou non autorisée.','error');return;}
   try{
-    await patchVideoAnalysisResult(id,current=>({
-      ...current,
-      coach_checklist:(Array.isArray(current.coach_checklist)?current.coach_checklist:[]).map((item,index)=>({
-        ...item,
-        status:['to_review','validated','to_work','not_observable'].includes(form.elements['status_'+index]?.value)?form.elements['status_'+index].value:'to_review',
-        coach_note:String(form.elements['note_'+index]?.value||'').trim().slice(0,500),
-        reviewed_at:new Date().toISOString(),
-      })),
-      coach_checklist_reviewed_at:new Date().toISOString(),
-    }));
-    await dataService.loadCoachWorkspace(state.user.id);render('videos');toast('Grille technique enregistrée.');
+    const reviewedAt=new Date().toISOString();
+    await patchVideoAnalysisResult(id,current=>{
+      const checklist=(Array.isArray(current.coach_checklist)?current.coach_checklist:[]).map((item,index)=>({...item,status:['to_review','validated','to_work','not_observable'].includes(form.elements['status_'+index]?.value)?form.elements['status_'+index].value:'to_review',coach_note:String(form.elements['note_'+index]?.value||'').trim().slice(0,500),reviewed_at:reviewedAt}));
+      const history=createCoachFeedbackSnapshot({analysisId:id,coachId:state.user.id,gestureId:row.stroke_type,checklist,previous:current.coach_feedback_history,now:reviewedAt});
+      return {...current,coach_checklist:checklist,coach_checklist_reviewed_at:reviewedAt,coach_feedback_history:history,coach_feedback_summary:{total_events:history.length,validated_criteria:history.reduce((sum,event)=>sum+event.entries.filter(entry=>entry.status==='validated').length,0),training_eligible:history.reduce((sum,event)=>sum+event.entries.filter(entry=>entry.status==='validated'&&Boolean(entry.coach_note)).length,0),policy:'coach_confirmed_only_no_automatic_model_training'}};
+    });
+    await dataService.loadCoachWorkspace(state.user.id);render('videos');toast('Retour du coach enregistré dans l’historique pédagogique privé.');
   }catch(error){toast(error.message||'Impossible d’enregistrer la grille technique.','error');}
 }
 
