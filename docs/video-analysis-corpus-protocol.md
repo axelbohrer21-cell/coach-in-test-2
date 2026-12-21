@@ -140,10 +140,10 @@ Pour chaque lot, conserver : version du schéma, version du guide, date, respons
 - Une détection isolée ne doit pas être présentée comme une trajectoire fiable.
 
 ### Suivi de la tête de raquette
-- Le coach initialise le suivi en sélectionnant un point sur une image.
-- Un suivi local par comparaison de patches d'images tente de retrouver ce point dans les images suivantes.
+- Le coach initialise séparément le suivi en sélectionnant un point sur la tête et un point sur le manche.
+- Un suivi local par comparaison de patches d'images tente de retrouver chaque point dans les images suivantes.
+- Deux points synchronisés permettent de calculer un axe projeté 2D ; ils ne donnent pas l'orientation 3D du tamis.
 - L'initialisation manuelle, les occultations, le flou, les changements d'échelle et la dérive doivent être consignés.
-- Le suivi d'un point de la tête de raquette ne représente ni l'orientation de la face ni la raquette complète.
 
 ### Proximité balle-raquette
 - Les observations doivent être synchronisées temporellement.
