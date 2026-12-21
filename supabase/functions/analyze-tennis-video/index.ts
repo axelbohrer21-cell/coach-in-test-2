@@ -160,6 +160,41 @@ function normalizeTargetedEvidence(value: any) {
     coach_validation_required: true,
     no_measurable_criterion_fallback: value.keyframe_selection.no_measurable_criterion_fallback === true,
   } : null;
+  const normalizeObjectTrack = (track: any, objectType: string) => {
+    if (!track || typeof track !== "object") return null;
+    const observations = Array.isArray(track.observations) ? track.observations.slice(0, 120).map((item: any) => {
+      const x = finite(item?.x), y = finite(item?.y), timestamp = finite(item?.timestamp_ms);
+      const valid = x !== null && y !== null && x >= 0 && x <= 1 && y >= 0 && y <= 1;
+      const bbox = item?.bbox && typeof item.bbox === "object" ? {
+        x: finite(item.bbox.x), y: finite(item.bbox.y), width: finite(item.bbox.width), height: finite(item.bbox.height)
+      } : null;
+      return {
+        timestamp_ms: Math.max(0, Math.round(timestamp ?? 0)),
+        x: valid ? x : null, y: valid ? y : null,
+        confidence: Math.max(0, Math.min(1, finite(item?.confidence) ?? 0)),
+        status: ["detected", "tracked", "coach_seeded", "not_observable", "frame_dimensions_changed"].includes(item?.status) ? item.status : "not_observable",
+        source: cleanText(item?.source, 50) || "local_tracking",
+        bbox,
+      };
+    }) : [];
+    return {
+      status: cleanText(track.status, 50) || "not_available",
+      object_type: objectType,
+      tracked_frames: Math.max(0, Math.min(120, Math.floor(finite(track.tracked_frames) ?? 0))),
+      method: cleanText(track.method, 100),
+      model_class: cleanText(track.model_class, 80),
+      automatic_initialization: track.automatic_initialization === true,
+      coach_seed_required: track.coach_seed_required === true,
+      coach_confirmation_required: true,
+      observations,
+      limitations: Array.isArray(track.limitations) ? track.limitations.slice(0, 8).map((item: any) => cleanText(item, 240)).filter(Boolean) : [],
+    };
+  };
+  const objectTrackingSource = value.object_tracking && typeof value.object_tracking === "object" ? value.object_tracking : {};
+  const objectTracking = {
+    ball: normalizeObjectTrack(objectTrackingSource.ball, "ball"),
+    racket_head: normalizeObjectTrack(objectTrackingSource.racket_head, "racket_head"),
+  };
   const temporalSource = value.temporal_phase_map && typeof value.temporal_phase_map === "object" ? value.temporal_phase_map : {};
   const temporalPhases = Array.isArray(temporalSource.phases) ? temporalSource.phases.slice(0, 3).map((phase: any) => ({
     id: cleanText(phase?.id, 60),
@@ -200,6 +235,8 @@ function normalizeTargetedEvidence(value: any) {
     targeted_keyframes: targetedKeyframes,
     keyframe_selection: keyframeSelection,
     temporal_phase_map: temporalPhaseMap,
+    object_tracking: objectTracking.ball || objectTracking.racket_head ? objectTracking : null,
+    object_detection_note: cleanText(value.object_detection_note, 400),
     measured_indicators: indicators.filter((item: any) => item.status === "measured_context_only").length,
     manual_review_indicators: indicators.filter((item: any) => item.status !== "measured_context_only").length,
     safety_note: cleanText(value.safety_note, 500) || "Mesures descriptives 2D uniquement ; validation du coach nécessaire.",
@@ -357,7 +394,7 @@ function buildLocalReport(pose: any, theme: string, objective: string, strokeCon
     limitations,
     confidence,
     pose_analysis: pose,
-    local_analysis: { method:"MediaPipe Pose Landmarker Lite · mesures géométriques 2D et règles pédagogiques explicables", theme:cleanText(theme,100), objective:cleanText(objective,300), criterion_id:cleanText(strokeContext.criterion_id,100), criterion_label:criterionLabel, subtheme, indicators:requestedIndicators, targeted_evidence:targetedEvidence, phase_segmentation:targetedEvidence?.phases||null, stroke_type:cleanText(strokeContext.stroke_type,40)||"general", handedness:cleanText(strokeContext.handedness,10)||"right", camera_view:cleanText(strokeContext.camera_view,20)||"unknown", camera_context_note:"La vue de caméra influence les mesures 2D. Les vues ne sont pas interchangeables et ne permettent pas de reconstituer seules la biomécanique 3D.", angle_statistics:stats, frames_with_usable_visibility:visible.length, samples_requested:requestedSamples, detection_coverage:Number(detectionCoverage.toFixed(2)) },
+    local_analysis: { method:"MediaPipe Pose Landmarker Lite · mesures géométriques 2D et règles pédagogiques explicables", theme:cleanText(theme,100), objective:cleanText(objective,300), criterion_id:cleanText(strokeContext.criterion_id,100), criterion_label:criterionLabel, subtheme, indicators:requestedIndicators, targeted_evidence:targetedEvidence, phase_segmentation:targetedEvidence?.phases||null, object_tracking:targetedEvidence?.object_tracking||null, stroke_type:cleanText(strokeContext.stroke_type,40)||"general", handedness:cleanText(strokeContext.handedness,10)||"right", camera_view:cleanText(strokeContext.camera_view,20)||"unknown", camera_context_note:"La vue de caméra influence les mesures 2D. Les vues ne sont pas interchangeables et ne permettent pas de reconstituer seules la biomécanique 3D.", angle_statistics:stats, frames_with_usable_visibility:visible.length, samples_requested:requestedSamples, detection_coverage:Number(detectionCoverage.toFixed(2)) },
   };
 }
 
