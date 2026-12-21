@@ -1576,7 +1576,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     visibility:frame.visibility,
     joint_angles_2d:frame.joint_angles||{},
     frame_metrics_2d:frame.frame_metrics||{},
-    overlay_image_data_url:frame.overlay_data_url,
+    overlay_available:Boolean(frame.overlay_data_url),
     evidence_status:'2d_pose_annotation_for_coach_review',
     limitations:['Repères 2D issus de la pose estimée.','Aucune validation du contact balle-raquette.','Perspective et occultations peuvent modifier les angles apparents.']
   }));
