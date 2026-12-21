@@ -1640,6 +1640,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
   const measurementKeyMatches=(key,criterion)=>{
     const label=String(criterion||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
     const name=String(key||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
+    if(/rotation des epaules|orientation des epaules|rotation du bassin/.test(label))return false;
     if(/hauteur du coude/.test(label))return /elbow_height_relative_to_shoulder_ratio/.test(name);
     if(/position du coude|bras non dominant|bras libre/.test(label))return false;
     if(/angle bras.tronc|angle du bras/.test(label))return /arm_torso/.test(name);
