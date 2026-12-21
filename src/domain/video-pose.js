@@ -281,7 +281,7 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8, ha
     else if (/tronc|posture|inclinaison/.test(label)) values.push(m.trunk_lean_from_vertical_deg);
     else if (/appui|pied|placement des pieds|foot|stance|ecartement/.test(label)) values.push(frame.foot_spacing_image_ratio, m.foot_spacing_image_ratio, m.stance_width_to_body_height_ratio);
     const valid = values.filter(value => typeof value === 'number' && Number.isFinite(value));
-    return valid.length ? valid.reduce((sum, value) => sum + Math.abs(value), 0) / valid.length : null;
+    return valid.length ? valid.reduce((sum, value) => sum + value, 0) / valid.length : null;
   };
 
   const landmarkIndicesFor = label => {
@@ -305,8 +305,15 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8, ha
   // cannot dominate a height ratio or a criterion that needs visual review.
   const criterionScores = labels.map(label => {
     const measured = annotated.map(frame => metricFor(frame, label));
-    const hasMetric = measured.some(value => value !== null);
-    const raw = hasMetric ? measured : annotated.map(frame => visibilityFor(frame, label));
+    const measuredValues = measured.filter(value => value !== null && Number.isFinite(value)).sort((a, b) => a - b);
+    const hasMetric = measuredValues.length > 0;
+    const middle = Math.floor(measuredValues.length / 2);
+    const center = measuredValues.length
+      ? measuredValues.length % 2 ? measuredValues[middle] : (measuredValues[middle - 1] + measuredValues[middle]) / 2
+      : null;
+    const raw = hasMetric
+      ? measured.map(value => value === null ? null : Math.abs(value - center))
+      : annotated.map(frame => visibilityFor(frame, label));
     const valid = raw.filter(value => value !== null && Number.isFinite(value));
     if (!valid.length) return raw.map(() => null);
     const minimum = Math.min(...valid), maximum = Math.max(...valid);
