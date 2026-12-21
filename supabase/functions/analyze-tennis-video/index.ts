@@ -146,6 +146,8 @@ function normalizeTargetedEvidence(value: any) {
     frame_id: cleanText(frame?.frame_id, 40) || "targeted-" + (index + 1),
     timestamp_seconds: finite(frame?.timestamp_seconds),
     visibility: finite(frame?.visibility),
+    criterion_labels: Array.isArray(frame?.criterion_labels) ? frame.criterion_labels.slice(0, 20).map((item: any) => cleanText(item, 120)).filter(Boolean) : [],
+    criterion_measurements: Object.fromEntries(Object.entries(frame?.criterion_measurements || {}).slice(0, 20).map(([criterion, values]: [string, any]) => [cleanText(criterion, 120), Object.fromEntries(Object.entries(values && typeof values === "object" ? values : {}).slice(0, 24).map(([key, val]: [string, any]) => [cleanText(key, 80), finite(val)]).filter(([key, val]) => key && val !== null))]).filter(([criterion, values]) => criterion && Object.keys(values).length)),
     joint_angles_2d: Object.fromEntries(Object.entries(frame?.joint_angles_2d || {}).slice(0, 16).map(([key, val]: [string, any]) => [cleanText(key, 60), finite(val)]).filter(([key, val]) => key && val !== null)),
     frame_metrics_2d: Object.fromEntries(Object.entries(frame?.frame_metrics_2d || {}).slice(0, 24).map(([key, val]: [string, any]) => [cleanText(key, 80), finite(val)]).filter(([key, val]) => key && val !== null)),
     overlay_available: frame?.overlay_available === true,
