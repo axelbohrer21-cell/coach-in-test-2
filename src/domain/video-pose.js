@@ -89,13 +89,15 @@ export function getTargetedOverlaySpec(indicators=[],handedness='right'){
   const dominant=handedness==='left'?'left':'right',opposite=dominant==='left'?'right':'left';
   const side=(name,part)=>({shoulder:name==='left'?11:12,elbow:name==='left'?13:14,wrist:name==='left'?15:16,hip:name==='left'?23:24,knee:name==='left'?25:26,ankle:name==='left'?27:28})[part];
   const spec={segments:[],angleTriplets:[],highlightShoulderLine:false,highlightPelvisLine:false,highlightFeet:false,highlightTrunk:false,highlightPelvisPath:false,highlightElbowHeight:false,elbowHeightSide:dominant,labels:[]};
-  const addArm=name=>{const sh=side(name,'shoulder'),el=side(name,'elbow'),wr=side(name,'wrist');spec.segments.push([sh,el],[el,wr]);spec.angleTriplets.push({a:sh,b:el,c:wr,key:name==='left'?'left_elbow':'right_elbow'});};
+  const addArmSegments=name=>{const sh=side(name,'shoulder'),el=side(name,'elbow'),wr=side(name,'wrist');spec.segments.push([sh,el],[el,wr]);};
+  const addArm=name=>{const sh=side(name,'shoulder'),el=side(name,'elbow'),wr=side(name,'wrist');addArmSegments(name);spec.angleTriplets.push({a:sh,b:el,c:wr,key:name==='left'?'left_elbow':'right_elbow'});};
   const addLeg=name=>{const hip=side(name,'hip'),knee=side(name,'knee'),ankle=side(name,'ankle');spec.segments.push([hip,knee],[knee,ankle]);spec.angleTriplets.push({a:hip,b:knee,c:ankle,key:name==='left'?'left_knee':'right_knee'});};
   for(const raw of Array.isArray(indicators)?indicators:[]){
     const value=String(raw||'').trim();if(!value)continue;
-    if(/bras non dominant|bras libre/i.test(value)){addArm(opposite);spec.labels.push(value);}
-    else if(/hauteur du coude/i.test(value)){const sh=side(dominant,'shoulder'),el=side(dominant,'elbow'),wr=side(dominant,'wrist');spec.segments.push([sh,el],[el,wr]);spec.highlightElbowHeight=true;spec.labels.push(value);}
-    else if(/coude|elbow|angle bras.tronc|angle du bras/i.test(value)){addArm(dominant);spec.labels.push(value);}
+    if(/bras non dominant|bras libre/i.test(value)){addArmSegments(opposite);spec.labels.push(value);}
+    else if(/hauteur du coude|position du coude/i.test(value)){addArmSegments(dominant);spec.highlightElbowHeight=/hauteur du coude/i.test(value);spec.labels.push(value);}
+    else if(/angle bras.tronc|angle du bras/i.test(value)){const sh=side(dominant,'shoulder'),hip=side(dominant,'hip'),el=side(dominant,'elbow');addArmSegments(dominant);spec.angleTriplets.push({a:hip,b:sh,c:el,key:dominant+'_arm_torso'});spec.labels.push(value);}
+    else if(/angle du coude|flexion du coude|elbow angle/i.test(value)){addArm(dominant);spec.labels.push(value);}
     else if(/flexion des jambes|extension des jambes|genou/i.test(value)){addLeg('left');addLeg('right');spec.labels.push(value);}
     else if(/orientation des épaules|rotation des épaules/i.test(value)){spec.highlightShoulderLine=true;spec.labels.push(value);}
     else if(/rotation du bassin/i.test(value)){spec.highlightPelvisLine=true;spec.labels.push(value);}
