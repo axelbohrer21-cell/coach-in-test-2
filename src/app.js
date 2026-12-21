@@ -872,7 +872,17 @@ $('#page-content').addEventListener('click', async event=>{
     const active=keyframePause.getAttribute('aria-pressed')!=='true';
     keyframePause.setAttribute('aria-pressed',String(active));
     keyframePause.textContent=active?'Ⅱ Arrêt sur images-clés activé':'Ⅱ Arrêt sur images-clés';
-    if(video){video.dataset.nextKeyframeIndex=String((JSON.parse(video.dataset.poseKeyframes||'[]')).findIndex(time=>Number(time)>video.currentTime+.02) < 0 ? JSON.parse(video.dataset.poseKeyframes||'[]').length : (JSON.parse(video.dataset.poseKeyframes||'[]')).findIndex(time=>Number(time)>video.currentTime+.02));}
+    if(video){
+      if(!active&&video.dataset.autoKeyframePaused==='true'){
+        clearTimeout(video._autoKeyframeResumeTimer);
+        video.dataset.autoKeyframePaused='false';
+        const resume=video.play();
+        if(resume&&typeof resume.catch==='function')resume.catch(()=>{});
+      }
+      const keyframes=JSON.parse(video.dataset.poseKeyframes||'[]').map(Number);
+      const nextIndex=keyframes.findIndex(time=>time>video.currentTime+.02);
+      video.dataset.nextKeyframeIndex=String(nextIndex<0?keyframes.length:nextIndex);
+    }
     return;
   }
   const keyframeSeek=event.target.closest('[data-video-keyframe-seek]');
