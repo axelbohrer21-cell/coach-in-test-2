@@ -1826,13 +1826,16 @@ async function trackVideoObjectFromCoachSeed(analysisId,objectType,x,y){
       sourceVideo.src=objectUrl;sourceVideo.load();
     });
     const duration=validateVideoDuration(Number(sourceVideo.duration));
-    const start=Math.max(0,Math.min(Math.max(0,duration-0.001),Number(player.currentTime)||0));
-    const width=Math.min(240,sourceVideo.videoWidth||240);
+    const selectedTime=Math.max(0,Math.min(Math.max(0,duration-0.001),Number(player.currentTime)||0));
+    // Keep the tracking workload bounded for iPhone memory while improving
+    // spatial detail over the former 240px pass. Sampling remains 10 fps.
+    const width=Math.min(360,sourceVideo.videoWidth||360);
     const height=Math.max(1,Math.round(width*(sourceVideo.videoHeight||180)/(sourceVideo.videoWidth||320)));
     const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
     const context=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
     if(!context)throw new Error('Le calcul d’image local est indisponible sur ce navigateur.');
-    const count=Math.max(1,Math.min(200,Math.floor((duration-start)*10)+1));
+    const start=0,end=duration;
+    const count=Math.max(1,Math.min(200,Math.floor((end-start)*10)+1));
     const frames=[];
     for(let index=0;index<count;index++){
       const seconds=Math.min(duration-0.001,start+index/10);
@@ -1840,10 +1843,16 @@ async function trackVideoObjectFromCoachSeed(analysisId,objectType,x,y){
       context.drawImage(sourceVideo,0,0,width,height);
       const pixels=context.getImageData(0,0,width,height);
       frames.push({timestamp_ms:Math.round(seconds*1000),width,height,data:pixels.data});
-      if(status&&index%20===0)status.textContent='Suivi local en cours… '+(index+1)+' / '+count+' images';
+      if(status&&index%20===0)status.textContent='Préparation du suivi local… '+(index+1)+' / '+count+' images';
     }
-    const result=trackSeededVideoObject(frames,{x,y},{objectType});
-    frames.length=0;
+    const seedFrameIndex=frames.reduce((best,frame,index)=>Math.abs(frame.timestamp_ms/1000-selectedTime)<Math.abs(frames[best].timestamp_ms/1000-selectedTime)?index:best,0);
+    const forward=trackSeededVideoObject(frames,{x,y},{objectType,seedFrameIndex});
+    const backwardFrames=frames.slice(0,seedFrameIndex+1).reverse();
+    const backward=trackSeededVideoObject(backwardFrames,{x,y},{objectType,seedFrameIndex:0});
+    const observations=[...backward.observations.slice(1),...forward.observations].sort((a,b)=>a.timestamp_ms-b.timestamp_ms);
+    const tracked=observations.filter(item=>item.status==='tracked').length;
+    const result={...forward,observations,tracked_frames:tracked,total_following_frames:Math.max(0,frames.length-1),status:tracked?'tracked_with_gaps':'seed_only',tracking_directions:['backward','forward'],seed_frame_index:seedFrameIndex};
+    frames.length=0;backwardFrames.length=0;
     if(result.status==='seed_not_observable')throw new Error(result.explanation||'Le point choisi ne peut pas être suivi. Choisis un point plus contrasté.');
     const seededTrack={...result,seed:{x:Number(x.toFixed(5)),y:Number(y.toFixed(5)),timestamp_ms:Math.round(start*1000)},updated_at:new Date().toISOString()};
     let next=null;
