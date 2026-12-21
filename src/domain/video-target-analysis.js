@@ -146,8 +146,13 @@ export function describeTargetedKeyframeCriterion(indicator, values = {}, handed
     metric = choose(side + "_arm_torso", "left_arm_torso", "right_arm_torso");
     if (metric) observation = "Angle apparent bras-tronc : " + metric.value.toFixed(1) + "°.";
   } else if (/genou|jambe|flexion|extension/.test(label)) {
-    metric = choose(side + "_knee_flexion_proxy_deg", "left_knee_flexion_proxy_deg", "right_knee_flexion_proxy_deg");
-    if (metric) observation = "Flexion 2D estimée du genou : " + metric.value.toFixed(1) + "°.";
+    const leftKnee = choose("left_knee_flexion_proxy_deg");
+    const rightKnee = choose("right_knee_flexion_proxy_deg");
+    const kneeParts = [];
+    if (leftKnee) kneeParts.push("gauche " + leftKnee.value.toFixed(1) + "°");
+    if (rightKnee) kneeParts.push("droit " + rightKnee.value.toFixed(1) + "°");
+    metric = leftKnee || rightKnee;
+    if (metric) observation = "Flexion 2D estimée des genoux : " + kneeParts.join(" · ") + ".";
   } else if (/appui|pied|stance|ecartement/.test(label)) {
     metric = choose("stance_width_to_body_height_ratio", "foot_spacing_image_ratio");
     if (metric) observation = "Écartement relatif des appuis dans l’image : " + metric.value.toFixed(3) + ".";
