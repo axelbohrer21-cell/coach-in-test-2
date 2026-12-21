@@ -18,7 +18,7 @@ export function calculateFrameMetrics(landmarks){
   if(!Array.isArray(landmarks)||landmarks.length<33)return null;
   const shoulders=midpoint(landmarks[11],landmarks[12]),hips=midpoint(landmarks[23],landmarks[24]),ankles=midpoint(landmarks[27],landmarks[28]);
   const shoulderTilt=lineTilt(landmarks[11],landmarks[12]),pelvisTilt=lineTilt(landmarks[23],landmarks[24]);
-  const bodyHeight=shoulders&&ankles&&Math.hypot(shoulders.x-ankles.x,shoulders.y-ankles.y);
+  const bodyHeight=shoulders&&ankles&&Math.hypot(shoulders.x-ankles.x,shoulders.y-ankles.y);const torsoLength=shoulders&&hips&&Math.hypot(shoulders.x-hips.x,shoulders.y-hips.y);
   const visible=(...ids)=>ids.every(i=>(landmarks[i]?.visibility??0)>=.45);
   const kneeL=visible(23,25,27)?calculateAngle2D(landmarks[23],landmarks[25],landmarks[27]):null;
   const kneeR=visible(24,26,28)?calculateAngle2D(landmarks[24],landmarks[26],landmarks[28]):null;
@@ -33,6 +33,8 @@ export function calculateFrameMetrics(landmarks){
     left_knee_flexion_proxy_deg:kneeL===null?null:180-kneeL,
     right_knee_flexion_proxy_deg:kneeR===null?null:180-kneeR,
     left_elbow_interior_angle_deg:elbowL,right_elbow_interior_angle_deg:elbowR,
+    left_elbow_height_relative_to_shoulder_ratio:torsoLength&&torsoLength>.001&&visible(11,13)?Number(((landmarks[11].y-landmarks[13].y)/torsoLength).toFixed(3)):null,
+    right_elbow_height_relative_to_shoulder_ratio:torsoLength&&torsoLength>.001&&visible(12,14)?Number(((landmarks[12].y-landmarks[14].y)/torsoLength).toFixed(3)):null,
     stance_width_to_body_height_ratio:bodyHeight&&bodyHeight>.001&&visible(27,28)?Number((Math.abs(landmarks[27].x-landmarks[28].x)/bodyHeight).toFixed(3)):null,
     body_center_x:hips&&hips.visibility>=.45?Number(hips.x.toFixed(4)):null,
     body_center_y:hips&&hips.visibility>=.45?Number(hips.y.toFixed(4)):null,
@@ -40,7 +42,7 @@ export function calculateFrameMetrics(landmarks){
   };
 }
 export function summarizeFrameMetrics(frames){
-  const keys=['shoulder_tilt_deg','pelvis_tilt_deg','shoulder_pelvis_tilt_difference_deg','trunk_lean_from_vertical_deg','left_knee_flexion_proxy_deg','right_knee_flexion_proxy_deg','left_elbow_interior_angle_deg','right_elbow_interior_angle_deg','stance_width_to_body_height_ratio'];
+  const keys=['shoulder_tilt_deg','pelvis_tilt_deg','shoulder_pelvis_tilt_difference_deg','trunk_lean_from_vertical_deg','left_knee_flexion_proxy_deg','right_knee_flexion_proxy_deg','left_elbow_interior_angle_deg','right_elbow_interior_angle_deg','left_elbow_height_relative_to_shoulder_ratio','right_elbow_height_relative_to_shoulder_ratio','stance_width_to_body_height_ratio'];
   const metrics={};
   for(const key of keys){
     const values=frames.map(f=>f.frame_metrics?.[key]).filter(v=>typeof v==='number'&&Number.isFinite(v)).sort((a,b)=>a-b);
@@ -86,12 +88,13 @@ function drawArrow(ctx,x1,y1,x2,y2,color,width=4){
 export function getTargetedOverlaySpec(indicators=[],handedness='right'){
   const dominant=handedness==='left'?'left':'right',opposite=dominant==='left'?'right':'left';
   const side=(name,part)=>({shoulder:name==='left'?11:12,elbow:name==='left'?13:14,wrist:name==='left'?15:16,hip:name==='left'?23:24,knee:name==='left'?25:26,ankle:name==='left'?27:28})[part];
-  const spec={segments:[],angleTriplets:[],highlightShoulderLine:false,highlightPelvisLine:false,highlightFeet:false,highlightTrunk:false,highlightPelvisPath:false,labels:[]};
+  const spec={segments:[],angleTriplets:[],highlightShoulderLine:false,highlightPelvisLine:false,highlightFeet:false,highlightTrunk:false,highlightPelvisPath:false,highlightElbowHeight:false,elbowHeightSide:dominant,labels:[]};
   const addArm=name=>{const sh=side(name,'shoulder'),el=side(name,'elbow'),wr=side(name,'wrist');spec.segments.push([sh,el],[el,wr]);spec.angleTriplets.push({a:sh,b:el,c:wr,key:name==='left'?'left_elbow':'right_elbow'});};
   const addLeg=name=>{const hip=side(name,'hip'),knee=side(name,'knee'),ankle=side(name,'ankle');spec.segments.push([hip,knee],[knee,ankle]);spec.angleTriplets.push({a:hip,b:knee,c:ankle,key:name==='left'?'left_knee':'right_knee'});};
   for(const raw of Array.isArray(indicators)?indicators:[]){
     const value=String(raw||'').trim();if(!value)continue;
     if(/bras non dominant|bras libre/i.test(value)){addArm(opposite);spec.labels.push(value);}
+    else if(/hauteur du coude/i.test(value)){addArm(dominant);spec.highlightElbowHeight=true;spec.labels.push(value);}
     else if(/coude|elbow|angle bras.tronc|angle du bras/i.test(value)){addArm(dominant);spec.labels.push(value);}
     else if(/flexion des jambes|extension des jambes|genou/i.test(value)){addLeg('left');addLeg('right');spec.labels.push(value);}
     else if(/orientation des épaules|rotation des épaules/i.test(value)){spec.highlightShoulderLine=true;spec.labels.push(value);}
@@ -107,6 +110,7 @@ function drawTargetedOverlay(ctx,canvas,landmarks,previous,angles,spec){
   const width=Math.max(3,canvas.width/150);
   ctx.save();ctx.strokeStyle='#ffcf58';ctx.fillStyle='#ffcf58';ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';
   for(const [a,b] of spec.segments){if(!valid([a,b]))continue;const p=px(landmarks[a]),q=px(landmarks[b]);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();[p,q].forEach(point=>{ctx.beginPath();ctx.arc(point.x,point.y,width*1.6,0,Math.PI*2);ctx.fill();});}
+  if(spec.highlightElbowHeight){const shoulderId=spec.elbowHeightSide==='left'?11:12,elbowId=spec.elbowHeightSide==='left'?13:14;if(valid([shoulderId,elbowId])){const shoulder=px(landmarks[shoulderId]),elbow=px(landmarks[elbowId]);ctx.save();ctx.setLineDash([7,5]);ctx.strokeStyle='#55d6ff';ctx.lineWidth=Math.max(2,width*.7);ctx.beginPath();ctx.moveTo(shoulder.x,shoulder.y);ctx.lineTo(elbow.x,shoulder.y);ctx.lineTo(elbow.x,elbow.y);ctx.stroke();ctx.restore();}}
   for(const item of spec.angleTriplets){if(!valid([item.a,item.b,item.c]))continue;const a=px(landmarks[item.a]),b=px(landmarks[item.b]),c=px(landmarks[item.c]);const start=Math.atan2(a.y-b.y,a.x-b.x),end=Math.atan2(c.y-b.y,c.x-b.x);ctx.beginPath();ctx.arc(b.x,b.y,Math.max(13,canvas.width*.045),start,end,false);ctx.stroke();const value=angles[item.key];if(Number.isFinite(value)){ctx.font='bold 12px system-ui';ctx.fillText(Math.round(value)+'°',b.x+8,b.y-8);}}
   if(spec.highlightShoulderLine&&valid([11,12])){const a=px(landmarks[11]),b=px(landmarks[12]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
   if(spec.highlightPelvisLine&&valid([23,24])){const a=px(landmarks[23]),b=px(landmarks[24]);ctx.setLineDash([8,5]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([]);}
