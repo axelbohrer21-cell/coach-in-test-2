@@ -545,6 +545,54 @@
       "url": "https://www.sciencedirect.com/science/article/pii/S0966636223009487",
       "evidence_level": "subject_specific_musculoskeletal_model",
       "notes": "Modèle musculosquelettique spécifique, trois vitesses et trois modèles d'épaule; contact défini à 70 ± 5 % du mouvement; erreurs de marqueurs dépendantes du modèle. Pas une norme populationnelle."
+    },
+    {
+      "id": "serve_2d_expert_reliability_2023",
+      "title": "The expert eye? An inter-rater comparison of elite tennis serve kinematics and performance",
+      "year": 2023,
+      "publication": "Journal of Sports Sciences",
+      "doi": "10.1080/02640414.2023.2298102",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/38155177/",
+      "evidence_level": "2d_expert_inter_rater_reliability",
+      "notes": "Deux experts évaluent 300 joueurs (150 hommes, 150 femmes; trois groupes d'âge) sous deux angles de caméra. Accord fort pour score global, rythme, action du tronc et poussée des jambes; accord plus faible pour la vitesse de rotation interne de l'épaule. Soutient l'observation qualitative experte en 2D, pas une mesure angulaire automatique."
+    },
+    {
+      "id": "tennis_stroke_scoping_review_2023",
+      "title": "Biomechanical analyses of different serve and groundstroke techniques in tennis: A systematic scoping review",
+      "year": 2023,
+      "publication": "Sports",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10434869/",
+      "evidence_level": "systematic_scoping_review",
+      "notes": "23 études et 229 participants âgés de 18 à 62 ans. Résultats hétérogènes selon âge, sexe, niveau, type de coup, direction, stance et matériel de mesure. Les comparaisons doivent préserver ces contextes."
+    },
+    {
+      "id": "markerless_tennis_motion_review_2025",
+      "title": "Unlocking the potential of video-based markerless motion analysis to study world-class sporting performance",
+      "year": 2025,
+      "publication": "Review article",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/41140067/",
+      "evidence_level": "markerless_motion_analysis_review",
+      "notes": "La capture markerless en compétition est prometteuse mais nécessite validation rigoureuse en conditions réelles, optimisation des modèles, jeux de données sport-spécifiques et points anatomiques exacts."
+    },
+    {
+      "id": "video_2d_event_detection_sampling_2024",
+      "title": "Automating Video-Based Two-Dimensional Motion Analysis in Sport? Implications for Gait Event Detection, Pose Estimation, and Performance Parameter Analysis",
+      "year": 2024,
+      "publication": "Scandinavian Journal of Medicine & Science in Sports",
+      "doi": "10.1111/sms.14693",
+      "url": "https://onlinelibrary.wiley.com/doi/full/10.1111/sms.14693",
+      "evidence_level": "2d_motion_analysis_methodology",
+      "notes": "Dans le protocole étudié, 100 Hz minimum était requis pour détecter certains événements; un décalage d'événement de 20 ms pouvait modifier l'angle de compression du genou jusqu'à 20°. Ne pas généraliser ce seuil à tous les gestes; il démontre la sensibilité du timing."
+    },
+    {
+      "id": "tennis_markerless_mechanical_work_2025",
+      "title": "Evaluation of a markerless motion capture system for measuring mechanical work during tennis strokes",
+      "year": 2025,
+      "publication": "Journal of Sports Sciences",
+      "doi": "10.1080/02640414.2025.2555096",
+      "url": "https://www.tandfonline.com/doi/full/10.1080/02640414.2025.2555096",
+      "evidence_level": "markerless_validation_study",
+      "notes": "16 joueurs, 10 services, coups droits et revers; comparaison markerless HRNet/OpenPose avec capture marker-based et forces de réaction. Résultats prometteurs pour le travail mécanique externe, mais erreurs aléatoires importantes pour le travail interne, notamment avec artefacts haute fréquence."
     }
   ],
   "unsupported_strokes": [
@@ -574,7 +622,10 @@
       "Never merge different stroke directions or serve types when context differs.",
       "A group mean is never an individual target, pass/fail threshold, or injury-risk threshold.",
       "Prioritize within-player repeatability across comparable clips over distance to an elite group mean.",
-      "Show incompatible studies side-by-side; do not pool them."
+      "Show incompatible studies side-by-side; do not pool them.",
+      "Une évaluation qualitative experte en 2D peut être utile pour certains critères globaux (rythme, action du tronc, poussée), mais ne valide pas automatiquement les rotations articulaires fines.",
+      "Les seuils de fréquence d'images dépendent de l'événement et du protocole; un événement mal horodaté peut fortement biaiser un angle calculé.",
+      "Les modèles markerless doivent être validés sur le geste, le niveau, la vue caméra et les conditions réelles avant d'être utilisés pour une mesure de performance."
     ],
     "video_capture_recommendations": {
       "pose_2d": "Only planar projected angles and normalized image-space trajectories; never claim 3D joint rotation.",
