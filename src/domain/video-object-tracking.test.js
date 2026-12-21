@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { alignBallRacketObservations, proposeBallRacketContact, trackSeededVideoObject, trackSeededTennisObjects } from "./video-object-tracking.js";
+import { alignBallRacketObservations, proposeBallRacketContact, trackSeededVideoObject, trackSeededTennisObjects, trackDetectedObjectCandidates } from "./video-object-tracking.js";
 
 const point = (timestamp_ms, x, y, visibility=1) => ({timestamp_ms,x,y,visibility});
 
@@ -103,4 +103,32 @@ test("rejette les images mal formées et les coordonnées initiales invalides", 
   assert.equal(trackSeededVideoObject([], { x: .5, y: .5 }).status, "insufficient_data");
   assert.equal(trackSeededVideoObject([{ width: 20, height: 20, data: [] }], { x: .5, y: .5 }).status, "invalid_frames");
   assert.throws(() => trackSeededVideoObject([imageFrame(0, 15, 20)], { x: 2, y: .5 }), /normalisé/);
+});
+
+test("relie les détections locales de balle sans interpoler les images manquantes", () => {
+  const result = trackDetectedObjectCandidates([
+    { timestamp_ms: 0, detections: [{ x: .2, y: .4, confidence: .9 }] },
+    { timestamp_ms: 100, detections: [{ x: .24, y: .42, confidence: .85 }] },
+    { timestamp_ms: 200, detections: [] },
+    { timestamp_ms: 300, detections: [{ x: .31, y: .44, confidence: .88 }] },
+  ]);
+  assert.equal(result.status, "detected_with_gaps");
+  assert.equal(result.automatic_initialization, true);
+  assert.equal(result.observations[2].status, "not_observable");
+  assert.equal(result.observations[2].x, null);
+  assert.equal(result.tracked_frames, 3);
+  assert.equal(result.model_class, "sports ball");
+});
+
+test("does not claim a tennis ball when no sports-ball candidate is returned", () => {
+  const result = trackDetectedObjectCandidates([
+    { timestamp_ms: 0, detections: [{ x: .5, y: .5, confidence: .12 }] },
+    { timestamp_ms: 100, detections: [] },
+  ]);
+  assert.equal(result.status, "not_detected");
+  assert.equal(result.tracked_frames, 0);
+});
+
+test("rejects invalid object-detection tracking thresholds", () => {
+  assert.throws(() => trackDetectedObjectCandidates([], { maxDistanceRatio: 0 }), /Paramètres/);
 });
