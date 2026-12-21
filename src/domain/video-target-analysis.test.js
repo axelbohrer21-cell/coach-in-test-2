@@ -79,6 +79,13 @@ test('highlights only the dominant elbow for a handedness-aware overlay', () => 
   assert.equal(left.angleTriplets[0].key, 'left_elbow');
 });
 
+test('renders a distinct shoulder-level reference for elbow-height observations', () => {
+  const spec = getTargetedOverlaySpec(['Hauteur du coude'], 'right');
+  assert.equal(spec.highlightElbowHeight, true);
+  assert.equal(spec.elbowHeightSide, 'right');
+  assert.equal(spec.angleTriplets[0].key, 'right_elbow');
+});
+
 test('targets shoulder and pelvis reference lines without claiming 3D rotation', () => {
   const shoulders = getTargetedOverlaySpec(['Rotation des épaules']);
   assert.equal(shoulders.highlightShoulderLine, true);
