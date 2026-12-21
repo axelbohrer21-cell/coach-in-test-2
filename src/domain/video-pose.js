@@ -225,3 +225,51 @@ export function selectBestAnnotatedPoseFrame(frames){
     return !best||frame.visibility>best.visibility?frame:best;
   },null);
 }
+
+/**
+ * Sélectionne les images annotées les plus informatives pour le critère du coach.
+ * Les images doivent déjà contenir une annotation réelle ; aucun frame manquant n'est fabriqué.
+ * Les scores servent uniquement à ordonner une revue visuelle, pas à valider un geste.
+ */
+export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8) {
+  if (!Array.isArray(frames)) return [];
+  const limit = Math.max(0, Math.min(8, Math.floor(Number(max) || 0)));
+  if (!limit) return [];
+  const labels = (Array.isArray(indicators) ? indicators : []).map(value => String(value || '').toLowerCase());
+  const annotated = frames.filter(frame =>
+    Number.isFinite(frame?.timestamp) &&
+    typeof frame?.overlay_data_url === 'string' &&
+    /^data:image\\/jpeg;base64,/.test(frame.overlay_data_url)
+  );
+  if (annotated.length <= limit) return [...annotated].sort((a, b) => a.timestamp - b.timestamp);
+  const metricFor = frame => {
+    const m = frame.frame_metrics || {};
+    const angles = frame.joint_angles || {};
+    const values = [];
+    if (labels.some(v => /genou|jambe|flexion|extension/.test(v))) values.push(m.left_knee_flexion_proxy_deg, m.right_knee_flexion_proxy_deg, angles.left_knee === null ? null : 180 - angles.left_knee, angles.right_knee === null ? null : 180 - angles.right_knee);
+    if (labels.some(v => /coude|bras/.test(v))) values.push(angles.left_elbow, angles.right_elbow, m.left_elbow_interior_angle_deg, m.right_elbow_interior_angle_deg);
+    if (labels.some(v => /tronc|posture|inclinaison/.test(v))) values.push(m.trunk_lean_from_vertical_deg);
+    if (labels.some(v => /épaule|rotation|bassin/.test(v))) values.push(m.shoulder_pelvis_tilt_difference_deg);
+    const valid = values.filter(value => typeof value === 'number' && Number.isFinite(value));
+    return valid.length ? valid.reduce((sum, value) => sum + Math.abs(value), 0) / valid.length : null;
+  };
+  const ranked = annotated.map((frame, index) => ({ frame, index, score: metricFor(frame) }));
+  // If the requested criterion is not measurable, retain a time-spread gallery rather than inventing a ranking.
+  if (!ranked.some(item => item.score !== null)) {
+    const chosen = [];
+    for (let i = 0; i < limit; i++) chosen.push(ranked[Math.round(i * (ranked.length - 1) / Math.max(1, limit - 1))]);
+    return chosen.map(item => item.frame).sort((a, b) => a.timestamp - b.timestamp);
+  }
+  const scored = ranked.filter(item => item.score !== null).sort((a, b) => b.score - a.score || a.index - b.index);
+  const chosen = [];
+  for (const item of scored) {
+    if (chosen.length >= limit) break;
+    // Keep moments separated in time to avoid a gallery of near-duplicate frames.
+    if (chosen.every(other => Math.abs(other.frame.timestamp - item.frame.timestamp) >= 0.25)) chosen.push(item);
+  }
+  for (const item of ranked) {
+    if (chosen.length >= limit) break;
+    if (!chosen.includes(item)) chosen.push(item);
+  }
+  return chosen.map(item => item.frame).sort((a, b) => a.timestamp - b.timestamp);
+}
