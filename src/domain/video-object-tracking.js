@@ -460,7 +460,7 @@ export function proposeBallRacketHeadProximity(ballTrack, headTrack, handleTrack
   const heads = trackedOnly(headTrack).observations;
   const handles = trackedOnly(handleTrack).observations;
   const balls = (ballTrack?.observations || []).filter(item =>
-    (item?.status === "detected" || item?.status === "tracked" || item?.status === "coach_seeded") && Number.isFinite(item.timestamp_ms) &&
+    (item?.status === "detected" || item?.status === "tracked") && Number.isFinite(item.timestamp_ms) &&
     Number.isFinite(item.x) && Number.isFinite(item.y) &&
     Number(item.confidence) >= minConfidence);
   const axisPairs = [];
