@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { selectTargetedPoseKeyframes } from './video-pose.js';
+
+const image = 'data:image/jpeg;base64,AA==';
+const frame = (timestamp, joint_angles = {}, frame_metrics = {}) => ({
+  timestamp, visibility: 0.9, overlay_data_url: image, joint_angles, frame_metrics
+});
+
+test('coude: sélectionne les images selon les angles du coude uniquement', () => {
+  const frames = [
+    frame(0.1, { left_elbow: 95, right_elbow: 100, left_knee: 175 }),
+    frame(0.5, { left_elbow: 145, right_elbow: 150, left_knee: 80 }),
+    frame(0.9, { left_elbow: 110, right_elbow: 115, left_knee: 20 })
+  ];
+  const selected = selectTargetedPoseKeyframes(frames, ['Angle du coude'], 2);
+  assert.deepEqual(selected.map(item => item.timestamp), [0.1, 0.5]);
+});
+
+test('ne sélectionne pas des images sur des mesures étrangères si le coude est indisponible', () => {
+  const frames = [
+    frame(0.1, { left_knee: 70 }, { trunk_lean_from_vertical_deg: 30 }),
+    frame(0.5, { right_knee: 80 }, { trunk_lean_from_vertical_deg: 45 })
+  ];
+  assert.deepEqual(selectTargetedPoseKeyframes(frames, ['Coude'], 8), []);
+});
+
+test('ne fabrique pas de ciblage lorsque le critère est absent ou inconnu', () => {
+  const frames = [frame(0.1, { left_elbow: 100 }), frame(0.5, { left_elbow: 130 })];
+  assert.deepEqual(selectTargetedPoseKeyframes(frames, [], 8), []);
+  assert.deepEqual(selectTargetedPoseKeyframes(frames, ['Raquette'], 8), []);
+});
+
+test('un critère genou utilise les mesures du genou, pas celles du coude', () => {
+  const frames = [
+    frame(0.1, { left_elbow: 170, left_knee: 90 }),
+    frame(0.5, { left_elbow: 30, left_knee: 140 })
+  ];
+  const selected = selectTargetedPoseKeyframes(frames, ['Flexion du genou'], 1);
+  assert.deepEqual(selected.map(item => item.timestamp), [0.5]);
+});
