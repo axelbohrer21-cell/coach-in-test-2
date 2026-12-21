@@ -83,7 +83,8 @@ test('renders a distinct shoulder-level reference for elbow-height observations'
   const spec = getTargetedOverlaySpec(['Hauteur du coude'], 'right');
   assert.equal(spec.highlightElbowHeight, true);
   assert.equal(spec.elbowHeightSide, 'right');
-  assert.equal(spec.angleTriplets[0].key, 'right_elbow');
+  assert.deepEqual(spec.segments, [[12, 14], [14, 16]]);
+  assert.equal(spec.angleTriplets.length, 0);
 });
 
 test('targets shoulder and pelvis reference lines without claiming 3D rotation', () => {
