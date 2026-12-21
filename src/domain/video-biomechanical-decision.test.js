@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildBiomechanicalToolPlan} from "./video-biomechanical-decision.js";
+import {buildBiomechanicalToolPlan, listBiomechanicalStrokeMatrix} from "./video-biomechanical-decision.js";
 
 test("choisit des outils de rotation pour le coup droit sans prétendre mesurer la 3D",()=>{
  const plan=buildBiomechanicalToolPlan({strokeType:"forehand",criterionLabel:"Rotation du bassin",capture:{shouldersVisible:true,hipsVisible:true}});
@@ -41,4 +41,31 @@ test("n'autorise le timing fin qu'avec fréquence suffisante et horodatages fiab
  const fine=buildBiomechanicalToolPlan({strokeType:"return",criterionLabel:"Déclenchement / split-step",capture:{timestampsReliable:true,fps:120}});
  assert.equal(coarse.annotations.find(x=>x.tool==="foot_contact_timeline").reliability,"coarse_timing_only");
  assert.equal(fine.annotations.find(x=>x.tool==="foot_contact_timeline").reliability,"coach_review");
+});
+
+test("matrice biomécanique couvre les huit gestes et les sept familles d'indicateurs",()=>{
+ const matrix=listBiomechanicalStrokeMatrix();
+ assert.equal(matrix.length,8);
+ for(const stroke of matrix){
+  assert.equal(stroke.criteria.length,7);
+  assert.ok(stroke.criteria.every(item=>item.problem_id && item.tools.length && item.required_evidence.length && item.guidance.length>20));
+ }
+});
+test("chaque protocole conserve le geste, les précautions et la validation coach",()=>{
+ for(const strokeType of ["serve","forehand","backhand","volley","return","footwork","slice","smash"]){
+  const plan=buildBiomechanicalToolPlan({strokeType,criterionLabel:"Rotation du bassin",capture:{shouldersVisible:true,hipsVisible:true}});
+  assert.equal(plan.stroke_confirmation_required,undefined);
+  assert.equal(plan.coach_confirmation_required,true);
+  assert.ok(plan.stroke_specific_guidance.length>20);
+  assert.ok(plan.cautions.length>0);
+ }
+});
+test("les protocoles de contact ne deviennent jamais une détection de contact automatique",()=>{
+ for(const strokeType of ["serve","forehand","backhand","volley","return","slice","smash"]){
+  const plan=buildBiomechanicalToolPlan({strokeType,criterionLabel:"Point de frappe",capture:{poseAvailable:true,ballTracked:false,racketTracked:false}});
+  assert.notEqual(plan.status,"ready_for_coach_review");
+  assert.ok(plan.missing_evidence.includes("ball"));
+  assert.ok(plan.missing_evidence.includes("racket"));
+  assert.equal(plan.coach_confirmation_required,true);
+ }
 });
