@@ -7,8 +7,6 @@ const INDICATOR_RULES = [
   { test: /position du coude/i, metrics: [] },
   { test: /angle du coude|flexion du coude/i, metrics: ["left_elbow", "right_elbow"] },
   { test: /angle bras.tronc|angle du bras/i, metrics: ["left_arm_torso", "right_arm_torso"] },
-  { test: /rotation des épaules|orientation des épaules/i, metrics: ["shoulder_tilt_deg"] },
-  { test: /rotation du bassin/i, metrics: ["pelvis_tilt_deg"] },
   { test: /flexion des jambes|extension des jambes|flexion du genou/i, metrics: ["left_knee_flexion_proxy_deg", "right_knee_flexion_proxy_deg"] },
   { test: /placement des appuis|écartement des appuis|largeur des appuis/i, metrics: ["stance_width_to_body_height_ratio"] },
   { test: /position du tronc|inclinaison du tronc/i, metrics: ["trunk_lean_from_vertical_deg"] },
