@@ -213,3 +213,17 @@ test('three targeted keyframes cover the beginning, middle and end of the clip w
   assert.ok(selected[1].timestamp >= 4 && selected[1].timestamp <= 7);
   assert.ok(selected[2].timestamp >= 8);
 });
+
+
+test('visually observable but non-measurable criteria still receive three manual-review keyframes', () => {
+  const frames = Array.from({ length: 9 }, (_, index) => ({
+    timestamp: index,
+    visibility: 0.9,
+    overlay_data_url: 'data:image/jpeg;base64,frame' + index,
+    landmarks: Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.9 }))
+  }));
+  const selected = selectTargetedPoseKeyframes(frames, ['Position du coude'], 3, 'right');
+  assert.equal(selected.length, 3);
+  assert.deepEqual(selected.map(frame => frame.timestamp), [0, 3, 6]);
+  assert.ok(selected.every(frame => !frame.frame_metrics));
+});
