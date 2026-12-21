@@ -131,7 +131,9 @@ test('initialise le vrai modèle MediaPipe local et infère sur une séquence de
       model: pose.model || null,
       frames: pose.frames?.length || 0,
       annotatedImages: pose.summary?.annotated_images || 0,
-      meanVisibility: pose.summary?.mean_visibility || 0
+      meanVisibility: pose.summary?.mean_visibility || 0,
+      objectDetectorLoaded: /EfficientDet Lite0/.test(pose.object_detection?.model || ''),
+      ballTrackingStatus: pose.object_detection?.ball?.status || 'not_available'
     };
   });
 
@@ -140,4 +142,6 @@ test('initialise le vrai modèle MediaPipe local et infère sur une séquence de
   expect(result.frames).toBeGreaterThanOrEqual(3);
   expect(result.annotatedImages).toBeGreaterThan(0);
   expect(result.meanVisibility).toBeGreaterThan(0.35);
+  expect(result.objectDetectorLoaded, 'Le détecteur de balle local doit être initialisé avec son modèle embarqué.').toBe(true);
+  expect(['detected_with_gaps','single_detection','not_detected']).toContain(result.ballTrackingStatus);
 });
