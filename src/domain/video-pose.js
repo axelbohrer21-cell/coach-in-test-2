@@ -43,6 +43,16 @@ export function calculateFrameMetrics(landmarks){
     camera_plane_note:'Indicateurs géométriques 2D dépendants du cadrage ; ils ne mesurent ni la rotation 3D ni la qualité technique à eux seuls.'
   };
 }
+export function summarizePoseTrackingCoverage(frames,durationSeconds){
+  const duration=Number(durationSeconds);
+  if(!Array.isArray(frames)||!frames.length||!Number.isFinite(duration)||duration<=0)return {sample_count:0,detected_samples:0,coverage_ratio:0,longest_gap_seconds:duration>0?Number(duration.toFixed(3)):null};
+  const ordered=[...frames].filter(frame=>Number.isFinite(Number(frame?.timestamp))).sort((a,b)=>a.timestamp-b.timestamp);
+  const detected=ordered.filter(frame=>Array.isArray(frame.landmarks)&&frame.landmarks.length>=33&&Number(frame.visibility)>=.45);
+  let longest=0,previous=-Infinity;
+  for(const frame of detected){const time=Number(frame.timestamp);if(previous===-Infinity)longest=Math.max(longest,time);else longest=Math.max(longest,time-previous);previous=time;}
+  if(previous!==-Infinity)longest=Math.max(longest,duration-previous);
+  return {sample_count:ordered.length,detected_samples:detected.length,coverage_ratio:ordered.length?Number((detected.length/ordered.length).toFixed(3)):0,longest_gap_seconds:Number(longest.toFixed(3))};
+}
 export function summarizeFrameMetrics(frames){
   const keys=['shoulder_tilt_deg','pelvis_tilt_deg','shoulder_pelvis_tilt_difference_deg','trunk_lean_from_vertical_deg','left_knee_flexion_proxy_deg','right_knee_flexion_proxy_deg','left_elbow_interior_angle_deg','right_elbow_interior_angle_deg','left_elbow_height_relative_to_shoulder_ratio','right_elbow_height_relative_to_shoulder_ratio','stance_width_to_body_height_ratio'];
   const metrics={};
@@ -204,7 +214,7 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
         }catch(error){objectDetectionError=error?.message||'Erreur du détecteur local de balle.';try{objectDetector.close();}catch{}objectDetector=null;}
       }
       objectDetectionFrames.push({timestamp_ms:frameTimestamp,detections:ballDetections});
-      const points=result.landmarks?.[0];if(!points)continue;
+      const points=result.landmarks?.[0];if(!points){frames.push({timestamp:Number(seconds.toFixed(3)),visibility:0,landmarks:[],joint_angles:{},biomechanical_overlay:null,frame_metrics:null,foot_spacing_image_ratio:null,overlay_data_url:null,tracking_status:'lost'});continue;}
       const landmarks=points.map(roundPoint),visible=landmarks.filter(p=>p.visibility>.5).length/landmarks.length;
       const leftKnee=calculateAngle2D(landmarks[23],landmarks[25],landmarks[27]),rightKnee=calculateAngle2D(landmarks[24],landmarks[26],landmarks[28]);
       const leftElbow=calculateAngle2D(landmarks[11],landmarks[13],landmarks[15]),rightElbow=calculateAngle2D(landmarks[12],landmarks[14],landmarks[16]);
@@ -218,12 +228,12 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
       const frameMetrics=calculateFrameMetrics(landmarks);
       const previous=frames.length?frames[frames.length-1].landmarks:null;
       const frameOverlay=OVERLAY_SAMPLE_INDICES.has(i)&&visible>.35?drawOverlay(canvas,analysisCanvas,landmarks,previous,seconds,jointAngles,indicators,handedness):null;
-      frames.push({timestamp:Number(seconds.toFixed(2)),visibility:Number(visible.toFixed(2)),landmarks,joint_angles:jointAngles,biomechanical_overlay:buildBiomechanicalOverlay(landmarks,jointAngles),frame_metrics:frameMetrics,foot_spacing_image_ratio:footSpacing,overlay_data_url:frameOverlay});
+      frames.push({timestamp:Number(seconds.toFixed(3)),visibility:Number(visible.toFixed(2)),landmarks,joint_angles:jointAngles,biomechanical_overlay:buildBiomechanicalOverlay(landmarks,jointAngles),frame_metrics:frameMetrics,foot_spacing_image_ratio:footSpacing,overlay_data_url:frameOverlay,tracking_status:visible>=.45?'tracked':'low_visibility'});
       if(frameOverlay&&visible>bestVisibility&&visible>.48){bestVisibility=visible;overlay=frameOverlay;}
     }
     if(!frames.length)return {available:false,reason:'Aucune silhouette complète détectée de façon exploitable.'};
     const ballTracking=objectDetector||objectDetectionFrames.some(frame=>frame.detections.length)?trackDetectedObjectCandidates(objectDetectionFrames):{status:'not_available',object_type:'ball',observations:[],tracked_frames:0,method:'mediapipe_local_object_detector',explanation:objectDetectionError||'Détecteur local non disponible.'};
-    return {available:true,model:'MediaPipe Pose Landmarker Lite · '+runtimeSource,frames,overlay_data_url:overlay,object_detection:{available:Boolean(objectDetector||ballTracking.tracked_frames),model:objectDetector||ballTracking.tracked_frames?'EfficientDet Lite0 INT8 · inférence locale':'indisponible',ball:ballTracking,error:objectDetectionError},summary:{frames_detected:frames.length,samples_requested:sampleCount,analysis_start_seconds:Number(analysisStart.toFixed(2)),analysis_end_seconds:Number(analysisEnd.toFixed(2)),analysis_duration_seconds:Number(analysisDuration.toFixed(2)),sample_rate_hz:Number((sampleCount/analysisDuration).toFixed(2)),annotated_images:frames.filter(f=>Boolean(f.overlay_data_url)).length,metrics:summarizeFrameMetrics(frames),mean_visibility:Number((frames.reduce((s,f)=>s+f.visibility,0)/frames.length).toFixed(2)),best_frame_timestamp:frames.reduce((best,f)=>f.visibility>best.visibility?f:best,frames[0]).timestamp,measurements_note:sampleCount+' instants sont échantillonnés sur une fenêtre de '+analysisDuration.toFixed(1)+' s (jusqu’à 24 par seconde, plafonnés à 480) ; jusqu’à 8 images sont annotées. Angles bras-tronc, coude et ouverture des jambes estimés en 2D image. Flèches cyan : orientation des pieds ; flèches orange : déplacement apparent des chevilles entre images, indicateur de mouvement et non mesure de force.'}};
+    return {available:true,model:'MediaPipe Pose Landmarker Lite · '+runtimeSource,frames,overlay_data_url:overlay,object_detection:{available:Boolean(objectDetector||ballTracking.tracked_frames),model:objectDetector||ballTracking.tracked_frames?'EfficientDet Lite0 INT8 · inférence locale':'indisponible',ball:ballTracking,error:objectDetectionError},summary:{frames_detected:frames.length,samples_requested:sampleCount,analysis_start_seconds:Number(analysisStart.toFixed(2)),analysis_end_seconds:Number(analysisEnd.toFixed(2)),analysis_duration_seconds:Number(analysisDuration.toFixed(2)),sample_rate_hz:Number((sampleCount/analysisDuration).toFixed(2)),annotated_images:frames.filter(f=>Boolean(f.overlay_data_url)).length,metrics:summarizeFrameMetrics(frames),mean_visibility:Number((frames.reduce((s,f)=>s+f.visibility,0)/frames.length).toFixed(2)),tracking_coverage:summarizePoseTrackingCoverage(frames,analysisDuration),best_frame_timestamp:frames.reduce((best,f)=>f.visibility>best.visibility?f:best,frames[0]).timestamp,measurements_note:sampleCount+' instants sont échantillonnés sur une fenêtre de '+analysisDuration.toFixed(1)+' s (jusqu’à 24 par seconde, plafonnés à 480) ; jusqu’à 8 images sont annotées. Angles bras-tronc, coude et ouverture des jambes estimés en 2D image. Flèches cyan : orientation des pieds ; flèches orange : déplacement apparent des chevilles entre images, indicateur de mouvement et non mesure de force.'}};
   }catch(error){return {available:false,reason:error?.message||'Détection de pose indisponible.'};}
   finally{try{landmarker?.close();}catch{}try{objectDetector?.close();}catch{}if(objectUrl)URL.revokeObjectURL(objectUrl);if(video){video.removeAttribute('src');video.load();}if(analysisCanvas){analysisCanvas.width=0;analysisCanvas.height=0;}}
 }
