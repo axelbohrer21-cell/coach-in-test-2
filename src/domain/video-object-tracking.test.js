@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { alignBallRacketObservations, proposeBallRacketContact, trackSeededVideoObject, trackSeededTennisObjects, trackDetectedObjectCandidates } from "./video-object-tracking.js";
+import { alignBallRacketObservations, proposeBallRacketContact, trackSeededVideoObject, trackSeededTennisObjects, trackDetectedObjectCandidates, combineRacketPointTracks } from "./video-object-tracking.js";
 
 const point = (timestamp_ms, x, y, visibility=1) => ({timestamp_ms,x,y,visibility});
 
@@ -131,4 +131,21 @@ test("does not claim a tennis ball when no sports-ball candidate is returned", (
 
 test("rejects invalid object-detection tracking thresholds", () => {
   assert.throws(() => trackDetectedObjectCandidates([], { maxDistanceRatio: 0 }), /Paramètres/);
+});
+
+test("reconstruit un axe de raquette 2D à partir de la tête et du manche suivis", () => {
+  const head = { observations: [
+    { timestamp_ms: 100, x: .8, y: .4, confidence: .9 },
+    { timestamp_ms: 200, x: .82, y: .42, confidence: .85 },
+  ] };
+  const handle = { observations: [
+    { timestamp_ms: 110, x: .2, y: .5, confidence: .8 },
+    { timestamp_ms: 205, x: .22, y: .52, confidence: .82 },
+  ] };
+  const result = combineRacketPointTracks(head, handle);
+  assert.equal(result.status, "tracked_with_gaps");
+  assert.equal(result.tracked_frames, 2);
+  assert.ok(Number.isFinite(result.observations[0].angle_2d_deg));
+  assert.ok(result.observations[0].length_image_ratio > 0);
+  assert.equal(result.coach_seed_required, true);
 });
