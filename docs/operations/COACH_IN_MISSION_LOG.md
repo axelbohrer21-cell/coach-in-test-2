@@ -37,3 +37,19 @@ Pour chaque évolution, consigner :
 7. Autorisation utilisateur requise, le cas échéant.
 
 Ne jamais convertir une hypothèse en décision validée. Conserver les décisions importantes dans l'historique.
+
+
+## Continuité entre les discussions Coach In
+
+Le registre commun de projet est également conservé dans la Bibliothèque personnelle ChatGPT :
+`/CoachIn/REGISTRE_COMMUN_DISCUSSIONS_COACH_IN.md`.
+
+Protocole obligatoire à chaque nouvelle discussion Coach In :
+1. Consulter le registre commun du projet et le registre central transversal lorsqu'ils sont disponibles.
+2. Reprendre les décisions et contraintes existantes sans demander à l'utilisateur de les répéter.
+3. Vérifier les états actuels dans GitHub, Supabase et Vercel avant toute intervention.
+4. Mettre à jour le registre commun après chaque jalon significatif, avec date, décision, action, preuve, tests, risques et prochaine étape.
+5. Conserver ce fichier comme journal technique versionné ; ne pas y consigner de secrets, tokens ni données personnelles de joueurs.
+6. Les changements de code peuvent être commités selon les autorisations du projet ; merge, déploiement production et modifications de données production restent soumis à autorisation explicite.
+
+Le registre de la Bibliothèque personnelle est le point de reprise fonctionnel entre discussions ; ce fichier GitHub est la source de vérité technique versionnée. Ils se complètent mais ne se synchronisent pas automatiquement : toute mise à jour doit être reportée dans les deux emplacements lors d'un jalon pertinent.
