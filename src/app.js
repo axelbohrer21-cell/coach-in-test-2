@@ -39,6 +39,7 @@ import { analyzeVideoPose } from './domain/video-pose.js';
 import { validateVideoDuration, validateVideoAnalysisWindow } from './domain/video-constraints.js';
 import { getVideoIndicators, normalizeVideoIndicators } from './domain/video-indicators.js';
 import { buildTargetedVideoEvidence } from './domain/video-target-analysis.js';
+import { buildBiomechanicalToolPlan } from './domain/video-biomechanical-decision.js';
 import { detectTennisGesture } from './domain/video-gesture-recognition.js';
 import { solveCourtHomography, calibratedFootDistances } from './domain/court-calibration.js';
 const courtCalibrationSelections=new Map();
@@ -1545,7 +1546,31 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
   if(!poseAnalysis?.available||!Array.isArray(poseAnalysis.frames)||poseAnalysis.frames.length<3){
     throw new Error(poseAnalysis?.reason||'Détection corporelle insuffisante : vérifie que le joueur est entièrement visible et que la vidéo est lisible sur cet appareil.');
   }
-  const targetedEvidence=buildTargetedVideoEvidence(poseAnalysis,{strokeType,handedness,indicators:normalizeVideoIndicators(indicators)});
+  const normalizedIndicators=normalizeVideoIndicators(indicators);
+  const targetedEvidence=buildTargetedVideoEvidence(poseAnalysis,{strokeType,handedness,indicators:normalizedIndicators});
+  const poseFrames=Array.isArray(poseAnalysis.frames)?poseAnalysis.frames:[];
+  const visibleLandmarks=poseFrames.filter(frame=>Array.isArray(frame.landmarks)&&frame.landmarks.length>=33);
+  const visibilityFor=ids=>visibleLandmarks.length>0&&visibleLandmarks.filter(frame=>ids.every(id=>(frame.landmarks[id]?.visibility??0)>=0.45)).length>=Math.max(3,Math.ceil(visibleLandmarks.length*0.5));
+  const captureEvidence={
+    poseAvailable:visibleLandmarks.length>=3,
+    shouldersVisible:visibilityFor([11,12]),
+    hipsVisible:visibilityFor([23,24]),
+    anklesVisible:visibilityFor([27,28]),
+    feetVisible:visibilityFor([27,28,31,32]),
+    requiredJointTripletVisible:visibleLandmarks.length>=3&&[...Array(visibleLandmarks.length)].filter((_,index)=>[11,13,15,23,25,27,24,26,28].every(id=>(visibleLandmarks[index].landmarks[id]?.visibility??0)>=0.45)).length>=3,
+    // La pose MediaPipe actuelle ne suit ni la balle ni la raquette : ne pas les déclarer détectées.
+    ballTracked:false,
+    racketTracked:false,
+    timestampsReliable:poseAnalysis.summary?.sample_rate_hz>=9,
+    cameraView,
+    fps:null,
+    spatialCalibration:false
+  };
+  targetedEvidence.biomechanical_tool_plans=normalizedIndicators.map(indicator=>buildBiomechanicalToolPlan({
+    strokeType,criterionLabel:indicator,capture:captureEvidence
+  }));
+  targetedEvidence.tool_selection_policy="Outils sélectionnés selon le geste, le critère et les preuves réellement disponibles. Les suivis balle/raquette restent indisponibles tant qu'un détecteur dédié n'est pas intégré.";
+  targetedEvidence.capture_evidence=captureEvidence;
   const {data,error}=await supabase.functions.invoke('analyze-tennis-video',{body:{analysis_id:analysisId,theme,objective,pose_analysis:poseAnalysis,targeted_evidence:targetedEvidence,stroke_type:strokeType,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:criterionLabel,subtheme,indicators:normalizeVideoIndicators(indicators)}});
   if(error||data?.error){
     const {data:latest}=await supabase.from('coach_video_analyses').select('status').eq('id',analysisId).maybeSingle();
