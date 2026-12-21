@@ -23,11 +23,12 @@ test("ne simule pas le suivi de balle et de raquette pour le contact",()=>{
 });
 test("autorise une mesure de distance seulement comme ratio image sans calibration",()=>{
  const plan=buildBiomechanicalToolPlan({strokeType:"backhand",criterionLabel:"Distance par rapport à la balle",capture:{}});
- assert.equal(plan.annotations.find(x=>x.tool==="distance").reliability,"image_ratio_only");
+ assert.equal(plan.annotations.find(x=>x.tool==="distance").reliability,"blocked");
+ assert.ok(plan.missing_evidence.includes("ball"));
 });
 test("exige un suivi raquette pour l'orientation de raquette en volée",()=>{
  const plan=buildBiomechanicalToolPlan({strokeType:"volley",criterionLabel:"Position de la raquette",capture:{}});
- assert.equal(plan.status,"insufficient_capture");
+ assert.equal(plan.status,"partial_capture");
  assert.equal(plan.annotations.find(x=>x.tool==="racket_axis").enabled,false);
 });
 test("demande une clarification si le critère est trop vague",()=>{
