@@ -155,6 +155,25 @@ function normalizeTargetedEvidence(value: any) {
     coach_validation_required: true,
     no_measurable_criterion_fallback: value.keyframe_selection.no_measurable_criterion_fallback === true,
   } : null;
+  const temporalSource = value.temporal_phase_map && typeof value.temporal_phase_map === "object" ? value.temporal_phase_map : {};
+  const temporalPhases = Array.isArray(temporalSource.phases) ? temporalSource.phases.slice(0, 3).map((phase: any) => ({
+    id: cleanText(phase?.id, 60),
+    label: cleanText(phase?.label, 100),
+    start_seconds: finite(phase?.start_seconds),
+    end_seconds: finite(phase?.end_seconds),
+    keyframe_timestamps: Array.isArray(phase?.keyframe_timestamps) ? phase.keyframe_timestamps.slice(0, 8).map((value: any) => finite(value)).filter((value: number | null) => value !== null) : [],
+    keyframe_count: Math.max(0, Math.min(8, Math.floor(finite(phase?.keyframe_count) ?? 0))),
+    confidence: "faible",
+    basis: cleanText(phase?.basis, 300),
+  })).filter((phase: any) => phase.id && phase.start_seconds !== null && phase.end_seconds !== null) : [];
+  const temporalPhaseMap = {
+    available: temporalSource.available === true && temporalPhases.length > 0,
+    method: cleanText(temporalSource.method, 80) || "equal_temporal_thirds",
+    phases: temporalPhases,
+    impact_detection: "not_detected",
+    coach_validation_required: true,
+    note: cleanText(temporalSource.note, 500) || "Repères temporels uniquement ; phases biomécaniques et contact non détectés.",
+  };
   return {
     version: 1,
     stroke_type: cleanText(value.stroke_type, 40) || "general",
@@ -168,6 +187,7 @@ function normalizeTargetedEvidence(value: any) {
     indicators,
     targeted_keyframes: targetedKeyframes,
     keyframe_selection: keyframeSelection,
+    temporal_phase_map: temporalPhaseMap,
     measured_indicators: indicators.filter((item: any) => item.status === "measured_context_only").length,
     manual_review_indicators: indicators.filter((item: any) => item.status !== "measured_context_only").length,
     safety_note: cleanText(value.safety_note, 500) || "Mesures descriptives 2D uniquement ; validation du coach nécessaire.",
