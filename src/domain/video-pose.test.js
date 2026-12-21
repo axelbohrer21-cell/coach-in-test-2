@@ -267,4 +267,14 @@ test('pose tracking coverage reports no evidence instead of fabricating a full-b
   assert.equal(coverage.longest_gap_seconds,1);
 });
 
-test('per-joint tracking distinguishes tracked, low-confidence and lost landmarks without interpolation',()=>{\n  const landmarks=Array.from({length:33},()=>({visibility:0.9}));\n  landmarks[3].visibility=0.5;landmarks[4].visibility=0.2;\n  const states=classifyPoseJointTracking(landmarks);\n  assert.equal(states[0].status,'tracked');\n  assert.equal(states[3].status,'low_confidence');\n  assert.equal(states[4].status,'lost');\n  assert.equal(states.length,33);\n  assert.deepEqual(classifyPoseJointTracking([]),[]);\n});\n
+test('per-joint tracking distinguishes tracked, low-confidence and lost landmarks without interpolation',()=>{
+  const landmarks=Array.from({length:33},()=>({visibility:0.9}));
+  landmarks[3].visibility=0.5;
+  landmarks[4].visibility=0.2;
+  const states=classifyPoseJointTracking(landmarks);
+  assert.equal(states[0].status,'tracked');
+  assert.equal(states[3].status,'low_confidence');
+  assert.equal(states[4].status,'lost');
+  assert.equal(states.length,33);
+  assert.deepEqual(classifyPoseJointTracking([]),[]);
+});
