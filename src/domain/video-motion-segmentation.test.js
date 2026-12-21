@@ -31,3 +31,42 @@ test("tolère des points masqués sans inventer de phases", () => {
   for (let i = 0; i < frames.length; i += 1) frames[i].landmarks[16].visibility = 0.1;
   assert.equal(segmentGesturePhases(frames).available, false);
 });
+
+test("segmente avec un signal combiné poignet-coude-tronc-appuis et expose les limites", () => {
+  const frames = Array.from({ length: 18 }, (_, i) => {
+    const progress = i < 4 ? 0 : i < 10 ? (i - 3) / 6 : 1;
+    const frame = {
+      timestamp: i / 10,
+      landmarks: Array.from({ length: 33 }, () => ({ x: .5, y: .5, visibility: .98 }))
+    };
+    frame.landmarks[11] = { x: .42, y: .35, visibility: .98 };
+    frame.landmarks[12] = { x: .58, y: .35, visibility: .98 };
+    frame.landmarks[23] = { x: .45, y: .58, visibility: .98 };
+    frame.landmarks[24] = { x: .55, y: .58, visibility: .98 };
+    frame.landmarks[14] = { x: .55 + progress * .18, y: .45 - progress * .12, visibility: .98 };
+    frame.landmarks[16] = { x: .62 + progress * .25, y: .48 - progress * .2, visibility: .98 };
+    frame.landmarks[25] = { x: .44, y: .72 - progress * .02, visibility: .98 };
+    frame.landmarks[26] = { x: .56, y: .72 - progress * .02, visibility: .98 };
+    return frame;
+  });
+  const result = segmentGesturePhases(frames);
+  assert.equal(result.available, true);
+  assert.equal(result.method, "multi_joint_2d_motion");
+  assert.equal(result.impact_detection, "not_detected");
+  assert.ok(result.motion_peak.components.includes("poignet dominant"));
+  assert.ok(result.diagnostics.visibility_ratio > .8);
+  assert.ok(result.phases.some(phase => phase.id === "acceleration_proxy"));
+});
+
+test("refuse de certifier des phases si la visibilité du corps est insuffisante", () => {
+  const frames = Array.from({ length: 16 }, (_, i) => frame(i / 10, .2 + i * .02));
+  for (const sample of frames) {
+    sample.landmarks[11].visibility = .05;
+    sample.landmarks[12].visibility = .05;
+    sample.landmarks[23].visibility = .05;
+    sample.landmarks[24].visibility = .05;
+  }
+  const result = segmentGesturePhases(frames);
+  assert.equal(result.available, false);
+  assert.equal(result.impact_detection, "not_detected");
+});
