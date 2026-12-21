@@ -111,6 +111,64 @@ function targetedGuidance(indicator, measurements) {
   };
 }
 
+
+/**
+ * Produces a criterion-only, descriptive observation for one keyframe.
+ * It deliberately avoids normative "too high/too low" claims without a
+ * validated stroke/phase-specific coaching threshold.
+ */
+export function describeTargetedKeyframeCriterion(indicator, values = {}, handedness = "right") {
+  const label = String(indicator || "").toLocaleLowerCase("fr").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+  const entries = Object.entries(values || {}).filter(([, value]) => finite(value));
+  const side = handedness === "left" ? "left" : "right";
+  const choose = (...keys) => {
+    for (const key of keys) {
+      const match = entries.find(([name]) => name === key);
+      if (match) return { key: match[0], value: match[1] };
+    }
+    return null;
+  };
+  let metric = null;
+  let observation = "";
+  let technicalNote = "Repère descriptif 2D uniquement. Son adéquation technique dépend du coup, de la phase, de la morphologie et du point de vue caméra ; validation du coach requise.";
+
+  if (/hauteur du coude/.test(label)) {
+    metric = choose(side + "_elbow_height_relative_to_shoulder_ratio", "left_elbow_height_relative_to_shoulder_ratio", "right_elbow_height_relative_to_shoulder_ratio");
+    if (metric) {
+      const position = Math.abs(metric.value) <= 0.015 ? "à hauteur apparente de l’épaule" : metric.value > 0 ? "au-dessus du niveau apparent de l’épaule" : "en dessous du niveau apparent de l’épaule";
+      observation = "Coude " + position + " (écart vertical relatif : " + metric.value.toFixed(3) + ").";
+      technicalNote = "La mesure décrit la hauteur projetée du coude par rapport à l’épaule, pas un défaut universel. Vérifier si cette position est adaptée à la phase et au coup observés.";
+    }
+  } else if (/angle du coude|flexion du coude/.test(label)) {
+    metric = choose(side + "_elbow_interior_angle_deg", side + "_elbow", "left_elbow_interior_angle_deg", "right_elbow_interior_angle_deg");
+    if (metric) observation = "Angle apparent du coude : " + metric.value.toFixed(1) + "°.";
+  } else if (/angle bras.tronc|angle du bras/.test(label)) {
+    metric = choose(side + "_arm_torso", "left_arm_torso", "right_arm_torso");
+    if (metric) observation = "Angle apparent bras-tronc : " + metric.value.toFixed(1) + "°.";
+  } else if (/genou|jambe|flexion|extension/.test(label)) {
+    metric = choose(side + "_knee_flexion_proxy_deg", "left_knee_flexion_proxy_deg", "right_knee_flexion_proxy_deg");
+    if (metric) observation = "Flexion 2D estimée du genou : " + metric.value.toFixed(1) + "°.";
+  } else if (/appui|pied|stance|ecartement/.test(label)) {
+    metric = choose("stance_width_to_body_height_ratio", "foot_spacing_image_ratio");
+    if (metric) observation = "Écartement relatif des appuis dans l’image : " + metric.value.toFixed(3) + ".";
+  } else if (/tronc|inclinaison|posture/.test(label)) {
+    metric = choose("trunk_lean_from_vertical_deg");
+    if (metric) observation = "Inclinaison apparente du tronc : " + metric.value.toFixed(1) + "°.";
+  } else if (/replacement|deplacement|trajectoire du bassin/.test(label)) {
+    metric = choose("body_center_path_image_ratio");
+    if (metric) observation = "Déplacement apparent du centre du corps : " + metric.value.toFixed(3) + " ratio image.";
+  }
+
+  if (!metric) {
+    return {
+      status: "not_observable",
+      observation: "Aucune mesure ciblée exploitable sur cette image-clé. Observation du coach requise.",
+      technical_note: "Ne pas déduire un défaut sans repère visuel suffisant."
+    };
+  }
+  return { status: "descriptive_2d", observation, technical_note: technicalNote };
+}
+
 export function buildTargetedVideoEvidence(pose, { strokeType = "general", handedness = "right", indicators = [] } = {}) {
   const selected = [...new Set((Array.isArray(indicators) ? indicators : []).map(value => String(value || "").trim()).filter(Boolean))].slice(0, 20);
   const phases = segmentGesturePhases(pose?.frames || [], { handedness });
