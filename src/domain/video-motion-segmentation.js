@@ -98,6 +98,6 @@ export function segmentGesturePhases(frames, { handedness = "right" } = {}) {
     movement_window: { start_seconds: onsetTime, end_seconds: endTime },
     impact_detection: "not_detected",
     confidence,
-    note: "Repères calculés à partir de la pose 2D et du déplacement du poignet. Aucun contact balle-raquette, vitesse de raquette ou événement biomécanique n’est certifié."
+    note: "Repères calculés à partir de la pose 2D et du déplacement du poignet. Aucun contact raquette-balle n’est détecté ; aucune vitesse de raquette ou événement biomécanique n’est certifié."
   };
 }
