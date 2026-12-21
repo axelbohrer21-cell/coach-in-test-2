@@ -42,6 +42,7 @@ import { buildTargetedVideoEvidence } from './domain/video-target-analysis.js';
 import { buildBiomechanicalToolPlan } from './domain/video-biomechanical-decision.js';
 import { detectTennisGesture } from './domain/video-gesture-recognition.js';
 import { solveCourtHomography, calibratedFootDistances } from './domain/court-calibration.js';
+import { trackSeededVideoObject, proposeBallRacketContact } from './domain/video-object-tracking.js';
 const courtCalibrationSelections=new Map();
 const videoAnnotationDrafts=new Map();
 
@@ -1696,6 +1697,80 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
   if(error||data?.error){
     const {data:latest}=await supabase.from('coach_video_analyses').select('status').eq('id',analysisId).maybeSingle();
     if(latest?.status!=='completed')throw new Error(data?.error||error?.message||'Le service d’analyse locale n’a pas répondu.');
+  }
+}
+
+async function seekTrackingFrame(video, seconds){
+  if(Math.abs(Number(video.currentTime||0)-seconds)<0.001)return;
+  await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{cleanup();reject(new Error('Le navigateur n’a pas pu lire une image de suivi.'));},5000);
+    const done=()=>{cleanup();resolve();};
+    const fail=()=>{cleanup();reject(new Error('Impossible de décoder une image de suivi.'));};
+    const cleanup=()=>{clearTimeout(timer);video.removeEventListener('seeked',done);video.removeEventListener('error',fail);};
+    video.addEventListener('seeked',done,{once:true});video.addEventListener('error',fail,{once:true});
+    video.currentTime=seconds;
+  });
+}
+
+async function trackVideoObjectFromCoachSeed(analysisId,objectType,x,y){
+  const analysis=(state.videoAnalyses||[]).find(row=>row.id===analysisId);
+  const player=$('[data-video-player="'+analysisId+'"]');
+  const status=player?.closest('.video-review-player')?.querySelector('[data-video-track-status]');
+  if(!analysis||analysis.coach_id!==state.user.id||!analysis.video_path||!player){
+    toast('Vidéo ou autorisation coach introuvable.','error');return;
+  }
+  if(status)status.textContent='Téléchargement privé de la vidéo pour le calcul local…';
+  let objectUrl=null,sourceVideo=null;
+  try{
+    const {data:blob,error}=await supabase.storage.from('coach-in-videos').download(analysis.video_path);
+    if(error||!blob)throw error||new Error('La vidéo privée est introuvable.');
+    objectUrl=URL.createObjectURL(blob);
+    sourceVideo=document.createElement('video');sourceVideo.muted=true;sourceVideo.playsInline=true;sourceVideo.preload='auto';
+    await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>{cleanup();reject(new Error('La vidéo n’a pas pu être préparée pour le suivi.'));},10000);
+      const ready=()=>{cleanup();resolve();},failed=()=>{cleanup();reject(new Error('Le fichier vidéo ne peut pas être décodé sur cet appareil.'));};
+      const cleanup=()=>{clearTimeout(timer);sourceVideo.removeEventListener('loadedmetadata',ready);sourceVideo.removeEventListener('error',failed);};
+      sourceVideo.addEventListener('loadedmetadata',ready,{once:true});sourceVideo.addEventListener('error',failed,{once:true});
+      sourceVideo.src=objectUrl;sourceVideo.load();
+    });
+    const duration=validateVideoDuration(Number(sourceVideo.duration));
+    const start=Math.max(0,Math.min(duration-0.05,Number(player.currentTime)||0));
+    const width=Math.min(320,sourceVideo.videoWidth||320);
+    const height=Math.max(1,Math.round(width*(sourceVideo.videoHeight||180)/(sourceVideo.videoWidth||320)));
+    const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+    const context=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+    if(!context)throw new Error('Le calcul d’image local est indisponible sur ce navigateur.');
+    const count=Math.max(1,Math.min(200,Math.floor((duration-start)*10)+1));
+    const frames=[];
+    for(let index=0;index<count;index++){
+      const seconds=Math.min(duration-0.001,start+index/10);
+      await seekTrackingFrame(sourceVideo,seconds);
+      context.drawImage(sourceVideo,0,0,width,height);
+      const pixels=context.getImageData(0,0,width,height);
+      frames.push({timestamp_ms:Math.round(seconds*1000),width,height,data:pixels.data});
+      if(status&&index%20===0)status.textContent='Suivi local en cours… '+(index+1)+' / '+count+' images';
+    }
+    const result=trackSeededVideoObject(frames,{x,y},{objectType});
+    frames.length=0;
+    if(result.status==='seed_not_observable')throw new Error(result.explanation||'Le point choisi ne peut pas être suivi. Choisis un point plus contrasté.');
+    const previous=analysis.analysis_result?.local_object_tracking||{};
+    const next={...previous,[objectType]:{...result,seed:{x:Number(x.toFixed(5)),y:Number(y.toFixed(5)),timestamp_ms:Math.round(start*1000)},updated_at:new Date().toISOString()}};
+    const ball=next.ball?.observations||next.ball?.object_type==='ball'&&next.ball.observations||[];
+    const racket=next.racket_head?.observations||[];
+    if(ball.length&&racket.length){
+      const asTrack=items=>items.filter(item=>Number.isFinite(item.x)&&Number.isFinite(item.y)).map(item=>({timestamp_ms:item.timestamp_ms,x:item.x,y:item.y,visibility:item.confidence??1}));
+      next.contact_candidate=proposeBallRacketContact(asTrack(ball),asTrack(racket));
+    }
+    await patchVideoAnalysisResult(analysisId,current=>({...current,local_object_tracking:next}));
+    await dataService.loadCoachWorkspace(state.user.id);render('videos');
+    const tracked=result.tracked_frames||0;
+    toast((objectType==='ball'?'Balle':'Tête de raquette')+' : '+tracked+' image(s) suivie(s) localement. Vérifie la trajectoire avant validation.');
+  }catch(error){
+    if(status)status.textContent=error.message||'Suivi local impossible.';
+    toast(error.message||'Impossible de suivre cet objet.','error');
+  }finally{
+    if(objectUrl)URL.revokeObjectURL(objectUrl);
+    if(sourceVideo){sourceVideo.pause();sourceVideo.removeAttribute('src');sourceVideo.load();}
   }
 }
 async function submitVideoAnalysis(form,{fromCamera=false}={}){
