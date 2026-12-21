@@ -74,3 +74,61 @@ export function validateCoachVideoAnnotation(annotation) {
   }
   return { valid: errors.length === 0, errors };
 }
+
+
+/**
+ * Build a durable, coach-scoped feedback event from a reviewed checklist.
+ * Only explicit coach decisions are retained; automatic model outputs are not
+ * silently promoted to ground truth.
+ */
+export function createCoachFeedbackSnapshot({ analysisId, coachId, gestureId, checklist, previous = [], now = new Date().toISOString(), id = null }) {
+  if (!String(analysisId || '').trim() || !String(coachId || '').trim()) {
+    throw new Error('Une analyse et un coach identifiés sont nécessaires pour enregistrer le retour pédagogique.');
+  }
+  const allowed = new Set(['to_review', 'validated', 'to_work', 'not_observable']);
+  const entries = (Array.isArray(checklist) ? checklist : []).map((item, index) => ({
+    criterion_id: String(item?.criterion_id || item?.id || item?.key || ('criterion_' + (index + 1))).slice(0, 120),
+    criterion: String(item?.criterion || item?.label || item?.name || 'Critère non nommé').trim().slice(0, 160),
+    status: allowed.has(item?.status) ? item.status : 'to_review',
+    coach_note: String(item?.coach_note || '').trim().slice(0, 500),
+    evidence_reference: String(item?.evidence_reference || '').trim().slice(0, 120),
+  })).filter(item => item.status !== 'to_review' || item.coach_note);
+  if (!entries.length) throw new Error('Aucune décision ou observation du coach à conserver.');
+  const snapshot = {
+    feedback_id: String(id || (globalThis.crypto?.randomUUID?.() || ('feedback-' + Date.now()))).slice(0, 80),
+    analysis_id: String(analysisId).slice(0, 80),
+    coach_id: String(coachId).slice(0, 80),
+    gesture_id: ALLOWED_GESTURES.has(gestureId) ? gestureId : 'unknown',
+    source: 'coach_checklist',
+    created_at: now,
+    entries,
+    training_eligible: entries.some(item => item.status === 'validated' && item.coach_note.length > 0),
+    training_policy: 'coach_confirmed_only_no_automatic_model_training',
+  };
+  return [...(Array.isArray(previous) ? previous : []), snapshot].slice(-100);
+}
+
+/** Build a coach-private, validated-only evidence view. It is not a model-training dataset. */
+export function summarizeCoachFeedbackCorpus(analyses = [], coachId = '') {
+  const records = [];
+  for (const analysis of Array.isArray(analyses) ? analyses : []) {
+    if (!analysis || analysis.coach_id !== coachId) continue;
+    const history = analysis.analysis_result?.coach_feedback_history;
+    for (const event of Array.isArray(history) ? history : []) {
+      if (event.coach_id !== coachId || event.training_policy !== 'coach_confirmed_only_no_automatic_model_training') continue;
+      for (const entry of Array.isArray(event.entries) ? event.entries : []) {
+        if (entry.status !== 'validated' || !entry.coach_note) continue;
+        records.push({
+          gesture_id: event.gesture_id || 'unknown',
+          criterion_id: entry.criterion_id,
+          criterion: entry.criterion,
+          coach_note: entry.coach_note,
+          source_analysis_id: event.analysis_id,
+          coach_id: coachId,
+          confirmed_at: event.created_at,
+        });
+      }
+    }
+  }
+  return records;
+}
