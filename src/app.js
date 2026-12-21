@@ -1252,6 +1252,19 @@ $('#page-content').addEventListener('change',async event=>{
     if(form?.elements.stroke_type){form.elements.stroke_type.value=stroke;const host=form.querySelector('[data-video-indicator-options]');if(host)host.innerHTML=getVideoIndicators(stroke).map(indicator=>'<label><input type="checkbox" name="video_indicators" value="'+escapeHtml(indicator)+'"><span>'+escapeHtml(indicator)+'</span></label>').join('');}
     return;
   }
+  if(event.target.matches('#video-analysis-form [name="video_criterion"]')){
+    const form=event.target.form,selected=(state.criteria||[]).find(row=>String(row.id)===String(event.target.value));
+    if(!form||!selected)return;
+    const normalize=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim();
+    const description=normalize([selected.criterion,selected.subtheme,selected.main_theme].filter(Boolean).join(' '));
+    const mappings=[['coup droit','forehand'],['revers','backhand'],['service','serve'],['volee','volley'],['retour','return'],['deplacement','footwork']];
+    const match=mappings.find(([label])=>description.includes(label));
+    const stroke=match?.[1]||form.elements.stroke_type?.value||'general';
+    if(form.elements.stroke_type)form.elements.stroke_type.value=stroke;
+    const host=form.querySelector('[data-video-indicator-options]');
+    if(host)host.innerHTML=getVideoIndicators(stroke).map(indicator=>'<label><input type="checkbox" name="video_indicators" value="'+escapeHtml(indicator)+'"><span>'+escapeHtml(indicator)+'</span></label>').join('');
+    return;
+  }
   const input=event.target.closest('[data-group-rain-day]');
   if(!input)return;
   const rainy=input.checked;
