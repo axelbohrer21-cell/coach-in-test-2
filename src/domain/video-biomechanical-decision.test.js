@@ -16,7 +16,7 @@ test("bloque les angles si le triplet articulaire ou la vue manque",()=>{
 });
 test("ne simule pas le suivi de balle et de raquette pour le contact",()=>{
  const plan=buildBiomechanicalToolPlan({strokeType:"forehand",criterionLabel:"Hauteur du point de contact",capture:{poseAvailable:true}});
- assert.equal(plan.status,"insufficient_capture");
+ assert.equal(plan.status,"partial_capture");\n assert.ok(plan.missing_evidence.includes("ball"));\n assert.ok(plan.missing_evidence.includes("racket"));
  assert.ok(plan.blocked.some(x=>x.tool==="distance"));
 });
 test("autorise une mesure de distance seulement comme ratio image sans calibration",()=>{
