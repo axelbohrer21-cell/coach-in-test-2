@@ -273,3 +273,46 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8) {
   }
   return chosen.map(item => item.frame).sort((a, b) => a.timestamp - b.timestamp);
 }
+
+
+/**
+ * Associe les images clés aux trois fenêtres temporelles du geste.
+ * Ces fenêtres sont des repères de navigation, pas une reconnaissance biomécanique des phases.
+ */
+export function segmentTargetedKeyframesByTime(keyframes, startSeconds, endSeconds) {
+  if (!Array.isArray(keyframes)) return { available: false, phases: [], note: 'Aucune image clé disponible.' };
+  const start = Number(startSeconds), end = Number(endSeconds);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start) {
+    return { available: false, phases: [], note: 'Fenêtre temporelle invalide.' };
+  }
+  const labels = [
+    { id: 'early_sequence', label: 'Début de séquence', index: 0 },
+    { id: 'middle_sequence', label: 'Milieu de séquence', index: 1 },
+    { id: 'late_sequence', label: 'Fin de séquence', index: 2 },
+  ];
+  const duration = end - start;
+  const phases = labels.map((phase, index) => {
+    const phaseStart = start + duration * index / 3;
+    const phaseEnd = start + duration * (index + 1) / 3;
+    const selected = keyframes.filter(frame => Number.isFinite(frame?.timestamp) &&
+      frame.timestamp >= phaseStart && (index === 2 ? frame.timestamp <= phaseEnd : frame.timestamp < phaseEnd));
+    return {
+      id: phase.id,
+      label: phase.label,
+      start_seconds: Number(phaseStart.toFixed(3)),
+      end_seconds: Number(phaseEnd.toFixed(3)),
+      keyframe_timestamps: selected.map(frame => Number(frame.timestamp.toFixed(3))),
+      keyframe_count: selected.length,
+      confidence: 'faible',
+      basis: 'Découpage temporel en tiers égaux ; ne prouve ni la préparation, ni l’accélération, ni le contact.',
+    };
+  });
+  return {
+    available: phases.some(phase => phase.keyframe_count > 0),
+    method: 'equal_temporal_thirds',
+    phases,
+    impact_detection: 'not_detected',
+    coach_validation_required: true,
+    note: 'Repères de navigation temporelle uniquement. Les phases biomécaniques réelles et le contact balle-raquette ne sont pas détectés.',
+  };
+}
