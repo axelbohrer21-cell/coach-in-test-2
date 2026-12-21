@@ -129,3 +129,40 @@ Ordre recommandé :
 
 Pour chaque lot, conserver : version du schéma, version du guide, date, responsables pseudonymisés, nombre de clips par strate, répartition des partitions, taux d'annotations doubles, accords inter-coachs, arbitrages, validation consentement, et empreintes cryptographiques des fichiers vidéo. Les empreintes ne remplacent pas la protection des fichiers.
 
+
+
+## Mise à jour du protocole — suivi local des objets et phases multi-articulations
+
+### Détection de balle
+- Le modèle EfficientDet Lite0 / COCO est embarqué localement au build et exécuté dans le navigateur via MediaPipe Tasks Vision.
+- Seule la classe générique `sports ball` est exploitée. Elle ne constitue pas un modèle spécialisé tennis.
+- Les détections sont reliées temporellement par proximité 2D et score. Une image sans détection reste explicitement `not_observable` ; aucune trajectoire n'est interpolée.
+- Une détection isolée ne doit pas être présentée comme une trajectoire fiable.
+
+### Suivi de la tête de raquette
+- Le coach initialise le suivi en sélectionnant un point sur une image.
+- Un suivi local par comparaison de patches d'images tente de retrouver ce point dans les images suivantes.
+- L'initialisation manuelle, les occultations, le flou, les changements d'échelle et la dérive doivent être consignés.
+- Le suivi d'un point de la tête de raquette ne représente ni l'orientation de la face ni la raquette complète.
+
+### Proximité balle-raquette
+- Les observations doivent être synchronisées temporellement.
+- Une proximité calculée dans l'image est un candidat de revue uniquement.
+- Aucun contact physique ne peut être confirmé par la seule distance 2D.
+
+### Segmentation des phases
+- Le repérage temporel combine le mouvement 2D du poignet dominant, du coude, du centre des épaules, du bassin et une variation de flexion des genoux lorsqu'elle est observable.
+- Les phases restent des repères présumés ; le pic de mouvement n'est pas assimilé à l'impact.
+- Les cas de visibilité insuffisante ou de cadence irrégulière doivent rester non disponibles plutôt que produire des phases extrapolées.
+
+### Exigences de validation du corpus
+Pour chaque vidéo de référence, conserver :
+- le geste confirmé par le coach et la latéralité ;
+- la vue caméra et les occultations ;
+- les phases annotées avec début et fin ;
+- les instants de contact confirmés visuellement, sans confondre proximité 2D et impact ;
+- les centres de balle et points de raquette observables, avec les images où ils sont occultés ;
+- les mesures et la tolérance de référence ;
+- les résultats automatiques, les erreurs, les faux positifs et les images non observables.
+
+Ne pas publier de taux de précision global tant que le corpus ne couvre pas plusieurs gestes, niveaux de jeu, latéralités, vues caméra, éclairages, distances et conditions d'occultation.
