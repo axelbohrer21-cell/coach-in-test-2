@@ -268,7 +268,7 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8, ha
   const annotated = frames.filter(frame =>
     Number.isFinite(frame?.timestamp) &&
     typeof frame?.overlay_data_url === 'string' &&
-    /^data:image\\/jpeg;base64,/.test(frame.overlay_data_url)
+    /^data:image\/jpeg;base64,/.test(frame.overlay_data_url)
   );
 
   const metricFor = (frame, label) => {
