@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTargetedVideoEvidence, segmentGesturePhases } from './video-target-analysis.js';
+import { buildTargetedVideoEvidence, segmentGesturePhases, describeTargetedKeyframeCriterion } from './video-target-analysis.js';
 import { getTargetedOverlaySpec } from './video-pose.js';
 
 function frames(count = 8) {
@@ -135,4 +135,24 @@ test('does not draw a false racket-ball contact annotation for an unmeasurable i
   const spec = getTargetedOverlaySpec(['Hauteur du point de contact', 'Trajectoire de la raquette']);
   assert.deepEqual(spec.segments, []);
   assert.equal(spec.angleTriplets.length, 0);
+});
+
+
+test('keyframe observations remain criterion-specific and avoid unsupported normative judgments', () => {
+  const above = describeTargetedKeyframeCriterion('Hauteur du coude', {
+    right_elbow_height_relative_to_shoulder_ratio: 0.12,
+    right_elbow_interior_angle_deg: 91
+  }, 'right');
+  assert.equal(above.status, 'descriptive_2d');
+  assert.match(above.observation, /au-dessus du niveau apparent de l’épaule/);
+  assert.doesNotMatch(above.observation, /angle du coude/i);
+  assert.doesNotMatch(above.observation, /trop haut/i);
+
+  const below = describeTargetedKeyframeCriterion('Hauteur du coude', {
+    right_elbow_height_relative_to_shoulder_ratio: -0.08
+  }, 'right');
+  assert.match(below.observation, /en dessous du niveau apparent de l’épaule/);
+
+  const unavailable = describeTargetedKeyframeCriterion('Position du coude', {}, 'right');
+  assert.equal(unavailable.status, 'not_observable');
 });
