@@ -309,8 +309,9 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8, ha
     // Rank measured frames by the requested criterion itself. Distance from the
     // median can select unrelated low-valued frames and hide the most expressive
     // posture (e.g. maximum elbow extension or knee flexion).
+    const isArmTorsoAngle = /angle bras.tronc|angle du bras|arm torso/.test(label);
     const raw = hasMetric
-      ? measured.map(value => value === null ? null : value)
+      ? measured.map(value => value === null ? null : (isArmTorsoAngle ? Math.abs(value - 90) : value))
       : annotated.map(frame => visibilityFor(frame, label));
     const valid = raw.filter(value => value !== null && Number.isFinite(value));
     if (!valid.length) return raw.map(() => null);
