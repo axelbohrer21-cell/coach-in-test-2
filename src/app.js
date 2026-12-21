@@ -42,6 +42,7 @@ import { buildTargetedVideoEvidence, describeTargetedKeyframeCriterion } from '.
 import { buildBiomechanicalToolPlan } from './domain/video-biomechanical-decision.js';
 import { createCoachFeedbackSnapshot } from './domain/video-coach-annotation.js';
 import { detectTennisGesture } from './domain/video-gesture-recognition.js';
+import { detectStrikeCandidates } from './domain/video-strike-events.js';
 import { solveCourtHomography, calibratedFootDistances } from './domain/court-calibration.js';
 import { trackSeededVideoObject, proposeBallRacketContact, combineRacketPointTracks } from './domain/video-object-tracking.js';
 const courtCalibrationSelections=new Map();
@@ -1679,6 +1680,8 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
   const normalizedIndicators=normalizeVideoIndicators(indicators);
   const targetedEvidence=buildTargetedVideoEvidence(poseAnalysis,{strokeType,handedness,indicators:normalizedIndicators});
   const poseFrames=Array.isArray(poseAnalysis.frames)?poseAnalysis.frames:[];
+  // Mouvement du bras = candidat uniquement : aucun contact balle-raquette n'est inféré.
+  targetedEvidence.strike_event_detection=detectStrikeCandidates(poseFrames,{handedness});
   const previousObjectTracking=(state.videoAnalyses||[]).find(row=>row.id===analysisId)?.analysis_result?.local_object_tracking||{};
   const visibleLandmarks=poseFrames.filter(frame=>Array.isArray(frame.landmarks)&&frame.landmarks.length>=33);
   const visibilityFor=ids=>visibleLandmarks.length>0&&visibleLandmarks.filter(frame=>ids.every(id=>(frame.landmarks[id]?.visibility??0)>=0.45)).length>=Math.max(3,Math.ceil(visibleLandmarks.length*0.5));
