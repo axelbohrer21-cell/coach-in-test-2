@@ -256,41 +256,75 @@ export function selectBestAnnotatedPoseFrame(frames){
  * Les images doivent déjà contenir une annotation réelle ; aucun frame manquant n'est fabriqué.
  * Les scores servent uniquement à ordonner une revue visuelle, pas à valider un geste.
  */
-export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8) {
+export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8, handedness = 'right') {
   if (!Array.isArray(frames)) return [];
   const limit = Math.max(0, Math.min(8, Math.floor(Number(max) || 0)));
   if (!limit) return [];
-  const labels = (Array.isArray(indicators) ? indicators : []).map(value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
-  const requested = {
-    elbowAngle: labels.some(v => /angle du coude|flexion du coude|elbow angle/.test(v)),
-    elbowHeight: labels.some(v => /hauteur du coude|elbow height/.test(v)),
-    armTorso: labels.some(v => /angle bras.tronc|angle du bras|arm torso/.test(v)),
-    knee: labels.some(v => /genou|jambe|knee/.test(v)),
-    trunk: labels.some(v => /tronc|posture|inclinaison/.test(v)),
-    foot: labels.some(v => /appui|pied|placement des pieds|foot/.test(v))
-  };
-  if (!Object.values(requested).some(Boolean)) return [];
-  const annotated = frames.filter(frame => Number.isFinite(frame?.timestamp) && typeof frame?.overlay_data_url === 'string' && /^data:image\/jpeg;base64,/.test(frame.overlay_data_url));
-  const metricFor = frame => {
+  const labels = [...new Set((Array.isArray(indicators) ? indicators : [])
+    .map(value => String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase())
+    .filter(Boolean))];
+  if (!labels.length) return [];
+  const side = handedness === 'left' ? 'left' : 'right';
+  const annotated = frames.filter(frame =>
+    Number.isFinite(frame?.timestamp) &&
+    typeof frame?.overlay_data_url === 'string' &&
+    /^data:image\\/jpeg;base64,/.test(frame.overlay_data_url)
+  );
+
+  const metricFor = (frame, label) => {
     const m = frame.frame_metrics || {}, angles = frame.joint_angles || {}, values = [];
-    if (requested.elbowAngle) values.push(angles.left_elbow, angles.right_elbow, m.left_elbow_interior_angle_deg, m.right_elbow_interior_angle_deg);
-    if (requested.elbowHeight) values.push(m.left_elbow_height_relative_to_shoulder_ratio, m.right_elbow_height_relative_to_shoulder_ratio);
-    if (requested.armTorso) values.push(angles.left_arm_torso, angles.right_arm_torso);
-    if (requested.knee) values.push(angles.left_knee, angles.right_knee, m.left_knee_flexion_proxy_deg, m.right_knee_flexion_proxy_deg);
-    if (requested.trunk) values.push(m.trunk_lean_from_vertical_deg);
-    if (requested.foot) values.push(frame.foot_spacing_image_ratio, m.foot_spacing_image_ratio);
+    if (/hauteur du coude|elbow height/.test(label)) values.push(m[side + '_elbow_height_relative_to_shoulder_ratio']);
+    else if (/angle du coude|flexion du coude|elbow angle/.test(label)) values.push(angles[side + '_elbow'], m[side + '_elbow_interior_angle_deg']);
+    else if (/position du coude|coude|elbow position/.test(label)) return null;
+    else if (/angle bras.tronc|angle du bras|arm torso/.test(label)) values.push(angles[side + '_arm_torso']);
+    else if (/genou|jambe|knee|flexion des jambes|extension des jambes/.test(label)) values.push(angles.left_knee, angles.right_knee, m.left_knee_flexion_proxy_deg, m.right_knee_flexion_proxy_deg);
+    else if (/tronc|posture|inclinaison/.test(label)) values.push(m.trunk_lean_from_vertical_deg);
+    else if (/appui|pied|placement des pieds|foot|stance|ecartement/.test(label)) values.push(frame.foot_spacing_image_ratio, m.foot_spacing_image_ratio, m.stance_width_to_body_height_ratio);
     const valid = values.filter(value => typeof value === 'number' && Number.isFinite(value));
     return valid.length ? valid.reduce((sum, value) => sum + Math.abs(value), 0) / valid.length : null;
   };
-  const ranked = annotated.map((frame, index) => ({ frame, index, score: metricFor(frame) })).filter(item => item.score !== null);
+
+  const landmarkIndicesFor = label => {
+    if (/coude|bras|raquette|poignet|lancer|contact|balle/.test(label)) return side === 'left' ? [11, 13, 15, 23] : [12, 14, 16, 24];
+    if (/genou|jambe|knee|flexion des jambes|extension des jambes/.test(label)) return [23, 24, 25, 26, 27, 28];
+    if (/appui|pied|foot|stance|ecartement/.test(label)) return [23, 24, 25, 26, 27, 28, 31, 32];
+    if (/tronc|posture|inclinaison|epaule|shoulder/.test(label)) return [11, 12, 23, 24];
+    if (/bassin|pelvis|replacement|deplacement|trajectoire/.test(label)) return [23, 24, 25, 26];
+    return Array.from({ length: 33 }, (_, index) => index);
+  };
+  const visibilityFor = (frame, label) => {
+    const indices = landmarkIndicesFor(label);
+    const values = indices.map(index => frame?.landmarks?.[index]?.visibility)
+      .filter(value => typeof value === 'number' && Number.isFinite(value));
+    if (values.length < Math.min(2, indices.length)) return null;
+    return values.reduce((sum, value) => sum + value, 0) / values.length;
+  };
+
+  // Normalize each requested criterion independently so an angle in degrees
+  // cannot dominate a height ratio or a criterion that needs visual review.
+  const criterionScores = labels.map(label => {
+    const measured = annotated.map(frame => metricFor(frame, label));
+    const hasMetric = measured.some(value => value !== null);
+    const raw = hasMetric ? measured : annotated.map(frame => visibilityFor(frame, label));
+    const valid = raw.filter(value => value !== null && Number.isFinite(value));
+    if (!valid.length) return raw.map(() => null);
+    const minimum = Math.min(...valid), maximum = Math.max(...valid);
+    return raw.map(value => value === null || !Number.isFinite(value)
+      ? null
+      : maximum > minimum ? (value - minimum) / (maximum - minimum) : 1);
+  });
+
+  const ranked = annotated.map((frame, index) => {
+    const scores = criterionScores.map(values => values[index]).filter(value => value !== null && Number.isFinite(value));
+    return { frame, index, score: scores.length ? scores.reduce((sum, value) => sum + value, 0) / scores.length : null };
+  }).filter(item => item.score !== null);
   if (!ranked.length) return [];
   const byScore = (a, b) => b.score - a.score || a.index - b.index;
   const chosen = [];
 
-  // For the Coach In three-moment review, first cover the beginning, middle,
-  // and end of the clip. This avoids spending all three pauses on one short
-  // interval. If a third has no measurable candidate, fill from the remaining
-  // criterion-matched frames; never fabricate a frame or unrelated evidence.
+  // Cover the beginning, middle and end of the clip when three moments are
+  // requested. Unsupported criteria use only relevant landmark visibility;
+  // no unrelated measurement is substituted and no defect is fabricated.
   if (limit === 3 && ranked.length >= 3) {
     const first = Math.min(...ranked.map(item => item.frame.timestamp));
     const last = Math.max(...ranked.map(item => item.frame.timestamp));
