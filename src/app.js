@@ -35,7 +35,7 @@ const coachObjectives=()=>state.sessionObjectives?.length?state.sessionObjective
 import { buildSessionProgression } from './domain/session-progression.js';
 import { buildAdaptiveTrainingProgram } from './domain/intelligence.js';
 import { getCoachScheduleType } from './domain/coach-schedule.js';
-import { analyzeVideoPose, selectTargetedPoseKeyframes, segmentTargetedKeyframesByTime } from './domain/video-pose.js';
+import { analyzeVideoPose, selectTargetedPoseKeyframes, segmentTargetedKeyframesByTime, segmentTargetedKeyframesByKinematics } from './domain/video-pose.js';
 import { validateVideoDuration, validateVideoAnalysisWindow } from './domain/video-constraints.js';
 import { getVideoIndicators, normalizeVideoIndicators } from './domain/video-indicators.js';
 import { buildTargetedVideoEvidence } from './domain/video-target-analysis.js';
@@ -1591,7 +1591,11 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
       return Object.values(m).some(v=>typeof v==='number'&&Number.isFinite(v))||Object.values(a).some(v=>typeof v==='number'&&Number.isFinite(v));
     })
   };
-  targetedEvidence.temporal_phase_map=segmentTargetedKeyframesByTime(
+  targetedEvidence.temporal_phase_map=segmentTargetedKeyframesByKinematics(
+    poseFrames,
+    { handedness, startSeconds:poseAnalysis.summary?.analysis_start_seconds, endSeconds:poseAnalysis.summary?.analysis_end_seconds }
+  );
+  targetedEvidence.temporal_navigation_map=segmentTargetedKeyframesByTime(
     selectedKeyframes,
     poseAnalysis.summary?.analysis_start_seconds ?? selectedKeyframes[0]?.timestamp,
     poseAnalysis.summary?.analysis_end_seconds ?? selectedKeyframes[selectedKeyframes.length-1]?.timestamp
