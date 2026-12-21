@@ -27,6 +27,82 @@ const STROKE_CONTEXT = {
   smash:{label:"Smash",priorities:["lecture de balle haute et placement","bras libre et armement","fenêtre de contact","réception"],cautions:["La balle et la raquette doivent être suivies pour confirmer le contact et la zone de frappe."]}
 };
 
+
+const STROKE_RULE_GUIDANCE = {
+  serve: {
+    contact_timing: "Priorité : relation lancer-joueur-raquette ; ne jamais déduire le contact du seul pic de poignet.",
+    rotation_sequence: "Observer séparément bassin, tronc et épaules ; la rotation axiale 3D reste non mesurée.",
+    joint_flexion: "Privilégier genoux et coude du bras de frappe selon la vue ; ne pas inférer la rotation interne d'épaule.",
+    balance_posture: "Inclure l'axe du tronc et la réception après frappe.",
+    footwork_timing: "Observer poussée, décollage et réception ; pas de force mesurée par vidéo monoculaire.",
+    racket_orientation: "Exige le suivi explicite de la raquette et du tamis.",
+    ball_flight: "Séparer la trajectoire du lancer de la fenêtre de frappe."
+  },
+  forehand: {
+    contact_timing: "Comparer position du joueur, balle et raquette ; une zone de frappe n'est validée que si les trois sont visibles.",
+    rotation_sequence: "Suivre l'ordre apparent bassin-tronc-épaules-bras, sans conclure à une séquence 3D.",
+    joint_flexion: "Choisir le coude ou les genoux selon l'indicateur coach et la vue caméra.",
+    balance_posture: "Observer transfert apparent et stabilité après accompagnement.",
+    footwork_timing: "Séparer ajustements, appui de frappe et replacement.",
+    racket_orientation: "Le squelette ne révèle pas l'orientation du tamis.",
+    ball_flight: "Suivre la balle séparément ; hauteur métrique seulement après calibration."
+  },
+  backhand: {
+    contact_timing: "Préciser revers à une ou deux mains ; analyser la relation balle-joueur-raquette.",
+    rotation_sequence: "Le revers à une et deux mains nécessite une lecture des deux bras et du tronc.",
+    joint_flexion: "Ne pas interpréter le coude isolément ; identifier le bras directeur et le nombre de mains.",
+    balance_posture: "Observer l'équilibre et le transfert apparent jusqu'à la fin du geste.",
+    footwork_timing: "Distinguer préparation, ajustement et sortie d'appui.",
+    racket_orientation: "Le tamis exige un suivi raquette ; la pose seule ne suffit pas.",
+    ball_flight: "Trajectoire de balle indépendante du diagnostic du geste."
+  },
+  volley: {
+    contact_timing: "La fenêtre de contact est une hypothèse tant que balle et raquette ne sont pas suivies ensemble.",
+    rotation_sequence: "Privilégier compacité et orientation segmentaire plutôt qu'une rotation 3D supposée.",
+    joint_flexion: "Vérifier la vue et la visibilité ; éviter les angles hors plan.",
+    balance_posture: "Observer stabilité, centre apparent et récupération après volée.",
+    footwork_timing: "Séparer ajustement court, appui et replacement.",
+    racket_orientation: "Indicateur central mais bloqué sans suivi raquette fiable.",
+    ball_flight: "Suivre trajectoire et hauteur sans inférer l'effet."
+  },
+  return: {
+    contact_timing: "Synchroniser si possible le split-step, la frappe adverse et la réponse ; ne pas extrapoler sans vidéo de l'adversaire.",
+    rotation_sequence: "Observer préparation compacte et orientation apparente du tronc.",
+    joint_flexion: "La posture d'attente et la flexion sont dépendantes de la vue.",
+    balance_posture: "Évaluer posture initiale et stabilité au premier déplacement.",
+    footwork_timing: "Le split-step doit être relié à la frappe adverse ; sinon le timing reste incomplet.",
+    racket_orientation: "Le suivi raquette reste indispensable pour l'orientation du tamis.",
+    ball_flight: "Le suivi balle doit inclure la trajectoire du service reçu."
+  },
+  footwork: {
+    contact_timing: "Remplacer la notion de contact raquette par l'événement d'appui clairement défini par le coach.",
+    rotation_sequence: "Observer coordination apparente bassin-tronc, sans mesure 3D.",
+    joint_flexion: "Prioriser genou et cheville visibles dans le plan de mouvement.",
+    balance_posture: "Observer axe corporel et déplacement image du bassin.",
+    footwork_timing: "Priorité : ordre des appuis, freinage et replacement ; vitesse réelle exige calibration.",
+    racket_orientation: "Hors protocole de déplacement sauf demande explicite du coach.",
+    ball_flight: "Utile seulement si la trajectoire de balle explique le déplacement."
+  },
+  slice: {
+    contact_timing: "La relation balle-raquette doit être visible ; le contact n'est pas déduit du squelette.",
+    rotation_sequence: "Observer orientation apparente des segments, sans mesurer la coupe 3D.",
+    joint_flexion: "Mesurer uniquement les angles articulaires visibles et dans un plan adapté.",
+    balance_posture: "Inclure équilibre et stabilité pendant l'accompagnement.",
+    footwork_timing: "Distinguer placement, appui de frappe et replacement.",
+    racket_orientation: "Le tamis et la trajectoire de coupe exigent un suivi raquette.",
+    ball_flight: "La trajectoire seule ne prouve ni l'effet ni la rotation de balle."
+  },
+  smash: {
+    contact_timing: "La balle haute et la raquette doivent être suivies ensemble pour examiner la fenêtre de frappe.",
+    rotation_sequence: "Observer armement et séquence apparente ; pas de vitesse angulaire 3D inférée.",
+    joint_flexion: "Tenir compte de l'élévation du bras et de la vue caméra.",
+    balance_posture: "Inclure la réception et le rééquilibrage après frappe.",
+    footwork_timing: "Analyser placement sous la balle, ajustements et réception.",
+    racket_orientation: "Suivi raquette nécessaire ; bras levé ne prouve pas l'orientation du tamis.",
+    ball_flight: "Suivre la balle haute et sa trajectoire ; calibration requise pour une hauteur métrique."
+  }
+};
+
 function requirementsMet(needs, capture) {
   const aliases = {
     player_pose: capture.poseAvailable === true,
@@ -95,4 +171,18 @@ export function buildBiomechanicalToolPlan({strokeType="general",criterionLabel=
 
 export function listBiomechanicalDecisionRules() {
   return RULES.map(({id,tools,needs})=>({id,tools:[...tools],required_evidence:[...needs]}));
+}
+
+/** Matrice exhaustive geste × famille d'indicateur, utilisable pour audits et tests. */
+export function listBiomechanicalStrokeMatrix() {
+  return Object.entries(STROKE_CONTEXT).map(([strokeType, stroke]) => ({
+    strokeType,
+    stroke: stroke.label,
+    criteria: RULES.map(rule => ({
+      problem_id: rule.id,
+      tools: [...rule.tools],
+      required_evidence: [...rule.needs],
+      guidance: STROKE_RULE_GUIDANCE[strokeType]?.[rule.id] || "Adapter les repères au geste exact et faire valider par le coach."
+    }))
+  }));
 }
