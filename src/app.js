@@ -45,7 +45,7 @@ import { detectTennisGesture } from './domain/video-gesture-recognition.js';
 import { detectStrikeCandidates } from './domain/video-strike-events.js';
 import { detectBallNearHandCandidates } from './domain/video-ball-hand-proximity.js';
 import { solveCourtHomography, calibratedFootDistances } from './domain/court-calibration.js';
-import { trackSeededVideoObject, proposeBallRacketContact, combineRacketPointTracks } from './domain/video-object-tracking.js';
+import { trackSeededVideoObject, proposeBallRacketContact, combineRacketPointTracks, proposeBallRacketHeadProximity } from './domain/video-object-tracking.js';
 const courtCalibrationSelections=new Map();
 const videoAnnotationDrafts=new Map();
 
@@ -1685,6 +1685,13 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
   targetedEvidence.strike_event_detection=detectStrikeCandidates(poseFrames,{handedness});
   const ballTrack=poseAnalysis.object_detection?.ball;
   targetedEvidence.ball_hand_proximity=detectBallNearHandCandidates(poseFrames,ballTrack,{handedness});
+  // La proximité avec la raquette n'est évaluée que si ses deux points ont déjà
+  // été suivis séparément et vérifiés ; aucune graine ni aucun point n'est inventé.
+  targetedEvidence.ball_racket_proximity=proposeBallRacketHeadProximity(
+    ballTrack,
+    previousObjectTracking.racket_head,
+    previousObjectTracking.racket_handle
+  );
   const previousObjectTracking=(state.videoAnalyses||[]).find(row=>row.id===analysisId)?.analysis_result?.local_object_tracking||{};
   const visibleLandmarks=poseFrames.filter(frame=>Array.isArray(frame.landmarks)&&frame.landmarks.length>=33);
   const visibilityFor=ids=>visibleLandmarks.length>0&&visibleLandmarks.filter(frame=>ids.every(id=>(frame.landmarks[id]?.visibility??0)>=0.45)).length>=Math.max(3,Math.ceil(visibleLandmarks.length*0.5));
