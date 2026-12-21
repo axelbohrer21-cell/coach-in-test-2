@@ -1686,10 +1686,14 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
   targetedEvidence.strike_event_detection=detectStrikeCandidates(poseFrames,{handedness});
   const ballTrack=poseAnalysis.object_detection?.ball;
   targetedEvidence.ball_hand_proximity=detectBallNearHandCandidates(poseFrames,ballTrack,{handedness});
-  // La proximité avec la raquette n'est évaluée que si ses deux points ont déjà
-  // été suivis séparément et vérifiés ; aucune graine ni aucun point n'est inventé.
+  // Pour la proximité raquette, privilégie le suivi balle vérifié par le coach
+  // lorsqu'il existe ; sinon utilise les détections automatiques locales.
+  const seededBallTrack=previousObjectTracking.ball;
+  const ballTrackForRacketProximity=Array.isArray(seededBallTrack?.observations)&&
+    seededBallTrack.observations.some(item=>item?.status==='tracked')
+    ?seededBallTrack:ballTrack;
   targetedEvidence.ball_racket_proximity=proposeBallRacketHeadProximity(
-    ballTrack,
+    ballTrackForRacketProximity,
     previousObjectTracking.racket_head,
     previousObjectTracking.racket_handle
   );
