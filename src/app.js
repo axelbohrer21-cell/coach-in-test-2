@@ -1681,6 +1681,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
   const normalizedIndicators=normalizeVideoIndicators(indicators);
   const targetedEvidence=buildTargetedVideoEvidence(poseAnalysis,{strokeType,handedness,indicators:normalizedIndicators});
   const poseFrames=Array.isArray(poseAnalysis.frames)?poseAnalysis.frames:[];
+  const previousObjectTracking=(state.videoAnalyses||[]).find(row=>row.id===analysisId)?.analysis_result?.local_object_tracking||{};
   // Mouvement du bras = candidat uniquement : aucun contact balle-raquette n'est inféré.
   targetedEvidence.strike_event_detection=detectStrikeCandidates(poseFrames,{handedness});
   const ballTrack=poseAnalysis.object_detection?.ball;
@@ -1692,7 +1693,6 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     previousObjectTracking.racket_head,
     previousObjectTracking.racket_handle
   );
-  const previousObjectTracking=(state.videoAnalyses||[]).find(row=>row.id===analysisId)?.analysis_result?.local_object_tracking||{};
   const visibleLandmarks=poseFrames.filter(frame=>Array.isArray(frame.landmarks)&&frame.landmarks.length>=33);
   const visibilityFor=ids=>visibleLandmarks.length>0&&visibleLandmarks.filter(frame=>ids.every(id=>(frame.landmarks[id]?.visibility??0)>=0.45)).length>=Math.max(3,Math.ceil(visibleLandmarks.length*0.5));
   const captureEvidence={
