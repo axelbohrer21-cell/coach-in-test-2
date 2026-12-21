@@ -188,3 +188,28 @@ test("n'utilise pas une balle de faible confiance et rejette les paramètres inv
   assert.equal(proposeBallRacketHeadProximity(ball, head, handle).candidate_count, 0);
   assert.throws(() => proposeBallRacketHeadProximity(ball, head, handle, { proximityThreshold: 0 }), /invalides/);
 });
+
+
+test("utilise les observations de balle suivies localement par le coach", () => {
+  const ball = { observations: [
+    { timestamp_ms: 100, x: .51, y: .5, confidence: 1, status: "coach_seeded" },
+    { timestamp_ms: 200, x: .52, y: .5, confidence: .9, status: "tracked" },
+  ] };
+  const head = { observations: [{ timestamp_ms: 100, x: .5, y: .5, confidence: .9, status: "tracked" }] };
+  const handle = { observations: [{ timestamp_ms: 105, x: .25, y: .5, confidence: .9, status: "tracked" }] };
+  const result = proposeBallRacketHeadProximity(ball, head, handle);
+  assert.equal(result.candidate_count, 1);
+  assert.equal(result.events[0].status, "proximity_candidate");
+  assert.equal(result.confirmed_count, 0);
+});
+
+test("n'utilise pas une graine balle seule sans suivi ultérieur", () => {
+  const ball = { observations: [
+    { timestamp_ms: 100, x: .51, y: .5, confidence: 1, status: "coach_seeded" },
+  ] };
+  const head = { observations: [{ timestamp_ms: 100, x: .5, y: .5, confidence: .9, status: "tracked" }] };
+  const handle = { observations: [{ timestamp_ms: 105, x: .25, y: .5, confidence: .9, status: "tracked" }] };
+  const result = proposeBallRacketHeadProximity(ball, head, handle);
+  assert.equal(result.candidate_count, 1);
+  assert.equal(result.events[0].ball_confidence, 1);
+});
