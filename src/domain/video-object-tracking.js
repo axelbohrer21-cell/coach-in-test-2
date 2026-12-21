@@ -430,3 +430,93 @@ export function combineRacketPointTracks(headTrack, handleTrack, { maxTimestampD
     ]
   };
 }
+
+/**
+ * Évalue une proximité balle-tête de raquette uniquement lorsque les deux
+ * extrémités de l'axe (tête et manche) sont suivies et synchronisées.
+ * Le point tête est utilisé pour la distance ; le manche sert de contrôle
+ * indépendant de cohérence de l'objet raquette. Aucun contact n'est confirmé.
+ */
+export function proposeBallRacketHeadProximity(ballTrack, headTrack, handleTrack, {
+  maxTimestampDeltaMs = 50,
+  maxHeadHandleDeltaMs = 80,
+  maxHeadHandleDistanceRatio = 0.35,
+  proximityThreshold = 0.03,
+  minimumConfidence = 0.55
+} = {}) {
+  const numeric = [maxTimestampDeltaMs, maxHeadHandleDeltaMs, maxHeadHandleDistanceRatio, proximityThreshold, minimumConfidence].map(Number);
+  const [maxDelta, axisDelta, maxAxisLength, threshold, minConfidence] = numeric;
+  if (numeric.some(value => !Number.isFinite(value)) || maxDelta < 0 || axisDelta < 0 ||
+      maxAxisLength <= 0 || maxAxisLength > 1 || threshold <= 0 || threshold > 0.25 ||
+      minConfidence < 0 || minConfidence > 1) {
+    throw new RangeError("Paramètres de proximité balle-raquette invalides.");
+  }
+  const trackedOnly = track => ({
+    observations: (track?.observations || []).filter(item =>
+      item?.status === "tracked" && Number.isFinite(item.timestamp_ms) &&
+      Number.isFinite(item.x) && Number.isFinite(item.y) &&
+      Number(item.confidence ?? 1) >= minConfidence)
+  });
+  const heads = trackedOnly(headTrack).observations;
+  const handles = trackedOnly(handleTrack).observations;
+  const balls = (ballTrack?.observations || []).filter(item =>
+    item?.status === "detected" && Number.isFinite(item.timestamp_ms) &&
+    Number.isFinite(item.x) && Number.isFinite(item.y) &&
+    Number(item.confidence) >= minConfidence);
+  const axisPairs = [];
+  const usedHandles = new Set();
+  for (const head of heads) {
+    let bestIndex = -1, bestDelta = Infinity;
+    handles.forEach((handle, index) => {
+      if (usedHandles.has(index)) return;
+      const delta = Math.abs(head.timestamp_ms - handle.timestamp_ms);
+      if (delta <= axisDelta && delta < bestDelta) { bestIndex = index; bestDelta = delta; }
+    });
+    if (bestIndex < 0) continue;
+    const handle = handles[bestIndex];
+    const axisLength = Math.hypot(head.x - handle.x, head.y - handle.y);
+    if (axisLength <= 0.005 || axisLength > maxAxisLength) continue;
+    usedHandles.add(bestIndex);
+    axisPairs.push({ head, handle, timestamp_ms: Math.round((head.timestamp_ms + handle.timestamp_ms) / 2), axis_length_image_ratio: Number(axisLength.toFixed(5)), axis_delta_ms: bestDelta });
+  }
+  const candidates = [];
+  for (const axis of axisPairs) {
+    let best = null, bestDelta = Infinity;
+    for (const ball of balls) {
+      const delta = Math.abs(ball.timestamp_ms - axis.timestamp_ms);
+      if (delta <= maxDelta && delta < bestDelta) { best = ball; bestDelta = delta; }
+    }
+    if (!best) continue;
+    const distance = Math.hypot(best.x - axis.head.x, best.y - axis.head.y);
+    if (distance > threshold) continue;
+    candidates.push({
+      timestamp_ms: Math.round((best.timestamp_ms + axis.timestamp_ms) / 2),
+      ball_timestamp_ms: best.timestamp_ms,
+      racket_axis_timestamp_ms: axis.timestamp_ms,
+      temporal_delta_ms: bestDelta,
+      head_handle_delta_ms: axis.axis_delta_ms,
+      distance_image_ratio: Number(distance.toFixed(5)),
+      axis_length_image_ratio: axis.axis_length_image_ratio,
+      ball_confidence: Number(best.confidence.toFixed(3)),
+      head_confidence: Number((axis.head.confidence ?? 1).toFixed(3)),
+      handle_confidence: Number((axis.handle.confidence ?? 1).toFixed(3)),
+      status: "proximity_candidate",
+      confirmation: "coach_visual_review_required"
+    });
+  }
+  candidates.sort((a, b) => a.timestamp_ms - b.timestamp_ms);
+  return {
+    status: candidates.length ? "proximity_candidates_available" : "not_observable",
+    events: candidates,
+    candidate_count: candidates.length,
+    confirmed_count: 0,
+    evidence: { ball_observations: balls.length, tracked_head_observations: heads.length, tracked_handle_observations: handles.length, synchronized_axis_pairs: axisPairs.length },
+    thresholds: { max_timestamp_delta_ms: maxDelta, max_head_handle_delta_ms: axisDelta, max_head_handle_distance_ratio: maxAxisLength, proximity_threshold_image_ratio: threshold, minimum_confidence: minConfidence },
+    limitations: [
+      "La tête et le manche doivent être suivis séparément ; les positions initiales doivent être vérifiées par le coach.",
+      "La tête est représentée par un point, pas par toute la surface du tamis.",
+      "La distance est une mesure 2D dépendante de la perspective.",
+      "Une proximité ne prouve pas un contact physique balle-raquette."
+    ]
+  };
+}
