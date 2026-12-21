@@ -118,7 +118,7 @@ function targetedGuidance(indicator, measurements) {
  * validated stroke/phase-specific coaching threshold.
  */
 export function describeTargetedKeyframeCriterion(indicator, values = {}, handedness = "right") {
-  const label = String(indicator || "").toLocaleLowerCase("fr").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+  const label = String(indicator || "").toLocaleLowerCase("fr").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const entries = Object.entries(values || {}).filter(([, value]) => finite(value));
   const side = handedness === "left" ? "left" : "right";
   const choose = (...keys) => {
