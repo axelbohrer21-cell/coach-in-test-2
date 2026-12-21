@@ -226,7 +226,7 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8) {
   if (!Array.isArray(frames)) return [];
   const limit = Math.max(0, Math.min(8, Math.floor(Number(max) || 0)));
   if (!limit) return [];
-  const labels = (Array.isArray(indicators) ? indicators : []).map(value => String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase());
+  const labels = (Array.isArray(indicators) ? indicators : []).map(value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
   const requested = {
     elbow: labels.some(v => /coude|elbow/.test(v)),
     knee: labels.some(v => /genou|jambe|knee/.test(v)),
@@ -236,7 +236,7 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8) {
     foot: labels.some(v => /appui|pied|placement des pieds|foot/.test(v))
   };
   if (!Object.values(requested).some(Boolean)) return [];
-  const annotated = frames.filter(frame => Number.isFinite(frame?.timestamp) && typeof frame?.overlay_data_url === 'string' && /^data:image\\/jpeg;base64,/.test(frame.overlay_data_url));
+  const annotated = frames.filter(frame => Number.isFinite(frame?.timestamp) && typeof frame?.overlay_data_url === 'string' && /^data:image\/jpeg;base64,/.test(frame.overlay_data_url));
   const metricFor = frame => {
     const m = frame.frame_metrics || {}, angles = frame.joint_angles || {}, values = [];
     if (requested.elbow) values.push(angles.left_elbow, angles.right_elbow, m.left_elbow_interior_angle_deg, m.right_elbow_interior_angle_deg);
