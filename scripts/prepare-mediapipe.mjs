@@ -8,7 +8,7 @@ const sourceServiceWorker = resolve(projectRoot, 'sw.js');
 const destinationServiceWorker = resolve(projectRoot, 'public/sw.js');
 const modelUrl = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 const modelPath = resolve(projectRoot, 'public/mediapipe/pose_landmarker_lite.task');
-const objectModelUrl = 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite';
+const objectModelUrl = 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite';
 const objectModelPath = resolve(projectRoot, 'public/mediapipe/efficientdet_lite0.tflite');
 
 await mkdir(dirname(destinationWasm), { recursive: true });
