@@ -195,6 +195,22 @@ function normalizeTargetedEvidence(value: any) {
     ball: normalizeObjectTrack(objectTrackingSource.ball, "ball"),
     racket_head: normalizeObjectTrack(objectTrackingSource.racket_head, "racket_head"),
   };
+  const contactSource = objectTrackingSource.contact_candidate && typeof objectTrackingSource.contact_candidate === "object" ? objectTrackingSource.contact_candidate : null;
+  const contactCandidate = contactSource ? {
+    status: cleanText(contactSource.status, 50) || "not_observable",
+    candidate: contactSource.candidate && typeof contactSource.candidate === "object" ? {
+      timestamp_ms: finite(contactSource.candidate.timestamp_ms),
+      distance_image_ratio: finite(contactSource.candidate.distance_image_ratio),
+      ball_timestamp_ms: finite(contactSource.candidate.ball_timestamp_ms),
+      racket_timestamp_ms: finite(contactSource.candidate.racket_timestamp_ms),
+      temporal_delta_ms: finite(contactSource.candidate.temporal_delta_ms),
+    } : null,
+    aligned_samples: Math.max(0, Math.min(120, Math.floor(finite(contactSource.aligned_samples) ?? 0))),
+    eligible_samples: Math.max(0, Math.min(120, Math.floor(finite(contactSource.eligible_samples) ?? 0))),
+    explanation: cleanText(contactSource.explanation, 500),
+    coach_confirmation_required: true,
+    limitations: Array.isArray(contactSource.limitations) ? contactSource.limitations.slice(0, 8).map((item: any) => cleanText(item, 240)).filter(Boolean) : [],
+  } : null;
   const temporalSource = value.temporal_phase_map && typeof value.temporal_phase_map === "object" ? value.temporal_phase_map : {};
   const temporalPhases = Array.isArray(temporalSource.phases) ? temporalSource.phases.slice(0, 3).map((phase: any) => ({
     id: cleanText(phase?.id, 60),
@@ -235,7 +251,7 @@ function normalizeTargetedEvidence(value: any) {
     targeted_keyframes: targetedKeyframes,
     keyframe_selection: keyframeSelection,
     temporal_phase_map: temporalPhaseMap,
-    object_tracking: objectTracking.ball || objectTracking.racket_head ? objectTracking : null,
+    object_tracking: objectTracking.ball || objectTracking.racket_head ? { ...objectTracking, contact_candidate: contactCandidate } : null,
     object_detection_note: cleanText(value.object_detection_note, 400),
     measured_indicators: indicators.filter((item: any) => item.status === "measured_context_only").length,
     manual_review_indicators: indicators.filter((item: any) => item.status !== "measured_context_only").length,
