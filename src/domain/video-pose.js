@@ -94,7 +94,7 @@ export function getTargetedOverlaySpec(indicators=[],handedness='right'){
   for(const raw of Array.isArray(indicators)?indicators:[]){
     const value=String(raw||'').trim();if(!value)continue;
     if(/bras non dominant|bras libre/i.test(value)){addArm(opposite);spec.labels.push(value);}
-    else if(/hauteur du coude/i.test(value)){addArm(dominant);spec.highlightElbowHeight=true;spec.labels.push(value);}
+    else if(/hauteur du coude/i.test(value)){const sh=side(dominant,'shoulder'),el=side(dominant,'elbow'),wr=side(dominant,'wrist');spec.segments.push([sh,el],[el,wr]);spec.highlightElbowHeight=true;spec.labels.push(value);}
     else if(/coude|elbow|angle bras.tronc|angle du bras/i.test(value)){addArm(dominant);spec.labels.push(value);}
     else if(/flexion des jambes|extension des jambes|genou/i.test(value)){addLeg('left');addLeg('right');spec.labels.push(value);}
     else if(/orientation des épaules|rotation des épaules/i.test(value)){spec.highlightShoulderLine=true;spec.labels.push(value);}
