@@ -5,7 +5,7 @@ const OBJECT_MODEL_URL='/mediapipe/efficientdet_lite0.tflite';
 import { MAX_ANALYSIS_WINDOW_SECONDS, validateVideoDuration } from './video-constraints.js';
 import { buildBiomechanicalOverlay } from './video-biomechanical-overlay.js';
 import { trackDetectedObjectCandidates } from './video-object-tracking.js';
-const MIN_SAMPLES=24,MAX_SAMPLES=1000,SAMPLES_PER_SECOND=50,MAX_OVERLAYS=8;
+const MIN_SAMPLES=24,MAX_SAMPLES=600,SAMPLES_PER_SECOND=30,MAX_OVERLAYS=8;
 export function calculatePoseSampleCount(durationSeconds,targetFps=SAMPLES_PER_SECOND){
   const duration=Number(durationSeconds),rate=Number(targetFps);
   if(!Number.isFinite(duration)||duration<1||!Number.isFinite(rate)||![24,30,50].includes(rate))return 0;
