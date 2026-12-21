@@ -1706,7 +1706,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     detection_status:gestureContext.detection_status,
     requested_indicators:normalizedIndicators,
     selected_count:selectedKeyframes.length,
-    maximum_count:3,
+    maximum_count:3,\n    temporal_coverage:'beginning_middle_end_when_evidence_exists',
     coach_validation_required:true,
     no_measurable_criterion_fallback:selectedKeyframes.length>0&&!selectedKeyframes.some(frame=>{
       const m=frame.frame_metrics||{},a=frame.joint_angles||{};
