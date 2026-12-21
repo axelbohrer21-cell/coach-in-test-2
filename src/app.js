@@ -608,31 +608,59 @@ function trackPresentedVideoFrames(video){
       }
     }
     if(Number.isFinite(mediaTime))previousMediaTime=mediaTime;
+    // Synchronise the pose overlay with frames actually presented by the decoder,
+    // rather than waiting for the lower-frequency HTMLMediaElement timeupdate event.
+    const layer=video.closest('.video-annotation-stage')?.querySelector('[data-video-annotation-layer]');
+    if(layer&&layer.dataset.drawing!=='true'&&Number.isFinite(mediaTime)){
+      renderVideoPosePlaybackOverlayFrame(layer,video,mediaTime);
+    }
     if(video.isConnected)video.requestVideoFrameCallback(onFrame);
   };
   video.requestVideoFrameCallback(onFrame);
 }
-function renderVideoPosePlaybackOverlay(layer,video){
+function renderVideoPosePlaybackOverlay(layer,video,mediaTime=Number(video.currentTime)){
   let frames=[];
   try{frames=JSON.parse(layer.dataset.poseFrames||'[]');}catch{return '';}
   if(!Array.isArray(frames)||!frames.length)return '';
-  const time=Number(video.currentTime);
-  let frame=frames[0],distance=Math.abs(Number(frame.timestamp||0)-time);
-  for(const candidate of frames){const next=Math.abs(Number(candidate.timestamp||0)-time);if(next<distance){frame=candidate;distance=next;}}
-  const landmarks=Array.isArray(frame?.landmarks)?frame.landmarks:[];
-  if(!landmarks.length)return '';
+  const time=Number(mediaTime);
+  if(!Number.isFinite(time))return '';
+  // Binary-search the two samples surrounding the presented video frame.
+  let low=0,high=frames.length-1;
+  while(low<high){const mid=(low+high)>>1;if(Number(frames[mid]?.timestamp||0)<time)low=mid+1;else high=mid;}
+  const rightIndex=low,leftIndex=Math.max(0,rightIndex-1);
+  const left=frames[leftIndex],right=frames[rightIndex];
+  const leftTime=Number(left?.timestamp||0),rightTime=Number(right?.timestamp||0);
+  const mix=rightIndex===leftIndex||rightTime<=leftTime?0:Math.max(0,Math.min(1,(time-leftTime)/(rightTime-leftTime)));
+  const leftPoints=Array.isArray(left?.landmarks)?left.landmarks:[];
+  const rightPoints=Array.isArray(right?.landmarks)?right.landmarks:[];
+  const landmarks=leftPoints.map((point,index)=>{
+    const next=rightPoints[index];
+    if(!next||!Number.isFinite(Number(point?.x))||!Number.isFinite(Number(point?.y))||!Number.isFinite(Number(next?.x))||!Number.isFinite(Number(next?.y)))return point;
+    return {...point,x:Number(point.x)+(Number(next.x)-Number(point.x))*mix,y:Number(point.y)+(Number(next.y)-Number(point.y))*mix,visibility:Math.min(Number(point.visibility??1),Number(next.visibility??1))};
+  });
   const links=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
   const visible=(index)=>{const point=landmarks[index];return point&&Number.isFinite(Number(point.x))&&Number.isFinite(Number(point.y))&&Number(point.visibility??1)>=0.35;};
   const lines=links.filter(([a,b])=>visible(a)&&visible(b)).map(([a,b])=>'<line x1="'+(landmarks[a].x*1000)+'" y1="'+(landmarks[a].y*1000)+'" x2="'+(landmarks[b].x*1000)+'" y2="'+(landmarks[b].y*1000)+'" stroke="#62e6c1" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>').join('');
   const joints=[11,12,13,14,15,16,23,24,25,26,27,28].filter(visible).map(index=>'<circle cx="'+(landmarks[index].x*1000)+'" cy="'+(landmarks[index].y*1000)+'" r="8" fill="#ffe66d" stroke="#071326" stroke-width="3" vector-effect="non-scaling-stroke"/>').join('');
-  const angles=frame.joint_angles||{};
-  const readings=[['left_elbow','Coude G'],['right_elbow','Coude D'],['left_knee','Genou G'],['right_knee','Genou D']].filter(([key])=>Number.isFinite(Number(angles[key])));
-  const angleText=readings.length?'<g class="video-centered-indicators"><rect x="245" y="24" width="510" height="'+(48+Math.ceil(readings.length/2)*42)+'" rx="22" fill="#071326" fill-opacity=".88" stroke="#c8f36a" stroke-opacity=".65" stroke-width="2"/><text x="500" y="58" text-anchor="middle" fill="#c8f36a" font-size="24" font-weight="800" letter-spacing="2">REPÈRES TECHNIQUES</text>'+readings.map(([key,label],i)=>'<text x="'+(i%2===0?365:635)+'" y="'+(96+Math.floor(i/2)*42)+'" text-anchor="middle" fill="#ffffff" font-size="28" font-weight="800">'+label+' · '+Math.round(Number(angles[key]))+'°</text>').join('')+'</g>':'';
+  const leftAngles=left?.joint_angles||{},rightAngles=right?.joint_angles||{};
+  const angles={};
+  for(const key of new Set([...Object.keys(leftAngles),...Object.keys(rightAngles)])){
+    const a=Number(leftAngles[key]),b=Number(rightAngles[key]);
+    angles[key]=Number.isFinite(a)&&Number.isFinite(b)?a+(b-a)*mix:(Number.isFinite(a)?a:(Number.isFinite(b)?b:null));
+  }
+  const readings=[['left_elbow','Coude G'],['right_elbow','Coude D'],['left_knee','Genou G'],['right_knee','Genou D']].filter(([key])=>Number.isFinite(angles[key]));
+  const angleText=readings.length?'<g class="video-centered-indicators"><rect x="245" y="24" width="510" height="'+(48+Math.ceil(readings.length/2)*42)+'" rx="22" fill="#071326" fill-opacity=".88" stroke="#c8f36a" stroke-opacity=".65" stroke-width="2"/><text x="500" y="58" text-anchor="middle" fill="#c8f36a" font-size="24" font-weight="800" letter-spacing="2">REPÈRES TECHNIQUES</text>'+readings.map(([key,label],i)=>'<text x="'+(i%2===0?365:635)+'" y="'+(96+Math.floor(i/2)*42)+'" text-anchor="middle" fill="#ffffff" font-size="28" font-weight="800">'+label+' · '+Math.round(angles[key])+'°</text>').join('')+'</g>':'';
   return '<g class="video-auto-pose-overlay" pointer-events="none">'+lines+joints+angleText+'</g>';
 }
 function renderVideoPlaybackOverlay(layer,video){
   const annotations=videoAnnotationDrafts.get(layer.dataset.videoId)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));
   layer.innerHTML=renderVideoAnnotationSvg(annotations,layer.dataset.videoId,video.currentTime)+renderVideoPosePlaybackOverlay(layer,video);
+}
+function renderVideoPosePlaybackOverlayFrame(layer,video,mediaTime){
+  const markup=renderVideoPosePlaybackOverlay(layer,video,mediaTime);
+  const current=layer.querySelector('.video-auto-pose-overlay');
+  if(current){if(markup)current.outerHTML=markup;else current.remove();}
+  else if(markup)layer.insertAdjacentHTML('beforeend',markup);
 }
 $('#page-content').addEventListener('timeupdate',event=>{
   const video=event.target.closest?.('[data-video-player]');
