@@ -72,13 +72,23 @@ test('handles empty pose and empty indicator lists safely', () => {
   assert.equal(result.phases.available, false);
 });
 
-test('highlights only the dominant elbow for a handedness-aware overlay', () => {
+test('shows dominant elbow position without presenting an unrequested elbow angle', () => {
   const right = getTargetedOverlaySpec(['Position du coude'], 'right');
   assert.deepEqual(right.segments, [[12, 14], [14, 16]]);
-  assert.equal(right.angleTriplets[0].key, 'right_elbow');
+  assert.equal(right.angleTriplets.length, 0);
   const left = getTargetedOverlaySpec(['Position du coude'], 'left');
   assert.deepEqual(left.segments, [[11, 13], [13, 15]]);
-  assert.equal(left.angleTriplets[0].key, 'left_elbow');
+  assert.equal(left.angleTriplets.length, 0);
+});
+
+test('draws the elbow angle only when elbow angle is the selected indicator', () => {
+  const spec = getTargetedOverlaySpec(['Angle du coude'], 'right');
+  assert.equal(spec.angleTriplets[0].key, 'right_elbow');
+});
+
+test('draws the shoulder-to-elbow angle for an arm-trunk indicator', () => {
+  const spec = getTargetedOverlaySpec(['Angle bras-tronc'], 'right');
+  assert.deepEqual(spec.angleTriplets[0], { a: 24, b: 12, c: 14, key: 'right_arm_torso' });
 });
 
 test('renders a distinct shoulder-level reference for elbow-height observations', () => {
