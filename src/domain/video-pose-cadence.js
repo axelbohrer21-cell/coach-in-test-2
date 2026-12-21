@@ -2,7 +2,7 @@ export const POSE_CADENCE_PROFILES = Object.freeze([50, 30, 24]);
 export const MAX_POSE_ANALYSIS_SECONDS = 20;
 export const MAX_POSE_SAMPLES_AT_TARGET = 1000;
 
-export function getPoseCadencePlan(durationSeconds, targetFps = 50) {
+export function getPoseCadencePlan(durationSeconds, targetFps = 30) {
   const duration = Number(durationSeconds);
   const requested = Number(targetFps);
   if (!Number.isFinite(duration) || duration < 1 || duration > MAX_POSE_ANALYSIS_SECONDS) {
@@ -25,10 +25,10 @@ export function getPoseCadencePlan(durationSeconds, targetFps = 50) {
   };
 }
 
-export function selectPoseCadenceProfile({ effectiveFps, queueDepth = 0, currentFps = 50, sustainedWindows = 2 } = {}) {
+export function selectPoseCadenceProfile({ effectiveFps, queueDepth = 0, currentFps = 30, sustainedWindows = 2 } = {}) {
   const effective = Number(effectiveFps);
   const queue = Number(queueDepth);
-  const current = POSE_CADENCE_PROFILES.includes(Number(currentFps)) ? Number(currentFps) : 50;
+  const current = POSE_CADENCE_PROFILES.includes(Number(currentFps)) ? Number(currentFps) : 30;
   if (!Number.isFinite(effective) || effective < 0 || !Number.isFinite(queue) || queue < 0) {
     return { target_fps: current, changed: false, reason: 'insufficient_performance_data' };
   }
