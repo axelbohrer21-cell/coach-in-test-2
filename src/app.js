@@ -700,7 +700,7 @@ $('#page-content').addEventListener('seeking',event=>{
   const layer=video.closest('.video-annotation-stage')?.querySelector('[data-video-annotation-layer]');
   if(layer)renderVideoPlaybackOverlay(layer,video);
   try{
-    const keyframes=JSON.parse(video.dataset.poseKeyframes||'[]').map(Number).filter(Number.isFinite).sort((a,b)=>b-a);
+    const keyframes=JSON.parse(video.dataset.poseKeyframes||'[]').map(Number).filter(Number.isFinite).sort((a,b)=>a-b);
     video.dataset.nextKeyframeIndex=String(keyframes.findIndex(time=>time>video.currentTime+.02)<0?keyframes.length:keyframes.findIndex(time=>time>video.currentTime+.02));
   }catch{video.dataset.nextKeyframeIndex='0';}
 },true);
