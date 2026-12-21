@@ -1729,6 +1729,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
   }));
   targetedEvidence.keyframe_selection={
     method:'criterion_specific_metrics_or_relevant_landmark_visibility',
+    ranking_basis:'largest_within_clip_deviation_or_relevant_landmark_visibility',
     gesture_type:strokeType,
     detected_gesture:gestureContext.detected_gesture,
     detection_status:gestureContext.detection_status,
