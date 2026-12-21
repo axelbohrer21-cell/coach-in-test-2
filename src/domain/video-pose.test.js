@@ -41,6 +41,8 @@ test('calculateFrameMetrics returns measurable 2D body geometry without inventin
   assert.equal(metrics.pelvis_tilt_deg,0);
   assert.equal(metrics.shoulder_pelvis_tilt_difference_deg,0);
   assert.ok(metrics.stance_width_to_body_height_ratio>0);
+  assert.equal(metrics.left_elbow_height_relative_to_shoulder_ratio,-0.4);
+  assert.equal(metrics.right_elbow_height_relative_to_shoulder_ratio,-0.4);
   assert.equal(metrics.camera_plane_note.includes('2D'),true);
 });
 test('summarizeFrameMetrics reports only metrics that have valid samples',()=>{
