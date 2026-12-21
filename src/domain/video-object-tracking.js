@@ -144,9 +144,9 @@ const frameTimestamp = (frame, fallback) => {
 };
 
 const TEMPLATE_DEFAULTS = Object.freeze({
-  ball: { radius: 4, searchRadius: 56, minCorrelation: 0.62, updateCorrelation: 0.82, maxStep: 72 },
-  racket_head: { radius: 8, searchRadius: 64, minCorrelation: 0.58, updateCorrelation: 0.8, maxStep: 84 },
-  racket_handle: { radius: 6, searchRadius: 64, minCorrelation: 0.58, updateCorrelation: 0.8, maxStep: 84 },
+  ball: { radius: 4, searchRadius: 48, minCorrelation: 0.62, updateCorrelation: 0.82, maxStep: 72 },
+  racket_head: { radius: 8, searchRadius: 48, minCorrelation: 0.58, updateCorrelation: 0.8, maxStep: 84 },
+  racket_handle: { radius: 6, searchRadius: 48, minCorrelation: 0.58, updateCorrelation: 0.8, maxStep: 84 },
 });
 
 function imageFrame(frame) {
@@ -247,16 +247,16 @@ export function trackSeededVideoObject(frames, seed, {
     let best = { score: -1, x: previousX, y: previousY };
     const minX = Math.max(radius, previousX - range), maxX = Math.min(image.width - radius - 1, previousX + range);
     const minY = Math.max(radius, previousY - range), maxY = Math.min(image.height - radius - 1, previousY + range);
-    for (let cy = minY; cy <= maxY; cy += 2) {
-      for (let cx = minX; cx <= maxX; cx += 2) {
+    for (let cy = minY; cy <= maxY; cy += 4) {
+      for (let cx = minX; cx <= maxX; cx += 4) {
         const score = patchCorrelation(image, cx, cy, template);
         if (score > best.score) best = { score, x: cx, y: cy };
       }
     }
     // Affine la position au pixel près autour du meilleur candidat grossier.
     const coarse = best;
-    for (let cy = Math.max(radius, coarse.y - 2); cy <= Math.min(image.height - radius - 1, coarse.y + 2); cy += 1) {
-      for (let cx = Math.max(radius, coarse.x - 2); cx <= Math.min(image.width - radius - 1, coarse.x + 2); cx += 1) {
+    for (let cy = Math.max(radius, coarse.y - 3); cy <= Math.min(image.height - radius - 1, coarse.y + 3); cy += 1) {
+      for (let cx = Math.max(radius, coarse.x - 3); cx <= Math.min(image.width - radius - 1, coarse.x + 3); cx += 1) {
         const score = patchCorrelation(image, cx, cy, template);
         if (score > best.score) best = { score, x: cx, y: cy };
       }
