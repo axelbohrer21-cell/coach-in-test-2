@@ -14,6 +14,10 @@ test('calculateAngle2D returns null for a zero-length segment',()=>{
   const point=(x,y)=>({x,y,visibility:1});
   assert.equal(calculateAngle2D(point(1,1),point(1,1),point(2,2)),null);
 });
+test('calculateAngle2D rejects landmarks below the 0.45 visibility threshold',()=>{
+  const point=(x,y,visibility=1)=>({x,y,visibility});
+  assert.equal(calculateAngle2D(point(0,0),point(1,0,.44),point(1,1)),null);
+});
 
 test('scaledVideoDimensions preserves aspect ratio and caps landscape width',()=>{
   assert.deepEqual(scaledVideoDimensions(1920,1080),{width:720,height:405});
@@ -44,6 +48,20 @@ test('calculateFrameMetrics returns measurable 2D body geometry without inventin
   assert.equal(metrics.left_elbow_height_relative_to_shoulder_ratio,-0.4);
   assert.equal(metrics.right_elbow_height_relative_to_shoulder_ratio,-0.4);
   assert.equal(metrics.camera_plane_note.includes('2D'),true);
+});
+test('calculateFrameMetrics refuses ratios when torso or body endpoints are not sufficiently visible',()=>{
+  const points=Array.from({length:33},()=>({x:.5,y:.5,z:0,visibility:1}));
+  points[11]={x:.4,y:.3,visibility:1};points[12]={x:.6,y:.3,visibility:1};
+  points[23]={x:.43,y:.55,visibility:.2};points[24]={x:.57,y:.55,visibility:.2};
+  points[27]={x:.4,y:.92,visibility:1};points[28]={x:.6,y:.92,visibility:1};
+  points[13]={x:.35,y:.4,visibility:1};points[14]={x:.65,y:.4,visibility:1};
+  const metrics=calculateFrameMetrics(points);
+  assert.equal(metrics.left_elbow_height_relative_to_shoulder_ratio,null);
+  assert.equal(metrics.right_elbow_height_relative_to_shoulder_ratio,null);
+  points[23].visibility=1;points[24].visibility=1;
+  points[11].visibility=.2;points[12].visibility=.2;
+  const lowShoulderMetrics=calculateFrameMetrics(points);
+  assert.equal(lowShoulderMetrics.stance_width_to_body_height_ratio,null);
 });
 test('summarizeFrameMetrics reports only metrics that have valid samples',()=>{
   const result=summarizeFrameMetrics([
