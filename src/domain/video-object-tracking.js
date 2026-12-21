@@ -520,3 +520,34 @@ export function proposeBallRacketHeadProximity(ballTrack, headTrack, handleTrack
     ]
   };
 }
+
+
+/**
+ * Suit un objet à partir d'une annotation coach dans les deux directions temporelles.
+ * Les lacunes restent explicites et aucune position n'est interpolée.
+ */
+export function trackSeededVideoObjectBidirectional(frames, seed, options = {}) {
+  if (!Array.isArray(frames) || !frames.length) return trackSeededVideoObject(frames, seed, options);
+  const seedFrameIndex = Number(options.seedFrameIndex ?? 0);
+  if (!Number.isInteger(seedFrameIndex) || seedFrameIndex < 0 || seedFrameIndex >= frames.length) {
+    throw new RangeError("Image initiale invalide.");
+  }
+  const forward = trackSeededVideoObject(frames, seed, { ...options, seedFrameIndex });
+  const backwardFrames = frames.slice(0, seedFrameIndex + 1).reverse();
+  const backward = trackSeededVideoObject(backwardFrames, seed, { ...options, seedFrameIndex: 0 });
+  if (forward.status === "seed_not_observable" || backward.status === "seed_not_observable") {
+    return forward.status === "seed_not_observable" ? forward : backward;
+  }
+  const observations = [...backward.observations.slice(1), ...forward.observations]
+    .sort((a, b) => a.timestamp_ms - b.timestamp_ms);
+  const tracked = observations.filter(item => item.status === "tracked").length;
+  return {
+    ...forward,
+    observations,
+    tracked_frames: tracked,
+    total_following_frames: Math.max(0, frames.length - 1),
+    status: tracked ? "tracked_with_gaps" : "seed_only",
+    tracking_directions: ["backward", "forward"],
+    seed_frame_index: seedFrameIndex,
+  };
+}
