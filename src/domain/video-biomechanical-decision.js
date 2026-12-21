@@ -164,6 +164,7 @@ export function buildBiomechanicalToolPlan({strokeType="general",criterionLabel=
     primary_tools:annotations.filter(item=>item.enabled).map(item=>item.tool),
     annotations,blocked,required_evidence:rule.needs,missing_evidence:missingEvidence,
     stroke_priorities:stroke.priorities,cautions:stroke.cautions,
+    stroke_specific_guidance:STROKE_RULE_GUIDANCE[strokeType]?.[rule.id] || "Adapter les repères au geste exact et faire valider par le coach.",
     coach_confirmation_required:true,
     policy:"Les annotations décrivent des observations vidéo. Elles ne constituent ni un diagnostic médical, ni une norme individuelle, ni une validation automatique de la qualité technique."
   };
