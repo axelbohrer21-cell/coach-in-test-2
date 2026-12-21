@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getPoseCadencePlan, selectPoseCadenceProfile } from './video-pose-cadence.js';
 
-test('50 fps plan schedules up to 1000 real inference attempts for a 20 second clip', () => {
-  const plan = getPoseCadencePlan(20, 50);
+test('30 fps default plan schedules up to 600 real inference attempts for a 20 second clip', () => {
+  const plan = getPoseCadencePlan(20);
   assert.equal(plan.valid, true);
-  assert.equal(plan.target_fps, 50);
-  assert.equal(plan.expected_samples, 1000);
-  assert.equal(plan.interval_ms, 20);
-  assert.equal(plan.sample_timestamps_ms.length, 1000);
+  assert.equal(plan.target_fps, 30);
+  assert.equal(plan.expected_samples, 600);
+  assert.equal(plan.interval_ms, 1000/30);
+  assert.equal(plan.sample_timestamps_ms.length, 600);
 });
 
 test('cadence plan supports 50, 30 and 24 fps profiles', () => {
