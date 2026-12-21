@@ -1768,7 +1768,7 @@ async function trackVideoObjectFromCoachSeed(analysisId,objectType,x,y){
     });
     const duration=validateVideoDuration(Number(sourceVideo.duration));
     const start=Math.max(0,Math.min(Math.max(0,duration-0.001),Number(player.currentTime)||0));
-    const width=Math.min(320,sourceVideo.videoWidth||320);
+    const width=Math.min(240,sourceVideo.videoWidth||240);
     const height=Math.max(1,Math.round(width*(sourceVideo.videoHeight||180)/(sourceVideo.videoWidth||320)));
     const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
     const context=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
