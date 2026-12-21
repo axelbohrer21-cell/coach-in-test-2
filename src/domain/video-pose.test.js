@@ -130,6 +130,18 @@ test('elbow-height keyframes are ranked by relative elbow height, not elbow angl
   assert.ok(!selected.some(frame => frame.timestamp === 0));
 });
 
+test('arm-trunk keyframes are ranked using the arm-trunk angle, not elbow flexion', () => {
+  const values = [20, 25, 30, 95, 35, 40, 45, 50];
+  const frames = values.map((value, index) => ({
+    timestamp: index * 0.5,
+    overlay_data_url: 'data:image/jpeg;base64,frame' + index,
+    joint_angles: { right_arm_torso: value, right_elbow: index === 0 ? 179 : 80 },
+  }));
+  const selected = selectTargetedPoseKeyframes(frames, ['Angle bras-tronc'], 3);
+  assert.ok(selected.some(frame => frame.timestamp === 1.5));
+  assert.ok(!selected.some(frame => frame.timestamp === 0));
+});
+
 test('targeted keyframes do not invent images or exceed the requested cap', () => {
   const frames = Array.from({ length: 12 }, (_, index) => ({
     timestamp: index,
