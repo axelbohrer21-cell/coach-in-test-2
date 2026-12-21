@@ -1,4 +1,4 @@
-# Coach In — architecture de suivi du squelette jusqu'à 50 i/s
+# Coach In — architecture de suivi du squelette — cible opérationnelle 30 i/s
 
 Date : 21 décembre 2026  
 Statut : architecture technique initiale, intégration progressive à réaliser  
@@ -6,8 +6,8 @@ Branche : `feature/video-analysis-20s-targeted`
 
 ## Décision validée
 
-- Cadence cible maximale : **50 détections de pose réelles par seconde**.
-- 50 i/s est une cible, pas une promesse de performance sur tous les iPhone.
+- Cadence opérationnelle actuelle : **30 détections de pose demandées par seconde**. Le profil 50 i/s reste disponible pour un benchmark ultérieur.
+- 30 i/s est le réglage actif ; 50 i/s n'est pas activé par défaut et ne sera envisagé qu'après validation sur iPhone.
 - La priorité reste la continuité et la fiabilité du squelette, pas le nombre affiché.
 - Aucun squelette ne doit être dessiné pendant une perte de suivi, une sortie de cadre ou une détection insuffisante.
 - La vitesse de balle n'est pas dans le périmètre prioritaire.
@@ -22,7 +22,7 @@ Vidéo locale (fichier privé, <= 20 s)
 Décodage / horodatage des images (mediaTime)
         |
         v
-Ordonnanceur de cadence (cible 50 i/s, budget appareil)
+Ordonnanceur de cadence (cible active 30 i/s ; profils 50/30/24)
         |
         v
 MediaPipe PoseLandmarker local
@@ -56,7 +56,7 @@ Squelette SVG superposé à la vidéo
 ## 1. Acquisition et cadence
 
 - Lire les timestamps réels de la vidéo, pas un compteur de frames supposé.
-- Générer une grille d'échantillonnage à 50 Hz maximum, dans la fenêtre réellement analysée.
+- Générer une grille d'échantillonnage à 30 Hz par défaut, dans la fenêtre réellement analysée.
 - Ne pas analyser deux fois la même image décodée.
 - Conserver les échantillons manqués comme des échecs explicites : seek, décodage, timeout ou inférence.
 - Utiliser une file bornée et un seul worker d'inférence par vidéo pour éviter l'accumulation de tâches.
@@ -109,7 +109,7 @@ Ne pas annoncer « suivi continu » sur la seule base de la cadence demandée. L
 
 ## 6. Dégradation contrôlée
 
-1. Démarrer à 50 i/s lorsque le décodage et le modèle le permettent.
+1. Démarrer à 30 i/s. Le profil 50 i/s reste réservé aux essais comparatifs après validation.
 2. Sur fenêtre glissante, mesurer la cadence effective et la latence.
 3. Si la file grossit ou si la cadence effective passe sous le seuil de tenue, réduire la cible à 30 i/s.
 4. Si 30 i/s ne tient pas, réduire à 24 i/s.
@@ -124,7 +124,7 @@ Les seuils numériques de déclenchement de la dégradation doivent être valid�
 - Étape B — remplacer l'échantillonnage fixe 24 Hz par un ordonnanceur horodaté 50 Hz, avec budget adaptatif.
 - Étape C — rendre les pertes explicites dans l'historique et interdire l'interpolation à travers ces pertes.
 - Étape D — synchroniser l'overlay sur les timestamps réellement analysés.
-- Étape E — tests unitaires, tests navigateur, puis benchmark sur iPhone réel à 24/30/50 i/s.
+- Étape E — tests unitaires, tests navigateur, puis benchmark sur iPhone réel à 24/30 i/s, puis 50 i/s si les résultats le justifient.
 - Étape F — seulement après validation du suivi : améliorer séparément la détection des frappes et la distinction coup droit/revers.
 
 ## Hors périmètre
