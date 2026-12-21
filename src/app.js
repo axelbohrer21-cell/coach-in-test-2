@@ -1654,7 +1654,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     feetVisible:visibilityFor([27,28,31,32]),
     requiredJointTripletVisible:visibleLandmarks.length>=3&&[...Array(visibleLandmarks.length)].filter((_,index)=>[11,13,15,23,25,27,24,26,28].every(id=>(visibleLandmarks[index].landmarks[id]?.visibility??0)>=0.45)).length>=3,
     // La pose MediaPipe actuelle ne suit ni la balle ni la raquette : ne pas les déclarer détectées.
-    ballTracked:false,
+    ballTracked:Number(poseAnalysis.object_detection?.ball?.tracked_frames||0)>1,
     racketTracked:false,
     timestampsReliable:poseAnalysis.summary?.sample_rate_hz>=9,
     cameraView,
@@ -1712,6 +1712,8 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
       return Object.values(m).some(v=>typeof v==='number'&&Number.isFinite(v))||Object.values(a).some(v=>typeof v==='number'&&Number.isFinite(v));
     })
   };
+  targetedEvidence.object_tracking=poseAnalysis.object_detection?.ball?{ball:poseAnalysis.object_detection.ball}:null;
+  targetedEvidence.object_detection_note=poseAnalysis.object_detection?.error||poseAnalysis.object_detection?.ball?.explanation||null;
   targetedEvidence.temporal_phase_map=segmentTargetedKeyframesByKinematics(
     poseFrames,
     { handedness, startSeconds:poseAnalysis.summary?.analysis_start_seconds, endSeconds:poseAnalysis.summary?.analysis_end_seconds }
@@ -1721,7 +1723,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     poseAnalysis.summary?.analysis_start_seconds ?? selectedKeyframes[0]?.timestamp,
     poseAnalysis.summary?.analysis_end_seconds ?? selectedKeyframes[selectedKeyframes.length-1]?.timestamp
   );
-  targetedEvidence.tool_selection_policy="Outils sélectionnés selon le geste, le critère et les preuves réellement disponibles. Les suivis balle/raquette restent indisponibles tant qu'un détecteur dédié n'est pas intégré.";
+  targetedEvidence.tool_selection_policy="La balle peut être proposée par le détecteur local de classe générique sports ball ; la tête de raquette nécessite une initialisation visuelle par le coach. Les trajectoires, proximités et contacts restent à vérifier, sans interpolation des images manquantes.";
   targetedEvidence.capture_evidence=captureEvidence;
   const {data,error}=await supabase.functions.invoke('analyze-tennis-video',{body:{analysis_id:analysisId,theme,objective,pose_analysis:poseAnalysis,targeted_evidence:targetedEvidence,stroke_type:strokeType,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:criterionLabel,subtheme,indicators:normalizeVideoIndicators(indicators)}});
   if(error||data?.error){
@@ -1783,7 +1785,7 @@ async function trackVideoObjectFromCoachSeed(analysisId,objectType,x,y){
     const result=trackSeededVideoObject(frames,{x,y},{objectType});
     frames.length=0;
     if(result.status==='seed_not_observable')throw new Error(result.explanation||'Le point choisi ne peut pas être suivi. Choisis un point plus contrasté.');
-    const previous=analysis.analysis_result?.local_object_tracking||{};
+    const previous={...(analysis.analysis_result?.local_analysis?.targeted_evidence?.object_tracking||{}),...(analysis.analysis_result?.local_object_tracking||{})};
     const next={...previous,[objectType]:{...result,seed:{x:Number(x.toFixed(5)),y:Number(y.toFixed(5)),timestamp_ms:Math.round(start*1000)},updated_at:new Date().toISOString()}};
     const ball=next.ball?.observations||next.ball?.object_type==='ball'&&next.ball.observations||[];
     const racket=next.racket_head?.observations||[];
