@@ -20,7 +20,7 @@ export function calculateFrameMetrics(landmarks){
   if(!Array.isArray(landmarks)||landmarks.length<33)return null;
   const shoulders=midpoint(landmarks[11],landmarks[12]),hips=midpoint(landmarks[23],landmarks[24]),ankles=midpoint(landmarks[27],landmarks[28]);
   const shoulderTilt=lineTilt(landmarks[11],landmarks[12]),pelvisTilt=lineTilt(landmarks[23],landmarks[24]);
-  const bodyHeight=shoulders&&ankles&&Math.hypot(shoulders.x-ankles.x,shoulders.y-ankles.y);const torsoLength=shoulders&&hips&&Math.hypot(shoulders.x-hips.x,shoulders.y-hips.y);
+  const bodyHeight=shoulders&&ankles&&shoulders.visibility>=.45&&ankles.visibility>=.45?Math.hypot(shoulders.x-ankles.x,shoulders.y-ankles.y):null;const torsoLength=shoulders&&hips&&shoulders.visibility>=.45&&hips.visibility>=.45?Math.hypot(shoulders.x-hips.x,shoulders.y-hips.y):null;
   const visible=(...ids)=>ids.every(i=>(landmarks[i]?.visibility??0)>=.45);
   const kneeL=visible(23,25,27)?calculateAngle2D(landmarks[23],landmarks[25],landmarks[27]):null;
   const kneeR=visible(24,26,28)?calculateAngle2D(landmarks[24],landmarks[26],landmarks[28]):null;
@@ -72,7 +72,7 @@ async function loadMediaPipeRuntime(){
   }
 }
 const CONNECTIONS=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[27,31],[28,30],[28,32],[15,17],[15,19],[16,18],[16,20]];
-export const calculateAngle2D=(a,b,c)=>{if(!a||!b||!c||[a,b,c].some(p=>(p.visibility??1)<.35))return null;const u=[a.x-b.x,a.y-b.y],v=[c.x-b.x,c.y-b.y],d=Math.hypot(...u)*Math.hypot(...v);if(!d)return null;return Math.round(Math.acos(Math.max(-1,Math.min(1,(u[0]*v[0]+u[1]*v[1])/d)))*180/Math.PI);};
+export const calculateAngle2D=(a,b,c)=>{if(!a||!b||!c||[a,b,c].some(p=>(p.visibility??0)<.45))return null;const u=[a.x-b.x,a.y-b.y],v=[c.x-b.x,c.y-b.y],d=Math.hypot(...u)*Math.hypot(...v);if(!d)return null;return Math.round(Math.acos(Math.max(-1,Math.min(1,(u[0]*v[0]+u[1]*v[1])/d)))*180/Math.PI);};
 export function scaledVideoDimensions(width,height,maxDimension=720){
   const w=Number(width),h=Number(height),limit=Math.max(1,Number(maxDimension)||720);
   if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0)return {width:0,height:0};
