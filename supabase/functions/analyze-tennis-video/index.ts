@@ -142,12 +142,18 @@ function normalizeTargetedEvidence(value: any) {
     improvement_focus: cleanText(item?.improvement_focus, 900),
     interpretation: cleanText(item?.interpretation, 500),
   })).filter((item: any) => item.indicator) : [];
-  const targetedKeyframes = Array.isArray(value.targeted_keyframes) ? value.targeted_keyframes.slice(0, 8).map((frame: any, index: number) => ({
+  const targetedKeyframes = Array.isArray(value.targeted_keyframes) ? value.targeted_keyframes.slice(0, 3).map((frame: any, index: number) => ({
     frame_id: cleanText(frame?.frame_id, 40) || "targeted-" + (index + 1),
     timestamp_seconds: finite(frame?.timestamp_seconds),
     visibility: finite(frame?.visibility),
     criterion_labels: Array.isArray(frame?.criterion_labels) ? frame.criterion_labels.slice(0, 20).map((item: any) => cleanText(item, 120)).filter(Boolean) : [],
     criterion_measurements: Object.fromEntries(Object.entries(frame?.criterion_measurements || {}).slice(0, 20).map(([criterion, values]: [string, any]) => [cleanText(criterion, 120), Object.fromEntries(Object.entries(values && typeof values === "object" ? values : {}).slice(0, 24).map(([key, val]: [string, any]) => [cleanText(key, 80), finite(val)]).filter(([key, val]) => key && val !== null))]).filter(([criterion, values]) => criterion && Object.keys(values).length)),
+    criterion_observations: Array.isArray(frame?.criterion_observations) ? frame.criterion_observations.slice(0, 20).map((item: any) => ({
+      criterion: cleanText(item?.criterion, 120),
+      status: item?.status === "descriptive_2d" ? "descriptive_2d" : "not_observable",
+      observation: cleanText(item?.observation, 500),
+      technical_note: cleanText(item?.technical_note, 700),
+    })).filter((item: any) => item.criterion && item.observation) : [],
     joint_angles_2d: Object.fromEntries(Object.entries(frame?.joint_angles_2d || {}).slice(0, 16).map(([key, val]: [string, any]) => [cleanText(key, 60), finite(val)]).filter(([key, val]) => key && val !== null)),
     frame_metrics_2d: Object.fromEntries(Object.entries(frame?.frame_metrics_2d || {}).slice(0, 24).map(([key, val]: [string, any]) => [cleanText(key, 80), finite(val)]).filter(([key, val]) => key && val !== null)),
     overlay_available: frame?.overlay_available === true,
@@ -158,7 +164,7 @@ function normalizeTargetedEvidence(value: any) {
     method: cleanText(value.keyframe_selection.method, 100),
     requested_indicators: Array.isArray(value.keyframe_selection.requested_indicators) ? value.keyframe_selection.requested_indicators.slice(0, 20).map((item: any) => cleanText(item, 120)).filter(Boolean) : [],
     selected_count: targetedKeyframes.length,
-    maximum_count: 8,
+    maximum_count: 3,
     coach_validation_required: true,
     no_measurable_criterion_fallback: value.keyframe_selection.no_measurable_criterion_fallback === true,
   } : null;
