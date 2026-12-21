@@ -7,7 +7,7 @@ const normalize = value => String(value || "").toLocaleLowerCase("fr")
   .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 
 const RULES = [
-  { id:"contact_timing", match:/contact|prise de balle|point de frappe|frappe trop tard|trop tot|devant le corps|zone de frappe/, tools:["freeze_frame","distance","timeline"], needs:["player_pose","ball","racket"], why:"La question porte sur la relation temporelle et spatiale entre le joueur, la balle et la raquette." },
+  { id:"contact_timing", match:/contact|prise de balle|point de frappe|frappe trop tard|trop tot|devant le corps|zone de frappe|distance par rapport a la balle/, tools:["freeze_frame","distance","timeline"], needs:["player_pose","ball","racket"], why:"La question porte sur la relation temporelle et spatiale entre le joueur, la balle et la raquette." },
   { id:"rotation_sequence", match:/rotation|chaine|transfert|coordination entre les segments|bassin|epaules/, tools:["arrows","timeline","segment_orientation"], needs:["shoulders","hips"], why:"Comparer l'orientation apparente du bassin et des épaules dans plusieurs images ; une vue 2D ne mesure pas leur rotation 3D." },
   { id:"joint_flexion", match:/flexion|extension|genou|coude|poignet|angle du bras|position du coude/, tools:["joint_angle","freeze_frame"], needs:["joint_triplet"], why:"Un angle n'est pertinent que si les trois repères anatomiques sont visibles et si le plan caméra correspond à l'angle étudié." },
   { id:"balance_posture", match:/equilibre|inclinaison|position du tronc|stabilite|tete|reception/, tools:["body_axis","center_path","freeze_frame"], needs:["shoulders","hips","ankles"], why:"Observer l'axe du corps et le déplacement apparent du bassin ; ne pas assimiler déplacement image et vitesse réelle." },
@@ -59,7 +59,7 @@ function toolReliability(tool, capture) {
   }
   if (["racket_axis","trajectory"].includes(tool)) return capture.racketTracked ? "coach_review" : "blocked";
   if (["ball_path","height_reference"].includes(tool)) return capture.ballTracked ? (tool==="height_reference" && !capture.spatialCalibration ? "image_reference_only" : "coach_review") : "blocked";
-  if (tool === "distance") return capture.spatialCalibration ? "metric_review" : "image_ratio_only";
+  if (tool === "distance") { if (!capture.poseAvailable || !capture.ballTracked) return "blocked"; return capture.spatialCalibration ? "metric_review" : "image_ratio_only"; }
   return "coach_review";
 }
 
@@ -85,7 +85,7 @@ export function buildBiomechanicalToolPlan({strokeType="general",criterionLabel=
     status:blocked.length===annotations.length?"insufficient_capture":blocked.length?"partial_capture":"ready_for_coach_review",
     stroke:stroke.label,criterion:criterionLabel,problem_id:rule.id,reason:rule.why,
     primary_tools:annotations.filter(item=>item.enabled).map(item=>item.tool),
-    annotations,blocked,required_evidence:rule.needs,
+    annotations,blocked,required_evidence:rule.needs,missing_evidence:missingEvidence,
     stroke_priorities:stroke.priorities,cautions:stroke.cautions,
     coach_confirmation_required:true,
     policy:"Les annotations décrivent des observations vidéo. Elles ne constituent ni un diagnostic médical, ni une norme individuelle, ni une validation automatique de la qualité technique."
