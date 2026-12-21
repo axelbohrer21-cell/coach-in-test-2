@@ -1783,7 +1783,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     poseAnalysis.summary?.analysis_start_seconds ?? selectedKeyframes[0]?.timestamp,
     poseAnalysis.summary?.analysis_end_seconds ?? selectedKeyframes[selectedKeyframes.length-1]?.timestamp
   );
-  targetedEvidence.tool_selection_policy="La balle peut être proposée par le détecteur local de classe générique sports ball ; l’axe 2D de la raquette nécessite deux initialisations visuelles par le coach, sur la tête et le manche. Les trajectoires, proximités et contacts restent à vérifier, sans interpolation des images manquantes.";
+  targetedEvidence.tool_selection_policy="Le détecteur local renvoie des objets de la classe générique « sports ball » : cela ne permet pas d’identifier spécifiquement une balle de tennis. Toute proposition doit être vérifiée visuellement par le coach. L’axe 2D de la raquette nécessite deux initialisations visuelles, sur la tête et le manche. Une proximité ne prouve jamais un contact ; les images manquantes ne sont pas interpolées.";
   targetedEvidence.capture_evidence=captureEvidence;
   const {data,error}=await supabase.functions.invoke('analyze-tennis-video',{body:{analysis_id:analysisId,theme,objective,pose_analysis:poseAnalysis,targeted_evidence:targetedEvidence,stroke_type:strokeType,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:criterionLabel,subtheme,indicators:normalizeVideoIndicators(indicators)}});
   if(error||data?.error){
