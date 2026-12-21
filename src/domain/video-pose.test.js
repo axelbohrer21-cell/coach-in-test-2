@@ -106,7 +106,7 @@ test('best pose overlay is null when no frame image was exported',()=>{
   assert.equal(selectBestAnnotatedPoseFrame([{visibility:.99,overlay_data_url:null}]),null);
 });
 
-import { calculatePoseSampleCount } from './video-pose.js';
+import { calculatePoseSampleCount, summarizePoseTrackingCoverage } from './video-pose.js';
 
 test('pose sampling targets twenty-four requested frames per second and caps at 480',()=>{
   assert.equal(calculatePoseSampleCount(1),24);
@@ -244,4 +244,20 @@ test('visually observable but non-measurable criteria still receive three manual
   assert.equal(selected.length, 3);
   assert.deepEqual(selected.map(frame => frame.timestamp), [0, 3, 6]);
   assert.ok(selected.every(frame => !frame.frame_metrics));
+});
+
+test('pose tracking coverage counts explicit lost frames and measures the longest unsupported interval',()=>{
+  const tracked=Array.from({length:5},(_,i)=>({timestamp:i*.1,visibility:.9,landmarks:Array.from({length:33},()=>({visibility:.9}))}));
+  const frames=[tracked[0],tracked[1],{timestamp:.2,visibility:0,landmarks:[],tracking_status:'lost'},tracked[3],tracked[4]];
+  const coverage=summarizePoseTrackingCoverage(frames,.4);
+  assert.equal(coverage.sample_count,5);
+  assert.equal(coverage.detected_samples,4);
+  assert.equal(coverage.coverage_ratio,.8);
+  assert.equal(coverage.longest_gap_seconds,.2);
+});
+test('pose tracking coverage reports no evidence instead of fabricating a full-body track',()=>{
+  const coverage=summarizePoseTrackingCoverage([{timestamp:.05,visibility:0,landmarks:[],tracking_status:'lost'}],1);
+  assert.equal(coverage.detected_samples,0);
+  assert.equal(coverage.coverage_ratio,0);
+  assert.equal(coverage.longest_gap_seconds,.95);
 });
