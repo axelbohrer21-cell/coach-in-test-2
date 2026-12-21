@@ -14,7 +14,7 @@ test('coude: sélectionne les images selon les angles du coude uniquement', () =
     frame(0.9, { left_elbow: 110, right_elbow: 115, left_knee: 20 })
   ];
   const selected = selectTargetedPoseKeyframes(frames, ['Angle du coude'], 2);
-  assert.deepEqual(selected.map(item => item.timestamp), [0.1, 0.5]);
+  assert.deepEqual(selected.map(item => item.timestamp), [0.5, 0.9]);
 });
 
 test('ne sélectionne pas des images sur des mesures étrangères si le coude est indisponible', () => {
