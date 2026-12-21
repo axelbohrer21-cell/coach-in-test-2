@@ -1786,16 +1786,23 @@ async function trackVideoObjectFromCoachSeed(analysisId,objectType,x,y){
     const result=trackSeededVideoObject(frames,{x,y},{objectType});
     frames.length=0;
     if(result.status==='seed_not_observable')throw new Error(result.explanation||'Le point choisi ne peut pas être suivi. Choisis un point plus contrasté.');
-    const previous={...(analysis.analysis_result?.local_analysis?.targeted_evidence?.object_tracking||{}),...(analysis.analysis_result?.local_object_tracking||{})};
-    const next={...previous,[objectType]:{...result,seed:{x:Number(x.toFixed(5)),y:Number(y.toFixed(5)),timestamp_ms:Math.round(start*1000)},updated_at:new Date().toISOString()}};
-    const ball=next.ball?.observations||[];
-    const racket=next.racket_head?.observations||[];
-    const asTrack=items=>items.filter(item=>Number.isFinite(item.x)&&Number.isFinite(item.y)).map(item=>({timestamp_ms:item.timestamp_ms,x:item.x,y:item.y,visibility:item.confidence??1}));
-    if(ball.length&&racket.length)next.contact_candidate=proposeBallRacketContact(asTrack(ball),asTrack(racket));
-    if(next.racket_head?.observations?.length&&next.racket_handle?.observations?.length){
-      next.racket_axis=combineRacketPointTracks(next.racket_head,next.racket_handle);
-    }
-    await patchVideoAnalysisResult(analysisId,current=>({...current,local_object_tracking:next}));
+    const seededTrack={...result,seed:{x:Number(x.toFixed(5)),y:Number(y.toFixed(5)),timestamp_ms:Math.round(start*1000)},updated_at:new Date().toISOString()};
+    let next=null;
+    await patchVideoAnalysisResult(analysisId,current=>{
+      const localAnalysis=current.local_analysis||{},evidence=localAnalysis.targeted_evidence||{};
+      const previous={...(evidence.object_tracking||{}),...(current.local_object_tracking||{})};
+      next={...previous,[objectType]:seededTrack};
+      const ball=next.ball?.observations||[],racket=next.racket_head?.observations||[];
+      const asTrack=items=>items.filter(item=>Number.isFinite(item.x)&&Number.isFinite(item.y)).map(item=>({timestamp_ms:item.timestamp_ms,x:item.x,y:item.y,visibility:item.confidence??1}));
+      if(ball.length&&racket.length)next.contact_candidate=proposeBallRacketContact(asTrack(ball),asTrack(racket));
+      if(next.racket_head?.observations?.length&&next.racket_handle?.observations?.length){
+        next.racket_axis=combineRacketPointTracks(next.racket_head,next.racket_handle);
+      }
+      const capture={...(evidence.capture_evidence||{}),ballTracked:Number(next.ball?.tracked_frames||0)>1,racketTracked:Number(next.racket_axis?.tracked_frames||0)>1};
+      const requested=evidence.criterion_scope?.requested_indicators||current.local_request?.indicators||[];
+      const plans=requested.map(indicator=>buildBiomechanicalToolPlan({strokeType:current.local_request?.stroke_type||current.stroke_type||'general',criterionLabel:indicator,capture}));
+      return {...current,local_object_tracking:next,local_analysis:{...localAnalysis,targeted_evidence:{...evidence,object_tracking:next,capture_evidence:capture,biomechanical_tool_plans:plans}}};
+    });
     await dataService.loadCoachWorkspace(state.user.id);render('videos');
     const refreshedPlayer=$('[data-video-player="'+analysisId+'"]');
     if(refreshedPlayer)refreshedPlayer.currentTime=start;
