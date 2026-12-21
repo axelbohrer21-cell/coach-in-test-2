@@ -29,7 +29,7 @@ test('recognizes a serve-like overhead sequence with a raised non-dominant arm',
     kneeFlexion: index < 12 ? 34 : 12
   }));
   const result = detectTennisGesture(frames, { handedness: 'right' });
-  assert.equal(result.status, 'detected');
+  assert.equal(result.status, 'candidate');
   assert.equal(result.gesture, 'overhead_stroke');
   assert.equal(result.subtype_status, 'serve_or_smash_unresolved');
   assert.equal(result.subtype, null);
@@ -92,4 +92,16 @@ test('all candidate scores are explicitly heuristic and bounded', () => {
   const result = detectTennisGesture(frames);
   assert.equal(result.score_type, 'heuristic_not_probability');
   assert.ok(result.candidates.every(item => item.score >= 0 && item.score <= 1));
+});
+
+
+test('labels a heuristic gesture as a candidate, never as a confirmed stroke', () => {
+  const frames = Array.from({ length: 24 }, (_, index) => poseFrame(index, {
+    overhead: index >= 6 && index <= 18,
+    nonDominantRaised: index >= 3 && index <= 11
+  }));
+  const result = detectTennisGesture(frames);
+  if (result.gesture) assert.equal(result.status, 'candidate');
+  assert.notEqual(result.status, 'detected');
+  assert.equal(result.score_type, 'heuristic_not_probability');
 });
