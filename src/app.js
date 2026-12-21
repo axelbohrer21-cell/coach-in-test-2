@@ -824,6 +824,13 @@ $('#page-content').addEventListener('click', async event=>{
   if(ownPlayerCard&&!event.target.closest('button,a,label,input,select,textarea')){playerCardProfileDialog();return;}
   const rosterCard=event.target.closest('[data-player-card-edit]');
   if(rosterCard&&!event.target.closest('button,a,label,input,select,textarea,[data-player-sheet],[data-edit-player],[data-share-player]')){playerCardDialog(rosterCard.dataset.playerCardEdit);return;}
+  const trackSeek=event.target.closest('[data-video-track-seek]');
+  if(trackSeek){
+    const video=$('[data-video-player="'+trackSeek.dataset.videoId+'"]');
+    const timestamp=Number(trackSeek.dataset.trackTime)/1000;
+    if(video&&Number.isFinite(timestamp)){video.pause();video.currentTime=timestamp;}
+    return;
+  }
   const trackSeedButton=event.target.closest('[data-video-track-seed]');
   if(trackSeedButton){
     const id=trackSeedButton.dataset.videoId,video=$('[data-video-player="'+id+'"]');
