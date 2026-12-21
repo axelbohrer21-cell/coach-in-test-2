@@ -1644,6 +1644,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
   const normalizedIndicators=normalizeVideoIndicators(indicators);
   const targetedEvidence=buildTargetedVideoEvidence(poseAnalysis,{strokeType,handedness,indicators:normalizedIndicators});
   const poseFrames=Array.isArray(poseAnalysis.frames)?poseAnalysis.frames:[];
+  const previousObjectTracking=(state.videoAnalyses||[]).find(row=>row.id===analysisId)?.analysis_result?.local_object_tracking||{};
   const visibleLandmarks=poseFrames.filter(frame=>Array.isArray(frame.landmarks)&&frame.landmarks.length>=33);
   const visibilityFor=ids=>visibleLandmarks.length>0&&visibleLandmarks.filter(frame=>ids.every(id=>(frame.landmarks[id]?.visibility??0)>=0.45)).length>=Math.max(3,Math.ceil(visibleLandmarks.length*0.5));
   const captureEvidence={
@@ -1653,9 +1654,9 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     anklesVisible:visibilityFor([27,28]),
     feetVisible:visibilityFor([27,28,31,32]),
     requiredJointTripletVisible:visibleLandmarks.length>=3&&[...Array(visibleLandmarks.length)].filter((_,index)=>[11,13,15,23,25,27,24,26,28].every(id=>(visibleLandmarks[index].landmarks[id]?.visibility??0)>=0.45)).length>=3,
-    // La pose MediaPipe actuelle ne suit ni la balle ni la raquette : ne pas les déclarer détectées.
-    ballTracked:Number(poseAnalysis.object_detection?.ball?.tracked_frames||0)>1,
-    racketTracked:false,
+    // La balle peut être détectée localement ; la raquette exige un point initial coach.
+    ballTracked:Math.max(Number(poseAnalysis.object_detection?.ball?.tracked_frames||0),Number(previousObjectTracking.ball?.tracked_frames||0))>1,
+    racketTracked:Number(previousObjectTracking.racket_head?.tracked_frames||0)>1,
     timestampsReliable:poseAnalysis.summary?.sample_rate_hz>=9,
     cameraView,
     fps:null,
@@ -1712,7 +1713,6 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
       return Object.values(m).some(v=>typeof v==='number'&&Number.isFinite(v))||Object.values(a).some(v=>typeof v==='number'&&Number.isFinite(v));
     })
   };
-  const previousObjectTracking=(state.videoAnalyses||[]).find(row=>row.id===analysisId)?.analysis_result?.local_object_tracking||{};
   targetedEvidence.object_tracking={...previousObjectTracking,...(poseAnalysis.object_detection?.ball?{ball:poseAnalysis.object_detection.ball}:{})};
   targetedEvidence.object_detection_note=poseAnalysis.object_detection?.error||poseAnalysis.object_detection?.ball?.explanation||null;
   targetedEvidence.temporal_phase_map=segmentTargetedKeyframesByKinematics(
