@@ -1848,10 +1848,13 @@ async function trackVideoObjectFromCoachSeed(analysisId,objectType,x,y){
 }
 async function submitVideoAnalysis(form,{fromCamera=false}={}){
   const button=form.querySelector('button[type=submit]'),file=form.elements.video.files?.[0];
-  const playerId=form.elements.player_id?.value||'',title=String(form.elements.title?.value||'').normalize('NFC').replace(/\\s+/g,' ').trim().slice(0,120),stroke=form.elements.stroke_type?.value||'general',handedness=form.elements.handedness?.value||'right',cameraView=form.elements.camera_view?.value||'unknown',theme=String(form.elements.video_theme?.value||'').trim(),criterionId=String(form.elements.video_criterion?.value||'').trim(),selectedCriterion=(state.criteria||[]).find(row=>String(row.id)===criterionId),indicators=normalizeVideoIndicators([...form.querySelectorAll('input[name="video_indicators"]:checked')].map(input=>input.value)),objective=String(form.elements.video_objective?.value||'').trim()||[ 'Thématique analysée : '+theme, selectedCriterion?'Geste observé : '+selectedCriterion.criterion+'. Sous-thème : '+(selectedCriterion.subtheme||theme) : '' ].filter(Boolean).join(' ');
+  const playerId=form.elements.player_id?.value||'';
+  const title=String(form.elements.title?.value||'').normalize('NFC').replace(/\\s+/g,' ').trim().slice(0,120);
+  const handedness=form.elements.handedness?.value||'right',cameraView=form.elements.camera_view?.value||'unknown';
+  const theme='Analyse automatique';
+  const objective=String(form.elements.video_objective?.value||'Analyse automatique complète du geste visible : suivi du corps, phases observables, mesures biomécaniques 2D et éléments de jeu détectables.');
   if(title.length<2){toast('Le titre doit contenir au moins 2 caractères.','error');return;}
-  if(!file||!title||!playerId||!theme||!criterionId||!selectedCriterion){toast('Renseigne le joueur, le titre, la thématique, le critère observé et la vidéo.','error');return;}
-  if(!indicators.length){toast('Sélectionne au moins un indicateur technique à contrôler.','error');return;}
+  if(!file||!title||!playerId){toast('Renseigne le joueur, le titre et la vidéo.','error');return;}
   const videoMime=file.type.split(';')[0].trim();
   if(!['video/mp4','video/quicktime','video/webm'].includes(videoMime)){toast('Format accepté : MP4, MOV ou WEBM.','error');return;}
   if(file.size>262144000){toast('La vidéo dépasse la limite de 250 Mo.','error');return;}
@@ -1871,19 +1874,23 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
     if(uploadError)throw uploadError;
     uploaded=true;
     const {error:insertError}=await supabase.from('coach_video_analyses').insert({
-      id:analysisId,coach_id:state.user.id,player_id:playerId,title,stroke_type:stroke,
+      id:analysisId,coach_id:state.user.id,player_id:playerId,title,stroke_type:'auto',
       video_path:videoPath,video_mime:videoMime,video_size_bytes:file.size,
       duration_seconds:Number(duration.toFixed(2)),status:'uploaded',
-      analysis_result:{local_request:{theme,objective,stroke_type:stroke,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:selectedCriterion.criterion,subtheme:selectedCriterion.subtheme||theme,indicators,analysis_start_seconds:safeAnalysisStart,analysis_end_seconds:safeAnalysisEnd}}
+      analysis_result:{local_request:{theme,objective,stroke_type:'auto',handedness,camera_view:cameraView,criterion_id:'',criterion_label:'Analyse automatique complète',subtheme:'Analyse automatique',indicators:[],analysis_start_seconds:safeAnalysisStart,analysis_end_seconds:safeAnalysisEnd,analysis_mode:'automatic_video_first'}}
     });
     if(insertError)throw insertError;
     recordCreated=true;
-    button.textContent='Détection locale sur le téléphone…';
-    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:safeAnalysisStart,endSeconds:safeAnalysisEnd,indicators,handedness});
+    button.textContent='Suivi du joueur et analyse automatique…';
+    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:safeAnalysisStart,endSeconds:safeAnalysisEnd,indicators:[],handedness});
     if(poseAnalysis.available)poseAnalysis.gesture_detection=detectTennisGesture(poseAnalysis.frames,{handedness});
-    button.textContent='Enregistrement du bilan…';
-    await runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType:stroke,handedness,cameraView,criterionId,criterionLabel:selectedCriterion.criterion,subtheme:selectedCriterion.subtheme||theme,indicators});
-    toast('Analyse terminée. Vérifie les observations avant de les transmettre au joueur.');
+    const detected=poseAnalysis.gesture_detection||{};
+    const detectedText=String(detected.subtype||detected.gesture||'').toLowerCase();
+    const stroke=detectedText.includes('serve')?'serve':detectedText.includes('groundstroke')?'general':detectedText.includes('compact')?'general':detectedText.includes('overhead')?'general':'general';
+    const indicators=poseAnalysis.available?getVideoIndicators(stroke):[];
+    button.textContent='Construction du rapport biomécanique…';
+    await runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType:stroke,handedness,cameraView,criterionId:'',criterionLabel:'Analyse automatique complète',subtheme:'Analyse automatique',indicators});
+    toast('Analyse automatique terminée. Les mesures et hypothèses sont disponibles pour vérification.');
     await dataService.loadCoachWorkspace(state.user.id);render('videos');
   }catch(error){
     const message=error.message||'Impossible de traiter cette vidéo.';
@@ -1895,7 +1902,7 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
       if(videoPath&&uploaded)await supabase.storage.from('coach-in-videos').remove([videoPath]);
       toast(message,'error');
     }
-  }finally{if(button.isConnected){button.disabled=false;button.textContent='Lancer l’analyse locale';}}
+  }finally{if(button.isConnected){button.disabled=false;button.textContent='Lancer l’analyse automatique';}}
 }
 async function retryVideoAnalysis(analysisId){
   const row=(state.videoAnalyses||[]).find(item=>item.id===analysisId);
