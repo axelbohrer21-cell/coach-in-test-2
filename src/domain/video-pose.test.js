@@ -199,3 +199,17 @@ test('kinematic phase segmentation refuses insufficient or poorly visible wrist 
   const frames=Array.from({length:10},(_,i)=>({timestamp:i*.1,landmarks:[]}));
   assert.equal(segmentTargetedKeyframesByKinematics(frames).available,false);
 });
+
+
+test('three targeted keyframes cover the beginning, middle and end of the clip when evidence exists', () => {
+  const frames = Array.from({ length:  12 }, (_, index) => ({
+    timestamp: index,
+    overlay_data_url: 'data:image/jpeg;base64,frame' + index,
+    frame_metrics: { right_elbow_height_relative_to_shoulder_ratio: index / 10 }
+  }));
+  const selected = selectTargetedPoseKeyframes(frames, ['Hauteur du coude'], 3);
+  assert.equal(selected.length, 3);
+  assert.ok(selected[0].timestamp <= 3);
+  assert.ok(selected[1].timestamp >= 4 && selected[1].timestamp <= 7);
+  assert.ok(selected[2].timestamp >= 8);
+});
