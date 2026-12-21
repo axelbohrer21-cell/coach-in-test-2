@@ -824,6 +824,29 @@ $('#page-content').addEventListener('click', async event=>{
   if(ownPlayerCard&&!event.target.closest('button,a,label,input,select,textarea')){playerCardProfileDialog();return;}
   const rosterCard=event.target.closest('[data-player-card-edit]');
   if(rosterCard&&!event.target.closest('button,a,label,input,select,textarea,[data-player-sheet],[data-edit-player],[data-share-player]')){playerCardDialog(rosterCard.dataset.playerCardEdit);return;}
+  const trackSeedButton=event.target.closest('[data-video-track-seed]');
+  if(trackSeedButton){
+    const id=trackSeedButton.dataset.videoId,video=$('[data-video-player="'+id+'"]');
+    if(!video)return;
+    video.pause();video.dataset.objectSeedMode=trackSeedButton.dataset.videoTrackSeed||'';
+    const status=video.closest('.video-review-player')?.querySelector('[data-video-track-status]');
+    if(status)status.textContent='Mode de sélection actif : clique sur '+(video.dataset.objectSeedMode==='ball'?'le centre de la balle':'la tête de raquette')+' dans l’image.';
+    toast('Sélectionne le point de '+(video.dataset.objectSeedMode==='ball'?'la balle':'la tête de raquette')+' sur l’image en pause.','info');
+    return;
+  }
+  const seedStage=event.target.closest('.video-annotation-stage');
+  const seedVideo=seedStage?.querySelector('[data-video-player]');
+  if(seedVideo&&seedVideo.dataset.objectSeedMode){
+    const rect=seedVideo.getBoundingClientRect();
+    const x=Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width));
+    const y=Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height));
+    const objectType=seedVideo.dataset.objectSeedMode;
+    seedVideo.dataset.objectSeedMode='';
+    const status=seedStage.closest('.video-review-player')?.querySelector('[data-video-track-status]');
+    if(status)status.textContent='Calcul local du suivi '+(objectType==='ball'?'de la balle':'de la tête de raquette')+'…';
+    await trackVideoObjectFromCoachSeed(seedVideo.dataset.videoPlayer,objectType,x,y);
+    return;
+  }
   const keyframePause=event.target.closest('[data-video-keyframe-pause]');
   if(keyframePause){
     const video=$('[data-video-player="'+keyframePause.dataset.videoId+'"]');
@@ -1734,7 +1757,7 @@ async function trackVideoObjectFromCoachSeed(analysisId,objectType,x,y){
       sourceVideo.src=objectUrl;sourceVideo.load();
     });
     const duration=validateVideoDuration(Number(sourceVideo.duration));
-    const start=Math.max(0,Math.min(duration-0.05,Number(player.currentTime)||0));
+    const start=Math.max(0,Math.min(Math.max(0,duration-0.001),Number(player.currentTime)||0));
     const width=Math.min(320,sourceVideo.videoWidth||320);
     const height=Math.max(1,Math.round(width*(sourceVideo.videoHeight||180)/(sourceVideo.videoWidth||320)));
     const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
