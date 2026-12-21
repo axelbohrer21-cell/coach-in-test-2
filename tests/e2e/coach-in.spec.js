@@ -402,10 +402,11 @@ test('les cours particuliers restent possibles pendant les vacances hors stages,
       now: new Date('2026-12-01T08:00:00+01:00')
     }).courts);
     const errors = [];
+    const validationNow = new Date('2026-12-01T08:00:00+01:00');
     for (const date of dates) {
       try {
         await bookingService.request({
-          coachId: 'coach-b', date, time: '10:00', duration: 60, court: 1
+          coachId: 'coach-b', date, time: '10:00', duration: 60, court: 1, now: validationNow
         });
       } catch (error) {
         errors.push(error.message);
@@ -414,7 +415,7 @@ test('les cours particuliers restent possibles pendant les vacances hors stages,
     let holidayCourt4Allowed = false;
     try {
       await bookingService.request({
-        coachId: 'coach-b', date: '2026-12-21', time: '10:00', duration: 60, court: 4
+        coachId: 'coach-b', date: '2026-12-21', time: '10:00', duration: 60, court: 4, now: validationNow
       });
       holidayCourt4Allowed = true;
     } catch {}
