@@ -147,6 +147,7 @@ function normalizeTargetedEvidence(value: any) {
     timestamp_seconds: finite(frame?.timestamp_seconds),
     visibility: finite(frame?.visibility),
     criterion_labels: Array.isArray(frame?.criterion_labels) ? frame.criterion_labels.slice(0, 20).map((item: any) => cleanText(item, 120)).filter(Boolean) : [],
+    selection_basis: cleanText(frame?.selection_basis, 100) || "relevant_landmark_visibility_for_coach_review",
     criterion_measurements: Object.fromEntries(Object.entries(frame?.criterion_measurements || {}).slice(0, 20).map(([criterion, values]: [string, any]) => [cleanText(criterion, 120), Object.fromEntries(Object.entries(values && typeof values === "object" ? values : {}).slice(0, 24).map(([key, val]: [string, any]) => [cleanText(key, 80), finite(val)]).filter(([key, val]) => key && val !== null))]).filter(([criterion, values]) => criterion && Object.keys(values).length)),
     criterion_observations: Array.isArray(frame?.criterion_observations) ? frame.criterion_observations.slice(0, 20).map((item: any) => ({
       criterion: cleanText(item?.criterion, 120),
