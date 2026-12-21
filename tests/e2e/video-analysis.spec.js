@@ -123,7 +123,8 @@ test('initialise le vrai modèle MediaPipe local et infère sur une séquence de
       startSeconds: 0,
       endSeconds: 2,
       indicators: ['Hauteur du coude'],
-      handedness: 'right'
+      handedness: 'right',
+      enableObjectDetection: true
     });
     return {
       available: pose.available,
