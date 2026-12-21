@@ -124,13 +124,13 @@ test('targeted keyframes do not invent images or exceed the requested cap', () =
   assert.ok(selected.every(frame => typeof frame.overlay_data_url === 'string'));
 });
 
-test('targeted keyframes fall back to time-spread frames when the criterion is not measurable', () => {
+test('targeted keyframes refuse unrelated fallback frames when the criterion is not measurable', () => {
   const frames = Array.from({ length: 8 }, (_, index) => ({
     timestamp: index,
     overlay_data_url: 'data:image/jpeg;base64,frame' + index,
     frame_metrics: {},
   }));
-  assert.deepEqual(selectTargetedPoseKeyframes(frames, ['rotation 3D'], 3).map(frame => frame.timestamp), [0, 4, 7]);
+  assert.deepEqual(selectTargetedPoseKeyframes(frames, ['rotation 3D'], 3), []);
 });
 
 test('segmentTargetedKeyframesByTime maps selected frames into temporal thirds without claiming biomechanical phases',()=>{
