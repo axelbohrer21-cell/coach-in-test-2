@@ -1308,7 +1308,7 @@ $('#page-content').addEventListener('change',async event=>{
   if(event.target.matches('#video-analysis-form [name="video_criterion"]')){
     const form=event.target.form,selected=(state.criteria||[]).find(row=>String(row.id)===String(event.target.value));
     if(!form||!selected)return;
-    const normalize=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim();
+    const normalize=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
     const description=normalize([selected.criterion,selected.subtheme,selected.main_theme].filter(Boolean).join(' '));
     const mappings=[['coup droit','forehand'],['revers','backhand'],['service','serve'],['volee','volley'],['retour','return'],['deplacement','footwork']];
     const match=mappings.find(([label])=>description.includes(label));
@@ -1492,7 +1492,7 @@ $('#page-content').addEventListener('change',async event=>{
 });
 
 function filterSessionCards(){
-  const normalize=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim();
+  const normalize=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
   const query=normalize($('#session-search')?.value||'');
   const cards=[...$('#page-content').querySelectorAll('[data-session-card]')];
   let visible=0;
@@ -1519,7 +1519,7 @@ function filterSessionCards(){
   const empty=$('#session-search-empty');if(empty)empty.hidden=visible>0||!query;
 }
 function filterPlayerCards(){
-  const normalize=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
+  const normalize=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   const query=normalize(state.filters.search);
   const type=state.filters.playerType||'all';
   $('#page-content').querySelectorAll('[data-player-search]').forEach(card=>{
@@ -1692,8 +1692,8 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
   targetedEvidence.gesture_context=gestureContext;
   targetedEvidence.criterion_scope={requested_indicators:normalizedIndicators,measurement_scope:'strictly_requested_criteria_only',unrequested_body_parts_excluded:true};
   const measurementKeyMatches=(key,criterion)=>{
-    const label=String(criterion||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
-    const name=String(key||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
+    const label=String(criterion||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    const name=String(key||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     if(/rotation des epaules|orientation des epaules|rotation du bassin/.test(label))return false;
     if(/hauteur du coude/.test(label))return /elbow_height_relative_to_shoulder_ratio/.test(name);
     if(/position du coude|bras non dominant|bras libre/.test(label))return false;
@@ -2182,7 +2182,7 @@ function sessionBuilderDialog(playerId=null, sessionDate=toLocalISO(new Date()),
  '<div id="session-builder-preview" class="span-2"></div><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button type="submit" class="btn primary" data-generate-session>Générer la séance</button></div></form>');
  const form=$('#session-builder-form');if(form){updateSessionObjectiveOptions();updateSessionCriterionOptions((state.criteria||[]).find(row=>normTheme(row.criterion)===normTheme(priority?.criterion))?.id||'');if(priority&&!programStep?.objective&&!programStep?.exerciseId){const recommended=coachObjectives().find(goal=>goal.criteria.some(item=>normTheme(item)===normTheme(priority.criterion)))||coachObjectives().find(goal=>normTheme(goal.theme)===normTheme(priority.main_theme));if(recommended){form.elements.theme.value=recommended.theme;updateSessionObjectiveOptions();form.elements.objective_id.value=recommended.id;updateSessionCriterionOptions((state.criteria||[]).find(row=>normTheme(row.criterion)===normTheme(priority?.criterion))?.id||'');}}form.elements.level.value=player?.player_type==='Compétition'?'Compétition':'Intermédiaire';if(programStep){const focusKey=normTheme(programStep.focus);const stepGoal=coachObjectives().find(goal=>normTheme(goal.label)===focusKey||(goal.criteria||[]).some(item=>normTheme(item)===focusKey))||coachObjectives().find(goal=>normTheme(programStep.focus).includes(normTheme(goal.theme))&&normTheme(goal.theme).length>3);if(stepGoal){form.elements.theme.value=stepGoal.theme;updateSessionObjectiveOptions();form.elements.objective_id.value=stepGoal.id;updateSessionCriterionOptions((state.criteria||[]).find(row=>normTheme(row.criterion)===focusKey)?.id||'');}activeProgramStep.initialTheme=form.elements.theme.value;}const tip=form.querySelector('.session-builder-tip');if(tip&&programStep)tip.innerHTML='<strong>'+escapeHtml(programStep.title||'Séance du cycle')+' · '+escapeHtml(programStep.stage||'')+'</strong><p>Objectif du cycle préchargé : '+escapeHtml(programStep.objective||'')+'</p><small>Validation attendue : '+escapeHtml(programStep.success||'à définir')+'. Tu peux ajuster ces deux champs avant de générer.</small>';}
 }
-function normTheme(v){return String(v||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]/g,'');}
+function normTheme(v){return String(v||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');}
 function updateSessionBuilderMode(){const form=$('#session-builder-form');if(!form)return;const libraryMode=form.elements.creation_mode.value==='library',fields=$('#session-library-fields');if(fields)fields.classList.toggle('hidden',!libraryMode);const tip=form.querySelector('.session-builder-tip');if(tip)tip.innerHTML=libraryMode?'<strong>Bibliothèque du coach</strong><p>Les exercices enregistrés restent sélectionnables.</p>':'<strong>Création originale guidée</strong><p>Les situations sont inventées à partir du bilan, de tes objectifs pédagogiques et des thèmes du programme collectif.</p>';}
 function applySessionRecommendationToBuilder(playerId){
   generatedSessionRecommendation=recommendSessionExercises({playerId,evaluations:state.evaluations,evaluationCriteria:state.evaluationCriteria,library:state.library,sessions:state.sessions,challenges:state.challenges,videoAnalyses:state.videoAnalyses,coachId:state.user?.id||null});
@@ -2482,7 +2482,7 @@ function renderPlayerSheetDialog(playerId){
   const themeCounts=new Map();
   criteria.forEach(row=>{const key=row.main_theme||'Autres';themeCounts.set(key,(themeCounts.get(key)||0)+1);});
   const themeSummary=[...themeCounts].sort((a,b)=>b[1]-a[1]).map(([theme,count])=>'<div class="theme-progress-row"><span>'+escapeHtml(theme)+'</span><div class="theme-progress-track"><i style="width:'+Math.min(100,count/Math.max(1,...themeCounts.values())*100)+'%"></i></div><b>'+count+'</b></div>').join('');
-  const normalizeShot=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim();
+  const normalizeShot=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
   const shotDomains=[
     {id:'forehand',label:'Coup droit',match:['coup droit','cd ','cd-','cd_']},
     {id:'backhand',label:'Revers',match:['revers','rv ','rv-','rv_']},
