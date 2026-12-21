@@ -32,8 +32,8 @@ test('recognizes a serve-like overhead sequence with a raised non-dominant arm',
   assert.equal(result.status, 'detected');
   assert.equal(result.gesture, 'overhead_stroke');
   assert.equal(result.subtype_status, 'serve_or_smash_unresolved');
-  assert.equal(result.subtype, 'serve');
-  assert.equal(result.subtype_status, 'candidate_only');
+  assert.equal(result.subtype, null);
+  assert.equal(result.subtype_status, 'serve_or_smash_unresolved');
   assert.equal(result.score_type, 'heuristic_not_probability');
   assert.ok(result.confidence >= 0.58);
   assert.ok(result.evidence.some(item => item.includes('bras non dominant levé')));
