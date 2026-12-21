@@ -311,3 +311,70 @@ export function trackSeededTennisObjects(frames, seeds, options = {}) {
   }
   return result;
 }
+
+
+/**
+ * Relie les détections locales "sports ball" d'un modèle COCO en une trajectoire
+ * prudente. Aucune position n'est interpolée lorsqu'une image ne contient pas de candidat.
+ */
+export function trackDetectedObjectCandidates(frameCandidates, {
+  objectType = "ball",
+  maxDistanceRatio = 0.28,
+  minimumConfidence = 0.25,
+} = {}) {
+  if (!Array.isArray(frameCandidates)) throw new TypeError("Les candidats doivent être une liste d'images.");
+  const maxDistance = Number(maxDistanceRatio), minConfidence = Number(minimumConfidence);
+  if (!Number.isFinite(maxDistance) || maxDistance <= 0 || maxDistance > 1 ||
+      !Number.isFinite(minConfidence) || minConfidence < 0 || minConfidence > 1) {
+    throw new RangeError("Paramètres de suivi des détections invalides.");
+  }
+  const frames = frameCandidates.map((frame, index) => {
+    const timestamp = Number(frame?.timestamp_ms);
+    const detections = (Array.isArray(frame?.detections) ? frame.detections : [])
+      .filter(item => Number.isFinite(item?.x) && item.x >= 0 && item.x <= 1 &&
+        Number.isFinite(item?.y) && item.y >= 0 && item.y <= 1 &&
+        Number.isFinite(item?.confidence) && item.confidence >= minConfidence && item.confidence <= 1)
+      .map(item => ({ x: item.x, y: item.y, confidence: item.confidence, bbox: item.bbox ?? null }));
+    return { timestamp_ms: Number.isFinite(timestamp) && timestamp >= 0 ? Math.round(timestamp) : index, detections };
+  }).sort((a, b) => a.timestamp_ms - b.timestamp_ms);
+  const firstIndex = frames.findIndex(frame => frame.detections.length);
+  if (firstIndex < 0) return {
+    status: "not_detected", object_type: objectType, observations: [], tracked_frames: 0,
+    method: "mediapipe_local_object_detector", coach_confirmation_required: true,
+    explanation: "Aucun objet de la classe recherchée n'a été détecté avec le seuil de confiance demandé."
+  };
+  let previous = frames[firstIndex].detections.slice().sort((a, b) => b.confidence - a.confidence)[0];
+  const observations = [{
+    timestamp_ms: frames[firstIndex].timestamp_ms, x: previous.x, y: previous.y,
+    confidence: previous.confidence, status: "detected", source: "local_object_detector", bbox: previous.bbox
+  }];
+  for (let index = firstIndex + 1; index < frames.length; index += 1) {
+    const candidates = frames[index].detections.map(item => ({
+      ...item, distance: Math.hypot(item.x - previous.x, item.y - previous.y)
+    })).filter(item => item.distance <= maxDistance);
+    candidates.sort((a, b) => (b.confidence - b.distance * 0.35) - (a.confidence - a.distance * 0.35));
+    const selected = candidates[0];
+    if (!selected) {
+      observations.push({ timestamp_ms: frames[index].timestamp_ms, x: null, y: null, confidence: 0, status: "not_observable" });
+      continue;
+    }
+    previous = selected;
+    observations.push({
+      timestamp_ms: frames[index].timestamp_ms, x: selected.x, y: selected.y,
+      confidence: selected.confidence, status: "detected", source: "local_object_detector", bbox: selected.bbox
+    });
+  }
+  const tracked = observations.filter(item => item.status === "detected").length;
+  return {
+    status: tracked > 1 ? "detected_with_gaps" : "single_detection",
+    object_type: objectType, observations, tracked_frames: tracked,
+    total_frames: frames.length, method: "mediapipe_local_object_detector_coco",
+    model_class: "sports ball", automatic_initialization: true, coach_confirmation_required: true,
+    limitations: [
+      "Le modèle COCO identifie une classe générique sports ball, pas spécifiquement une balle de tennis.",
+      "Une balle petite, rapide, floue, masquée ou éloignée peut ne pas être détectée.",
+      "Les positions sont des centres de boîtes 2D et ne décrivent ni profondeur ni vitesse réelle.",
+      "Les lacunes ne sont pas interpolées ; les trajectoires et contacts restent à confirmer par le coach."
+    ]
+  };
+}
