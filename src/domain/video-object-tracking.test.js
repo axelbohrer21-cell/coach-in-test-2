@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { alignBallRacketObservations, proposeBallRacketContact, trackSeededVideoObject, trackSeededTennisObjects, trackDetectedObjectCandidates, combineRacketPointTracks } from "./video-object-tracking.js";
+import { alignBallRacketObservations, proposeBallRacketContact, trackSeededVideoObject, trackSeededTennisObjects, trackDetectedObjectCandidates, combineRacketPointTracks, proposeBallRacketHeadProximity } from "./video-object-tracking.js";
 
 const point = (timestamp_ms, x, y, visibility=1) => ({timestamp_ms,x,y,visibility});
 
@@ -148,4 +148,43 @@ test("reconstruit un axe de raquette 2D à partir de la tête et du manche suivi
   assert.ok(Number.isFinite(result.observations[0].angle_2d_deg));
   assert.ok(result.observations[0].length_image_ratio > 0);
   assert.equal(result.coach_seed_required, true);
+});
+
+
+test("ne propose une proximité balle-raquette que si tête et manche sont suivis", () => {
+  const ball = { observations: [{ timestamp_ms: 100, x: .51, y: .5, confidence: .9, status: "detected" }] };
+  const head = { observations: [{ timestamp_ms: 100, x: .5, y: .5, confidence: .9, status: "tracked" }] };
+  const handle = { observations: [{ timestamp_ms: 105, x: .25, y: .5, confidence: .9, status: "tracked" }] };
+  const result = proposeBallRacketHeadProximity(ball, head, handle);
+  assert.equal(result.status, "proximity_candidates_available");
+  assert.equal(result.candidate_count, 1);
+  assert.equal(result.confirmed_count, 0);
+  assert.equal(result.events[0].status, "proximity_candidate");
+  assert.equal(result.events[0].confirmation, "coach_visual_review_required");
+});
+
+test("refuse de remplacer la tête de raquette manquante par le poignet ou une graine coach seule", () => {
+  const ball = { observations: [{ timestamp_ms: 100, x: .51, y: .5, confidence: .9, status: "detected" }] };
+  const head = { observations: [{ timestamp_ms: 100, x: .5, y: .5, confidence: .9, status: "coach_seeded" }] };
+  const handle = { observations: [{ timestamp_ms: 105, x: .25, y: .5, confidence: .9, status: "tracked" }] };
+  const result = proposeBallRacketHeadProximity(ball, head, handle);
+  assert.equal(result.candidate_count, 0);
+  assert.equal(result.confirmed_count, 0);
+});
+
+test("rejette une tête et un manche désynchronisés ou un axe incohérent", () => {
+  const ball = { observations: [{ timestamp_ms: 100, x: .51, y: .5, confidence: .9, status: "detected" }] };
+  const head = { observations: [{ timestamp_ms: 100, x: .5, y: .5, confidence: .9, status: "tracked" }] };
+  const handle = { observations: [{ timestamp_ms: 300, x: .25, y: .5, confidence: .9, status: "tracked" }] };
+  assert.equal(proposeBallRacketHeadProximity(ball, head, handle).candidate_count, 0);
+  const farHandle = { observations: [{ timestamp_ms: 105, x: .95, y: .5, confidence: .9, status: "tracked" }] };
+  assert.equal(proposeBallRacketHeadProximity(ball, head, farHandle).candidate_count, 0);
+});
+
+test("n'utilise pas une balle de faible confiance et rejette les paramètres invalides", () => {
+  const ball = { observations: [{ timestamp_ms: 100, x: .51, y: .5, confidence: .1, status: "detected" }] };
+  const head = { observations: [{ timestamp_ms: 100, x: .5, y: .5, confidence: .9, status: "tracked" }] };
+  const handle = { observations: [{ timestamp_ms: 105, x: .25, y: .5, confidence: .9, status: "tracked" }] };
+  assert.equal(proposeBallRacketHeadProximity(ball, head, handle).candidate_count, 0);
+  assert.throws(() => proposeBallRacketHeadProximity(ball, head, handle, { proximityThreshold: 0 }), /invalides/);
 });
