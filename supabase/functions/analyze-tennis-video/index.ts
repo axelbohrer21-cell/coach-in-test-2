@@ -187,6 +187,7 @@ function normalizeTargetedEvidence(value: any) {
       tracked_frames: Math.max(0, Math.min(120, Math.floor(finite(track.tracked_frames) ?? 0))),
       method: cleanText(track.method, 100),
       model_class: cleanText(track.model_class, 80),
+      explanation: cleanText(track.explanation, 500),
       automatic_initialization: track.automatic_initialization === true,
       coach_seed_required: track.coach_seed_required === true,
       coach_confirmation_required: true,
