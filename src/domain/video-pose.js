@@ -6,6 +6,10 @@ import { MAX_ANALYSIS_WINDOW_SECONDS, validateVideoDuration } from './video-cons
 import { buildBiomechanicalOverlay } from './video-biomechanical-overlay.js';
 import { trackDetectedObjectCandidates } from './video-object-tracking.js';
 const MIN_SAMPLES=24,MAX_SAMPLES=600,SAMPLES_PER_SECOND=30,MAX_OVERLAYS=8;
+export function classifyPoseJointTracking(landmarks){
+  if(!Array.isArray(landmarks)||landmarks.length<33)return [];
+  return landmarks.map((point,index)=>{const visibility=Number(point?.visibility??0);return {joint_index:index,status:visibility>=.65?'tracked':visibility>=.4?'low_confidence':'lost',visibility:Number((Number.isFinite(visibility)?visibility:0).toFixed(3))};});
+}
 export function calculatePoseSampleCount(durationSeconds,targetFps=SAMPLES_PER_SECOND){
   const duration=Number(durationSeconds),rate=Number(targetFps);
   if(!Number.isFinite(duration)||duration<1||!Number.isFinite(rate)||![24,30,50].includes(rate))return 0;
@@ -219,7 +223,7 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
       }
       objectDetectionFrames.push({timestamp_ms:frameTimestamp,detections:ballDetections});
       const points=result.landmarks?.[0];if(!points){frames.push({timestamp:Number(seconds.toFixed(3)),visibility:0,landmarks:[],joint_angles:{},biomechanical_overlay:null,frame_metrics:null,foot_spacing_image_ratio:null,overlay_data_url:null,tracking_status:'lost'});continue;}
-      const landmarks=points.map(roundPoint),visible=landmarks.filter(p=>(p.visibility??0)>.5).length/landmarks.length;const jointTracking=landmarks.map((point,index)=>({joint_index:index,status:(point.visibility??0)>=.65?'tracked':(point.visibility??0)>=.4?'low_confidence':'lost',visibility:Number((point.visibility??0).toFixed(3))}));
+      const landmarks=points.map(roundPoint),visible=landmarks.filter(p=>(p.visibility??0)>.5).length/landmarks.length;const jointTracking=classifyPoseJointTracking(landmarks);
       const leftKnee=calculateAngle2D(landmarks[23],landmarks[25],landmarks[27]),rightKnee=calculateAngle2D(landmarks[24],landmarks[26],landmarks[28]);
       const leftElbow=calculateAngle2D(landmarks[11],landmarks[13],landmarks[15]),rightElbow=calculateAngle2D(landmarks[12],landmarks[14],landmarks[16]);
       const leftHip=calculateAngle2D(landmarks[11],landmarks[23],landmarks[25]),rightHip=calculateAngle2D(landmarks[12],landmarks[24],landmarks[26]);
