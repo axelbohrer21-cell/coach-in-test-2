@@ -1712,7 +1712,8 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
       return Object.values(m).some(v=>typeof v==='number'&&Number.isFinite(v))||Object.values(a).some(v=>typeof v==='number'&&Number.isFinite(v));
     })
   };
-  targetedEvidence.object_tracking=poseAnalysis.object_detection?.ball?{ball:poseAnalysis.object_detection.ball}:null;
+  const previousObjectTracking=(state.videoAnalyses||[]).find(row=>row.id===analysisId)?.analysis_result?.local_object_tracking||{};
+  targetedEvidence.object_tracking={...previousObjectTracking,...(poseAnalysis.object_detection?.ball?{ball:poseAnalysis.object_detection.ball}:{})};
   targetedEvidence.object_detection_note=poseAnalysis.object_detection?.error||poseAnalysis.object_detection?.ball?.explanation||null;
   targetedEvidence.temporal_phase_map=segmentTargetedKeyframesByKinematics(
     poseFrames,
