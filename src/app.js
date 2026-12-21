@@ -1918,9 +1918,13 @@ async function retryVideoAnalysis(analysisId){
     await supabase.from('coach_video_analyses').update({status:'processing',analysis_error:null,updated_at:new Date().toISOString()}).eq('id',analysisId).eq('coach_id',state.user.id);
     render('videos');
     toast('Reprise de l’analyse locale sur cet appareil…');
-    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:request.analysis_start_seconds??0,endSeconds:request.analysis_end_seconds??null,indicators:request.indicators||[],handedness:request.handedness||'right'});
-    if(poseAnalysis.available)poseAnalysis.gesture_detection=detectTennisGesture(poseAnalysis.frames,{handedness:request.handedness||'right'});
-    await runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType:request.stroke_type||row.stroke_type||'general',handedness:request.handedness||'right',cameraView:request.camera_view||'unknown',criterionId:request.criterion_id||'',criterionLabel:request.criterion_label||'',subtheme:request.subtheme||'',indicators:request.indicators||[]});
+    const handedness=request.handedness||'right';
+    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:request.analysis_start_seconds??0,endSeconds:request.analysis_end_seconds??null,indicators:request.indicators||[],handedness});
+    if(poseAnalysis.available)poseAnalysis.gesture_detection=detectTennisGesture(poseAnalysis.frames,{handedness});
+    const detectedText=String(poseAnalysis.gesture_detection?.subtype||poseAnalysis.gesture_detection?.gesture||'').toLowerCase();
+    const strokeType=detectedText.includes('serve')?'serve':'general';
+    const indicators=Array.isArray(request.indicators)&&request.indicators.length?request.indicators:(poseAnalysis.available?getVideoIndicators(strokeType):[]);
+    await runStoredVideoPoseAnalysis({analysisId,theme:theme||'Analyse automatique',objective:objective||'Analyse automatique complète du geste détecté.',poseAnalysis,strokeType,handedness,cameraView:request.camera_view||'unknown',criterionId:'',criterionLabel:'Analyse automatique complète',subtheme:'Analyse automatique',indicators});
     await dataService.loadCoachWorkspace(state.user.id);render('videos');
     toast('Analyse terminée. Vérifie les observations avant de les transmettre au joueur.');
   }catch(error){
