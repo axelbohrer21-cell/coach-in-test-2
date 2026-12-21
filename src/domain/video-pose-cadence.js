@@ -1,6 +1,6 @@
 export const POSE_CADENCE_PROFILES = Object.freeze([50, 30, 24]);
 export const MAX_POSE_ANALYSIS_SECONDS = 20;
-export const MAX_POSE_SAMPLES_AT_TARGET = 1000;
+export const MAX_POSE_SAMPLES_AT_TARGET = 600;
 
 export function getPoseCadencePlan(durationSeconds, targetFps = 30) {
   const duration = Number(durationSeconds);
