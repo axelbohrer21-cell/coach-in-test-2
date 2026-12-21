@@ -631,9 +631,13 @@ function renderVideoPosePlaybackOverlay(layer,video,mediaTime=Number(video.curre
   while(low<high){const mid=(low+high)>>1;if(Number(frames[mid]?.timestamp||0)<time)low=mid+1;else high=mid;}
   const rightIndex=low,leftIndex=Math.max(0,rightIndex-1);
   const left=frames[leftIndex],right=frames[rightIndex];
+  const firstTime=Number(frames[0]?.timestamp),lastTime=Number(frames[frames.length-1]?.timestamp);
+  // Never extrapolate beyond the first/last analysed sample. Even a short edge
+  // interval must remain blank rather than displaying a pose at an unobserved time.
+  if(!Number.isFinite(firstTime)||!Number.isFinite(lastTime)||time<firstTime||time>lastTime)return '';
   // A missing/uncertain inference is a hard tracking boundary: never interpolate across it.
   if(left?.tracking_status!=='tracked'||right?.tracking_status!=='tracked'||!Array.isArray(left?.landmarks)||left.landmarks.length<33||!Array.isArray(right?.landmarks)||right.landmarks.length<33)return '';
-  const leftTime=Number(left?.timestamp||0),rightTime=Number(right?.timestamp||0);
+  const leftTime=Number(left?.timestamp),rightTime=Number(right?.timestamp);
   // Never extrapolate or bridge a long detection gap: an absent pose is preferable
   // to a convincing-looking skeleton at a position the model did not observe.
   const nearestDelta=Math.min(Math.abs(time-leftTime),Math.abs(rightTime-time));
