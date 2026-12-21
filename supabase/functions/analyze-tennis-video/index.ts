@@ -50,7 +50,7 @@ function normalizePose(value: any) {
     const overlay = typeof frame?.overlay_data_url === "string" &&
       /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(frame.overlay_data_url) &&
       frame.overlay_data_url.length <= 1_200_000 ? frame.overlay_data_url : null;
-    const metricKeys = ["shoulder_tilt_deg","pelvis_tilt_deg","shoulder_pelvis_tilt_difference_deg","trunk_lean_from_vertical_deg","left_knee_interior_angle_deg","right_knee_interior_angle_deg","left_knee_flexion_proxy_deg","right_knee_flexion_proxy_deg","left_elbow_interior_angle_deg","right_elbow_interior_angle_deg","stance_width_to_body_height_ratio","body_center_x","body_center_y"];
+    const metricKeys = ["shoulder_tilt_deg","pelvis_tilt_deg","shoulder_pelvis_tilt_difference_deg","trunk_lean_from_vertical_deg","left_knee_interior_angle_deg","right_knee_interior_angle_deg","left_knee_flexion_proxy_deg","right_knee_flexion_proxy_deg","left_elbow_interior_angle_deg","right_elbow_interior_angle_deg","left_elbow_height_relative_to_shoulder_ratio","right_elbow_height_relative_to_shoulder_ratio","stance_width_to_body_height_ratio","body_center_x","body_center_y"];
     const frameMetrics: Record<string, number | null> = {};
     for (const key of metricKeys) frameMetrics[key] = finite(frame?.frame_metrics?.[key]);
     return {
@@ -244,6 +244,8 @@ function buildLocalReport(pose: any, theme: string, objective: string, strokeCon
     right_knee_flexion_proxy_deg:"Flexion estimée du genou droit",
     left_elbow_interior_angle_deg:"Angle du coude gauche",
     right_elbow_interior_angle_deg:"Angle du coude droit",
+    left_elbow_height_relative_to_shoulder_ratio:"Hauteur relative du coude gauche par rapport à l’épaule",
+    right_elbow_height_relative_to_shoulder_ratio:"Hauteur relative du coude droit par rapport à l’épaule",
     stance_width_to_body_height_ratio:"Écartement des appuis rapporté à la taille visible",
     body_center_path_image_ratio:"Déplacement apparent du bassin dans l’image",
   };
