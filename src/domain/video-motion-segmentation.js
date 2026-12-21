@@ -161,6 +161,6 @@ export function segmentGesturePhases(frames, { handedness = "right" } = {}) {
       active_samples: active.length,
       body_scale_image_ratio: Number(bodyScale.toFixed(4))
     },
-    note: "Les phases sont des repères pédagogiques issus de la pose 2D multi-articulations. Aucun contact balle-raquette, vitesse de raquette ou événement biomécanique n'est certifié."
+    note: "Les phases sont des repères pédagogiques issus de la pose 2D multi-articulations. Aucun contact raquette-balle n’est détecté ; aucune vitesse de raquette ni aucun événement biomécanique n’est certifié."
   };
 }
