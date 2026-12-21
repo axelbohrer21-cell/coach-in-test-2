@@ -16,7 +16,12 @@ function corsHeadersForOrigin(origin: string | null) {
     "X-Content-Type-Options": "nosniff",
     "Cache-Control": "no-store",
   };
-  if (origin && ALLOWED_ORIGINS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  // Preserve the Vercel branch-preview origins used by Coach In QA without allowing arbitrary sites.
+  const isAllowedOrigin = Boolean(origin && (
+    ALLOWED_ORIGINS.has(origin) ||
+    /^https:\/\/coach-[a-z0-9-]+-coaching-axel1\.vercel\.app$/.test(origin)
+  ));
+  if (origin && isAllowedOrigin) headers["Access-Control-Allow-Origin"] = origin;
   return headers;
 }
 const json = (body: unknown, status = 200, origin: string | null = null) =>
