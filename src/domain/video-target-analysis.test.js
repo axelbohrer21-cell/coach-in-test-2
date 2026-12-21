@@ -50,7 +50,7 @@ test('returns measured context only for supported indicators and manual review o
   assert.ok(result.indicators[0].phase_evidence.every(phase => phase.measurements.length > 0));
 });
 
-test('maps selected shoulder, pelvis and movement indicators to descriptive 2D metrics', () => {
+test('keeps axial shoulder and pelvis rotation for coach review while measuring apparent replacement path', () => {
   const result = buildTargetedVideoEvidence({
     frames: frames(),
     summary: { metrics: {
@@ -59,8 +59,10 @@ test('maps selected shoulder, pelvis and movement indicators to descriptive 2D m
       body_center_path_image_ratio: { total: 0.42, valid_samples: 8 },
     } },
   }, { indicators: ['Rotation des épaules', 'Rotation du bassin', 'Replacement'] });
-  assert.equal(result.indicators[0].measurements[0].key, 'shoulder_tilt_deg');
-  assert.equal(result.indicators[1].measurements[0].key, 'pelvis_tilt_deg');
+  assert.equal(result.indicators[0].status, 'coach_visual_review_required');
+  assert.equal(result.indicators[0].measurements.length, 0);
+  assert.equal(result.indicators[1].status, 'coach_visual_review_required');
+  assert.equal(result.indicators[1].measurements.length, 0);
   assert.equal(result.indicators[2].measurements[0].total, 0.42);
 });
 
