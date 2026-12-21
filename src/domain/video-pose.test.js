@@ -106,7 +106,7 @@ test('best pose overlay is null when no frame image was exported',()=>{
   assert.equal(selectBestAnnotatedPoseFrame([{visibility:.99,overlay_data_url:null}]),null);
 });
 
-import { calculatePoseSampleCount, summarizePoseTrackingCoverage } from './video-pose.js';
+import { calculatePoseSampleCount, summarizePoseTrackingCoverage, classifyPoseJointTracking } from './video-pose.js';
 
 test('pose sampling targets thirty requested frames per second and caps at 600',()=>{
   assert.equal(calculatePoseSampleCount(1),30);
@@ -266,3 +266,5 @@ test('pose tracking coverage reports no evidence instead of fabricating a full-b
   assert.equal(coverage.coverage_ratio,0);
   assert.equal(coverage.longest_gap_seconds,1);
 });
+
+test('per-joint tracking distinguishes tracked, low-confidence and lost landmarks without interpolation',()=>{\n  const landmarks=Array.from({length:33},()=>({visibility:0.9}));\n  landmarks[3].visibility=0.5;landmarks[4].visibility=0.2;\n  const states=classifyPoseJointTracking(landmarks);\n  assert.equal(states[0].status,'tracked');\n  assert.equal(states[3].status,'low_confidence');\n  assert.equal(states[4].status,'lost');\n  assert.equal(states.length,33);\n  assert.deepEqual(classifyPoseJointTracking([]),[]);\n});\n
