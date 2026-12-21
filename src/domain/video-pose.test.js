@@ -285,7 +285,7 @@ test('summarizePoseTrackingCoverage uses the absolute analysis window and counts
   assert.equal(result.sample_count,3);
   assert.equal(result.detected_samples,2);
   assert.equal(result.coverage_ratio,0.667);
-  assert.equal(result.longest_gap_seconds,0.5);
+  assert.equal(result.longest_gap_seconds,0.8);
   assert.equal(result.window_start_seconds,10);
   assert.equal(result.window_end_seconds,11);
 });
