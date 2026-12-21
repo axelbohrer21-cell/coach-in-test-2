@@ -1687,7 +1687,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
   targetedEvidence.biomechanical_tool_plans=normalizedIndicators.map(indicator=>buildBiomechanicalToolPlan({
     strokeType,criterionLabel:indicator,capture:captureEvidence
   }));
-  const selectedKeyframes=selectTargetedPoseKeyframes(poseFrames,normalizedIndicators,3);
+  const selectedKeyframes=selectTargetedPoseKeyframes(poseFrames,normalizedIndicators,3,handedness);
   const gestureContext={coach_selected_gesture:strokeType,detected_gesture:poseAnalysis.gesture_detection?.gesture||null,detected_family:poseAnalysis.gesture_detection?.gesture_family||null,detection_status:poseAnalysis.gesture_detection?.status||'not_available',detection_confidence:poseAnalysis.gesture_detection?.confidence??null,coach_selection_is_authoritative:true};
   targetedEvidence.gesture_context=gestureContext;
   targetedEvidence.criterion_scope={requested_indicators:normalizedIndicators,measurement_scope:'strictly_requested_criteria_only',unrequested_body_parts_excluded:true};
@@ -1713,6 +1713,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     gesture_type:strokeType,
     criterion_labels:normalizedIndicators,
     measurement_scope:'requested_criteria_only',
+    selection_basis:normalizedIndicators.some(criterion=>Object.keys({...filterMeasurements(frame.joint_angles,criterion),...filterMeasurements(frame.frame_metrics,criterion)}).length>0)?'requested_criterion_measurement':'relevant_landmark_visibility_for_coach_review',
     visibility:frame.visibility,
     joint_angles_2d:Object.fromEntries(Object.entries(frame.joint_angles||{}).filter(([key,value])=>normalizedIndicators.some(criterion=>measurementKeyMatches(key,criterion))&&typeof value==='number'&&Number.isFinite(value))),
     frame_metrics_2d:Object.fromEntries(Object.entries(frame.frame_metrics||{}).filter(([key,value])=>normalizedIndicators.some(criterion=>measurementKeyMatches(key,criterion))&&typeof value==='number'&&Number.isFinite(value))),
@@ -1726,7 +1727,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     limitations:['Repères 2D issus de la pose estimée.','Aucune validation du contact balle-raquette.','Perspective et occultations peuvent modifier les angles apparents.']
   }));
   targetedEvidence.keyframe_selection={
-    method:'criterion_only_pose_metrics_no_unrelated_fallback',
+    method:'criterion_specific_metrics_or_relevant_landmark_visibility',
     gesture_type:strokeType,
     detected_gesture:gestureContext.detected_gesture,
     detection_status:gestureContext.detection_status,
@@ -1735,10 +1736,9 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     maximum_count:3,
     temporal_coverage:'beginning_middle_end_when_evidence_exists',
     coach_validation_required:true,
-    no_measurable_criterion_fallback:selectedKeyframes.length>0&&!selectedKeyframes.some(frame=>{
-      const m=frame.frame_metrics||{},a=frame.joint_angles||{};
-      return Object.values(m).some(v=>typeof v==='number'&&Number.isFinite(v))||Object.values(a).some(v=>typeof v==='number'&&Number.isFinite(v));
-    })
+    no_measurable_criterion_fallback:selectedKeyframes.length>0&&!selectedKeyframes.some(frame=>
+      normalizedIndicators.some(criterion=>Object.keys({...filterMeasurements(frame.joint_angles,criterion),...filterMeasurements(frame.frame_metrics,criterion)}).length>0)
+    )
   };
   targetedEvidence.object_tracking={...previousObjectTracking,...(poseAnalysis.object_detection?.ball?{ball:poseAnalysis.object_detection.ball}:{})};
   targetedEvidence.object_detection_note=poseAnalysis.object_detection?.error||poseAnalysis.object_detection?.ball?.explanation||null;
