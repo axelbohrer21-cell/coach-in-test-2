@@ -3,7 +3,9 @@ import { segmentGesturePhases as segmentMotionPhases } from "./video-motion-segm
 const MIN_VISIBILITY = 0.45;
 
 const INDICATOR_RULES = [
-  { test: /position du coude|hauteur du coude|angle du coude|flexion du coude/i, metrics: ["left_elbow", "right_elbow"] },
+  { test: /hauteur du coude/i, metrics: ["left_elbow_height_relative_to_shoulder_ratio", "right_elbow_height_relative_to_shoulder_ratio"] },
+  { test: /position du coude/i, metrics: [] },
+  { test: /angle du coude|flexion du coude/i, metrics: ["left_elbow", "right_elbow"] },
   { test: /angle bras.tronc|angle du bras/i, metrics: ["left_arm_torso", "right_arm_torso"] },
   { test: /rotation des épaules|orientation des épaules/i, metrics: ["shoulder_tilt_deg"] },
   { test: /rotation du bassin/i, metrics: ["pelvis_tilt_deg"] },
@@ -16,6 +18,8 @@ const INDICATOR_RULES = [
 const METRIC_LABELS = {
   left_elbow: "Angle du coude gauche",
   right_elbow: "Angle du coude droit",
+  left_elbow_height_relative_to_shoulder_ratio: "Hauteur relative du coude gauche par rapport à l’épaule",
+  right_elbow_height_relative_to_shoulder_ratio: "Hauteur relative du coude droit par rapport à l’épaule",
   left_arm_torso: "Angle bras-tronc gauche",
   right_arm_torso: "Angle bras-tronc droit",
   shoulder_tilt_deg: "Inclinaison 2D des épaules",
@@ -90,7 +94,8 @@ function targetedGuidance(indicator, measurements) {
     return item.label + " : moyenne " + average + range + " sur " + item.valid_samples + " images exploitables.";
   }).join(" ");
   let focus = "Ce critère ne dispose pas encore d’une mesure automatique suffisamment fiable. Le coach doit le vérifier directement sur la vidéo et utiliser les repères de dessin pour matérialiser la zone à corriger.";
-  if (/coude|bras/.test(value)) focus = "Vérifier sur les images-clés si la position et l’angle du bras correspondent à l’intention du geste, notamment entre la préparation et l’accompagnement. Ajuster uniquement après validation visuelle du coach.";
+  if (/hauteur du coude/.test(value)) focus = "Comparer la hauteur du coude dominant à la ligne de l’épaule sur les images-clés. La valeur est un écart vertical relatif à la longueur apparente du tronc ; elle dépend du plan caméra et ne décrit pas à elle seule la qualité du geste.";
+  else if (/coude|bras/.test(value)) focus = "Vérifier sur les images-clés si la position et l’angle du bras correspondent à l’intention du geste, notamment entre la préparation et l’accompagnement. Ajuster uniquement après validation visuelle du coach.";
   else if (/épaule|rotation/.test(value)) focus = "Observer l’orientation des épaules et sa coordination avec le bassin au fil du geste. Chercher une organisation fluide et adaptée à la frappe, sans imposer un angle universel.";
   else if (/bassin/.test(value)) focus = "Observer la coordination du bassin avec les épaules et les appuis. Vérifier si l’organisation corporelle sert bien la direction et l’intention de frappe.";
   else if (/genou|jambe|flexion|extension/.test(value)) focus = "Vérifier la flexion pendant la préparation puis l’extension au moment de pousser. La mesure 2D décrit une posture visible, mais ne suffit pas à juger la force ni le timing exact.";
