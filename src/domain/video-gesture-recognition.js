@@ -146,7 +146,7 @@ export function detectTennisGesture(frames, { handedness = "right" } = {}) {
     status: "detected", gesture, gesture_family: family, subtype, subtype_status: subtypeStatus,
     label: family === "overhead_stroke" ? "Geste au-dessus de la tête" : family === "groundstroke" ? "Frappe de fond de court" : "Geste compact",
     confidence, candidates: candidates.map(item => ({ ...item, score: Number(item.score.toFixed(2)) })),
-    evidence: best.clues,
+    evidence: [...best.clues, ...(nonDominantRaisedRatio >= 0.25 ? ['bras non dominant levé sur une partie de la séquence'] : [])],
     sample_count: usable.length,
     diagnostics: { usable_frames: usable.length, total_frames: frames.length, overhead_ratio: Number(overheadRatio.toFixed(2)), non_dominant_arm_raised_ratio: Number(nonDominantRaisedRatio.toFixed(2)), knee_flexion_range_deg: Number(kneeRange.toFixed(1)), wrist_motion_ratio: Number(wristMotion.toFixed(3)) },
     score_type: "heuristic_not_probability",
