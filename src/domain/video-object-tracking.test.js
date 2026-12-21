@@ -224,3 +224,21 @@ test("suit l'objet avant et après l'image choisie par le coach", () => {
   assert.equal(result.tracked_frames, 4);
   assert.deepEqual(result.observations.map(item => item.timestamp_ms), [0,100,200,300,400]);
 });
+
+
+test("arrête le suivi après une perte et ne se recale pas sur un objet réapparu ailleurs", () => {
+  const frames = [
+    imageFrame(0, 15, 20),
+    imageFrame(.1, 19, 20),
+    imageFrame(.2, 0, 0, 3, false),
+    imageFrame(.3, 43, 30),
+    imageFrame(.4, 47, 30),
+  ];
+  const result = trackSeededVideoObject(frames, { x: 15 / 64, y: 20 / 48 });
+  assert.equal(result.observations[2].status, "not_observable");
+  assert.equal(result.observations[3].status, "not_observable");
+  assert.equal(result.observations[4].status, "not_observable");
+  assert.equal(result.observations[3].x, null);
+  assert.equal(result.observations[4].y, null);
+  assert.equal(result.observations[3].reason, "tracking_stopped_after_loss");
+});
