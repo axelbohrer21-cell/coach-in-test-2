@@ -838,7 +838,7 @@ $('#page-content').addEventListener('click', async event=>{
     video.pause();video.dataset.objectSeedMode=trackSeedButton.dataset.videoTrackSeed||'';
     const status=video.closest('.video-review-player')?.querySelector('[data-video-track-status]');
     if(status)status.textContent='Mode de sélection actif : clique sur '+(video.dataset.objectSeedMode==='ball'?'le centre de la balle':video.dataset.objectSeedMode==='racket_handle'?'le manche de raquette':'la tête de raquette')+' dans l’image.';
-    toast('Sélectionne le point de '+(video.dataset.objectSeedMode==='ball'?'la balle':video.dataset.objectSeedMode==='racket_handle'?'le manche de raquette':'la tête de raquette')+' sur l’image en pause.','info');
+    toast('Sélectionne le point de '+(video.dataset.objectSeedMode==='ball'?'la balle':video.dataset.objectSeedMode==='racket_handle'?'le manche de raquette':'la tête de raquette')+' sur l’image en pause. Pour l’axe de raquette, choisis tête et manche sur la même image.','info');
     return;
   }
   const seedStage=event.target.closest('.video-annotation-stage');
@@ -1797,6 +1797,8 @@ async function trackVideoObjectFromCoachSeed(analysisId,objectType,x,y){
     }
     await patchVideoAnalysisResult(analysisId,current=>({...current,local_object_tracking:next}));
     await dataService.loadCoachWorkspace(state.user.id);render('videos');
+    const refreshedPlayer=$('[data-video-player="'+analysisId+'"]');
+    if(refreshedPlayer)refreshedPlayer.currentTime=start;
     const tracked=result.tracked_frames||0;
     toast((objectType==='ball'?'Balle':objectType==='racket_handle'?'Manche de raquette':'Tête de raquette')+' : '+tracked+' image(s) suivie(s) localement. Vérifie la trajectoire avant validation.');
   }catch(error){
