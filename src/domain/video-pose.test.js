@@ -156,7 +156,7 @@ test('kinematic phase segmentation detects a wrist-motion peak without claiming 
     landmarks[16]={x,y:.2,visibility:1};landmarks[14]={x:x-.04,y:.25,visibility:1};landmarks[12]={x:.5,y:.3,visibility:1};
     return {timestamp:i*.1,visibility:.95,landmarks,frame_metrics:{left_knee_flexion_proxy_deg:20+i,right_knee_flexion_proxy_deg:22+i}};
   });
-  const result=segmentTargetedPoseKeyframesByKinematics(frames);
+  const result=segmentTargetedKeyframesByKinematics(frames);
   assert.equal(result.available,true);
   assert.equal(result.method,'landmark_kinematics_peak_velocity');
   assert.equal(result.phases.length,3);
@@ -166,7 +166,7 @@ test('kinematic phase segmentation detects a wrist-motion peak without claiming 
   assert.ok(result.peak_wrist_motion_seconds>0);
 });
 test('kinematic phase segmentation refuses insufficient or poorly visible wrist data',()=>{
-  assert.equal(segmentTargetedPoseKeyframesByKinematics([]).available,false);
+  assert.equal(segmentTargetedKeyframesByKinematics([]).available,false);
   const frames=Array.from({length:10},(_,i)=>({timestamp:i*.1,landmarks:[]}));
-  assert.equal(segmentTargetedPoseKeyframesByKinematics(frames).available,false);
+  assert.equal(segmentTargetedKeyframesByKinematics(frames).available,false);
 });
