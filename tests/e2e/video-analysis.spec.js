@@ -91,7 +91,8 @@ test('décode un vrai clip de tennis et produit des annotations ciblées avec un
   expect(result.hasOverlay).toBe(true);
   expect(result.indicatorStatus).toBe('measured_context_only');
   expect(result.measurementCount).toBeGreaterThan(0);
-  expect(result.measurementKeys).toContain('right_elbow');
+  expect(result.measurementKeys).toContain('right_elbow_height_relative_to_shoulder_ratio');
+  expect(result.measurementKeys).not.toContain('right_elbow');
 });
 
 
