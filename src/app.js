@@ -1665,7 +1665,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
   targetedEvidence.biomechanical_tool_plans=normalizedIndicators.map(indicator=>buildBiomechanicalToolPlan({
     strokeType,criterionLabel:indicator,capture:captureEvidence
   }));
-  const selectedKeyframes=selectTargetedPoseKeyframes(poseFrames,normalizedIndicators,8);
+  const selectedKeyframes=selectTargetedPoseKeyframes(poseFrames,normalizedIndicators,3);
   const gestureContext={coach_selected_gesture:strokeType,detected_gesture:poseAnalysis.gesture_detection?.gesture||null,detected_family:poseAnalysis.gesture_detection?.gesture_family||null,detection_status:poseAnalysis.gesture_detection?.status||'not_available',detection_confidence:poseAnalysis.gesture_detection?.confidence??null,coach_selection_is_authoritative:true};
   targetedEvidence.gesture_context=gestureContext;
   targetedEvidence.criterion_scope={requested_indicators:normalizedIndicators,measurement_scope:'strictly_requested_criteria_only',unrequested_body_parts_excluded:true};
@@ -1706,7 +1706,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     detection_status:gestureContext.detection_status,
     requested_indicators:normalizedIndicators,
     selected_count:selectedKeyframes.length,
-    maximum_count:8,
+    maximum_count:3,
     coach_validation_required:true,
     no_measurable_criterion_fallback:selectedKeyframes.length>0&&!selectedKeyframes.some(frame=>{
       const m=frame.frame_metrics||{},a=frame.joint_angles||{};
