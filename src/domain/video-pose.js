@@ -5,11 +5,11 @@ const OBJECT_MODEL_URL='/mediapipe/efficientdet_lite0.tflite';
 import { MAX_ANALYSIS_WINDOW_SECONDS, validateVideoDuration } from './video-constraints.js';
 import { buildBiomechanicalOverlay } from './video-biomechanical-overlay.js';
 import { trackDetectedObjectCandidates } from './video-object-tracking.js';
-const MIN_SAMPLES=24,MAX_SAMPLES=480,SAMPLES_PER_SECOND=24,MAX_OVERLAYS=8;
-export function calculatePoseSampleCount(durationSeconds){
-  const duration=Number(durationSeconds);
-  if(!Number.isFinite(duration)||duration<1)return 0;
-  return Math.max(MIN_SAMPLES,Math.min(MAX_SAMPLES,Math.floor(duration*SAMPLES_PER_SECOND)));
+const MIN_SAMPLES=24,MAX_SAMPLES=1000,SAMPLES_PER_SECOND=50,MAX_OVERLAYS=8;
+export function calculatePoseSampleCount(durationSeconds,targetFps=SAMPLES_PER_SECOND){
+  const duration=Number(durationSeconds),rate=Number(targetFps);
+  if(!Number.isFinite(duration)||duration<1||!Number.isFinite(rate)||![24,30,50].includes(rate))return 0;
+  return Math.max(Math.min(MIN_SAMPLES,Math.floor(duration*rate)),Math.min(MAX_SAMPLES,Math.floor(duration*rate)));
 }
 const overlayIndices=count=>new Set(Array.from({length:Math.min(MAX_OVERLAYS,count)},(_,i)=>Math.round(i*(count-1)/(Math.min(MAX_OVERLAYS,count)-1||1))));
 const midpoint=(a,b)=>a&&b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,visibility:Math.min(a.visibility??0,b.visibility??0)}:null;
@@ -160,7 +160,7 @@ function drawOverlay(canvas,video,landmarks,previous=null,timestamp=0,angles={},
   }
   return canvas.toDataURL('image/jpeg',.42);
 }
-export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indicators=[],handedness='right'}={}){
+export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indicators=[],handedness='right',targetFps=50,enableObjectDetection=false}={}){
   let landmarker,objectDetector,video,objectUrl,analysisCanvas,objectDetectionError=null;
   try{
     const {mp,vision,source:runtimeSource}=await loadMediaPipeRuntime();
@@ -173,7 +173,7 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
       try{landmarker=await mp.PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:'GPU'}});}
       catch(_){landmarker=await mp.PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:'CPU'}});}
     }
-    if(mp.ObjectDetector){
+    if(enableObjectDetection&&mp.ObjectDetector){
       const detectorOptions={runningMode:'VIDEO',scoreThreshold:.22,maxResults:10};
       try{
         objectDetector=await mp.ObjectDetector.createFromOptions(vision,{...detectorOptions,baseOptions:{modelAssetPath:OBJECT_MODEL_URL,delegate:'CPU'}});
@@ -181,7 +181,7 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
         try{objectDetector=await mp.ObjectDetector.createFromOptions(vision,{...detectorOptions,baseOptions:{modelAssetPath:OBJECT_MODEL_URL,delegate:'GPU'}});}
         catch(secondError){objectDetectionError=secondError?.message||firstError?.message||'Détecteur local de balle indisponible.';}
       }
-    }else objectDetectionError='Cette version du moteur MediaPipe ne fournit pas ObjectDetector.';
+    }else if(enableObjectDetection)objectDetectionError='Cette version du moteur MediaPipe ne fournit pas ObjectDetector.';
     video=document.createElement('video');video.muted=true;video.playsInline=true;video.preload='metadata';objectUrl=URL.createObjectURL(file);
     await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('Vidéo illisible pour la détection de pose.'));video.src=objectUrl;});
     const duration=validateVideoDuration(Number(video.duration));
@@ -191,15 +191,18 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
     const analysisDuration=analysisEnd-analysisStart;
     if(analysisDuration<1)throw new Error('Choisis une séquence d’au moins 1 seconde.');
     if(analysisDuration>MAX_ANALYSIS_WINDOW_SECONDS)throw new Error('La fenêtre analysée ne peut pas dépasser 20 secondes.');
-    const sampleCount=calculatePoseSampleCount(analysisDuration);
+    const sampleCount=calculatePoseSampleCount(analysisDuration,targetFps);
     const OVERLAY_SAMPLE_INDICES=overlayIndices(sampleCount);
     const frames=[],objectDetectionFrames=[],canvas=document.createElement('canvas');analysisCanvas=document.createElement('canvas');const analysisContext=analysisCanvas.getContext('2d',{alpha:false,willReadFrequently:false});if(!analysisContext)throw new Error('Canvas indisponible pour l’analyse vidéo.');const dimensions=scaledVideoDimensions(video.videoWidth,video.videoHeight,720);analysisCanvas.width=dimensions.width;analysisCanvas.height=dimensions.height;let overlay=null,bestVisibility=0,lastTimestamp=0;
+    const inferenceDurations=[];let inferenceStartedAt=0;
     for(let i=0;i<sampleCount;i++){
       const seconds=analysisStart+analysisDuration*(i+.5)/sampleCount;
       await new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=()=>reject(new Error('Impossible de parcourir la vidéo pour la détection de pose.'));video.currentTime=seconds;});
       analysisContext.clearRect(0,0,analysisCanvas.width,analysisCanvas.height);analysisContext.drawImage(video,0,0,analysisCanvas.width,analysisCanvas.height);
       const frameTimestamp=Math.max(lastTimestamp+1,Math.round(seconds*1000));lastTimestamp=frameTimestamp;
+      inferenceStartedAt=typeof performance!=='undefined'?performance.now():Date.now();
       const result=landmarker.detectForVideo(analysisCanvas,frameTimestamp);
+      inferenceDurations.push(Math.max(0,(typeof performance!=='undefined'?performance.now():Date.now())-inferenceStartedAt));
       let ballDetections=[];
       if(objectDetector){
         try{
@@ -234,7 +237,7 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
     }
     if(!frames.length)return {available:false,reason:'Aucune silhouette complète détectée de façon exploitable.'};
     const ballTracking=objectDetector||objectDetectionFrames.some(frame=>frame.detections.length)?trackDetectedObjectCandidates(objectDetectionFrames):{status:'not_available',object_type:'ball',observations:[],tracked_frames:0,method:'mediapipe_local_object_detector',explanation:objectDetectionError||'Détecteur local non disponible.'};
-    return {available:true,model:'MediaPipe Pose Landmarker Lite · '+runtimeSource,frames,overlay_data_url:overlay,object_detection:{available:Boolean(objectDetector||ballTracking.tracked_frames),model:objectDetector||ballTracking.tracked_frames?'EfficientDet Lite0 INT8 · inférence locale':'indisponible',ball:ballTracking,error:objectDetectionError},summary:{frames_detected:frames.length,samples_requested:sampleCount,analysis_start_seconds:Number(analysisStart.toFixed(2)),analysis_end_seconds:Number(analysisEnd.toFixed(2)),analysis_duration_seconds:Number(analysisDuration.toFixed(2)),sample_rate_hz:Number((sampleCount/analysisDuration).toFixed(2)),annotated_images:frames.filter(f=>Boolean(f.overlay_data_url)).length,metrics:summarizeFrameMetrics(frames),mean_visibility:Number((frames.reduce((s,f)=>s+f.visibility,0)/frames.length).toFixed(2)),tracking_coverage:summarizePoseTrackingCoverage(frames,analysisDuration),best_frame_timestamp:frames.reduce((best,f)=>f.visibility>best.visibility?f:best,frames[0]).timestamp,measurements_note:sampleCount+' instants sont échantillonnés sur une fenêtre de '+analysisDuration.toFixed(1)+' s (jusqu’à 24 par seconde, plafonnés à 480) ; jusqu’à 8 images sont annotées. Angles bras-tronc, coude et ouverture des jambes estimés en 2D image. Flèches cyan : orientation des pieds ; flèches orange : déplacement apparent des chevilles entre images, indicateur de mouvement et non mesure de force.'}};
+    return {available:true,model:'MediaPipe Pose Landmarker Lite · '+runtimeSource,frames,overlay_data_url:overlay,object_detection:{available:Boolean(objectDetector||ballTracking.tracked_frames),model:objectDetector||ballTracking.tracked_frames?'EfficientDet Lite0 INT8 · inférence locale':'indisponible',ball:ballTracking,error:objectDetectionError},summary:{frames_detected:frames.length,samples_requested:sampleCount,analysis_start_seconds:Number(analysisStart.toFixed(2)),analysis_end_seconds:Number(analysisEnd.toFixed(2)),analysis_duration_seconds:Number(analysisDuration.toFixed(2)),sample_rate_hz:Number((sampleCount/analysisDuration).toFixed(2)),target_sample_rate_hz:targetFps,inference_ms_p50:Number([...inferenceDurations].sort((a,b)=>a-b)[Math.floor(inferenceDurations.length*.5)]?.toFixed(2)||0),inference_ms_p95:Number([...inferenceDurations].sort((a,b)=>a-b)[Math.min(inferenceDurations.length-1,Math.floor(inferenceDurations.length*.95))]?.toFixed(2)||0),annotated_images:frames.filter(f=>Boolean(f.overlay_data_url)).length,metrics:summarizeFrameMetrics(frames),mean_visibility:Number((frames.reduce((s,f)=>s+f.visibility,0)/frames.length).toFixed(2)),tracking_coverage:summarizePoseTrackingCoverage(frames,analysisDuration),best_frame_timestamp:frames.reduce((best,f)=>f.visibility>best.visibility?f:best,frames[0]).timestamp,measurements_note:sampleCount+' instants sont demandés sur une fenêtre de '+analysisDuration.toFixed(1)+' s à '+targetFps+' i/s (plafond 1000) ; la cadence réellement obtenue dépend du décodage et des performances de l’appareil ; jusqu’à 8 images sont annotées. Angles bras-tronc, coude et ouverture des jambes estimés en 2D image. Flèches cyan : orientation des pieds ; flèches orange : déplacement apparent des chevilles entre images, indicateur de mouvement et non mesure de force.'}};
   }catch(error){return {available:false,reason:error?.message||'Détection de pose indisponible.'};}
   finally{try{landmarker?.close();}catch{}try{objectDetector?.close();}catch{}if(objectUrl)URL.revokeObjectURL(objectUrl);if(video){video.removeAttribute('src');video.load();}if(analysisCanvas){analysisCanvas.width=0;analysisCanvas.height=0;}}
 }
