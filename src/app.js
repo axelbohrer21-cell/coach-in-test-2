@@ -45,7 +45,7 @@ import { detectTennisGesture } from './domain/video-gesture-recognition.js';
 import { detectStrikeCandidates } from './domain/video-strike-events.js';
 import { detectBallNearHandCandidates } from './domain/video-ball-hand-proximity.js';
 import { solveCourtHomography, calibratedFootDistances } from './domain/court-calibration.js';
-import { trackSeededVideoObject, proposeBallRacketContact, combineRacketPointTracks, proposeBallRacketHeadProximity } from './domain/video-object-tracking.js';
+import { trackSeededVideoObjectBidirectional, proposeBallRacketContact, combineRacketPointTracks, proposeBallRacketHeadProximity } from './domain/video-object-tracking.js';
 const courtCalibrationSelections=new Map();
 const videoAnnotationDrafts=new Map();
 
@@ -1846,13 +1846,8 @@ async function trackVideoObjectFromCoachSeed(analysisId,objectType,x,y){
       if(status&&index%20===0)status.textContent='Préparation du suivi local… '+(index+1)+' / '+count+' images';
     }
     const seedFrameIndex=frames.reduce((best,frame,index)=>Math.abs(frame.timestamp_ms/1000-selectedTime)<Math.abs(frames[best].timestamp_ms/1000-selectedTime)?index:best,0);
-    const forward=trackSeededVideoObject(frames,{x,y},{objectType,seedFrameIndex});
-    const backwardFrames=frames.slice(0,seedFrameIndex+1).reverse();
-    const backward=trackSeededVideoObject(backwardFrames,{x,y},{objectType,seedFrameIndex:0});
-    const observations=[...backward.observations.slice(1),...forward.observations].sort((a,b)=>a.timestamp_ms-b.timestamp_ms);
-    const tracked=observations.filter(item=>item.status==='tracked').length;
-    const result={...forward,observations,tracked_frames:tracked,total_following_frames:Math.max(0,frames.length-1),status:tracked?'tracked_with_gaps':'seed_only',tracking_directions:['backward','forward'],seed_frame_index:seedFrameIndex};
-    frames.length=0;backwardFrames.length=0;
+    const result=trackSeededVideoObjectBidirectional(frames,{x,y},{objectType,seedFrameIndex});
+    frames.length=0;
     if(result.status==='seed_not_observable')throw new Error(result.explanation||'Le point choisi ne peut pas être suivi. Choisis un point plus contrasté.');
     const seededTrack={...result,seed:{x:Number(x.toFixed(5)),y:Number(y.toFixed(5)),timestamp_ms:Math.round(selectedTime*1000)},updated_at:new Date().toISOString()};
     let next=null;
