@@ -108,14 +108,14 @@ test('best pose overlay is null when no frame image was exported',()=>{
 
 import { calculatePoseSampleCount, summarizePoseTrackingCoverage } from './video-pose.js';
 
-test('pose sampling targets fifty requested frames per second and caps at 1000',()=>{
-  assert.equal(calculatePoseSampleCount(1),50);
-  assert.equal(calculatePoseSampleCount(5.29),264);
-  assert.equal(calculatePoseSampleCount(15),750);
-  assert.equal(calculatePoseSampleCount(20),1000);
-  assert.equal(calculatePoseSampleCount(30),1000);
+test('pose sampling targets thirty requested frames per second and caps at 600',()=>{
+  assert.equal(calculatePoseSampleCount(1),30);
+  assert.equal(calculatePoseSampleCount(5.29),158);
+  assert.equal(calculatePoseSampleCount(15),450);
+  assert.equal(calculatePoseSampleCount(20),600);
+  assert.equal(calculatePoseSampleCount(30),600);
 });
-test('pose sampling supports measured fallback profiles at thirty and twenty-four fps',()=>{
+test('pose sampling supports thirty and twenty-four fps profiles',()=>{
   assert.equal(calculatePoseSampleCount(10,30),300);
   assert.equal(calculatePoseSampleCount(10,24),240);
   assert.equal(calculatePoseSampleCount(10,60),0);
