@@ -305,14 +305,12 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8, ha
   // cannot dominate a height ratio or a criterion that needs visual review.
   const criterionScores = labels.map(label => {
     const measured = annotated.map(frame => metricFor(frame, label));
-    const measuredValues = measured.filter(value => value !== null && Number.isFinite(value)).sort((a, b) => a - b);
-    const hasMetric = measuredValues.length > 0;
-    const middle = Math.floor(measuredValues.length / 2);
-    const center = measuredValues.length
-      ? measuredValues.length % 2 ? measuredValues[middle] : (measuredValues[middle - 1] + measuredValues[middle]) / 2
-      : null;
+    const hasMetric = measured.some(value => value !== null && Number.isFinite(value));
+    // Rank measured frames by the requested criterion itself. Distance from the
+    // median can select unrelated low-valued frames and hide the most expressive
+    // posture (e.g. maximum elbow extension or knee flexion).
     const raw = hasMetric
-      ? measured.map(value => value === null ? null : Math.abs(value - center))
+      ? measured.map(value => value === null ? null : value)
       : annotated.map(frame => visibilityFor(frame, label));
     const valid = raw.filter(value => value !== null && Number.isFinite(value));
     if (!valid.length) return raw.map(() => null);
