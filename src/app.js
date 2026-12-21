@@ -42,7 +42,7 @@ import { buildTargetedVideoEvidence } from './domain/video-target-analysis.js';
 import { buildBiomechanicalToolPlan } from './domain/video-biomechanical-decision.js';
 import { detectTennisGesture } from './domain/video-gesture-recognition.js';
 import { solveCourtHomography, calibratedFootDistances } from './domain/court-calibration.js';
-import { trackSeededVideoObject, proposeBallRacketContact } from './domain/video-object-tracking.js';
+import { trackSeededVideoObject, proposeBallRacketContact, combineRacketPointTracks } from './domain/video-object-tracking.js';
 const courtCalibrationSelections=new Map();
 const videoAnnotationDrafts=new Map();
 
@@ -1656,7 +1656,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     requiredJointTripletVisible:visibleLandmarks.length>=3&&[...Array(visibleLandmarks.length)].filter((_,index)=>[11,13,15,23,25,27,24,26,28].every(id=>(visibleLandmarks[index].landmarks[id]?.visibility??0)>=0.45)).length>=3,
     // La balle peut être détectée localement ; la raquette exige un point initial coach.
     ballTracked:Math.max(Number(poseAnalysis.object_detection?.ball?.tracked_frames||0),Number(previousObjectTracking.ball?.tracked_frames||0))>1,
-    racketTracked:Number(previousObjectTracking.racket_head?.tracked_frames||0)>1,
+    racketTracked:Number(previousObjectTracking.racket_axis?.tracked_frames||0)>1,
     timestampsReliable:poseAnalysis.summary?.sample_rate_hz>=9,
     cameraView,
     fps:null,
@@ -1788,16 +1788,17 @@ async function trackVideoObjectFromCoachSeed(analysisId,objectType,x,y){
     if(result.status==='seed_not_observable')throw new Error(result.explanation||'Le point choisi ne peut pas être suivi. Choisis un point plus contrasté.');
     const previous={...(analysis.analysis_result?.local_analysis?.targeted_evidence?.object_tracking||{}),...(analysis.analysis_result?.local_object_tracking||{})};
     const next={...previous,[objectType]:{...result,seed:{x:Number(x.toFixed(5)),y:Number(y.toFixed(5)),timestamp_ms:Math.round(start*1000)},updated_at:new Date().toISOString()}};
-    const ball=next.ball?.observations||next.ball?.object_type==='ball'&&next.ball.observations||[];
+    const ball=next.ball?.observations||[];
     const racket=next.racket_head?.observations||[];
-    if(ball.length&&racket.length){
-      const asTrack=items=>items.filter(item=>Number.isFinite(item.x)&&Number.isFinite(item.y)).map(item=>({timestamp_ms:item.timestamp_ms,x:item.x,y:item.y,visibility:item.confidence??1}));
-      next.contact_candidate=proposeBallRacketContact(asTrack(ball),asTrack(racket));
+    const asTrack=items=>items.filter(item=>Number.isFinite(item.x)&&Number.isFinite(item.y)).map(item=>({timestamp_ms:item.timestamp_ms,x:item.x,y:item.y,visibility:item.confidence??1}));
+    if(ball.length&&racket.length)next.contact_candidate=proposeBallRacketContact(asTrack(ball),asTrack(racket));
+    if(next.racket_head?.observations?.length&&next.racket_handle?.observations?.length){
+      next.racket_axis=combineRacketPointTracks(next.racket_head,next.racket_handle);
     }
     await patchVideoAnalysisResult(analysisId,current=>({...current,local_object_tracking:next}));
     await dataService.loadCoachWorkspace(state.user.id);render('videos');
     const tracked=result.tracked_frames||0;
-    toast((objectType==='ball'?'Balle':'Tête de raquette')+' : '+tracked+' image(s) suivie(s) localement. Vérifie la trajectoire avant validation.');
+    toast((objectType==='ball'?'Balle':objectType==='racket_handle'?'Manche de raquette':'Tête de raquette')+' : '+tracked+' image(s) suivie(s) localement. Vérifie la trajectoire avant validation.');
   }catch(error){
     if(status)status.textContent=error.message||'Suivi local impossible.';
     toast(error.message||'Impossible de suivre cet objet.','error');
