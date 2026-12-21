@@ -1762,8 +1762,8 @@ async function trackVideoObjectFromCoachSeed(analysisId,objectType,x,y){
     await new Promise((resolve,reject)=>{
       const timer=setTimeout(()=>{cleanup();reject(new Error('La vidéo n’a pas pu être préparée pour le suivi.'));},10000);
       const ready=()=>{cleanup();resolve();},failed=()=>{cleanup();reject(new Error('Le fichier vidéo ne peut pas être décodé sur cet appareil.'));};
-      const cleanup=()=>{clearTimeout(timer);sourceVideo.removeEventListener('loadedmetadata',ready);sourceVideo.removeEventListener('error',failed);};
-      sourceVideo.addEventListener('loadedmetadata',ready,{once:true});sourceVideo.addEventListener('error',failed,{once:true});
+      const cleanup=()=>{clearTimeout(timer);sourceVideo.removeEventListener('loadeddata',ready);sourceVideo.removeEventListener('error',failed);};
+      sourceVideo.addEventListener('loadeddata',ready,{once:true});sourceVideo.addEventListener('error',failed,{once:true});
       sourceVideo.src=objectUrl;sourceVideo.load();
     });
     const duration=validateVideoDuration(Number(sourceVideo.duration));
