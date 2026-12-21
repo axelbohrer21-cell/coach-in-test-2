@@ -134,3 +134,165 @@ export function proposeBallRacketContact(ballTrack, racketTrack, options = {}) {
     ],
   };
 }
+
+
+const TEMPLATE_DEFAULTS = Object.freeze({
+  ball: { radius: 4, searchRadius: 56, minCorrelation: 0.62, updateCorrelation: 0.82, maxStep: 72 },
+  racket_head: { radius: 8, searchRadius: 64, minCorrelation: 0.58, updateCorrelation: 0.8, maxStep: 84 },
+});
+
+function imageFrame(frame) {
+  const width = Number(frame?.width), height = Number(frame?.height);
+  const data = frame?.data ?? frame?.imageData?.data;
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 16 || height < 16 ||
+      !data || data.length !== width * height * 4) return null;
+  return { width, height, data };
+}
+
+function grayAt(image, x, y) {
+  const index = (y * image.width + x) * 4;
+  return image.data[index] * 0.299 + image.data[index + 1] * 0.587 + image.data[index + 2] * 0.114;
+}
+
+function readPatch(image, centerX, centerY, radius) {
+  const size = radius * 2 + 1;
+  if (centerX - radius < 0 || centerY - radius < 0 ||
+      centerX + radius >= image.width || centerY + radius >= image.height) return null;
+  const values = new Float32Array(size * size);
+  let sum = 0, index = 0;
+  for (let dy = -radius; dy <= radius; dy += 1) {
+    for (let dx = -radius; dx <= radius; dx += 1) {
+      const value = grayAt(image, centerX + dx, centerY + dy);
+      values[index++] = value;
+      sum += value;
+    }
+  }
+  const mean = sum / values.length;
+  let variance = 0;
+  for (let i = 0; i < values.length; i += 1) {
+    values[i] -= mean;
+    variance += values[i] * values[i];
+  }
+  if (variance < 1) return null;
+  return { values, variance, radius, size };
+}
+
+function patchCorrelation(image, x, y, template) {
+  const candidate = readPatch(image, x, y, template.radius);
+  if (!candidate) return -1;
+  let dot = 0;
+  for (let i = 0; i < template.values.length; i += 1) dot += template.values[i] * candidate.values[i];
+  return dot / Math.sqrt(template.variance * candidate.variance);
+}
+
+/**
+ * Suit localement un objet à partir d'un point initial choisi par le coach.
+ * Le calcul est entièrement dans le navigateur. Ce n'est pas une détection initiale
+ * automatique : la première position doit être désignée et vérifiée par le coach.
+ */
+export function trackSeededVideoObject(frames, seed, {
+  objectType = "ball",
+  seedFrameIndex = 0,
+  searchRadius,
+  minCorrelation,
+  updateTemplate = true,
+} = {}) {
+  const defaults = TEMPLATE_DEFAULTS[objectType];
+  if (!defaults) throw new RangeError("Type d'objet non pris en charge.");
+  if (!Array.isArray(frames) || !frames.length) return {
+    status: "insufficient_data", object_type: objectType, observations: [],
+    explanation: "Aucune image exploitable n'a été fournie."
+  };
+  const index = Number(seedFrameIndex);
+  if (!Number.isInteger(index) || index < 0 || index >= frames.length) throw new RangeError("Image initiale invalide.");
+  const images = frames.map(imageFrame);
+  if (images.some(image => !image)) return {
+    status: "invalid_frames", object_type: objectType, observations: [],
+    explanation: "Chaque image doit fournir largeur, hauteur et pixels RGBA."
+  };
+  const first = images[index], x = Math.round(Number(seed?.x) * first.width), y = Math.round(Number(seed?.y) * first.height);
+  if (!Number.isFinite(Number(seed?.x)) || !Number.isFinite(Number(seed?.y)) ||
+      Number(seed.x) < 0 || Number(seed.x) > 1 || Number(seed.y) < 0 || Number(seed.y) > 1) {
+    throw new RangeError("Le point initial doit être normalisé entre 0 et 1.");
+  }
+  const radius = defaults.radius;
+  let template = readPatch(first, x, y, radius);
+  if (!template) return {
+    status: "seed_not_observable", object_type: objectType, observations: [],
+    explanation: "La zone initiale est trop uniforme ou trop proche du bord pour être suivie."
+  };
+  const range = Math.max(8, Math.min(128, Math.round(Number(searchRadius ?? defaults.searchRadius))));
+  const threshold = Math.max(0.3, Math.min(0.98, Number(minCorrelation ?? defaults.minCorrelation)));
+  const observations = [{
+    timestamp_ms: Math.max(0, Math.round(Number(frames[index].timestamp_ms ?? frames[index].timestamp * 1000 ?? 0))),
+    x: Number((x / first.width).toFixed(5)), y: Number((y / first.height).toFixed(5)),
+    confidence: 1, status: "coach_seeded", source: "coach_seed"
+  }];
+  let previousX = x, previousY = y, lostCount = 0;
+  for (let frameIndex = index + 1; frameIndex < images.length; frameIndex += 1) {
+    const image = images[frameIndex];
+    if (image.width !== first.width || image.height !== first.height) {
+      observations.push({ timestamp_ms: Math.max(0, Math.round(Number(frames[frameIndex].timestamp_ms ?? frames[frameIndex].timestamp * 1000 ?? 0))), x: null, y: null, confidence: 0, status: "frame_dimensions_changed" });
+      lostCount += 1;
+      continue;
+    }
+    let best = { score: -1, x: previousX, y: previousY };
+    const minX = Math.max(radius, previousX - range), maxX = Math.min(image.width - radius - 1, previousX + range);
+    const minY = Math.max(radius, previousY - range), maxY = Math.min(image.height - radius - 1, previousY + range);
+    for (let cy = minY; cy <= maxY; cy += 2) {
+      for (let cx = minX; cx <= maxX; cx += 2) {
+        const score = patchCorrelation(image, cx, cy, template);
+        if (score > best.score) best = { score, x: cx, y: cy };
+      }
+    }
+    const step = Math.hypot(best.x - previousX, best.y - previousY);
+    const valid = best.score >= threshold && step <= defaults.maxStep;
+    const timestamp = Math.max(0, Math.round(Number(frames[frameIndex].timestamp_ms ?? frames[frameIndex].timestamp * 1000 ?? frameIndex)));
+    if (!valid) {
+      observations.push({ timestamp_ms: timestamp, x: null, y: null, confidence: Number(Math.max(0, best.score).toFixed(3)), status: "not_observable" });
+      lostCount += 1;
+      continue;
+    }
+    lostCount = 0;
+    previousX = best.x; previousY = best.y;
+    observations.push({
+      timestamp_ms: timestamp,
+      x: Number((best.x / image.width).toFixed(5)),
+      y: Number((best.y / image.height).toFixed(5)),
+      confidence: Number(Math.max(0, Math.min(1, best.score)).toFixed(3)),
+      status: "tracked", source: "local_template_matching"
+    });
+    if (updateTemplate && best.score >= defaults.updateCorrelation) {
+      const next = readPatch(image, best.x, best.y, radius);
+      if (next) template = next;
+    }
+  }
+  const tracked = observations.filter(item => item.status === "tracked").length;
+  return {
+    status: tracked ? "tracked_with_gaps" : "seed_only",
+    object_type: objectType,
+    observations,
+    tracked_frames: tracked,
+    total_following_frames: Math.max(0, frames.length - index - 1),
+    method: "local_grayscale_normalized_cross_correlation",
+    coach_seed_required: true,
+    coach_confirmation_required: true,
+    limitations: [
+      "Le coach doit sélectionner et vérifier le point initial.",
+      "Le suivi par patch peut dériver en cas d'occlusion, de flou, de changement d'échelle ou de forte variation d'éclairage.",
+      "Un suivi de tête de raquette ne représente pas la face complète ni son orientation 3D.",
+      "La proximité balle-raquette en 2D ne prouve pas un contact physique."
+    ]
+  };
+}
+
+export function trackSeededTennisObjects(frames, seeds, options = {}) {
+  const result = {};
+  for (const objectType of ["ball", "racket_head"]) {
+    const seed = seeds?.[objectType];
+    result[objectType] = seed
+      ? trackSeededVideoObject(frames, seed, { ...options, objectType, seedFrameIndex: seed.frame_index ?? options.seedFrameIndex ?? 0 })
+      : { status: "seed_required", object_type: objectType, observations: [], coach_seed_required: true };
+  }
+  return result;
+}
