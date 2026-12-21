@@ -122,15 +122,6 @@ function drawOverlay(canvas,video,landmarks,previous=null,timestamp=0,angles={},
   canvas.width=Math.round(sourceWidth*scale);canvas.height=Math.round(sourceHeight*scale);
   const ctx=canvas.getContext('2d');ctx.drawImage(video,0,0,canvas.width,canvas.height);
   const targetSpec=getTargetedOverlaySpec(targetIndicators,handedness);
-  // Silhouette discrète pour situer le corps ; seules les zones liées aux indicateurs choisis sont mises en évidence.
-  ctx.save();ctx.lineWidth=Math.max(1.5,canvas.width/420);ctx.strokeStyle='rgba(66,232,189,.32)';ctx.lineCap='round';
-  for(const [a,b] of CONNECTIONS){
-    const p=landmarks[a],q=landmarks[b];
-    if(p.visibility>.45&&q.visibility>.45){
-      ctx.beginPath();ctx.moveTo(p.x*canvas.width,p.y*canvas.height);ctx.lineTo(q.x*canvas.width,q.y*canvas.height);ctx.stroke();
-    }
-  }
-  ctx.restore();
   // Les flèches d’orientation des pieds n’apparaissent que si les appuis font partie des critères choisis.
   if(targetSpec.highlightFeet){
     [[27,31],[28,32]].forEach(([ankle,toe])=>{
@@ -235,36 +226,32 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8) {
   if (!Array.isArray(frames)) return [];
   const limit = Math.max(0, Math.min(8, Math.floor(Number(max) || 0)));
   if (!limit) return [];
-  const labels = (Array.isArray(indicators) ? indicators : []).map(value => String(value || '').toLowerCase());
-  const annotated = frames.filter(frame =>
-    Number.isFinite(frame?.timestamp) &&
-    typeof frame?.overlay_data_url === 'string' &&
-    /^data:image\/jpeg;base64,/.test(frame.overlay_data_url)
-  );
-  if (annotated.length <= limit) return [...annotated].sort((a, b) => a.timestamp - b.timestamp);
+  const labels = (Array.isArray(indicators) ? indicators : []).map(value => String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase());
+  const requested = {
+    elbow: labels.some(v => /coude|elbow/.test(v)),
+    knee: labels.some(v => /genou|jambe|knee/.test(v)),
+    trunk: labels.some(v => /tronc|posture|inclinaison/.test(v)),
+    shoulder: labels.some(v => /epaule|shoulder/.test(v)),
+    pelvis: labels.some(v => /bassin|pelvis/.test(v)),
+    foot: labels.some(v => /appui|pied|placement des pieds|foot/.test(v))
+  };
+  if (!Object.values(requested).some(Boolean)) return [];
+  const annotated = frames.filter(frame => Number.isFinite(frame?.timestamp) && typeof frame?.overlay_data_url === 'string' && /^data:image\\/jpeg;base64,/.test(frame.overlay_data_url));
   const metricFor = frame => {
-    const m = frame.frame_metrics || {};
-    const angles = frame.joint_angles || {};
-    const values = [];
-    if (labels.some(v => /genou|jambe|flexion|extension/.test(v))) values.push(m.left_knee_flexion_proxy_deg, m.right_knee_flexion_proxy_deg, angles.left_knee === null ? null : 180 - angles.left_knee, angles.right_knee === null ? null : 180 - angles.right_knee);
-    if (labels.some(v => /coude|bras/.test(v))) values.push(angles.left_elbow, angles.right_elbow, m.left_elbow_interior_angle_deg, m.right_elbow_interior_angle_deg);
-    if (labels.some(v => /tronc|posture|inclinaison/.test(v))) values.push(m.trunk_lean_from_vertical_deg);
-    if (labels.some(v => /épaule|rotation|bassin/.test(v))) values.push(m.shoulder_pelvis_tilt_difference_deg);
+    const m = frame.frame_metrics || {}, angles = frame.joint_angles || {}, values = [];
+    if (requested.elbow) values.push(angles.left_elbow, angles.right_elbow, m.left_elbow_interior_angle_deg, m.right_elbow_interior_angle_deg);
+    if (requested.knee) values.push(angles.left_knee, angles.right_knee, m.left_knee_flexion_proxy_deg, m.right_knee_flexion_proxy_deg);
+    if (requested.trunk) values.push(m.trunk_lean_from_vertical_deg);
+    if (requested.shoulder || requested.pelvis) values.push(m.shoulder_pelvis_tilt_difference_deg);
+    if (requested.foot) values.push(frame.foot_spacing_image_ratio, m.foot_spacing_image_ratio);
     const valid = values.filter(value => typeof value === 'number' && Number.isFinite(value));
     return valid.length ? valid.reduce((sum, value) => sum + Math.abs(value), 0) / valid.length : null;
   };
-  const ranked = annotated.map((frame, index) => ({ frame, index, score: metricFor(frame) }));
-  // If the requested criterion is not measurable, retain a time-spread gallery rather than inventing a ranking.
-  if (!ranked.some(item => item.score !== null)) {
-    const chosen = [];
-    for (let i = 0; i < limit; i++) chosen.push(ranked[Math.round(i * (ranked.length - 1) / Math.max(1, limit - 1))]);
-    return chosen.map(item => item.frame).sort((a, b) => a.timestamp - b.timestamp);
-  }
-  const scored = ranked.filter(item => item.score !== null).sort((a, b) => b.score - a.score || a.index - b.index);
+  const ranked = annotated.map((frame, index) => ({ frame, index, score: metricFor(frame) })).filter(item => item.score !== null);
+  if (!ranked.length) return [];
   const chosen = [];
-  for (const item of scored) {
+  for (const item of [...ranked].sort((a, b) => b.score - a.score || a.index - b.index)) {
     if (chosen.length >= limit) break;
-    // Keep moments separated in time to avoid a gallery of near-duplicate frames.
     if (chosen.every(other => Math.abs(other.frame.timestamp - item.frame.timestamp) >= 0.25)) chosen.push(item);
   }
   for (const item of ranked) {
@@ -273,7 +260,6 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8) {
   }
   return chosen.map(item => item.frame).sort((a, b) => a.timestamp - b.timestamp);
 }
-
 
 /**
  * Associe les images clés aux trois fenêtres temporelles du geste.
