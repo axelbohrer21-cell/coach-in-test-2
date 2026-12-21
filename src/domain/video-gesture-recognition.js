@@ -143,7 +143,7 @@ export function detectTennisGesture(frames, { handedness = "right" } = {}) {
     subtypeStatus = "volley_or_compact_groundstroke_unresolved";
   }
   return {
-    status: "detected", gesture, gesture_family: family, subtype, subtype_status: subtypeStatus,
+    status: "candidate", gesture, gesture_family: family, subtype, subtype_status: subtypeStatus,
     label: family === "overhead_stroke" ? "Geste au-dessus de la tête" : family === "groundstroke" ? "Frappe de fond de court" : "Geste compact",
     confidence, candidates: candidates.map(item => ({ ...item, score: Number(item.score.toFixed(2)) })),
     evidence: [...best.clues, ...(nonDominantRaisedRatio >= 0.25 ? ['bras non dominant levé sur une partie de la séquence'] : [])],
