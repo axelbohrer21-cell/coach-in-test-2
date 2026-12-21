@@ -235,8 +235,6 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8) {
     elbow: labels.some(v => /coude|elbow/.test(v)),
     knee: labels.some(v => /genou|jambe|knee/.test(v)),
     trunk: labels.some(v => /tronc|posture|inclinaison/.test(v)),
-    shoulder: labels.some(v => /epaule|shoulder/.test(v)),
-    pelvis: labels.some(v => /bassin|pelvis/.test(v)),
     foot: labels.some(v => /appui|pied|placement des pieds|foot/.test(v))
   };
   if (!Object.values(requested).some(Boolean)) return [];
@@ -246,7 +244,6 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8) {
     if (requested.elbow) values.push(angles.left_elbow, angles.right_elbow, m.left_elbow_interior_angle_deg, m.right_elbow_interior_angle_deg);
     if (requested.knee) values.push(angles.left_knee, angles.right_knee, m.left_knee_flexion_proxy_deg, m.right_knee_flexion_proxy_deg);
     if (requested.trunk) values.push(m.trunk_lean_from_vertical_deg);
-    if (requested.shoulder || requested.pelvis) values.push(m.shoulder_pelvis_tilt_difference_deg);
     if (requested.foot) values.push(frame.foot_spacing_image_ratio, m.foot_spacing_image_ratio);
     const valid = values.filter(value => typeof value === 'number' && Number.isFinite(value));
     return valid.length ? valid.reduce((sum, value) => sum + Math.abs(value), 0) / valid.length : null;
