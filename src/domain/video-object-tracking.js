@@ -146,6 +146,7 @@ const frameTimestamp = (frame, fallback) => {
 const TEMPLATE_DEFAULTS = Object.freeze({
   ball: { radius: 4, searchRadius: 56, minCorrelation: 0.62, updateCorrelation: 0.82, maxStep: 72 },
   racket_head: { radius: 8, searchRadius: 64, minCorrelation: 0.58, updateCorrelation: 0.8, maxStep: 84 },
+  racket_handle: { radius: 6, searchRadius: 64, minCorrelation: 0.58, updateCorrelation: 0.8, maxStep: 84 },
 });
 
 function imageFrame(frame) {
@@ -303,7 +304,7 @@ export function trackSeededVideoObject(frames, seed, {
 
 export function trackSeededTennisObjects(frames, seeds, options = {}) {
   const result = {};
-  for (const objectType of ["ball", "racket_head"]) {
+  for (const objectType of ["ball", "racket_head", "racket_handle"]) {
     const seed = seeds?.[objectType];
     result[objectType] = seed
       ? trackSeededVideoObject(frames, seed, { ...options, objectType, seedFrameIndex: seed.frame_index ?? options.seedFrameIndex ?? 0 })
@@ -375,6 +376,57 @@ export function trackDetectedObjectCandidates(frameCandidates, {
       "Une balle petite, rapide, floue, masquée ou éloignée peut ne pas être détectée.",
       "Les positions sont des centres de boîtes 2D et ne décrivent ni profondeur ni vitesse réelle.",
       "Les lacunes ne sont pas interpolées ; les trajectoires et contacts restent à confirmer par le coach."
+    ]
+  };
+}
+
+
+/**
+ * Calcule l'axe projeté de la raquette à partir de deux points suivis séparément
+ * (tête et manche). Il s'agit d'une orientation 2D dans l'image, pas d'un tamis 3D.
+ */
+export function combineRacketPointTracks(headTrack, handleTrack, { maxTimestampDeltaMs = 80 } = {}) {
+  const maxDelta = Number(maxTimestampDeltaMs);
+  if (!Number.isFinite(maxDelta) || maxDelta < 0 || maxDelta > 500) throw new RangeError("Tolérance temporelle d'axe invalide.");
+  const heads = (headTrack?.observations || []).filter(item => Number.isFinite(item.timestamp_ms) && Number.isFinite(item.x) && Number.isFinite(item.y));
+  const handles = (handleTrack?.observations || []).filter(item => Number.isFinite(item.timestamp_ms) && Number.isFinite(item.x) && Number.isFinite(item.y));
+  const used = new Set(), observations = [];
+  for (const head of heads) {
+    let bestIndex = -1, bestDelta = Infinity;
+    handles.forEach((handle, index) => {
+      if (used.has(index)) return;
+      const delta = Math.abs(head.timestamp_ms - handle.timestamp_ms);
+      if (delta <= maxDelta && delta < bestDelta) { bestIndex = index; bestDelta = delta; }
+    });
+    if (bestIndex < 0) continue;
+    used.add(bestIndex);
+    const handle = handles[bestIndex], dx = head.x - handle.x, dy = head.y - handle.y;
+    const length = Math.hypot(dx, dy);
+    if (length < 0.005) continue;
+    observations.push({
+      timestamp_ms: Math.round((head.timestamp_ms + handle.timestamp_ms) / 2),
+      angle_2d_deg: Number((Math.atan2(dy, dx) * 180 / Math.PI).toFixed(2)),
+      length_image_ratio: Number(length.toFixed(5)),
+      head: { x: head.x, y: head.y },
+      handle: { x: handle.x, y: handle.y },
+      confidence: Number(Math.min(head.confidence ?? 1, handle.confidence ?? 1).toFixed(3)),
+      status: "tracked",
+      source: "two_coach_seeded_points",
+      temporal_delta_ms: bestDelta
+    });
+  }
+  return {
+    status: observations.length > 1 ? "tracked_with_gaps" : observations.length ? "single_axis_observation" : "not_observable",
+    object_type: "racket_axis",
+    observations,
+    tracked_frames: observations.length,
+    method: "two_coach_seeded_points_2d",
+    coach_seed_required: true,
+    coach_confirmation_required: true,
+    limitations: [
+      "Deux points doivent être sélectionnés par le coach : tête et manche.",
+      "L'axe est une projection 2D ; il ne décrit pas l'orientation 3D du tamis.",
+      "Les points suivis peuvent dériver ou être occultés ; les images non appariées sont ignorées."
     ]
   };
 }
