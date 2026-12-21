@@ -613,7 +613,7 @@ function trackPresentedVideoFrames(video){
     // Synchronise the pose overlay with frames actually presented by the decoder,
     // rather than waiting for the lower-frequency HTMLMediaElement timeupdate event.
     const layer=video.closest('.video-annotation-stage')?.querySelector('[data-video-annotation-layer]');
-    if(layer&&layer.dataset.drawing!=='true'&&video.paused&&video.dataset.showPoseKeyframe==='true'&&Number.isFinite(mediaTime)){
+    if(layer&&layer.dataset.drawing!=='true'&&video.dataset.poseTrackingEnabled==='true'&&Number.isFinite(mediaTime)){
       renderVideoPosePlaybackOverlayFrame(layer,video,mediaTime);
     }
     if(video.isConnected)video.requestVideoFrameCallback(onFrame);
@@ -661,7 +661,7 @@ function isVideoAtPoseKeyframe(video,time=Number(video.currentTime)){
 }
 function renderVideoPlaybackOverlay(layer,video){
   const annotations=videoAnnotationDrafts.get(layer.dataset.videoId)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));
-  const showPose=video.paused&&video.dataset.showPoseKeyframe==='true'&&isVideoAtPoseKeyframe(video);
+  const showPose=video.dataset.poseTrackingEnabled==='true'&&((video.paused&&video.dataset.showPoseKeyframe==='true'&&isVideoAtPoseKeyframe(video))||!video.paused);
   layer.innerHTML=renderVideoAnnotationSvg(annotations,layer.dataset.videoId,video.currentTime)+(showPose?renderVideoPosePlaybackOverlay(layer,video):'');
 }
 function renderVideoPosePlaybackOverlayFrame(layer,video,mediaTime){
@@ -731,6 +731,7 @@ $('#page-content').addEventListener('play',event=>{
     video.dataset.autoKeyframePaused='false';
     clearTimeout(video._autoKeyframeResumeTimer);
     video.dataset.showPoseKeyframe='false';
+    video.dataset.poseTrackingEnabled=String(Boolean(video.closest('.video-review-player')?.querySelector('[data-video-annotation-layer]')?.dataset.poseFrames));
     const layer=video.closest('.video-annotation-stage')?.querySelector('[data-video-annotation-layer]');
     if(layer)renderVideoPlaybackOverlay(layer,video);
     trackPresentedVideoFrames(video);
