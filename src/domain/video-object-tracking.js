@@ -239,7 +239,7 @@ export function trackSeededVideoObject(frames, seed, {
   for (let frameIndex = index + 1; frameIndex < images.length; frameIndex += 1) {
     const image = images[frameIndex];
     if (image.width !== first.width || image.height !== first.height) {
-      observations.push({ timestamp_ms: Math.max(0, Math.round(Number(frames[frameIndex].timestamp_ms ?? frames[frameIndex].timestamp * 1000 ?? 0))), x: null, y: null, confidence: 0, status: "frame_dimensions_changed" });
+      observations.push({ timestamp_ms: frameTimestamp(frames[frameIndex], frameIndex), x: null, y: null, confidence: 0, status: "frame_dimensions_changed" });
       lostCount += 1;
       continue;
     }
@@ -248,6 +248,14 @@ export function trackSeededVideoObject(frames, seed, {
     const minY = Math.max(radius, previousY - range), maxY = Math.min(image.height - radius - 1, previousY + range);
     for (let cy = minY; cy <= maxY; cy += 2) {
       for (let cx = minX; cx <= maxX; cx += 2) {
+        const score = patchCorrelation(image, cx, cy, template);
+        if (score > best.score) best = { score, x: cx, y: cy };
+      }
+    }
+    // Affine la position au pixel près autour du meilleur candidat grossier.
+    const coarse = best;
+    for (let cy = Math.max(radius, coarse.y - 2); cy <= Math.min(image.height - radius - 1, coarse.y + 2); cy += 1) {
+      for (let cx = Math.max(radius, coarse.x - 2); cx <= Math.min(image.width - radius - 1, coarse.x + 2); cx += 1) {
         const score = patchCorrelation(image, cx, cy, template);
         if (score > best.score) best = { score, x: cx, y: cy };
       }
