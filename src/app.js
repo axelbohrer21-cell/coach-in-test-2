@@ -1827,18 +1827,18 @@ async function trackVideoObjectFromCoachSeed(analysisId,objectType,x,y){
     });
     const duration=validateVideoDuration(Number(sourceVideo.duration));
     const selectedTime=Math.max(0,Math.min(Math.max(0,duration-0.001),Number(player.currentTime)||0));
-    // Keep the tracking workload bounded for iPhone memory while improving
-    // spatial detail over the former 240px pass. Sampling remains 10 fps.
-    const width=Math.min(360,sourceVideo.videoWidth||360);
+    // Trade a small amount of spatial resolution for denser temporal sampling.
+    // The frame-count cap bounds the raw pixel buffer on memory-constrained phones.
+    const width=Math.min(320,sourceVideo.videoWidth||320);
     const height=Math.max(1,Math.round(width*(sourceVideo.videoHeight||180)/(sourceVideo.videoWidth||320)));
     const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
     const context=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
     if(!context)throw new Error('Le calcul d’image local est indisponible sur ce navigateur.');
     const start=0,end=duration;
-    const count=Math.max(1,Math.min(200,Math.floor((end-start)*10)+1));
+    const count=Math.max(1,Math.min(300,Math.ceil((end-start)*15)+1));
     const frames=[];
     for(let index=0;index<count;index++){
-      const seconds=Math.min(duration-0.001,start+index/10);
+      const seconds=count===1?start:Math.min(duration-0.001,start+(end-start)*index/(count-1));
       await seekTrackingFrame(sourceVideo,seconds);
       context.drawImage(sourceVideo,0,0,width,height);
       const pixels=context.getImageData(0,0,width,height);
