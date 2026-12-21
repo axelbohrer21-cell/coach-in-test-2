@@ -175,6 +175,10 @@ function normalizeTargetedEvidence(value: any) {
         status: ["detected", "tracked", "coach_seeded", "not_observable", "frame_dimensions_changed"].includes(item?.status) ? item.status : "not_observable",
         source: cleanText(item?.source, 50) || "local_tracking",
         bbox,
+        angle_2d_deg: finite(item?.angle_2d_deg),
+        length_image_ratio: finite(item?.length_image_ratio),
+        head: item?.head && typeof item.head === "object" ? { x: finite(item.head.x), y: finite(item.head.y) } : null,
+        handle: item?.handle && typeof item.handle === "object" ? { x: finite(item.handle.x), y: finite(item.handle.y) } : null,
       };
     }) : [];
     return {
@@ -194,6 +198,8 @@ function normalizeTargetedEvidence(value: any) {
   const objectTracking = {
     ball: normalizeObjectTrack(objectTrackingSource.ball, "ball"),
     racket_head: normalizeObjectTrack(objectTrackingSource.racket_head, "racket_head"),
+    racket_handle: normalizeObjectTrack(objectTrackingSource.racket_handle, "racket_handle"),
+    racket_axis: normalizeObjectTrack(objectTrackingSource.racket_axis, "racket_axis"),
   };
   const contactSource = objectTrackingSource.contact_candidate && typeof objectTrackingSource.contact_candidate === "object" ? objectTrackingSource.contact_candidate : null;
   const contactCandidate = contactSource ? {
@@ -251,7 +257,7 @@ function normalizeTargetedEvidence(value: any) {
     targeted_keyframes: targetedKeyframes,
     keyframe_selection: keyframeSelection,
     temporal_phase_map: temporalPhaseMap,
-    object_tracking: objectTracking.ball || objectTracking.racket_head ? { ...objectTracking, contact_candidate: contactCandidate } : null,
+    object_tracking: objectTracking.ball || objectTracking.racket_head || objectTracking.racket_handle || objectTracking.racket_axis ? { ...objectTracking, contact_candidate: contactCandidate } : null,
     object_detection_note: cleanText(value.object_detection_note, 400),
     measured_indicators: indicators.filter((item: any) => item.status === "measured_context_only").length,
     manual_review_indicators: indicators.filter((item: any) => item.status !== "measured_context_only").length,
