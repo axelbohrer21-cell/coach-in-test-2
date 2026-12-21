@@ -261,7 +261,7 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8, ha
   const limit = Math.max(0, Math.min(8, Math.floor(Number(max) || 0)));
   if (!limit) return [];
   const labels = [...new Set((Array.isArray(indicators) ? indicators : [])
-    .map(value => String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase())
+    .map(value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())
     .filter(Boolean))];
   if (!labels.length) return [];
   const side = handedness === 'left' ? 'left' : 'right';
