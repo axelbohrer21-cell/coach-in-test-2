@@ -81,8 +81,9 @@ export function buildBiomechanicalToolPlan({strokeType="general",criterionLabel=
     return {tool,reliability,enabled:reliability!=="blocked",reason:reliability==="blocked"?"Repères ou capteurs requis absents.":reliability==="indicative_only"?"Perspective ou plan caméra non adapté à une mesure angulaire fiable.":reliability==="coarse_timing_only"?"La fréquence d'images ou les horodatages ne permettent qu'une chronologie grossière.":rule.why};
   });
   const blocked = annotations.filter(item=>!item.enabled).map(item=>({tool:item.tool,reason:item.reason}));
+  const missingEvidence = rule.needs.filter(key => !requirementsMet([key], capture));
   return {
-    status:blocked.length===annotations.length?"insufficient_capture":blocked.length?"partial_capture":"ready_for_coach_review",
+    status:blocked.length===annotations.length?"insufficient_capture":(blocked.length || missingEvidence.length)?"partial_capture":"ready_for_coach_review",
     stroke:stroke.label,criterion:criterionLabel,problem_id:rule.id,reason:rule.why,
     primary_tools:annotations.filter(item=>item.enabled).map(item=>item.tool),
     annotations,blocked,required_evidence:rule.needs,missing_evidence:missingEvidence,
