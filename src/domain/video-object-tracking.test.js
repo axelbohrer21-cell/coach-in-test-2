@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { alignBallRacketObservations, proposeBallRacketContact, trackSeededVideoObject, trackSeededTennisObjects, trackDetectedObjectCandidates, combineRacketPointTracks, proposeBallRacketHeadProximity } from "./video-object-tracking.js";
+import { alignBallRacketObservations, proposeBallRacketContact, trackSeededVideoObject, trackSeededVideoObjectBidirectional, trackSeededTennisObjects, trackDetectedObjectCandidates, combineRacketPointTracks, proposeBallRacketHeadProximity } from "./video-object-tracking.js";
 
 const point = (timestamp_ms, x, y, visibility=1) => ({timestamp_ms,x,y,visibility});
 
@@ -212,4 +212,15 @@ test("n'utilise pas une graine balle seule sans suivi ultérieur", () => {
   const result = proposeBallRacketHeadProximity(ball, head, handle);
   assert.equal(result.candidate_count, 0);
   assert.equal(result.confirmed_count, 0);
+});
+
+
+test("suit l'objet avant et après l'image choisie par le coach", () => {
+  const frames = [imageFrame(0, 15, 20), imageFrame(.1, 19, 20), imageFrame(.2, 23, 21), imageFrame(.3, 27, 21), imageFrame(.4, 31, 21)];
+  const result = trackSeededVideoObjectBidirectional(frames, { x: 23 / 64, y: 21 / 48 }, { objectType: "ball", seedFrameIndex: 2 });
+  assert.deepEqual(result.tracking_directions, ["backward", "forward"]);
+  assert.equal(result.observations.length, 5);
+  assert.equal(result.observations[2].status, "coach_seeded");
+  assert.equal(result.tracked_frames, 4);
+  assert.deepEqual(result.observations.map(item => item.timestamp_ms), [0,100,200,300,400]);
 });
