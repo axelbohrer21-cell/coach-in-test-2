@@ -1620,9 +1620,15 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     strokeType,criterionLabel:indicator,capture:captureEvidence
   }));
   const selectedKeyframes=selectTargetedPoseKeyframes(poseFrames,normalizedIndicators,8);
+  const gestureContext={coach_selected_gesture:strokeType,detected_gesture:poseAnalysis.gesture_detection?.gesture||null,detected_family:poseAnalysis.gesture_detection?.gesture_family||null,detection_status:poseAnalysis.gesture_detection?.status||'not_available',detection_confidence:poseAnalysis.gesture_detection?.confidence??null,coach_selection_is_authoritative:true};
+  targetedEvidence.gesture_context=gestureContext;
+  targetedEvidence.criterion_scope={requested_indicators:normalizedIndicators,measurement_scope:'strictly_requested_criteria_only',unrequested_body_parts_excluded:true};
   targetedEvidence.targeted_keyframes=selectedKeyframes.map((frame,index)=>({
     frame_id:'targeted-'+(index+1),
     timestamp_seconds:frame.timestamp,
+    gesture_type:strokeType,
+    criterion_labels:normalizedIndicators,
+    measurement_scope:'requested_criteria_only',
     visibility:frame.visibility,
     joint_angles_2d:frame.joint_angles||{},
     frame_metrics_2d:frame.frame_metrics||{},
@@ -1631,7 +1637,10 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     limitations:['Repères 2D issus de la pose estimée.','Aucune validation du contact balle-raquette.','Perspective et occultations peuvent modifier les angles apparents.']
   }));
   targetedEvidence.keyframe_selection={
-    method:'criterion_targeted_pose_metrics_with_time_spread_fallback',
+    method:'criterion_only_pose_metrics_no_unrelated_fallback',
+    gesture_type:strokeType,
+    detected_gesture:gestureContext.detected_gesture,
+    detection_status:gestureContext.detection_status,
     requested_indicators:normalizedIndicators,
     selected_count:selectedKeyframes.length,
     maximum_count:8,
