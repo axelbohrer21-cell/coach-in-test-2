@@ -35,7 +35,7 @@ const coachObjectives=()=>state.sessionObjectives?.length?state.sessionObjective
 import { buildSessionProgression } from './domain/session-progression.js';
 import { buildAdaptiveTrainingProgram } from './domain/intelligence.js';
 import { getCoachScheduleType } from './domain/coach-schedule.js';
-import { analyzeVideoPose } from './domain/video-pose.js';
+import { analyzeVideoPose, selectTargetedPoseKeyframes } from './domain/video-pose.js';
 import { validateVideoDuration, validateVideoAnalysisWindow } from './domain/video-constraints.js';
 import { getVideoIndicators, normalizeVideoIndicators } from './domain/video-indicators.js';
 import { buildTargetedVideoEvidence } from './domain/video-target-analysis.js';
@@ -1569,6 +1569,28 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
   targetedEvidence.biomechanical_tool_plans=normalizedIndicators.map(indicator=>buildBiomechanicalToolPlan({
     strokeType,criterionLabel:indicator,capture:captureEvidence
   }));
+  const selectedKeyframes=selectTargetedPoseKeyframes(poseFrames,normalizedIndicators,8);
+  targetedEvidence.targeted_keyframes=selectedKeyframes.map((frame,index)=>({
+    frame_id:'targeted-'+(index+1),
+    timestamp_seconds:frame.timestamp,
+    visibility:frame.visibility,
+    joint_angles_2d:frame.joint_angles||{},
+    frame_metrics_2d:frame.frame_metrics||{},
+    overlay_image_data_url:frame.overlay_data_url,
+    evidence_status:'2d_pose_annotation_for_coach_review',
+    limitations:['Repères 2D issus de la pose estimée.','Aucune validation du contact balle-raquette.','Perspective et occultations peuvent modifier les angles apparents.']
+  }));
+  targetedEvidence.keyframe_selection={
+    method:'criterion_targeted_pose_metrics_with_time_spread_fallback',
+    requested_indicators:normalizedIndicators,
+    selected_count:selectedKeyframes.length,
+    maximum_count:8,
+    coach_validation_required:true,
+    no_measurable_criterion_fallback:selectedKeyframes.length>0&&!selectedKeyframes.some(frame=>{
+      const m=frame.frame_metrics||{},a=frame.joint_angles||{};
+      return Object.values(m).some(v=>typeof v==='number'&&Number.isFinite(v))||Object.values(a).some(v=>typeof v==='number'&&Number.isFinite(v));
+    })
+  };
   targetedEvidence.tool_selection_policy="Outils sélectionnés selon le geste, le critère et les preuves réellement disponibles. Les suivis balle/raquette restent indisponibles tant qu'un détecteur dédié n'est pas intégré.";
   targetedEvidence.capture_evidence=captureEvidence;
   const {data,error}=await supabase.functions.invoke('analyze-tennis-video',{body:{analysis_id:analysisId,theme,objective,pose_analysis:poseAnalysis,targeted_evidence:targetedEvidence,stroke_type:strokeType,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:criterionLabel,subtheme,indicators:normalizeVideoIndicators(indicators)}});
