@@ -1854,7 +1854,7 @@ async function trackVideoObjectFromCoachSeed(analysisId,objectType,x,y){
     const result={...forward,observations,tracked_frames:tracked,total_following_frames:Math.max(0,frames.length-1),status:tracked?'tracked_with_gaps':'seed_only',tracking_directions:['backward','forward'],seed_frame_index:seedFrameIndex};
     frames.length=0;backwardFrames.length=0;
     if(result.status==='seed_not_observable')throw new Error(result.explanation||'Le point choisi ne peut pas être suivi. Choisis un point plus contrasté.');
-    const seededTrack={...result,seed:{x:Number(x.toFixed(5)),y:Number(y.toFixed(5)),timestamp_ms:Math.round(start*1000)},updated_at:new Date().toISOString()};
+    const seededTrack={...result,seed:{x:Number(x.toFixed(5)),y:Number(y.toFixed(5)),timestamp_ms:Math.round(selectedTime*1000)},updated_at:new Date().toISOString()};
     let next=null;
     await patchVideoAnalysisResult(analysisId,current=>{
       const localAnalysis=current.local_analysis||{},evidence=localAnalysis.targeted_evidence||{};
@@ -1876,7 +1876,7 @@ async function trackVideoObjectFromCoachSeed(analysisId,objectType,x,y){
     });
     await dataService.loadCoachWorkspace(state.user.id);render('videos');
     const refreshedPlayer=$('[data-video-player="'+analysisId+'"]');
-    if(refreshedPlayer)refreshedPlayer.currentTime=start;
+    if(refreshedPlayer)refreshedPlayer.currentTime=selectedTime;
     const tracked=result.tracked_frames||0;
     toast((objectType==='ball'?'Balle':objectType==='racket_handle'?'Manche de raquette':'Tête de raquette')+' : '+tracked+' image(s) suivie(s) localement. Vérifie la trajectoire avant validation.');
   }catch(error){
