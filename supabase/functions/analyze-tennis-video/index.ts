@@ -137,6 +137,24 @@ function normalizeTargetedEvidence(value: any) {
     improvement_focus: cleanText(item?.improvement_focus, 900),
     interpretation: cleanText(item?.interpretation, 500),
   })).filter((item: any) => item.indicator) : [];
+  const targetedKeyframes = Array.isArray(value.targeted_keyframes) ? value.targeted_keyframes.slice(0, 8).map((frame: any, index: number) => ({
+    frame_id: cleanText(frame?.frame_id, 40) || "targeted-" + (index + 1),
+    timestamp_seconds: finite(frame?.timestamp_seconds),
+    visibility: finite(frame?.visibility),
+    joint_angles_2d: Object.fromEntries(Object.entries(frame?.joint_angles_2d || {}).slice(0, 16).map(([key, val]: [string, any]) => [cleanText(key, 60), finite(val)]).filter(([key, val]) => key && val !== null)),
+    frame_metrics_2d: Object.fromEntries(Object.entries(frame?.frame_metrics_2d || {}).slice(0, 24).map(([key, val]: [string, any]) => [cleanText(key, 80), finite(val)]).filter(([key, val]) => key && val !== null)),
+    overlay_available: frame?.overlay_available === true,
+    evidence_status: "2d_pose_annotation_for_coach_review",
+    limitations: ["Repères 2D issus de la pose estimée.", "Contact balle-raquette non validé.", "Perspective et occultations susceptibles de modifier les angles apparents."],
+  })).filter((frame: any) => frame.timestamp_seconds !== null && frame.timestamp_seconds >= 0) : [];
+  const keyframeSelection = value.keyframe_selection && typeof value.keyframe_selection === "object" ? {
+    method: cleanText(value.keyframe_selection.method, 100),
+    requested_indicators: Array.isArray(value.keyframe_selection.requested_indicators) ? value.keyframe_selection.requested_indicators.slice(0, 20).map((item: any) => cleanText(item, 120)).filter(Boolean) : [],
+    selected_count: targetedKeyframes.length,
+    maximum_count: 8,
+    coach_validation_required: true,
+    no_measurable_criterion_fallback: value.keyframe_selection.no_measurable_criterion_fallback === true,
+  } : null;
   return {
     version: 1,
     stroke_type: cleanText(value.stroke_type, 40) || "general",
@@ -148,6 +166,8 @@ function normalizeTargetedEvidence(value: any) {
       note: cleanText(phaseSource.note, 500) || "Les phases sont des repères temporels approximatifs ; le contact balle-raquette n’est pas détecté.",
     },
     indicators,
+    targeted_keyframes: targetedKeyframes,
+    keyframe_selection: keyframeSelection,
     measured_indicators: indicators.filter((item: any) => item.status === "measured_context_only").length,
     manual_review_indicators: indicators.filter((item: any) => item.status !== "measured_context_only").length,
     safety_note: cleanText(value.safety_note, 500) || "Mesures descriptives 2D uniquement ; validation du coach nécessaire.",
