@@ -126,13 +126,13 @@ test('targeted keyframes do not invent images or exceed the requested cap', () =
   assert.ok(selected.every(frame => typeof frame.overlay_data_url === 'string'));
 });
 
-test('targeted keyframes refuse unrelated fallback frames when the criterion is not measurable', () => {
+test('targeted keyframes do not rank axial shoulder rotation from a 2D shoulder-line tilt', () => {
   const frames = Array.from({ length: 8 }, (_, index) => ({
     timestamp: index,
     overlay_data_url: 'data:image/jpeg;base64,frame' + index,
-    frame_metrics: {},
+    frame_metrics: { shoulder_pelvis_tilt_difference_deg: index * 3 },
   }));
-  assert.deepEqual(selectTargetedPoseKeyframes(frames, ['rotation 3D'], 3), []);
+  assert.deepEqual(selectTargetedPoseKeyframes(frames, ['Rotation des épaules'], 3), []);
 });
 
 test('segmentTargetedKeyframesByTime maps selected frames into temporal thirds without claiming biomechanical phases',()=>{
