@@ -48,7 +48,8 @@ export function summarizePoseTrackingCoverage(frames,durationSeconds){
   if(!Array.isArray(frames)||!frames.length||!Number.isFinite(duration)||duration<=0)return {sample_count:0,detected_samples:0,coverage_ratio:0,longest_gap_seconds:duration>0?Number(duration.toFixed(3)):null};
   const ordered=[...frames].filter(frame=>Number.isFinite(Number(frame?.timestamp))).sort((a,b)=>a.timestamp-b.timestamp);
   const detected=ordered.filter(frame=>Array.isArray(frame.landmarks)&&frame.landmarks.length>=33&&Number(frame.visibility)>=.45);
-  let longest=0,previous=-Infinity;
+  if(!detected.length)return {sample_count:ordered.length,detected_samples:0,coverage_ratio:0,longest_gap_seconds:Number(duration.toFixed(3))};
+  let longest=0,previous=0;
   for(const frame of detected){const time=Number(frame.timestamp);if(previous===-Infinity)longest=Math.max(longest,time);else longest=Math.max(longest,time-previous);previous=time;}
   if(previous!==-Infinity)longest=Math.max(longest,duration-previous);
   return {sample_count:ordered.length,detected_samples:detected.length,coverage_ratio:ordered.length?Number((detected.length/ordered.length).toFixed(3)):0,longest_gap_seconds:Number(longest.toFixed(3))};
