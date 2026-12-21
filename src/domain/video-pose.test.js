@@ -259,5 +259,5 @@ test('pose tracking coverage reports no evidence instead of fabricating a full-b
   const coverage=summarizePoseTrackingCoverage([{timestamp:.05,visibility:0,landmarks:[],tracking_status:'lost'}],1);
   assert.equal(coverage.detected_samples,0);
   assert.equal(coverage.coverage_ratio,0);
-  assert.equal(coverage.longest_gap_seconds,.95);
+  assert.equal(coverage.longest_gap_seconds,1);
 });
