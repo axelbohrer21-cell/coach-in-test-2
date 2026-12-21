@@ -635,7 +635,7 @@ function renderVideoPosePlaybackOverlay(layer,video,mediaTime=Number(video.curre
   // Never extrapolate or bridge a long detection gap: an absent pose is preferable
   // to a convincing-looking skeleton at a position the model did not observe.
   const nearestDelta=Math.min(Math.abs(time-leftTime),Math.abs(rightTime-time));
-  if(!Number.isFinite(leftTime)||!Number.isFinite(rightTime)||nearestDelta>0.18||rightTime-leftTime>0.18)return '';
+  if(!Number.isFinite(leftTime)||!Number.isFinite(rightTime)||nearestDelta>0.10||rightTime-leftTime>0.10)return '';
   const mix=rightIndex===leftIndex||rightTime<=leftTime?0:Math.max(0,Math.min(1,(time-leftTime)/(rightTime-leftTime)));
   const leftPoints=Array.isArray(left?.landmarks)?left.landmarks:[];
   const rightPoints=Array.isArray(right?.landmarks)?right.landmarks:[];
