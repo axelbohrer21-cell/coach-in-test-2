@@ -611,7 +611,7 @@ function trackPresentedVideoFrames(video){
     // Synchronise the pose overlay with frames actually presented by the decoder,
     // rather than waiting for the lower-frequency HTMLMediaElement timeupdate event.
     const layer=video.closest('.video-annotation-stage')?.querySelector('[data-video-annotation-layer]');
-    if(layer&&layer.dataset.drawing!=='true'&&Number.isFinite(mediaTime)){
+    if(layer&&layer.dataset.drawing!=='true'&&video.paused&&video.dataset.showPoseKeyframe==='true'&&Number.isFinite(mediaTime)){
       renderVideoPosePlaybackOverlayFrame(layer,video,mediaTime);
     }
     if(video.isConnected)video.requestVideoFrameCallback(onFrame);
@@ -652,9 +652,15 @@ function renderVideoPosePlaybackOverlay(layer,video,mediaTime=Number(video.curre
   const angleText=readings.length?'<g class="video-centered-indicators"><rect x="245" y="24" width="510" height="'+(48+Math.ceil(readings.length/2)*42)+'" rx="22" fill="#071326" fill-opacity=".88" stroke="#c8f36a" stroke-opacity=".65" stroke-width="2"/><text x="500" y="58" text-anchor="middle" fill="#c8f36a" font-size="24" font-weight="800" letter-spacing="2">REPÈRES TECHNIQUES</text>'+readings.map(([key,label],i)=>'<text x="'+(i%2===0?365:635)+'" y="'+(96+Math.floor(i/2)*42)+'" text-anchor="middle" fill="#ffffff" font-size="28" font-weight="800">'+label+' · '+Math.round(angles[key])+'°</text>').join('')+'</g>':'';
   return '<g class="video-auto-pose-overlay" pointer-events="none">'+lines+joints+angleText+'</g>';
 }
+function isVideoAtPoseKeyframe(video,time=Number(video.currentTime)){
+  let keyframes=[];
+  try{keyframes=JSON.parse(video.dataset.poseKeyframes||'[]').map(Number).filter(Number.isFinite);}catch{return false;}
+  return Number.isFinite(time)&&keyframes.some(timestamp=>Math.abs(timestamp-time)<=0.18);
+}
 function renderVideoPlaybackOverlay(layer,video){
   const annotations=videoAnnotationDrafts.get(layer.dataset.videoId)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));
-  layer.innerHTML=renderVideoAnnotationSvg(annotations,layer.dataset.videoId,video.currentTime)+renderVideoPosePlaybackOverlay(layer,video);
+  const showPose=video.paused&&video.dataset.showPoseKeyframe==='true'&&isVideoAtPoseKeyframe(video);
+  layer.innerHTML=renderVideoAnnotationSvg(annotations,layer.dataset.videoId,video.currentTime)+(showPose?renderVideoPosePlaybackOverlay(layer,video):'');
 }
 function renderVideoPosePlaybackOverlayFrame(layer,video,mediaTime){
   const markup=renderVideoPosePlaybackOverlay(layer,video,mediaTime);
@@ -690,15 +696,31 @@ $('#page-content').addEventListener('timeupdate',event=>{
 $('#page-content').addEventListener('seeking',event=>{
   const video=event.target.closest?.('[data-video-player]');
   if(!video)return;
+  video.dataset.showPoseKeyframe='false';
+  const layer=video.closest('.video-annotation-stage')?.querySelector('[data-video-annotation-layer]');
+  if(layer)renderVideoPlaybackOverlay(layer,video);
   try{
-    const keyframes=JSON.parse(video.dataset.poseKeyframes||'[]').map(Number).filter(Number.isFinite).sort((a,b)=>a-b);
+    const keyframes=JSON.parse(video.dataset.poseKeyframes||'[]').map(Number).filter(Number.isFinite).sort((a,b)=>b-a);
     video.dataset.nextKeyframeIndex=String(keyframes.findIndex(time=>time>video.currentTime+.02)<0?keyframes.length:keyframes.findIndex(time=>time>video.currentTime+.02));
   }catch{video.dataset.nextKeyframeIndex='0';}
 },true);
 
+$('#page-content').addEventListener('seeked',event=>{
+  const video=event.target.closest?.('[data-video-player]');
+  if(!video)return;
+  video.dataset.showPoseKeyframe=String(video.paused&&isVideoAtPoseKeyframe(video));
+  const layer=video.closest('.video-annotation-stage')?.querySelector('[data-video-annotation-layer]');
+  if(layer&&layer.dataset.drawing!=='true')renderVideoPlaybackOverlay(layer,video);
+},true);
+
 $('#page-content').addEventListener('play',event=>{
   const video=event.target.closest?.('[data-video-player]');
-  if(video)trackPresentedVideoFrames(video);
+  if(video){
+    video.dataset.showPoseKeyframe='false';
+    const layer=video.closest('.video-annotation-stage')?.querySelector('[data-video-annotation-layer]');
+    if(layer)renderVideoPlaybackOverlay(layer,video);
+    trackPresentedVideoFrames(video);
+  }
 },true);
 
 
