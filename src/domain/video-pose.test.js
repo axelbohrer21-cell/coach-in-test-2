@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateAngle2D, scaledVideoDimensions, calculateFrameMetrics, summarizeFrameMetrics } from './video-pose.js';
+import { calculateAngle2D, scaledVideoDimensions, calculateFrameMetrics, summarizeFrameMetrics, segmentTargetedKeyframesByTime } from './video-pose.js';
 
 test('calculateAngle2D returns a right angle for perpendicular segments',()=>{
   const point=(x,y)=>({x,y,visibility:1});
@@ -131,4 +131,19 @@ test('targeted keyframes fall back to time-spread frames when the criterion is n
     frame_metrics: {},
   }));
   assert.deepEqual(selectTargetedPoseKeyframes(frames, ['rotation 3D'], 3).map(frame => frame.timestamp), [0, 4, 7]);
+});
+
+test('segmentTargetedKeyframesByTime maps selected frames into temporal thirds without claiming biomechanical phases',()=>{
+  const frames=[{timestamp:1},{timestamp:4},{timestamp:8}];
+  const result=segmentTargetedKeyframesByTime(frames,0,9);
+  assert.equal(result.available,true);
+  assert.equal(result.method,'equal_temporal_thirds');
+  assert.deepEqual(result.phases.map(phase=>phase.keyframe_timestamps),[[1],[4],[8]]);
+  assert.equal(result.impact_detection,'not_detected');
+  assert.equal(result.coach_validation_required,true);
+  assert.match(result.note,/contact balle-raquette ne sont pas détectés/);
+});
+test('segmentTargetedKeyframesByTime rejects invalid time windows',()=>{
+  assert.equal(segmentTargetedKeyframesByTime([{timestamp:1}],2,2).available,false);
+  assert.deepEqual(segmentTargetedKeyframesByTime(null,0,2).phases,[]);
 });
