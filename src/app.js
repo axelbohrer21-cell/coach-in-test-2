@@ -1623,6 +1623,18 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
   const gestureContext={coach_selected_gesture:strokeType,detected_gesture:poseAnalysis.gesture_detection?.gesture||null,detected_family:poseAnalysis.gesture_detection?.gesture_family||null,detection_status:poseAnalysis.gesture_detection?.status||'not_available',detection_confidence:poseAnalysis.gesture_detection?.confidence??null,coach_selection_is_authoritative:true};
   targetedEvidence.gesture_context=gestureContext;
   targetedEvidence.criterion_scope={requested_indicators:normalizedIndicators,measurement_scope:'strictly_requested_criteria_only',unrequested_body_parts_excluded:true};
+  const measurementKeyMatches=(key,criterion)=>{
+    const label=String(criterion||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
+    const name=String(key||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
+    if(/coude|elbow|bras/.test(label))return /elbow|coude/.test(name);
+    if(/genou|jambe|knee/.test(label))return /knee|genou/.test(name);
+    if(/tronc|posture|inclinaison/.test(label))return /trunk|tronc|lean/.test(name);
+    if(/epaule|shoulder/.test(label))return /shoulder|epaule/.test(name);
+    if(/bassin|pelvis/.test(label))return /pelvis|hip|bassin/.test(name);
+    if(/appui|pied|foot/.test(label))return /foot|pied|ankle|appui/.test(name);
+    return false;
+  };
+  const filterMeasurements=(source,criterion)=>Object.fromEntries(Object.entries(source||{}).filter(([key,value])=>measurementKeyMatches(key,criterion)&&typeof value==='number'&&Number.isFinite(value)));
   targetedEvidence.targeted_keyframes=selectedKeyframes.map((frame,index)=>({
     frame_id:'targeted-'+(index+1),
     timestamp_seconds:frame.timestamp,
@@ -1630,8 +1642,9 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     criterion_labels:normalizedIndicators,
     measurement_scope:'requested_criteria_only',
     visibility:frame.visibility,
-    joint_angles_2d:frame.joint_angles||{},
-    frame_metrics_2d:frame.frame_metrics||{},
+    joint_angles_2d:Object.fromEntries(Object.entries(frame.joint_angles||{}).filter(([key,value])=>normalizedIndicators.some(criterion=>measurementKeyMatches(key,criterion))&&typeof value==='number'&&Number.isFinite(value))),
+    frame_metrics_2d:Object.fromEntries(Object.entries(frame.frame_metrics||{}).filter(([key,value])=>normalizedIndicators.some(criterion=>measurementKeyMatches(key,criterion))&&typeof value==='number'&&Number.isFinite(value))),
+    criterion_measurements:Object.fromEntries(normalizedIndicators.map(criterion=>[criterion,{...filterMeasurements(frame.joint_angles,criterion),...filterMeasurements(frame.frame_metrics,criterion)}]).filter(([,values])=>Object.keys(values).length>0)),
     overlay_available:Boolean(frame.overlay_data_url),
     evidence_status:'2d_pose_annotation_for_coach_review',
     limitations:['Repères 2D issus de la pose estimée.','Aucune validation du contact balle-raquette.','Perspective et occultations peuvent modifier les angles apparents.']
