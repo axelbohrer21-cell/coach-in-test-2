@@ -1874,7 +1874,7 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
     if(uploadError)throw uploadError;
     uploaded=true;
     const {error:insertError}=await supabase.from('coach_video_analyses').insert({
-      id:analysisId,coach_id:state.user.id,player_id:playerId,title,stroke_type:'auto',
+      id:analysisId,coach_id:state.user.id,player_id:playerId,title,stroke_type:'general',
       video_path:videoPath,video_mime:videoMime,video_size_bytes:file.size,
       duration_seconds:Number(duration.toFixed(2)),status:'uploaded',
       analysis_result:{local_request:{theme,objective,stroke_type:'auto',handedness,camera_view:cameraView,criterion_id:'',criterion_label:'Analyse automatique complète',subtheme:'Analyse automatique',indicators:[],analysis_start_seconds:safeAnalysisStart,analysis_end_seconds:safeAnalysisEnd,analysis_mode:'automatic_video_first'}}
