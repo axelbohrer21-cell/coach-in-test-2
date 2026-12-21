@@ -278,3 +278,21 @@ test('per-joint tracking distinguishes tracked, low-confidence and lost landmark
   assert.equal(states.length,33);
   assert.deepEqual(classifyPoseJointTracking([]),[]);
 });
+
+test('summarizePoseTrackingCoverage uses the absolute analysis window and counts only fully tracked poses',()=>{
+  const pose=(timestamp,visibility=0.9)=>({timestamp,visibility,landmarks:Array.from({length:33},()=>({visibility}))});
+  const result=summarizePoseTrackingCoverage([pose(10.1),pose(10.5,0.5),pose(10.9)],1,10);
+  assert.equal(result.sample_count,3);
+  assert.equal(result.detected_samples,2);
+  assert.equal(result.coverage_ratio,0.667);
+  assert.equal(result.longest_gap_seconds,0.5);
+  assert.equal(result.window_start_seconds,10);
+  assert.equal(result.window_end_seconds,11);
+});
+test('summarizePoseTrackingCoverage reports the full window as a gap when no pose is tracked',()=>{
+  const frames=[{timestamp:4.2,visibility:0.5,landmarks:Array.from({length:33},()=>({visibility:0.5}))}];
+  const result=summarizePoseTrackingCoverage(frames,2,4);
+  assert.equal(result.detected_samples,0);
+  assert.equal(result.coverage_ratio,0);
+  assert.equal(result.longest_gap_seconds,2);
+});
