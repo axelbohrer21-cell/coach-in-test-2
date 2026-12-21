@@ -115,6 +115,21 @@ test('targeted keyframes prioritize measured extremes for the requested criterio
   assert.deepEqual(selected.map(frame => frame.timestamp), [...selected.map(frame => frame.timestamp)].sort((a,b) => a-b));
 });
 
+test('elbow-height keyframes are ranked by relative elbow height, not elbow angle', () => {
+  const heights = [0.1, 0.2, 0.9, 0.3, 0.4, 0.5, 0.6, 0.7];
+  const frames = heights.map((height, index) => ({
+    timestamp: index * 0.5,
+    overlay_data_url: 'data:image/jpeg;base64,frame' + index,
+    frame_metrics: {
+      right_elbow_height_relative_to_shoulder_ratio: height,
+      right_elbow_interior_angle_deg: index === 0 ? 179 : 80 + index,
+    },
+  }));
+  const selected = selectTargetedPoseKeyframes(frames, ['Hauteur du coude'], 3);
+  assert.ok(selected.some(frame => frame.timestamp === 1));
+  assert.ok(!selected.some(frame => frame.timestamp === 0));
+});
+
 test('targeted keyframes do not invent images or exceed the requested cap', () => {
   const frames = Array.from({ length: 12 }, (_, index) => ({
     timestamp: index,
