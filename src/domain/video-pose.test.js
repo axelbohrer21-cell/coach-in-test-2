@@ -98,3 +98,37 @@ test('pose sampling rejects windows shorter than one second and invalid duration
   assert.equal(calculatePoseSampleCount(.99),0);
   assert.equal(calculatePoseSampleCount(Number.NaN),0);
 });
+
+import { selectTargetedPoseKeyframes } from './video-pose.js';
+
+test('targeted keyframes prioritize measured extremes for the requested criterion', () => {
+  const frames = Array.from({ length: 8 }, (_, index) => ({
+    timestamp: index * 0.5,
+    overlay_data_url: 'data:image/jpeg;base64,frame' + index,
+    frame_metrics: { left_knee_flexion_proxy_deg: index === 5 ? 62 : 20 + index },
+  }));
+  const selected = selectTargetedPoseKeyframes(frames, ['flexion des jambes'], 3);
+  assert.equal(selected.length, 3);
+  assert.ok(selected.some(frame => frame.timestamp === 2.5));
+  assert.deepEqual(selected.map(frame => frame.timestamp), [...selected.map(frame => frame.timestamp)].sort((a,b) => a-b));
+});
+
+test('targeted keyframes do not invent images or exceed the requested cap', () => {
+  const frames = Array.from({ length: 12 }, (_, index) => ({
+    timestamp: index,
+    overlay_data_url: index % 2 ? null : 'data:image/jpeg;base64,frame',
+    frame_metrics: { trunk_lean_from_vertical_deg: index },
+  }));
+  const selected = selectTargetedPoseKeyframes(frames, ['inclinaison du tronc'], 4);
+  assert.equal(selected.length, 4);
+  assert.ok(selected.every(frame => typeof frame.overlay_data_url === 'string'));
+});
+
+test('targeted keyframes fall back to time-spread frames when the criterion is not measurable', () => {
+  const frames = Array.from({ length: 8 }, (_, index) => ({
+    timestamp: index,
+    overlay_data_url: 'data:image/jpeg;base64,frame' + index,
+    frame_metrics: {},
+  }));
+  assert.deepEqual(selectTargetedPoseKeyframes(frames, ['rotation 3D'], 3).map(frame => frame.timestamp), [0, 4, 7]);
+});
