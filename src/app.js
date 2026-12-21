@@ -1897,8 +1897,9 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
     const poseAnalysis=await analyzeVideoPose(file,{startSeconds:safeAnalysisStart,endSeconds:safeAnalysisEnd,indicators:[],handedness});
     if(poseAnalysis.available)poseAnalysis.gesture_detection=detectTennisGesture(poseAnalysis.frames,{handedness});
     const detected=poseAnalysis.gesture_detection||{};
-    const detectedText=String(detected.subtype||detected.gesture||'').toLowerCase();
-    const stroke=detectedText.includes('serve')?'serve':detectedText.includes('groundstroke')?'general':detectedText.includes('compact')?'general':detectedText.includes('overhead')?'general':'general';
+    // A heuristic gesture is only a candidate. It must not silently select
+    // service-specific measurements or change the analysis scope.
+    const stroke='general';
     const indicators=poseAnalysis.available?getVideoIndicators(stroke):[];
     button.textContent='Construction du rapport biomécanique…';
     await runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType:stroke,handedness,cameraView,criterionId:'',criterionLabel:'Analyse automatique complète',subtheme:'Analyse automatique',indicators});
@@ -1933,8 +1934,9 @@ async function retryVideoAnalysis(analysisId){
     const handedness=request.handedness||'right';
     const poseAnalysis=await analyzeVideoPose(file,{startSeconds:request.analysis_start_seconds??0,endSeconds:request.analysis_end_seconds??null,indicators:request.indicators||[],handedness});
     if(poseAnalysis.available)poseAnalysis.gesture_detection=detectTennisGesture(poseAnalysis.frames,{handedness});
-    const detectedText=String(poseAnalysis.gesture_detection?.subtype||poseAnalysis.gesture_detection?.gesture||'').toLowerCase();
-    const strokeType=detectedText.includes('serve')?'serve':'general';
+    // Keep the analysis scope neutral until the coach explicitly confirms
+    // a gesture; a heuristic candidate is evidence for review, not a decision.
+    const strokeType='general';
     const indicators=Array.isArray(request.indicators)&&request.indicators.length?request.indicators:(poseAnalysis.available?getVideoIndicators(strokeType):[]);
     await runStoredVideoPoseAnalysis({analysisId,theme:theme||'Analyse automatique',objective:objective||'Analyse automatique complète du geste détecté.',poseAnalysis,strokeType,handedness,cameraView:request.camera_view||'unknown',criterionId:'',criterionLabel:'Analyse automatique complète',subtheme:'Analyse automatique',indicators});
     await dataService.loadCoachWorkspace(state.user.id);render('videos');
