@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { alignBallRacketObservations, proposeBallRacketContact } from "./video-object-tracking.js";
+import { alignBallRacketObservations, proposeBallRacketContact, trackSeededVideoObject, trackSeededTennisObjects } from "./video-object-tracking.js";
 
 const point = (timestamp_ms, x, y, visibility=1) => ({timestamp_ms,x,y,visibility});
 
@@ -57,4 +57,50 @@ test("rejette les coordonnées hors image et les doublons temporels", () => {
 test("rejette les seuils et paramètres invalides", () => {
   assert.throws(()=>proposeBallRacketContact([],[],{proximityThreshold:0}),/seuil/);
   assert.throws(()=>alignBallRacketObservations([],[],{maxTimestampDeltaMs:-1}),/Paramètres/);
+});
+
+function imageFrame(timestamp, centerX, centerY, radius = 3, visible = true) {
+  const width = 64, height = 48;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const index = (y * width + x) * 4;
+      const inside = visible && Math.hypot(x - centerX, y - centerY) <= radius;
+      const value = inside ? 235 : 12;
+      data[index] = value; data[index + 1] = value; data[index + 2] = value; data[index + 3] = 255;
+    }
+  }
+  return { timestamp, width, height, data };
+}
+
+test("suit une balle initialisée par le coach avec un calcul local", () => {
+  const frames = [imageFrame(0, 15, 20), imageFrame(.1, 19, 20), imageFrame(.2, 23, 21), imageFrame(.3, 27, 21)];
+  const result = trackSeededVideoObject(frames, { x: 15 / 64, y: 20 / 48 }, { objectType: "ball" });
+  assert.equal(result.status, "tracked_with_gaps");
+  assert.equal(result.coach_seed_required, true);
+  assert.equal(result.observations[0].status, "coach_seeded");
+  assert.equal(result.observations.filter(item => item.status === "tracked").length, 3);
+  assert.ok(Math.abs(result.observations[3].x - 27 / 64) < .04);
+  assert.ok(result.observations.every(item => Number.isFinite(item.timestamp_ms)));
+});
+
+test("ne fabrique aucune position lorsque l'objet devient occulté", () => {
+  const frames = [imageFrame(0, 15, 20), imageFrame(.1, 19, 20), imageFrame(.2, 0, 0, 3, false)];
+  const result = trackSeededVideoObject(frames, { x: 15 / 64, y: 20 / 48 });
+  assert.equal(result.observations[2].status, "not_observable");
+  assert.equal(result.observations[2].x, null);
+  assert.equal(result.observations[2].y, null);
+});
+
+test("demande une initialisation coach distincte pour la balle et la tête de raquette", () => {
+  const frames = [imageFrame(0, 15, 20), imageFrame(.1, 19, 20)];
+  const result = trackSeededTennisObjects(frames, { ball: { x: 15 / 64, y: 20 / 48 } });
+  assert.equal(result.ball.status, "tracked_with_gaps");
+  assert.equal(result.racket_head.status, "seed_required");
+});
+
+test("rejette les images mal formées et les coordonnées initiales invalides", () => {
+  assert.equal(trackSeededVideoObject([], { x: .5, y: .5 }).status, "insufficient_data");
+  assert.equal(trackSeededVideoObject([{ width: 20, height: 20, data: [] }], { x: .5, y: .5 }).status, "invalid_frames");
+  assert.throws(() => trackSeededVideoObject([imageFrame(0, 15, 20)], { x: 2, y: .5 }), /normalisé/);
 });
