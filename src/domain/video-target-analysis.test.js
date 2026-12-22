@@ -369,3 +369,17 @@ test('knee angle and extension labels resolve only to knee evidence', () => {
     ]);
   }
 });
+
+
+test('hauteur du coude ne conserve que la mesure du côté dominant', () => {
+  const result = buildTargetedVideoEvidence({
+    frames: frames(),
+    summary: { metrics: {
+      left_elbow_height_relative_to_shoulder_ratio: { mean: 0.4, min: 0.3, max: 0.5, valid_samples: 8 },
+      right_elbow_height_relative_to_shoulder_ratio: { mean: 0.2, min: 0.1, max: 0.3, valid_samples: 8 },
+    } },
+  }, { handedness: 'right', indicators: ['Hauteur du coude'] });
+  assert.deepEqual(result.indicators[0].measurements.map(item => item.key), [
+    'right_elbow_height_relative_to_shoulder_ratio'
+  ]);
+});
