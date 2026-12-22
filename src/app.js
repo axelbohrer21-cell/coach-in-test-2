@@ -1740,7 +1740,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     if(/epaule|shoulder/.test(label))return /shoulder|epaule/.test(name);
     if(/^(?:bassin|pelvis)$/.test(label))return false; // Le déplacement du bassin est une mesure de trajectoire sur le clip, pas une mesure de cette image-clé.
     if(/appui|pied|foot|ecartement des appuis/.test(label))return /foot|pied|ankle|appui|stance_width|foot_spacing/.test(name);
-    if(/replacement|deplacement|trajectoire du bassin/.test(label))return /body_center_path_image_ratio/.test(name);
+    if(/replacement|deplacement|trajectoire du bassin/.test(label))return false; // Une trajectoire est une mesure de séquence, jamais une valeur instantanée d’image-clé.
     return false;
   };
   const filterMeasurements=(source,criterion)=>Object.fromEntries(Object.entries(source||{}).filter(([key,value])=>measurementKeyMatches(key,criterion)&&typeof value==='number'&&Number.isFinite(value)));
