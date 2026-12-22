@@ -421,6 +421,33 @@ $('#page-content').addEventListener('input',event=>{
  const output=slider.closest('label')?.querySelector('[data-mental-confidence-output]');
  if(output)output.textContent=slider.value;
 });
+$('#page-content').addEventListener('click',event=>{
+ const button=event.target.closest('[data-mental-question-submit]');
+ if(!button)return;
+ const card=button.closest('[data-mental-question-card]');
+ const form=button.closest('form[data-mental-response-form]');
+ if(!card||!form)return;
+ const course=mentalModules.find(item=>item.id===form.dataset.moduleId);
+ const question=course?.questions.find(item=>item.id===card.dataset.questionId);
+ const selected=card.querySelector('input[type="radio"]:checked');
+ if(!question||!selected){toast('Choisis une réponse avant de la valider.','error');return;}
+ const option=question.options.find(item=>item.value===selected.value);
+ if(!option)return;
+ const slide=card.querySelector('[data-mental-explanation]');
+ const status=slide.querySelector('[data-feedback-status]');
+ const title=slide.querySelector('[data-feedback-title]');
+ const copy=slide.querySelector('[data-feedback-copy]');
+ const transfer=slide.querySelector('[data-feedback-transfer]');
+ status.textContent=option.isBest?'BON REPÈRE':'ON APPROFONDIT';
+ title.textContent=option.isBest?'Pourquoi cette réponse est utile':'Ce que cette réponse nous apprend';
+ copy.textContent=option.feedback;
+ transfer.textContent=course.situations[course.questions.indexOf(question)%course.situations.length]+' Le but est de choisir une action concrète que tu peux tester au prochain point.';
+ slide.querySelector('input[type="hidden"]').value=(option.isBest?'Repère pertinent — ':'Piste à retravailler — ')+option.feedback;
+ slide.hidden=false;
+ card.dataset.answered='true';
+ button.textContent='Revoir mon explication';
+ slide.scrollIntoView({behavior:'smooth',block:'nearest'});
+});
 $('#page-content').addEventListener('click',async event=>{
  if(!event.target.closest('[data-mental-refresh]'))return;
  state.mentalResponsesLoaded=false;
