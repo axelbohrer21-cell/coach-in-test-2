@@ -5,11 +5,16 @@ const MIN_VISIBILITY = 0.45;
 const INDICATOR_RULES = [
   { test: /hauteur du coude/i, metrics: ["left_elbow_height_relative_to_shoulder_ratio", "right_elbow_height_relative_to_shoulder_ratio"] },
   { test: /position du coude/i, metrics: [] },
+  { test: /^coude$/i, metrics: ["left_elbow", "right_elbow"] },
   { test: /angle du coude|flexion du coude/i, metrics: ["left_elbow", "right_elbow"] },
   { test: /angle bras.tronc|angle du bras/i, metrics: ["left_arm_torso", "right_arm_torso"] },
+  { test: /^(?:genou|jambes?)$/i, metrics: ["left_knee_flexion_proxy_deg", "right_knee_flexion_proxy_deg"] },
   { test: /flexion des jambes|extension des jambes|flexion du genou/i, metrics: ["left_knee_flexion_proxy_deg", "right_knee_flexion_proxy_deg"] },
+  { test: /^(?:appuis?|pieds?)$/i, metrics: ["stance_width_to_body_height_ratio"] },
   { test: /placement des appuis|écartement des appuis|largeur des appuis/i, metrics: ["stance_width_to_body_height_ratio"] },
+  { test: /^(?:tronc|posture)$/i, metrics: ["trunk_lean_from_vertical_deg"] },
   { test: /position du tronc|inclinaison du tronc/i, metrics: ["trunk_lean_from_vertical_deg"] },
+  { test: /^(?:bassin|replacement|déplacement)$/i, metrics: ["body_center_path_image_ratio"] },
   { test: /replacement|déplacement latéral|trajectoire du bassin/i, metrics: ["body_center_path_image_ratio"] },
 ];
 
