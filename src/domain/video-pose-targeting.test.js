@@ -71,3 +71,17 @@ test('une observation de position du coude ne se transforme pas en mesure d angl
   const frames = [frame(0.1, { right_elbow: 95 }), frame(0.5, { right_elbow: 145 })];
   assert.deepEqual(selectTargetedPoseKeyframes(frames, ['Position du coude'], 8), []);
 });
+
+test('les libellés courts Genou, Appuis, Tronc et Bassin activent uniquement leur zone', () => {
+  const knee = getTargetedOverlaySpec(['Genou']);
+  assert.deepEqual(knee.angleTriplets.map(item => item.key), ['left_knee', 'right_knee']);
+  const feet = getTargetedOverlaySpec(['Appuis']);
+  assert.equal(feet.highlightFeet, true);
+  assert.equal(feet.highlightTrunk, false);
+  const trunk = getTargetedOverlaySpec(['Tronc']);
+  assert.equal(trunk.highlightTrunk, true);
+  assert.equal(trunk.highlightFeet, false);
+  const pelvis = getTargetedOverlaySpec(['Bassin']);
+  assert.equal(pelvis.highlightPelvisLine, true);
+  assert.equal(pelvis.highlightFeet, false);
+});
