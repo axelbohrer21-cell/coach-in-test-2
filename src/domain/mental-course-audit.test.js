@@ -137,3 +137,10 @@ test('player question, written-answer, explanation and submission controls are w
   assert.ok(appSource.includes("card.dataset.answered='true'"));
   assert.ok(appSource.includes('unanswered'));
 });
+
+test('coach-only education is not displayed in the player course library', () => {
+  assert.ok(mentalSource.includes("const playerMentalModules = mentalModules.filter(course => course.id !== 'coach');"));
+  assert.ok(mentalSource.includes('playerMentalModules.map(playerCourseMarkup)'));
+  assert.ok(mentalSource.includes('<b>11</b> thèmes'));
+  assert.ok(mentalSource.includes('<b>33</b> exercices'));
+});
