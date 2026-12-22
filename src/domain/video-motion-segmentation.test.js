@@ -7,7 +7,7 @@ function frame(timestamp, wristX, wristY = 0.5) {
   landmarks[16] = { x: wristX, y: wristY, visibility: 0.99 };
   landmarks[14] = { x: wristX - 0.04, y: wristY + 0.03, visibility: 0.99 };
   landmarks[12] = { x: 0.5, y: 0.4, visibility: 0.99 };
-  return { timestamp, landmarks };
+  return { timestamp, tracking_status: "tracked", landmarks };
 }
 
 test("segmente un mouvement de bras et conserve un statut de proxy", () => {
@@ -69,4 +69,22 @@ test("refuse de certifier des phases si la visibilité du corps est insuffisante
   const result = segmentGesturePhases(frames);
   assert.equal(result.available, false);
   assert.equal(result.impact_detection, "not_detected");
+});
+
+
+test("ne relie pas deux vitesses de poignet à travers une image non suivie", () => {
+  const xs = [0.2,0.2,0.21,0.25,0.34,0.48,0.62,0.7,0.73,0.74,0.74,0.74];
+  const frames = xs.map((x, i) => frame(i / 10, x));
+  frames[5] = { ...frames[5], tracking_status: "identity_uncertain" };
+  const result = segmentGesturePhases(frames);
+  assert.equal(result.available, false);
+  assert.equal(result.impact_detection, "not_detected");
+});
+
+test("ne lisse pas une vitesse manquante en créant une observation intermédiaire", () => {
+  const xs = [0.2,0.2,0.21,0.25,0.34,0.48,0.62,0.7,0.73,0.74,0.74,0.74];
+  const frames = xs.map((x, i) => frame(i / 10, x));
+  frames[5] = { ...frames[5], tracking_status: "lost" };
+  const result = segmentGesturePhases(frames);
+  assert.equal(result.available, false);
 });
