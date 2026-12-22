@@ -430,7 +430,7 @@ test('la lecture masque le squelette si l’image analysée la plus proche est p
   const lost = { timestamp: 1.01, tracking_status: 'lost', landmarks: Array.from({length:33}, () => ({x:0.1,y:0.1})) };
   const far = { timestamp: 1.2, tracking_status: 'tracked', landmarks: valid.landmarks };
   assert.equal(selectObservedPoseFrameForPlayback([lost, far, valid], 1.0, 0.05), null);
-  assert.equal(selectObservedPoseFrameForPlayback([valid, lost], 1.015, 0.05), valid);
+  assert.equal(selectObservedPoseFrameForPlayback([valid, lost], 1.02, 0.05), valid);
   assert.equal(selectObservedPoseFrameForPlayback([lost, far], 1.0, 0.05), null);
   assert.equal(selectObservedPoseFrameForPlayback([valid], Number.NaN), null);
 });
