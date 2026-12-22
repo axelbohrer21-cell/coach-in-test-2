@@ -237,7 +237,7 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
       const jointAngles={left_knee:leftKnee,right_knee:rightKnee,left_elbow:leftElbow,right_elbow:rightElbow,left_hip:leftHip,right_hip:rightHip,left_arm_torso:leftArmTorso,right_arm_torso:rightArmTorso,leg_spread:legSpread};
       const frameMetrics=calculateFrameMetrics(landmarks);
       const previous=frames.length?frames[frames.length-1].landmarks:null;
-      const frameOverlay=OVERLAY_SAMPLE_INDICES.has(i)&&visible>.35?drawOverlay(canvas,analysisCanvas,landmarks,previous,seconds,jointAngles,indicators,handedness):null;
+      const frameOverlay=OVERLAY_SAMPLE_INDICES.has(i)&&visible>=.65?drawOverlay(canvas,analysisCanvas,landmarks,previous,seconds,jointAngles,indicators,handedness):null;
       frames.push({timestamp:Number(seconds.toFixed(3)),visibility:Number(visible.toFixed(2)),landmarks,joint_angles:jointAngles,biomechanical_overlay:buildBiomechanicalOverlay(landmarks,jointAngles),frame_metrics:frameMetrics,foot_spacing_image_ratio:footSpacing,overlay_data_url:frameOverlay,tracking_status:visible>=.65?'tracked':visible>=.4?'low_visibility':'lost',joint_tracking:jointTracking});
       if(frameOverlay&&visible>bestVisibility&&visible>.48){bestVisibility=visible;overlay=frameOverlay;}
     }
