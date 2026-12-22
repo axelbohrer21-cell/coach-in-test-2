@@ -9,6 +9,21 @@ import { selectLockedPoseCandidate } from './video-pose-identity.js';
 const MIN_SAMPLES=20,MAX_SAMPLES=1000,SAMPLES_PER_SECOND=30,MAX_OVERLAYS=8;
 
 /** Return only a genuinely analysed, tracked pose close to the playback time. */
+
+/** Keep playback angle indicators strictly scoped to criterion labels saved on that frame. */
+export function filterPlaybackJointAngles(angles, criterionLabels = []) {
+  if (!angles || typeof angles !== 'object' || !Array.isArray(criterionLabels)) return [];
+  const text = criterionLabels.filter(value => typeof value === 'string').join(' ')
+    .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+  const allowed = /coude|elbow/.test(text) ? 'elbow' : /genou|knee/.test(text) ? 'knee' : null;
+  if (!allowed) return [];
+  return [
+    ['left_elbow','Coude G','elbow'], ['right_elbow','Coude D','elbow'],
+    ['left_knee','Genou G','knee'], ['right_knee','Genou D','knee']
+  ].filter(([key,,joint]) => joint === allowed && Number.isFinite(angles[key]))
+   .map(([key,label]) => ({key,label,value:angles[key]}));
+}
+
 export function selectObservedPoseFrameForPlayback(frames, mediaTime, maxGapSeconds = 0.05) {
   if (!Array.isArray(frames) || !Number.isFinite(Number(mediaTime))) return null;
   const time = Number(mediaTime);
