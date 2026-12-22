@@ -135,3 +135,15 @@ test('refuse une association ambiguë lors d’un changement de direction rapide
   const result=selectLockedPoseCandidate([other,reversal],moving.state,1066);
   assert.notEqual(result.landmarks,other);
 });
+
+test('conserve la bonne identité lors d’un changement de direction rapide malgré un autre candidat sur l’ancienne trajectoire',()=>{
+  const first=selectLockedPoseCandidate([pose(0.30)],null,1000);
+  const moving=selectLockedPoseCandidate([pose(0.40)],first.state,1100);
+  assert.equal(moving.status,'locked');
+  const reversedTarget=pose(0.38);
+  const distractorOnOldTrajectory=pose(0.50);
+  const reversed=selectLockedPoseCandidate([distractorOnOldTrajectory,reversedTarget],moving.state,1200);
+  assert.equal(reversed.status,'locked');
+  assert.equal(reversed.diagnostics.selected_index,1);
+  assert.equal(reversed.landmarks[11].x,reversedTarget[11].x);
+});
