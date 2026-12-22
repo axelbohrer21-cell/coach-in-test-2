@@ -178,3 +178,27 @@ test('un critère inconnu ne sélectionne pas une image sur la visibilité gén�
   const frames = [{ ...frame(0.5), landmarks }];
   assert.deepEqual(selectTargetedPoseKeyframes(frames, ['Critère inconnu'], 3), []);
 });
+
+
+test('les images-clés restent synchronisées avec une observation réelle et une annotation JPEG valide', () => {
+  const valid = frame(0.5, { right_elbow: 142 });
+  const untracked = { ...frame(0.7, { right_elbow: 179 }), tracking_status: 'lost' };
+  const missingOverlay = { ...frame(0.9, { right_elbow: 175 }), overlay_data_url: '' };
+  const invalidTimestamp = { ...frame(1.1, { right_elbow: 170 }), timestamp: NaN };
+  const selected = selectTargetedPoseKeyframes(
+    [untracked, missingOverlay, valid, invalidTimestamp],
+    ['Coude'],
+    3
+  );
+  assert.deepEqual(selected.map(item => item.timestamp), [0.5]);
+  assert.equal(selected[0], valid);
+});
+
+test('un critère mesurable ne récupère pas la visibilité d’un autre critère quand sa mesure manque', () => {
+  const frames = [
+    { ...frame(0.1, {}, { right_elbow_height_relative_to_shoulder_ratio: 0.4 }), landmarks: Array.from({ length: 33 }, () => ({ visibility: 0.99 })) },
+    { ...frame(0.5, {}, {}), landmarks: Array.from({ length: 33 }, () => ({ visibility: 0.99 })) }
+  ];
+  const selected = selectTargetedPoseKeyframes(frames, ['Hauteur du coude'], 3);
+  assert.deepEqual(selected.map(item => item.timestamp), [0.1]);
+});
