@@ -54,7 +54,7 @@ function sourceMetricKey(key) {
 
 function summarizeFramesMetric(frames, key) {
   const sourceKey = sourceMetricKey(key);
-  const values = (frames || []).filter(frame => frame.visibility >= MIN_VISIBILITY)
+  const values = (frames || []).filter(frame => frame?.tracking_status === 'tracked' && frame.visibility >= MIN_VISIBILITY)
     .map(frame => frame.frame_metrics?.[sourceKey] ?? frame.joint_angles?.[key])
     .filter(finite);
   if (values.length < 3) return null;
