@@ -10522,3 +10522,64 @@ img, video, canvas, svg {
   #auth-view .auth-card-foot{margin-top:10px}
 }
 @media(prefers-reduced-motion:reduce){#auth-view *{animation:none!important;transition:none!important}}
+
+
+/* Final mobile login composition: compact card, complete in one viewport */
+@media(max-width:680px){
+  html:has(#auth-view:not(.hidden)),body:has(#auth-view:not(.hidden)){
+    width:100%;height:100%;min-height:100%;overflow:hidden!important;
+    background:#071727!important;
+  }
+  #auth-view.auth-wrap{
+    position:fixed;inset:0;width:100%;height:100%;min-height:0;max-height:none;
+    overflow:hidden!important;padding:0;
+    background:
+      radial-gradient(ellipse at 86% 12%,rgba(54,198,208,.16),transparent 34%),
+      radial-gradient(ellipse at 7% 84%,rgba(178,239,94,.10),transparent 36%),
+      linear-gradient(155deg,#061522 0%,#09233a 56%,#071426 100%)!important;
+  }
+  #auth-view .auth-layout{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    grid-template-rows:minmax(205px,34dvh) auto!important;
+    align-content:start!important;
+    justify-items:stretch!important;
+    gap:0!important;
+    width:100%;height:auto!important;min-height:0!important;
+    max-height:100%;overflow:visible!important;
+  }
+  #auth-view .auth-visual{
+    height:100%!important;min-height:0!important;
+    padding:calc(18px + env(safe-area-inset-top)) 23px 15px!important;
+  }
+  #auth-view .auth-card{
+    align-self:start!important;justify-self:stretch!important;
+    width:100%!important;height:auto!important;min-height:0!important;
+    max-height:none!important;overflow:visible!important;
+    padding:clamp(17px,2.8dvh,26px) clamp(22px,6vw,30px) calc(17px + env(safe-area-inset-bottom))!important;
+    border:1px solid rgba(95,202,224,.24)!important;
+    border-radius:25px!important;
+    background:linear-gradient(155deg,rgba(15,39,61,.98),rgba(7,22,39,.99))!important;
+    box-shadow:0 16px 42px rgba(0,0,0,.20),0 0 0 1px rgba(96,210,226,.035)!important;
+  }
+  #auth-view .auth-card-heading{margin-bottom:clamp(12px,2dvh,17px)!important}
+  #auth-view .auth-card .stack{gap:clamp(9px,1.5dvh,12px)!important}
+  #auth-view .auth-card .stack input,#auth-view .auth-card .stack select{
+    min-height:clamp(44px,5.7dvh,51px)!important;
+    padding:10px 14px!important;
+  }
+  #auth-view .auth-card #auth-submit{min-height:clamp(48px,6dvh,54px)!important}
+  #auth-view .auth-card-foot{margin-top:clamp(10px,1.8dvh,15px)!important;padding-top:9px!important}
+}
+@media(max-width:380px){
+  #auth-view .auth-layout{grid-template-rows:minmax(190px,31dvh) auto!important}
+  #auth-view .auth-card{padding-left:18px!important;padding-right:18px!important}
+}
+@media(max-height:700px) and (max-width:680px){
+  #auth-view .auth-layout{grid-template-rows:minmax(160px,27dvh) auto!important}
+  #auth-view .auth-card{padding-top:12px!important;padding-bottom:calc(12px + env(safe-area-inset-bottom))!important}
+  #auth-view .auth-card-heading{margin-bottom:9px!important}
+  #auth-view .auth-card .stack{gap:7px!important}
+  #auth-view .auth-card .stack input,#auth-view .auth-card .stack select{min-height:42px!important}
+  #auth-view .auth-card #auth-submit{min-height:46px!important}
+}
