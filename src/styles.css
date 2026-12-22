@@ -10919,3 +10919,8 @@ img, video, canvas, svg {
 .mental-coach-reading p{margin:5px 0 0;color:#475569;font-size:12px;line-height:1.55}
 @keyframes mental-slide-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:620px){.mental-timeline-heading{align-items:flex-start;flex-direction:column}.mental-timeline-step{grid-template-columns:27px minmax(0,1fr) auto;gap:8px}.mental-timeline-step>div small{display:none}.mental-player-question{padding:13px}.mental-player-question h4{font-size:15px}.mental-answer-option{font-size:12px;padding:10px}.mental-explanation-slide{padding:13px}}
+
+.mental-drill-coach-guide{margin-top:12px;padding:12px;border-radius:11px;background:#f4f7ff;border:1px solid #e4e9fb}
+.mental-drill-coach-guide>b{display:block;margin-top:7px;font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:#5261bf}
+.mental-drill-coach-guide>b:first-child{margin-top:0}
+.mental-drill-coach-guide p{margin:4px 0 0!important;font-size:12px!important;line-height:1.5;color:#465675!important}
