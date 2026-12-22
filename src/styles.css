@@ -11012,3 +11012,86 @@ img, video, canvas, svg {
 .mental-player-course .mental-course-section{border-bottom-color:color-mix(in srgb,var(--mental-accent) 17%,#243b55)}
 .mental-player-course .mental-section-number{background:color-mix(in srgb,var(--mental-accent) 20%,#fff);color:color-mix(in srgb,var(--mental-accent) 70%,#17284b)}
 @media(prefers-reduced-motion:reduce){.mental-course-card,.mental-player-course .mental-answer-option,.mental-player-course .mental-player-submit button{transition:none!important;animation:none!important}}
+
+
+/* COACH IN — animated, playful mental-learning experience */
+@keyframes mentalCardPopIn{
+  0%{opacity:0;transform:translateY(14px) scale(.985)}
+  100%{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes mentalCourseOpen{
+  0%{opacity:0;transform:translateY(9px)}
+  100%{opacity:1;transform:translateY(0)}
+}
+@keyframes mentalSlideReveal{
+  0%{opacity:0;transform:translateY(12px) scale(.985)}
+  65%{opacity:1;transform:translateY(-2px) scale(1.005)}
+  100%{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes mentalAccentPulse{
+  0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--mental-accent) 0%,transparent)}
+  50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--mental-accent) 12%,transparent)}
+}
+@keyframes mentalBallFloat{
+  0%,100%{transform:translateY(0) rotate(-8deg)}
+  50%{transform:translateY(-9px) rotate(8deg)}
+}
+@keyframes mentalButtonShine{
+  0%{transform:translateX(-130%) skewX(-18deg)}
+  65%,100%{transform:translateX(160%) skewX(-18deg)}
+}
+.mental-library .mental-hero{position:relative;isolation:isolate;overflow:hidden}
+.mental-library .mental-hero::after{content:"";position:absolute;z-index:-1;inset:-40% -20%;pointer-events:none;background:radial-gradient(ellipse at 82% 28%,#8d7cff24,transparent 34%),radial-gradient(ellipse at 12% 90%,#36d9d024,transparent 38%);animation:mentalHeroGlow 9s ease-in-out infinite alternate}
+@keyframes mentalHeroGlow{from{transform:translate3d(-1%,0,0) scale(.96);opacity:.65}to{transform:translate3d(1%,1%,0) scale(1.04);opacity:1}}
+.mental-library .mental-ball{animation:mentalBallFloat 3.4s ease-in-out infinite;filter:drop-shadow(0 8px 14px color-mix(in srgb,var(--mental-accent,#7ccfff) 30%,transparent))}
+.mental-library .mental-course-card{animation:mentalCardPopIn .48s cubic-bezier(.2,.75,.25,1) both;will-change:transform,opacity}
+.mental-library .mental-course-card:nth-child(2){animation-delay:.045s}
+.mental-library .mental-course-card:nth-child(3){animation-delay:.09s}
+.mental-library .mental-course-card:nth-child(4){animation-delay:.135s}
+.mental-library .mental-course-card:nth-child(5){animation-delay:.18s}
+.mental-library .mental-course-card:nth-child(6){animation-delay:.225s}
+.mental-library .mental-course-card:nth-child(7){animation-delay:.27s}
+.mental-library .mental-course-card:nth-child(8){animation-delay:.315s}
+.mental-library .mental-course-card:nth-child(9){animation-delay:.36s}
+.mental-library .mental-course-card:nth-child(10){animation-delay:.405s}
+.mental-library .mental-course-card:nth-child(11){animation-delay:.45s}
+.mental-library .mental-course-card:nth-child(12){animation-delay:.495s}
+.mental-library .mental-course-card:hover{transform:translateY(-4px) rotate(-.15deg);box-shadow:0 13px 28px color-mix(in srgb,var(--mental-accent) 13%,#0b1b30)}
+.mental-library .mental-course-icon{transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s}
+.mental-library .mental-course-card:hover .mental-course-icon{transform:rotate(-7deg) scale(1.09);box-shadow:0 8px 22px color-mix(in srgb,var(--mental-accent) 28%,transparent)}
+.mental-library .mental-course-toggle{transition:transform .22s,background .22s,color .22s}
+.mental-library .mental-course-card[open] .mental-course-toggle{transform:rotate(45deg);background:var(--mental-accent);color:#14243b}
+.mental-library .mental-course-card[open] .mental-course-content{animation:mentalCourseOpen .34s ease-out both}
+.mental-library .mental-course-section{transition:background .2s,border-color .2s,transform .2s}
+.mental-library .mental-course-section:hover{transform:translateX(2px);border-color:color-mix(in srgb,var(--mental-accent) 35%,transparent)}
+.mental-library .mental-section-number{transition:transform .2s,box-shadow .2s}
+.mental-library .mental-course-section:hover .mental-section-number{transform:scale(1.08);animation:mentalAccentPulse 1.1s ease-out}
+.mental-library .mental-player-form-heading{position:relative;overflow:hidden}
+.mental-library .mental-player-form-heading::after{content:"";position:absolute;top:-30%;bottom:-30%;left:0;width:28%;pointer-events:none;background:linear-gradient(90deg,transparent,#fff8,transparent);transform:translateX(-140%) skewX(-18deg);animation:mentalButtonShine 5.5s ease-in-out infinite}
+.mental-library .mental-player-question,.mental-library .mental-player-exercise,.mental-library .mental-player-reflection{transition:transform .2s,border-color .2s,box-shadow .2s}
+.mental-library .mental-player-question:hover,.mental-library .mental-player-exercise:hover{transform:translateY(-2px);box-shadow:0 10px 24px color-mix(in srgb,var(--mental-accent) 12%,transparent)}
+.mental-library .mental-answer-option{cursor:pointer}
+.mental-library .mental-answer-option:has(input:checked){border-color:var(--mental-accent);background:linear-gradient(105deg,color-mix(in srgb,var(--mental-accent) 18%,#fff),#fff 85%);transform:translateX(3px)}
+.mental-library .mental-answer-option:has(input:checked)::after{content:"✓";display:grid;place-items:center;flex:0 0 22px;width:22px;height:22px;border-radius:50%;background:var(--mental-accent);color:#14243b;font-size:12px;font-weight:950}
+.mental-library .mental-explanation-slide[hidden]{display:none!important}
+.mental-library .mental-explanation-slide:not([hidden]){animation:mentalSlideReveal .38s cubic-bezier(.2,.8,.2,1) both;border-color:var(--mental-accent);box-shadow:0 10px 25px color-mix(in srgb,var(--mental-accent) 14%,transparent)}
+.mental-library .mental-explanation-top span{background:color-mix(in srgb,var(--mental-accent) 18%,#fff);color:color-mix(in srgb,var(--mental-accent) 70%,#17284b)}
+.mental-library .mental-explanation-slide h5{color:color-mix(in srgb,var(--mental-accent) 70%,#17284b)}
+.mental-library .mental-text-submit,.mental-library .mental-question-submit{position:relative;overflow:hidden;transition:transform .18s,box-shadow .18s,background .18s}
+.mental-library .mental-text-submit:hover,.mental-library .mental-question-submit:hover{transform:translateY(-2px);box-shadow:0 7px 16px color-mix(in srgb,var(--mental-accent) 20%,transparent)}
+.mental-library .mental-text-submit:active,.mental-library .mental-question-submit:active{transform:translateY(0) scale(.98)}
+.mental-library .mental-player-submit button{position:relative;overflow:hidden;transition:transform .18s,box-shadow .18s,filter .18s}
+.mental-library .mental-player-submit button::after{content:"";position:absolute;top:-35%;bottom:-35%;left:0;width:24%;background:linear-gradient(90deg,transparent,#ffffff9c,transparent);transform:translateX(-150%) skewX(-18deg)}
+.mental-library .mental-player-submit button:hover{box-shadow:0 9px 22px color-mix(in srgb,var(--mental-accent) 25%,transparent)}
+.mental-library .mental-player-submit button:hover::after{animation:mentalButtonShine .8s ease-out}
+.mental-library .mental-player-history{border-top:4px solid #65e4d2}
+.mental-library .mental-response-card{transition:transform .18s,border-color .18s,box-shadow .18s}
+.mental-library .mental-response-card:hover{transform:translateY(-2px);box-shadow:0 8px 18px #14243b12}
+@media(max-width:620px){
+  .mental-library .mental-course-card:hover,.mental-library .mental-player-question:hover,.mental-library .mental-player-exercise:hover{transform:none}
+  .mental-library .mental-player-form-heading::after{animation-duration:8s}
+}
+@media(prefers-reduced-motion:reduce){
+  .mental-library .mental-hero::after,.mental-library .mental-ball,.mental-library .mental-course-card,.mental-library .mental-course-card[open] .mental-course-content,.mental-library .mental-section-number,.mental-library .mental-player-form-heading::after,.mental-library .mental-explanation-slide:not([hidden]),.mental-library .mental-player-submit button:hover::after{animation:none!important}
+  .mental-library .mental-course-card,.mental-library .mental-course-icon,.mental-library .mental-course-toggle,.mental-library .mental-course-section,.mental-library .mental-player-question,.mental-library .mental-player-exercise,.mental-library .mental-player-submit button,.mental-library .mental-answer-option{transition:none!important}
+}
