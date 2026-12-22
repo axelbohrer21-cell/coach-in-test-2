@@ -92,7 +92,7 @@ export function summarizeFrameMetrics(frames){
     if(values.length)metrics[key]={mean:Number((values.reduce((s,v)=>s+v,0)/values.length).toFixed(2)),min:values[0],max:values[values.length-1],median:Number(values[Math.floor(values.length/2)].toFixed(2)),valid_samples:values.length};
   }
   const centerObservations=(Array.isArray(frames)?frames:[]).map((frame,sourceIndex)=>({frame,sourceIndex}))
-    .filter(item=>item.frame?.tracking_status==='tracked'&&Number.isFinite(Number(item.frame?.timestamp))&&
+    .filter(item=>item.frame?.tracking_status==='tracked'&&
       typeof item.frame?.frame_metrics?.body_center_x==='number'&&Number.isFinite(item.frame.frame_metrics.body_center_x)&&
       typeof item.frame?.frame_metrics?.body_center_y==='number'&&Number.isFinite(item.frame.frame_metrics.body_center_y));
   // Do not add a path segment across an untracked source frame: that would
