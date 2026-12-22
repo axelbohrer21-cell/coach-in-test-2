@@ -43,3 +43,27 @@ test('perd explicitement le verrouillage après une occultation trop longue',()=
   assert.equal(hidden.state.expired,true);
   assert.equal(selectLockedPoseCandidate([pose(0.3)],hidden.state,2133).status,'identity_lost');
 });
+
+test('demande au coach de choisir lorsque plusieurs joueurs sont visibles au départ',()=>{
+  const result=selectLockedPoseCandidate([pose(0.3),pose(0.8,1.2)],null,1000);
+  assert.equal(result.status,'selection_required');
+  assert.equal(result.landmarks,null);
+  assert.equal(result.state,null);
+  assert.equal(result.diagnostics.candidate_count,2);
+  assert.equal(result.diagnostics.reason,'multiple_people_detected_choose_target');
+});
+
+test('verrouille exactement le candidat explicitement choisi par le coach',()=>{
+  const target=pose(0.8,1.2);
+  const result=selectLockedPoseCandidate([pose(0.3),target],null,1000,1);
+  assert.equal(result.status,'selected');
+  assert.equal(result.diagnostics.selected_index,1);
+  assert.equal(result.diagnostics.selection_source,'explicit');
+  assert.equal(result.landmarks[11].x,target[11].x);
+});
+
+test('refuse un index de sélection qui ne correspond à aucun candidat valide',()=>{
+  const result=selectLockedPoseCandidate([pose(0.3),pose(0.8)],null,1000,7);
+  assert.equal(result.status,'selection_required');
+  assert.equal(result.landmarks,null);
+});
