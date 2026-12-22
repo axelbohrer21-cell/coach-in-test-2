@@ -16,8 +16,10 @@ function median(values) {
 function mean(values) { return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null; }
 function smooth(values) {
   return values.map((value, index) => {
-    const window = values.slice(Math.max(0, index - 1), Math.min(values.length, index + 2)).filter(finite);
-    return window.length ? mean(window) : null;
+    // Never fill a missing velocity sample: it may represent an occlusion or identity gap.
+    if (!finite(value)) return null;
+    const neighbors = [values[index - 1], value, values[index + 1]].filter(finite);
+    return neighbors.length ? mean(neighbors) : null;
   });
 }
 function jointAngle(a, b, c) {
@@ -49,7 +51,7 @@ function sampleMotion(previous, current, dt, scale) {
  * Les phases sont des repères de revue, jamais des preuves d'impact ni des mesures 3D.
  */
 export function segmentGesturePhases(frames, { handedness = "right" } = {}) {
-  const trackedFrames = Array.isArray(frames) ? frames.filter(frame => frame?.tracking_status === 'tracked' && Number.isFinite(Number(frame?.timestamp))) : [];
+  const trackedFrames = Array.isArray(frames) ? frames.map((frame, sourceIndex) => ({ frame, sourceIndex })).filter(item => item.frame?.tracking_status === 'tracked' && Number.isFinite(Number(item.frame?.timestamp))) : [];
   if (trackedFrames.length < 8) return {
     available: false, reason: "Pas assez d’images fiables pour segmenter le mouvement.", phases: [],
     impact_detection: "not_detected", method: "multi_joint_2d_motion"
@@ -57,7 +59,7 @@ export function segmentGesturePhases(frames, { handedness = "right" } = {}) {
   const dominant = handedness === "left" ? "left" : "right";
   const wristIndex = dominant === "left" ? 15 : 16;
   const elbowIndex = dominant === "left" ? 13 : 14;
-  const samples = trackedFrames.map((frame, index) => {
+  const samples = trackedFrames.map(({ frame, sourceIndex }, index) => {
     const leftShoulder = point(frame, 11), rightShoulder = point(frame, 12);
     const leftHip = point(frame, 23), rightHip = point(frame, 24);
     const leftKnee = point(frame, 25), rightKnee = point(frame, 26);
@@ -68,6 +70,7 @@ export function segmentGesturePhases(frames, { handedness = "right" } = {}) {
     ].filter(finite);
     return {
       index,
+      sourceIndex,
       timestamp: Number(frame?.timestamp),
       wrist: point(frame, wristIndex),
       elbow: point(frame, elbowIndex),
@@ -86,6 +89,8 @@ export function segmentGesturePhases(frames, { handedness = "right" } = {}) {
   const speeds = samples.map((sample, index) => {
     if (!index) return null;
     const previous = samples[index - 1];
+    // A non-tracked source frame breaks temporal continuity even if the endpoints are close in time.
+    if (sample.sourceIndex !== previous.sourceIndex + 1) return null;
     return sampleMotion(previous, sample, sample.timestamp - previous.timestamp, bodyScale);
   });
   const smoothed = smooth(speeds);
