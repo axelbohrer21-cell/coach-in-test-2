@@ -301,3 +301,12 @@ test('keyframe descriptions never fall back to the non-dominant arm when the dom
   }, 'left');
   assert.equal(leftHeightMissing.status, 'not_observable');
 });
+
+
+test('pelvis rotation guidance does not fall through to shoulder rotation advice', () => {
+  const result = buildTargetedVideoEvidence({ frames: frames() }, {
+    indicators: ['Rotation du bassin'],
+  });
+  assert.match(result.indicators[0].improvement_focus, /coordination du bassin/);
+  assert.doesNotMatch(result.indicators[0].improvement_focus, /orientation apparente des épaules/);
+});
