@@ -24,7 +24,7 @@ try {
     throw new Error('Le script Supabase a été téléchargé mais createClient est absent.');
   }
 
-  await import('./app.js?v=club-events-vibrant-v5');
+  await import('./app.js?v=club-events-info-tiles-v6');
 } catch (error) {
   console.error('Coach In : démarrage impossible', error);
   const detail = error instanceof Error ? error.message : String(error);
