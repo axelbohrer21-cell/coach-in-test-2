@@ -10868,3 +10868,54 @@ img, video, canvas, svg {
 .mental-player-submit button{white-space:normal}
 .mental-player-course[open] .mental-course-toggle{transform:rotate(45deg)}
 @media(max-width:760px){.mental-coach-inbox,.mental-player-history{padding:16px;margin-top:20px}.mental-inbox-heading{align-items:flex-start}.mental-inbox-heading .btn{font-size:12px;padding:9px}.mental-player-exercise-grid{grid-template-columns:1fr}.mental-player-submit{align-items:stretch;flex-direction:column}.mental-player-submit button{width:100%}.mental-response-open{font-size:0}.mental-response-open::after{content:'＋';font-size:17px}.mental-response-card summary{padding:12px}.mental-player-form-heading{padding:16px}}
+
+/* Mental lesson curriculum: 60+ minute guided sessions and answer explanation slides */
+.mental-lesson-timeline{margin:22px 0;padding:19px;border:1px solid #dce5f4;border-radius:17px;background:#f7faff}
+.mental-timeline-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.mental-timeline-heading>div{display:grid;gap:4px}
+.mental-timeline-heading>div span{font-size:10px;font-weight:900;letter-spacing:.13em;color:#5366c9}
+.mental-timeline-heading>div strong{font-size:17px;color:#18284b}
+.mental-timeline-heading>b{flex:none;padding:7px 10px;border-radius:999px;background:#e6eaff;color:#3f4db4;font-size:12px}
+.mental-timeline-list{display:grid;gap:8px}
+.mental-timeline-step{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 11px;border:1px solid #e6ebf4;border-radius:11px;background:#fff}
+.mental-timeline-number{display:grid;place-items:center;width:27px;height:27px;border-radius:9px;background:#eaf0ff;color:#4f5dc1;font-size:10px;font-weight:900}
+.mental-timeline-step>div{display:grid;gap:3px}
+.mental-timeline-step>div b{font-size:12px;color:#1f2c48}
+.mental-timeline-step>div small{font-size:11px;line-height:1.45;color:#64748b}
+.mental-timeline-step>strong{font-size:12px;color:#4052b4;white-space:nowrap}
+.mental-timeline-note{margin:12px 0 0;font-size:11px;line-height:1.5;color:#64748b}
+.mental-timeline-list .mental-timeline-step:nth-child(4){border-color:#b9d8f8;background:#f1f8ff}
+.mental-player-library .mental-lesson-timeline{margin:14px 0 20px}
+.mental-player-library .mental-timeline-step>div small{display:none}
+.mental-player-library .mental-timeline-step{padding:8px 10px}
+.mental-player-question-list,.mental-coach-question-list{display:grid;gap:14px}
+.mental-player-question{padding:17px;border:1px solid #dfe6f2;border-radius:16px;background:#fff;scroll-margin:18px}
+.mental-question-kicker{font-size:10px;font-weight:900;letter-spacing:.14em;color:#5a66c9}
+.mental-player-question h4,.mental-coach-question h4{margin:7px 0 14px;font-size:17px;line-height:1.4;color:#17284b}
+.mental-answer-options{display:grid;gap:8px}
+.mental-answer-option{display:grid;grid-template-columns:20px 27px minmax(0,1fr);align-items:center;gap:9px;padding:11px;border:1px solid #e3e8f1;border-radius:11px;background:#fbfcff;cursor:pointer;font-size:13px;line-height:1.45;color:#334155}
+.mental-answer-option:has(input:checked){border-color:#7c8ce8;background:#f0f3ff}
+.mental-answer-option input{width:16px;height:16px;accent-color:#5965ce}
+.mental-answer-letter{display:grid;place-items:center;width:25px;height:25px;border-radius:8px;background:#e9edff;color:#4d5ac3;font-size:11px;font-weight:900}
+.mental-question-submit{margin-top:12px}
+.mental-explanation-slide{margin-top:14px;padding:17px;border:1px solid #b8d7f0;border-radius:15px;background:linear-gradient(145deg,#eff8ff,#f7f4ff);animation:mental-slide-in .28s ease-out}
+.mental-explanation-slide[hidden]{display:none}
+.mental-explanation-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mental-explanation-top span{font-size:10px;font-weight:900;letter-spacing:.13em;color:#5065bb}
+.mental-explanation-top b{padding:5px 8px;border-radius:999px;background:#e2f5e9;color:#237047;font-size:10px}
+.mental-explanation-slide h5{margin:11px 0 7px;font-size:19px;color:#1c3157}
+.mental-explanation-slide>p{margin:0;color:#354765;font-size:14px;line-height:1.65}
+.mental-explanation-coach{margin-top:13px;padding:12px;border-left:3px solid #7787e5;border-radius:0 10px 10px 0;background:#fff}
+.mental-explanation-coach b{font-size:11px;color:#4d5ec0}
+.mental-explanation-coach p{margin:5px 0 0;color:#475569;font-size:12px;line-height:1.5}
+.mental-coach-question{padding:16px;border:1px solid #e0e7f2;border-radius:14px;background:#fff}
+.mental-coach-question>ol{display:grid;gap:10px;padding-left:22px}
+.mental-coach-question>ol li{padding-left:4px;color:#334155;font-size:12px;line-height:1.5}
+.mental-coach-question>ol li.is-best{color:#1d6b49}
+.mental-coach-question>ol li>b{display:inline-block;margin-left:5px;padding:2px 6px;border-radius:6px;background:#e5f5ec;font-size:9px}
+.mental-coach-question>ol li p{margin:4px 0 0;color:#64748b}
+.mental-coach-reading{margin-top:12px;padding:12px;border-radius:11px;background:#f3f6ff}
+.mental-coach-reading>b{font-size:11px;color:#4d5ec0}
+.mental-coach-reading p{margin:5px 0 0;color:#475569;font-size:12px;line-height:1.55}
+@keyframes mental-slide-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:620px){.mental-timeline-heading{align-items:flex-start;flex-direction:column}.mental-timeline-step{grid-template-columns:27px minmax(0,1fr) auto;gap:8px}.mental-timeline-step>div small{display:none}.mental-player-question{padding:13px}.mental-player-question h4{font-size:15px}.mental-answer-option{font-size:12px;padding:10px}.mental-explanation-slide{padding:13px}}
