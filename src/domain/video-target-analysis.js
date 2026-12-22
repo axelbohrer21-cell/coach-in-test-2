@@ -163,7 +163,7 @@ export function describeTargetedKeyframeCriterion(indicator, values = {}, handed
       observation = "Coude " + position + " (écart vertical relatif : " + metric.value.toFixed(3) + ").";
       technicalNote = "La mesure décrit la hauteur projetée du coude par rapport à l’épaule, pas un défaut universel. Vérifier si cette position est adaptée à la phase et au coup observés.";
     }
-  } else if (/angle du coude|flexion du coude/.test(label)) {
+  } else if (/^(?:coude|angle du coude|flexion du coude)$/.test(label)) {
     metric = choose(side + "_elbow_interior_angle_deg", side + "_elbow", "left_elbow_interior_angle_deg", "right_elbow_interior_angle_deg");
     if (metric) observation = "Angle apparent du coude : " + metric.value.toFixed(1) + "°.";
   } else if (/angle bras.tronc|angle du bras/.test(label)) {
