@@ -157,3 +157,24 @@ test('poignet utilise uniquement la visibilité du coude et du poignet du côté
   const selected = selectTargetedPoseKeyframes(frames, ['Poignet'], 1, 'right');
   assert.deepEqual(selected.map(item => item.timestamp), [0.5]);
 });
+
+
+test('premier pas, split-step et équilibre restent ciblés sur les appuis', () => {
+  const makeFrame = (timestamp, feetVisibility, armVisibility) => {
+    const landmarks = Array.from({ length: 33 }, () => ({ visibility: 0.1 }));
+    for (const index of [23, 24, 25, 26, 27, 28, 31, 32]) landmarks[index] = { visibility: feetVisibility };
+    for (const index of [11, 12, 13, 14, 15, 16]) landmarks[index] = { visibility: armVisibility };
+    return { ...frame(timestamp), landmarks };
+  };
+  const frames = [makeFrame(0.1, 0.2, 0.99), makeFrame(0.5, 0.99, 0.2)];
+  for (const criterion of ['Premier pas', 'Split-step', 'Équilibre']) {
+    const selected = selectTargetedPoseKeyframes(frames, [criterion], 1);
+    assert.deepEqual(selected.map(item => item.timestamp), [0.5], criterion);
+  }
+});
+
+test('un critère inconnu ne sélectionne pas une image sur la visibilité générale du squelette', () => {
+  const landmarks = Array.from({ length: 33 }, () => ({ visibility: 0.99 }));
+  const frames = [{ ...frame(0.5), landmarks }];
+  assert.deepEqual(selectTargetedPoseKeyframes(frames, ['Critère inconnu'], 3), []);
+});
