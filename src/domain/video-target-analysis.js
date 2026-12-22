@@ -160,6 +160,16 @@ export function describeTargetedKeyframeCriterion(indicator, values = {}, handed
   let observation = "";
   let technicalNote = "Repère descriptif 2D uniquement. Son adéquation technique dépend du coup, de la phase, de la morphologie et du point de vue caméra ; validation du coach requise.";
 
+  // Shoulder/pelvis tilt is not axial rotation. Do not let broad "inclinaison"
+  // matching fall through to the trunk metric for these explicit criteria.
+  if (/epaule|shoulder|bassin|pelvis/.test(label)) {
+    return {
+      status: "not_observable",
+      observation: "La rotation axiale de l’épaule ou du bassin n’est pas mesurable de façon fiable à partir de cette projection 2D.",
+      technical_note: "L’inclinaison apparente de la ligne des épaules ou du bassin ne permet pas de conclure à une rotation. Observation visuelle du coach requise."
+    };
+  }
+
   if (/hauteur du coude/.test(label)) {
     metric = choose(side + "_elbow_height_relative_to_shoulder_ratio");
     if (metric) {
