@@ -46,6 +46,35 @@ function sampleMotion(previous, current, dt, scale) {
   return totalWeight >= 0.35 ? signals.reduce((sum, item) => sum + item.value * item.weight, 0) / totalWeight : null;
 }
 
+export function detectApparentHorizontalDirectionChanges(samples, bodyScale) {
+  if (!Array.isArray(samples) || !finite(bodyScale) || !(bodyScale > 0)) return [];
+  const horizontal = samples.map((sample, index) => {
+    if (!index || !sample.hips || !samples[index - 1].hips) return null;
+    const dt = sample.timestamp - samples[index - 1].timestamp;
+    if (!(dt > 0) || dt > 0.35) return null;
+    return (sample.hips.x - samples[index - 1].hips.x) / bodyScale;
+  });
+  const directionChanges = [];
+  let previousDirection = 0, lastChangeTime = -Infinity;
+  for (let index = 0; index < horizontal.length; index += 1) {
+    const value = horizontal[index];
+    if (!finite(value) || Math.abs(value) < 0.08) continue;
+    const direction = Math.sign(value);
+    if (previousDirection && direction !== previousDirection &&
+        samples[index].timestamp - lastChangeTime >= 0.12) {
+      directionChanges.push({
+        timestamp_seconds: Number(samples[index].timestamp.toFixed(3)),
+        direction: direction > 0 ? "vers la droite dans l’image" : "vers la gauche dans l’image",
+        basis: "Inversion du déplacement horizontal apparent du centre du bassin entre deux images suivies.",
+        confidence: "faible"
+      });
+      lastChangeTime = samples[index].timestamp;
+    }
+    previousDirection = direction;
+  }
+  return directionChanges;
+}
+
 /**
  * Segmentation prudente à partir d'un profil cinématique 2D multi-articulations.
  * Les phases sont des repères de revue, jamais des preuves d'impact ni des mesures 3D.
@@ -139,30 +168,7 @@ export function segmentGesturePhases(frames, { handedness = "right" } = {}) {
   const onsetTime = timeAt(onsetIndex), peakTime = timeAt(peakIndex), endTime = timeAt(Math.max(onsetIndex, endIndex));
   // Repère les inversions horizontales du centre du bassin comme indices
   // 2D de changement de direction. Ce signal n'est pas une mesure de vitesse.
-  const horizontal = samples.map((sample, index) => {
-    if (!index || !sample.hips || !samples[index - 1].hips) return null;
-    const dt = sample.timestamp - samples[index - 1].timestamp;
-    if (!(dt > 0) || dt > 0.35) return null;
-    return (sample.hips.x - samples[index - 1].hips.x) / bodyScale;
-  });
-  const directionChanges = [];
-  let previousDirection = 0, lastChangeTime = -Infinity;
-  for (let index = 0; index < horizontal.length; index += 1) {
-    const value = horizontal[index];
-    if (!finite(value) || Math.abs(value) < 0.08) continue;
-    const direction = Math.sign(value);
-    if (previousDirection && direction !== previousDirection &&
-        samples[index].timestamp - lastChangeTime >= 0.12) {
-      directionChanges.push({
-        timestamp_seconds: Number(samples[index].timestamp.toFixed(3)),
-        direction: direction > 0 ? "vers la droite dans l’image" : "vers la gauche dans l’image",
-        basis: "Inversion du déplacement horizontal apparent du centre du bassin entre deux images suivies.",
-        confidence: "faible"
-      });
-      lastChangeTime = samples[index].timestamp;
-    }
-    previousDirection = direction;
-  }
+  const directionChanges = detectApparentHorizontalDirectionChanges(samples, bodyScale);
   const visibilityRatio = mean(samples.map(sample => sample.visibility));
   const validRatio = valid.length / Math.max(1, trackedFrames.length - 1);
   const confidence = validRatio >= 0.8 && visibilityRatio >= 0.8 && active.length >= 4 ? "moyenne" : "faible";
