@@ -183,9 +183,6 @@ export function describeTargetedKeyframeCriterion(indicator, values = {}, handed
   } else if (/tronc|inclinaison|posture/.test(label)) {
     metric = choose("trunk_lean_from_vertical_deg");
     if (metric) observation = "Inclinaison apparente du tronc : " + metric.value.toFixed(1) + "°.";
-  } else if (/replacement|deplacement|trajectoire du bassin/.test(label)) {
-    metric = choose("body_center_path_image_ratio");
-    if (metric) observation = "Déplacement apparent du centre du corps : " + metric.value.toFixed(3) + " ratio image.";
   }
 
   if (!metric) {
