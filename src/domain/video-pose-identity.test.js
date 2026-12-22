@@ -11,10 +11,12 @@ function pose(x=0.3,scale=1) {
 
 test('sélectionne une cible puis la conserve face à un autre joueur plus visible',()=>{
   const first=selectLockedPoseCandidate([pose(0.3)],null,1000);
-  const next=selectLockedPoseCandidate([pose(0.8,1.3),pose(0.32)],first.state,1033);
+  const targetPose=pose(0.32);
+  const next=selectLockedPoseCandidate([pose(0.8,1.3),targetPose],first.state,1033);
   assert.equal(next.status,'locked');
-  assert.equal(next.landmarks,next.landmarks);
-  assert.ok(next.diagnostics.selected_index===1);
+  assert.equal(next.diagnostics.selected_index,1);
+  assert.equal(next.landmarks[11].x,targetPose[11].x);
+  assert.equal(next.landmarks[23].x,targetPose[23].x);
 });
 
 test('ne remplace pas le joueur ciblé pendant une occultation brève',()=>{
