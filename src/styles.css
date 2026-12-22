@@ -1399,42 +1399,34 @@ button,a,input,select,textarea{touch-action:manipulation}
 @media(max-width:760px){.planning-week-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}.planning-week-controls .btn{padding:9px 5px;font-size:10px}.calendar-day-head strong{font-size:12px}.calendar-group-frame-label{font-size:10px}.duration-choice-options span{min-height:50px;font-size:11px}}
 
 
-/* Météo et vigilance visuelle */
-.weather-panel{display:grid;gap:14px}
-.weather-main{display:flex;align-items:center;gap:18px}
-.weather-illustration{display:grid;place-items:center;flex:0 0 82px;width:82px;height:82px;border:1px solid rgba(113,223,208,.24);border-radius:22px;background:linear-gradient(145deg,rgba(255,194,92,.16),rgba(66,153,201,.12));font-size:48px;line-height:1}
-.weather-copy{min-width:0}
-.weather-copy h2{margin:0 0 6px;font-size:22px}
-.weather-copy p:last-child{margin:0;line-height:1.5}
+/* Météo : carte aérée, lisible sur mobile et desktop */
+.weather-panel{display:grid;gap:18px;padding:20px}
+.weather-hero{display:flex;align-items:center;gap:18px;min-width:0}
+.weather-illustration{display:grid;place-items:center;flex:0 0 82px;width:82px;height:82px;border:1px solid rgba(103,196,239,.32);border-radius:22px;background:linear-gradient(145deg,rgba(49,135,190,.2),rgba(17,58,87,.35));font-size:48px;line-height:1}
+.weather-hero-copy{display:grid;gap:8px;min-width:0}
+.weather-hero-copy h2{margin:0;font-size:clamp(18px,3vw,23px);line-height:1.2}
+.weather-risk-line{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.weather-risk-line>strong{color:#64d2f5;font-size:clamp(38px,7vw,54px);font-weight:950;line-height:1;font-variant-numeric:tabular-nums}
+.weather-risk-line>span{display:inline-flex;align-items:center;padding:9px 14px;border:1px solid rgba(65,160,222,.38);border-radius:999px;background:rgba(22,91,145,.48);color:#e5f4ff;font-size:14px;font-weight:800}
+.weather-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.weather-detail{display:flex;align-items:center;gap:12px;min-width:0;padding:16px;border:1px solid rgba(91,151,190,.24);border-radius:15px;background:rgba(8,28,45,.68)}
+.weather-detail-icon{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border-radius:12px;background:rgba(66,166,213,.13);color:#79d5f3;font-size:27px;font-weight:800}
+.weather-detail>div{display:grid;gap:5px;min-width:0}
+.weather-detail small{color:var(--muted);font-size:12px;line-height:1.25}
+.weather-detail strong{color:#f0f6ff;font-size:clamp(19px,3.8vw,26px);font-weight:900;line-height:1.15;font-variant-numeric:tabular-nums}
 .weather-vigilance{padding:13px 15px;border:1px solid rgba(113,223,208,.22);border-radius:14px;background:rgba(12,36,54,.72)}
 .weather-vigilance-head{display:flex;align-items:center;gap:10px}
 .weather-alert-mark{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:10px;background:#183e51;color:#75e2f0;font-size:22px;font-weight:950}
 .weather-vigilance-head div{display:grid;gap:3px;min-width:0;flex:1}
 .weather-vigilance-head strong{font-size:12px}
 .weather-vigilance-head small{color:var(--muted);font-size:10px}
-.weather-vigilance-head>b{font-size:22px;font-weight:950;font-variant-numeric:tabular-nums}
 .weather-risk-track{height:9px;margin-top:12px;overflow:hidden;border-radius:20px;background:#263b52}
 .weather-risk-track i{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#5bd6a7,#f5c15b,#ff765f);transition:width .35s ease}
 .weather-vigilance[data-level=moderate]{border-color:rgba(245,193,91,.45);background:rgba(67,49,27,.3)}
 .weather-vigilance[data-level=moderate] .weather-alert-mark{background:#5b4325;color:#ffd27a}
 .weather-vigilance[data-level=high]{border-color:rgba(255,118,95,.55);background:rgba(77,35,37,.32)}
 .weather-vigilance[data-level=high] .weather-alert-mark{background:#6c3036;color:#ffb0a5}
-.calendar-hours{gap:0}
-.calendar-hour-row{min-height:29px;grid-template-columns:43px minmax(0,1fr);gap:5px}
-.calendar-hour-label{padding-top:6px;font-size:10px;font-weight:750;white-space:nowrap}
-.calendar-hour-content{min-height:29px}
-.calendar-hour-row-group-occupied{min-height:29px}
-.calendar-hour-row-group-occupied .calendar-hour-content{border-bottom-color:transparent}
-.calendar-group-frame{height:100%;min-height:29px;display:flex;flex-direction:column;justify-content:center;gap:2px;margin:0;padding:2px 5px;border-right:2px solid rgba(195,167,255,.78);border-left:2px solid rgba(195,167,255,.78);border-radius:0;background:rgba(124,91,190,.12)}
-.calendar-group-frame.is-group-start{border-top:2px solid rgba(195,167,255,.78);border-radius:9px 9px 0 0;padding-top:4px}
-.calendar-group-frame.is-group-end{border-bottom:2px solid rgba(195,167,255,.78);border-radius:0 0 9px 9px;padding-bottom:4px}
-.calendar-group-frame.is-group-start.is-group-end{border:2px solid rgba(195,167,255,.78);border-radius:9px}
-.calendar-group-frame-label{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:6px;background:rgba(124,91,190,.28);color:#eee7ff;font-size:9px;font-weight:950;line-height:1.25}
-.calendar-group-frame-label small{margin-left:auto;color:#d6caff;font-size:9px;white-space:nowrap}
-.calendar-lock{font-size:12px}
-.calendar-group-frame .calendar-event{margin:0;padding:4px 5px}
-@media(max-width:520px){.weather-main{gap:12px}.weather-illustration{flex-basis:64px;width:64px;height:64px;font-size:38px;border-radius:18px}.weather-copy h2{font-size:18px}.calendar-hour-row{grid-template-columns:43px minmax(0,1fr)}}
-
+@media(max-width:520px){.weather-panel{gap:15px;padding:16px}.weather-hero{gap:12px}.weather-illustration{flex-basis:62px;width:62px;height:62px;font-size:36px;border-radius:17px}.weather-risk-line{gap:9px}.weather-risk-line>strong{font-size:40px}.weather-risk-line>span{padding:8px 11px;font-size:12px}.weather-details{gap:9px}.weather-detail{align-items:flex-start;flex-direction:column;gap:8px;padding:12px}.weather-detail-icon{width:32px;height:32px;flex-basis:32px;font-size:22px}.weather-detail strong{font-size:20px}}
 /* Cadre collectif : libellé visible sur toute la hauteur du créneau */
 .calendar-group-frame{min-height:29px;justify-content:stretch;padding:0 5px}
 .calendar-group-frame-label{flex:1;min-height:25px;width:100%;justify-content:center;gap:7px;padding:3px 6px;background:transparent;border-radius:0;font-size:9px}
