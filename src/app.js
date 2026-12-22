@@ -1737,7 +1737,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     if(/^(?:coude|angle du coude|flexion du coude)$/.test(label))return /elbow_interior_angle|elbow$/.test(name);
     if(/genou|jambe|knee/.test(label))return /knee|genou/.test(name);
     if(/tronc|posture|inclinaison/.test(label))return /trunk|tronc|lean/.test(name);
-    if(/epaule|shoulder/.test(label))return /shoulder|epaule/.test(name);
+    if(/epaule|shoulder/.test(label))return false; // L'inclinaison 2D de la ligne des épaules ne mesure pas leur rotation technique.
     if(/^(?:bassin|pelvis)$/.test(label))return false; // Le déplacement du bassin est une mesure de trajectoire sur le clip, pas une mesure de cette image-clé.
     if(/appui|pied|foot|ecartement des appuis/.test(label))return /foot|pied|ankle|appui|stance_width|foot_spacing/.test(name);
     if(/replacement|deplacement|trajectoire du bassin/.test(label))return false; // Une trajectoire est une mesure de séquence, jamais une valeur instantanée d’image-clé.
