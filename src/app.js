@@ -1727,13 +1727,13 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
   const gestureContext={coach_selected_gesture:strokeType,detected_gesture:poseAnalysis.gesture_detection?.gesture||null,detected_family:poseAnalysis.gesture_detection?.gesture_family||null,detection_status:poseAnalysis.gesture_detection?.status||'not_available',detection_confidence:poseAnalysis.gesture_detection?.confidence??null,coach_selection_is_authoritative:true};
   targetedEvidence.gesture_context=gestureContext;
   targetedEvidence.criterion_scope={requested_indicators:normalizedIndicators,measurement_scope:'strictly_requested_criteria_only',unrequested_body_parts_excluded:true};
-  const measurementKeyMatches=(key,criterion)=>{
+  const measurementKeyMatches=(key,criterion,handedness='right')=>{
     const label=String(criterion||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     const name=String(key||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     if(/rotation des epaules|orientation des epaules|rotation du bassin/.test(label))return false;
     if(/hauteur du coude/.test(label))return /elbow_height_relative_to_shoulder_ratio/.test(name);
     if(/position du coude|bras non dominant|bras libre/.test(label))return false;
-    if(/angle bras.tronc|angle du bras/.test(label))return /arm_torso/.test(name);
+    if(/angle bras.tronc|angle du bras/.test(label))return name===`${handedness==='left'?'left':'right'}_arm_torso`;
     if(/^(?:coude|angle du coude|flexion du coude)$/.test(label))return /elbow_interior_angle|elbow$/.test(name);
     if(/genou|jambe|knee/.test(label))return /knee|genou/.test(name);
     if(/tronc|posture|inclinaison/.test(label))return /trunk|tronc|lean/.test(name);
@@ -1743,16 +1743,16 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     if(/replacement|deplacement|trajectoire du bassin/.test(label))return false; // Une trajectoire est une mesure de séquence, jamais une valeur instantanée d’image-clé.
     return false;
   };
-  const filterMeasurements=(source,criterion)=>Object.fromEntries(Object.entries(source||{}).filter(([key,value])=>measurementKeyMatches(key,criterion)&&typeof value==='number'&&Number.isFinite(value)));
+  const filterMeasurements=(source,criterion,handedness='right')=>Object.fromEntries(Object.entries(source||{}).filter(([key,value])=>measurementKeyMatches(key,criterion,handedness)&&typeof value==='number'&&Number.isFinite(value)));
   targetedEvidence.targeted_keyframes=selectedKeyframes.map((frame,index)=>({
     frame_id:'targeted-'+(index+1),
     timestamp_seconds:frame.timestamp,
     gesture_type:strokeType,
     criterion_labels:normalizedIndicators,
     measurement_scope:'requested_criteria_only',
-    selection_basis:normalizedIndicators.some(criterion=>Object.keys({...filterMeasurements(frame.joint_angles,criterion),...filterMeasurements(frame.frame_metrics,criterion)}).length>0)?'requested_criterion_measurement':'relevant_landmark_visibility_for_coach_review',
+    selection_basis:normalizedIndicators.some(criterion=>Object.keys({...filterMeasurements(frame.joint_angles,criterion,handedness),...filterMeasurements(frame.frame_metrics,criterion,handedness)}).length>0)?'requested_criterion_measurement':'relevant_landmark_visibility_for_coach_review',
     visibility:frame.visibility,
-    joint_angles_2d:Object.fromEntries(Object.entries(frame.joint_angles||{}).filter(([key,value])=>normalizedIndicators.some(criterion=>measurementKeyMatches(key,criterion))&&typeof value==='number'&&Number.isFinite(value))),
+    joint_angles_2d:Object.fromEntries(Object.entries(frame.joint_angles||{}).filter(([key,value])=>normalizedIndicators.some(criterion=>measurementKeyMatches(key,criterion,handedness))&&typeof value==='number'&&Number.isFinite(value))),
     frame_metrics_2d:Object.fromEntries(Object.entries(frame.frame_metrics||{}).filter(([key,value])=>normalizedIndicators.some(criterion=>measurementKeyMatches(key,criterion))&&typeof value==='number'&&Number.isFinite(value))),
     criterion_measurements:Object.fromEntries(normalizedIndicators.map(criterion=>[criterion,{...filterMeasurements(frame.joint_angles,criterion),...filterMeasurements(frame.frame_metrics,criterion)}]).filter(([,values])=>Object.keys(values).length>0)),
     criterion_observations:normalizedIndicators.map(criterion=>({
