@@ -195,3 +195,28 @@ test('short criterion labels resolve only their matching evidence metrics', () =
   assert.deepEqual(result.indicators[3].measurements.map(item => item.key), ['trunk_lean_from_vertical_deg']);
   assert.deepEqual(result.indicators[4].measurements.map(item => item.key), ['body_center_path_image_ratio']);
 });
+
+test('rejects aggregate metrics without three declared valid samples and recomputes from tracked frames', () => {
+  const sourceFrames = frames(4);
+  const result = buildTargetedVideoEvidence({
+    frames: sourceFrames,
+    summary: { metrics: {
+      right_elbow_interior_angle_deg: { mean: 179, min: 179, max: 179 },
+    } },
+  }, { indicators: ['Angle du coude'] });
+  const elbow = result.indicators[0].measurements.find(item => item.key === 'right_elbow');
+  assert.equal(elbow.valid_samples, 4);
+  assert.notEqual(elbow.mean, 179);
+});
+
+test('rejects aggregate metrics whose declared valid sample count is below the minimum', () => {
+  const result = buildTargetedVideoEvidence({
+    frames: frames(4),
+    summary: { metrics: {
+      right_elbow_interior_angle_deg: { mean: 179, min: 179, max: 179, valid_samples: 2 },
+    } },
+  }, { indicators: ['Angle du coude'] });
+  const elbow = result.indicators[0].measurements.find(item => item.key === 'right_elbow');
+  assert.equal(elbow.valid_samples, 4);
+  assert.notEqual(elbow.mean, 179);
+});
