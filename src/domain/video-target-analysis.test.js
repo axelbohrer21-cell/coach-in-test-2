@@ -175,3 +175,23 @@ test('keyframe observations remain criterion-specific and avoid unsupported norm
   const unavailable = describeTargetedKeyframeCriterion('Position du coude', {}, 'right');
   assert.equal(unavailable.status, 'not_observable');
 });
+
+test('short criterion labels resolve only their matching evidence metrics', () => {
+  const result = buildTargetedVideoEvidence({
+    frames: frames(),
+    summary: { metrics: {
+      right_elbow_interior_angle_deg: { mean: 121, min: 115, max: 128, valid_samples: 8 },
+      left_knee_flexion_proxy_deg: { mean: 32, min: 28, max: 37, valid_samples: 8 },
+      right_knee_flexion_proxy_deg: { mean: 39, min: 34, max: 44, valid_samples: 8 },
+      stance_width_to_body_height_ratio: { mean: 0.62, min: 0.55, max: 0.7, valid_samples: 8 },
+      trunk_lean_from_vertical_deg: { mean: 11, min: 8, max: 14, valid_samples: 8 },
+      body_center_path_image_ratio: { total: 0.31, valid_samples: 8 },
+    } },
+  }, { indicators: ['Coude', 'Genou', 'Appuis', 'Tronc', 'Bassin'] });
+  assert.deepEqual(result.indicators.map(item => item.status), Array(5).fill('measured_context_only'));
+  assert.ok(result.indicators[0].measurements.every(item => item.key.includes('elbow')));
+  assert.ok(result.indicators[1].measurements.every(item => item.key.includes('knee')));
+  assert.deepEqual(result.indicators[2].measurements.map(item => item.key), ['stance_width_to_body_height_ratio']);
+  assert.deepEqual(result.indicators[3].measurements.map(item => item.key), ['trunk_lean_from_vertical_deg']);
+  assert.deepEqual(result.indicators[4].measurements.map(item => item.key), ['body_center_path_image_ratio']);
+});
