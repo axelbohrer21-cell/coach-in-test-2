@@ -31,7 +31,7 @@ const METRIC_LABELS = {
   right_knee_flexion_proxy_deg: "Flexion 2D estimée du genou droit",
   stance_width_to_body_height_ratio: "Écartement relatif des appuis dans l’image",
   trunk_lean_from_vertical_deg: "Inclinaison apparente du tronc",
-  body_center_path_image_ratio: "Trajectoire apparente du bassin dans l’image",
+  body_center_path_image_ratio: "Distance cumulée apparente du bassin dans l’image",
 };
 
 const finite = value => typeof value === "number" && Number.isFinite(value);
@@ -109,11 +109,14 @@ function targetedGuidance(indicator, measurements) {
   const value = String(indicator || "").toLocaleLowerCase("fr");
   const measured = (measurements || []).map(item => {
     const unit = item.key?.includes("ratio") ? " (ratio image)" : "°";
-    const average = Number.isFinite(item.mean) ? item.mean.toFixed(1).replace(".", ",") + unit : "non disponible";
+    const average = Number.isFinite(item.mean) ? item.mean.toFixed(1).replace(".", ",") + unit : null;
     const range = Number.isFinite(item.min) && Number.isFinite(item.max)
       ? " ; plage observée " + item.min.toFixed(1).replace(".", ",") + " à " + item.max.toFixed(1).replace(".", ",") + unit
       : "";
-    return item.label + " : moyenne " + average + range + " sur " + item.valid_samples + " images exploitables.";
+    if (item.key === "body_center_path_image_ratio" && Number.isFinite(item.total)) {
+      return item.label + " : " + item.total.toFixed(3).replace(".", ",") + " (ratio image cumulé), calculé sur " + item.valid_samples + " observations exploitables ; ce n’est ni une distance terrain ni une vitesse.";
+    }
+    return item.label + " : moyenne " + (average || "non disponible") + range + " sur " + item.valid_samples + " images exploitables.";
   }).join(" ");
   let focus = "Ce critère ne dispose pas encore d’une mesure automatique suffisamment fiable. Le coach doit le vérifier directement sur la vidéo et utiliser les repères de dessin pour matérialiser la zone à corriger.";
   if (/hauteur du coude/.test(value)) focus = "Comparer la hauteur du coude dominant à la ligne de l’épaule sur les images-clés. La valeur est un écart vertical relatif à la longueur apparente du tronc ; elle dépend du plan caméra et ne décrit pas à elle seule la qualité du geste.";
