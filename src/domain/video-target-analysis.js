@@ -205,7 +205,8 @@ export function buildTargetedVideoEvidence(pose, { strokeType = "general", hande
     const rule = INDICATOR_RULES.find(candidate => candidate.test.test(indicator));
     const candidateMetrics = rule?.metrics || [];
     const metricsForPlayer = candidateMetrics.filter(key =>
-      !["left_elbow", "right_elbow", "left_arm_torso", "right_arm_torso"].includes(key) ||
+      !["left_elbow", "right_elbow", "left_arm_torso", "right_arm_torso",
+        "left_elbow_height_relative_to_shoulder_ratio", "right_elbow_height_relative_to_shoulder_ratio"].includes(key) ||
       key.startsWith(dominantSide + "_")
     );
     const measurements = metricsForPlayer.map(key => ({ key, ...summarizeMetric(pose, key) })).filter(item => item.label && item.valid_samples >= 3);
