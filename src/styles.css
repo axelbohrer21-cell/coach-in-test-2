@@ -10930,3 +10930,9 @@ img, video, canvas, svg {
 .mental-glossary dt{font-size:12px;font-weight:900;color:#4f5dc0}
 .mental-glossary dd{margin:5px 0 0;color:#526174;font-size:12px;line-height:1.5}
 @media(max-width:620px){.mental-glossary{grid-template-columns:1fr}}
+
+.mental-player-answer-field{display:grid;gap:9px;margin-top:12px}
+.mental-player-answer-field>label{display:grid;gap:7px;margin:0}
+.mental-text-submit{justify-self:start;margin-top:3px;font-size:12px}
+.mental-player-answer-field .mental-explanation-slide{margin-top:4px}
+.mental-confidence-label>label{margin:0;display:grid;gap:7px}
