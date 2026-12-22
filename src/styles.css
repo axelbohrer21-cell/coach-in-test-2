@@ -11095,3 +11095,8 @@ img, video, canvas, svg {
   .mental-library .mental-hero::after,.mental-library .mental-ball,.mental-library .mental-course-card,.mental-library .mental-course-card[open] .mental-course-content,.mental-library .mental-section-number,.mental-library .mental-player-form-heading::after,.mental-library .mental-explanation-slide:not([hidden]),.mental-library .mental-player-submit button:hover::after{animation:none!important}
   .mental-library .mental-course-card,.mental-library .mental-course-icon,.mental-library .mental-course-toggle,.mental-library .mental-course-section,.mental-library .mental-player-question,.mental-library .mental-player-exercise,.mental-library .mental-player-submit button,.mental-library .mental-answer-option{transition:none!important}
 }
+
+
+/* Mental courses already submitted by the player */
+.mental-course-completed{flex:0 0 auto;align-self:center;padding:6px 9px;border:1px solid color-mix(in srgb,var(--mental-accent) 60%,transparent);border-radius:999px;background:color-mix(in srgb,var(--mental-accent) 18%,#0b1b30);color:var(--mental-accent);font-size:9px;font-weight:950;letter-spacing:.7px;white-space:nowrap;box-shadow:0 4px 14px color-mix(in srgb,var(--mental-accent) 15%,transparent)}
+@media(max-width:520px){.mental-course-completed{padding:5px 7px;font-size:8px;letter-spacing:.3px}}
