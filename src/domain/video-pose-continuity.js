@@ -107,29 +107,54 @@ export function updatePoseContinuity(landmarks, previousState = null, timestampM
   const gap = Number.isFinite(previousTimestamp) ? timestamp - previousTimestamp : Infinity;
   const consecutive = gap > 0 && gap <= MAX_CONTINUITY_GAP_MS;
   const previousStatus = previousState?.status;
-  const reacquireCount = consecutive && previousStatus === 'uncertain'
+  const bodyReference = buildPoseBodyReference(landmarks);
+  const anchor = bodyReference?.shoulder_center && bodyReference?.pelvis_center
+    ? { x: (bodyReference.shoulder_center.x + bodyReference.pelvis_center.x) / 2, y: (bodyReference.shoulder_center.y + bodyReference.pelvis_center.y) / 2 }
+    : null;
+  const torsoLength = bodyReference?.trunk_axis
+    ? Math.hypot(bodyReference.trunk_axis.x, bodyReference.trunk_axis.y)
+    : null;
+  const oldAnchor = previousState?.body_anchor;
+  const oldTorsoLength = Number(previousState?.torso_length);
+  const anchorJump = consecutive && anchor && oldAnchor
+    ? Math.hypot(anchor.x - Number(oldAnchor.x), anchor.y - Number(oldAnchor.y))
+    : 0;
+  const jumpRatio = anchorJump && Number.isFinite(oldTorsoLength) && oldTorsoLength > 0.04
+    ? anchorJump / oldTorsoLength
+    : 0;
+  const scaleRatio = torsoLength && Number.isFinite(oldTorsoLength) && oldTorsoLength > 0.04
+    ? torsoLength / oldTorsoLength
+    : 1;
+  // A one-frame jump larger than 1.4 torso lengths or a drastic torso-scale change
+  // is treated as a possible identity/camera discontinuity, not as player motion.
+  const continuityBreak = consecutive && Boolean(oldAnchor) &&
+    (jumpRatio > 1.4 || scaleRatio < 0.55 || scaleRatio > 1.8);
+  const reacquireCount = continuityBreak ? 1 : consecutive && previousStatus === 'uncertain'
     ? Math.max(1, Number(previousState?.reacquire_count) || 1) + 1
     : consecutive && previousStatus === 'tracked' && observedStatus === 'tracked'
       ? 2
       : 1;
   const status = observedStatus === 'tracked' && consecutive && reacquireCount >= 2 ? 'tracked' : 'uncertain';
   const smoothed = status === 'tracked'
-    ? smoothObservedLandmarks(landmarks, previousStatus === 'tracked' ? previousState?.smoothed_landmarks : null, gap)
+    ? smoothObservedLandmarks(landmarks, previousStatus === 'tracked' && !continuityBreak ? previousState?.smoothed_landmarks : null, gap)
     : landmarks.map(point => ({ ...point }));
 
   return {
     status,
     confidence,
     landmarks: smoothed,
-    body_reference: buildPoseBodyReference(landmarks),
+    body_reference: bodyReference,
     state: {
       status, reacquire_count: reacquireCount, timestamp_ms: timestamp,
-      smoothed_landmarks: status === 'tracked' ? smoothed : null
+      smoothed_landmarks: status === 'tracked' ? smoothed : null,
+      body_anchor: anchor, torso_length: torsoLength
     },
     diagnostics: {
       visible_landmarks: visibleCount, core_visible: coreVisible,
       torso_score: Number(torsoScore.toFixed(3)), arms_score: Number(armsScore.toFixed(3)),
-      legs_score: Number(legsScore.toFixed(3)), consecutive_gap_ms: Number.isFinite(gap) ? gap : null
+      legs_score: Number(legsScore.toFixed(3)), consecutive_gap_ms: Number.isFinite(gap) ? gap : null,
+      anchor_jump_ratio: Number(jumpRatio.toFixed(3)), torso_scale_ratio: Number(scaleRatio.toFixed(3)),
+      continuity_break: continuityBreak
     }
   };
 }
