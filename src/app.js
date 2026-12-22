@@ -403,7 +403,7 @@ $('#page-content').addEventListener('submit',async event=>{
  const form=event.target.closest('form[data-mental-response-form]');
  if(!form)return;
  event.preventDefault();
- const unanswered=[...form.querySelectorAll('[data-mental-question-card]')].find(card=>card.dataset.answered!=='true');
+ const unanswered=[...form.querySelectorAll('[data-mental-question-card],[data-mental-text-card]')].find(card=>card.dataset.answered!=='true');
  if(unanswered){toast('Valide chaque question et lis sa slide explicative avant d’envoyer le cours.','error');unanswered.scrollIntoView({behavior:'smooth',block:'center'});return;}
  if(state.profile?.role!=='player'){toast('Cette rubrique est réservée aux joueurs.','error');return;}
  const submit=form.querySelector('button[type="submit"]');
@@ -420,15 +420,52 @@ $('#page-content').addEventListener('submit',async event=>{
 });
 $('#page-content').addEventListener('change',event=>{
  const radio=event.target.closest('.mental-player-question input[type="radio"]');
- if(!radio)return;
- const card=radio.closest('[data-mental-question-card]');
- if(card){card.dataset.answered='false';const slide=card.querySelector('[data-mental-explanation]');if(slide)slide.hidden=true;const button=card.querySelector('[data-mental-question-submit]');if(button)button.textContent='Valider ma réponse';}
+ if(radio){const card=radio.closest('[data-mental-question-card]');if(card){card.dataset.answered='false';const slide=card.querySelector('[data-mental-explanation]');if(slide)slide.hidden=true;const button=card.querySelector('[data-mental-question-submit]');if(button)button.textContent='Valider ma réponse';}return;}
+ const answer=event.target.closest('[data-mental-text-card] textarea,[data-mental-text-card] input[type="range"]');
+ if(answer){const card=answer.closest('[data-mental-text-card]');card.dataset.answered='false';const slide=card.querySelector('[data-mental-explanation]');if(slide)slide.hidden=true;const button=card.querySelector('[data-mental-text-submit]');if(button)button.textContent=card.dataset.textKind==='confidence'?'Comprendre cette note':'Afficher mon explication';}
 });
 $('#page-content').addEventListener('input',event=>{
  const slider=event.target.closest('[data-mental-confidence]');
  if(!slider)return;
  const output=slider.closest('label')?.querySelector('[data-mental-confidence-output]');
  if(output)output.textContent=slider.value;
+});
+$('#page-content').addEventListener('click',event=>{
+ const textButton=event.target.closest('[data-mental-text-submit]');
+ if(!textButton)return;
+ const card=textButton.closest('[data-mental-text-card]');
+ const form=textButton.closest('form[data-mental-response-form]');
+ if(!card||!form)return;
+ const course=mentalModules.find(item=>item.id===form.dataset.moduleId);
+ const kind=card.dataset.textKind;
+ const index=Number(card.dataset.textIndex||0);
+ const field=card.querySelector('textarea,input[type="range"]');
+ if(!course||!field||!String(field.value||'').trim()){toast('Réponds d’abord à cette question, puis affiche son explication.','error');return;}
+ let title='Ce que ta réponse permet de comprendre';
+ let explanation='';
+ if(kind==='drill'){
+  const drill=course.drills[index];
+  title='Ce que tu peux apprendre de cet exercice';
+  explanation='Ton retour permet de repérer ce que tu as réellement expérimenté. Repère de réussite : '+drill[3]+' À observer : '+drill[4];
+ }else if(kind==='reflection'){
+  title='Relier ton expérience à ton jeu';
+  explanation='Cette question t’aide à faire le lien entre ton vécu et le thème « '+course.title+' ». Repère à garder en tête : '+course.takeaway+' Essaie de citer un moment précis de ta séance ou de ton match.';
+ }else if(kind==='goal'){
+  title='Un objectif qui peut vraiment t’aider';
+  explanation='Un objectif utile décrit un comportement concret, observable et sous ton contrôle. Il doit être assez simple pour que tu puisses le tester au prochain entraînement ou match, puis vérifier si tu l’as réalisé.';
+ }else if(kind==='confidence'){
+  title='Comprendre ton niveau de confiance';
+  explanation='Cette note décrit ton ressenti aujourd’hui, pas ton niveau réel ni ta valeur comme joueur. Elle sert de point de départ pour observer ton évolution et identifier ce qui pourrait te rendre plus disponible en match.';
+ }
+ const slide=card.querySelector('[data-mental-explanation]');
+ slide.querySelector('[data-feedback-title]').textContent=title;
+ slide.querySelector('[data-feedback-copy]').textContent=explanation;
+ const hidden=slide.querySelector('input[type="hidden"]');
+ if(hidden)hidden.value=explanation;
+ slide.hidden=false;
+ card.dataset.answered='true';
+ textButton.textContent='Relire mon explication';
+ slide.scrollIntoView({behavior:'smooth',block:'nearest'});
 });
 $('#page-content').addEventListener('click',event=>{
  const button=event.target.closest('[data-mental-question-submit]');
