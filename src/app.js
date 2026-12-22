@@ -6,6 +6,7 @@ import { dataService } from './services/data.js';
 import { pageMeta, renderPage, libraryItemsForCoach, libraryCard } from './views/pages.js';
 import { playerGameCardMarkup } from './views/player-experience.js';
 import { mentalLearningService } from './services/mental-learning.js';
+import { mentalModules } from './views/mental-coaching.js';
 import { bookingService } from './services/booking.js';
 import { notificationService } from './services/notifications.js';
 import { coachSettingsService } from './services/coach-settings.js';
@@ -414,6 +415,12 @@ $('#page-content').addEventListener('submit',async event=>{
   toast('Tes réponses ont été envoyées à ton coach.');
   render('mental');
  }catch(error){toast(error.message||'Impossible d’envoyer tes réponses.','error');if(submit){submit.disabled=false;submit.textContent='Réessayer l’envoi';}}
+});
+$('#page-content').addEventListener('change',event=>{
+ const radio=event.target.closest('.mental-player-question input[type="radio"]');
+ if(!radio)return;
+ const card=radio.closest('[data-mental-question-card]');
+ if(card){card.dataset.answered='false';const slide=card.querySelector('[data-mental-explanation]');if(slide)slide.hidden=true;const button=card.querySelector('[data-mental-question-submit]');if(button)button.textContent='Valider ma réponse';}
 });
 $('#page-content').addEventListener('input',event=>{
  const slider=event.target.closest('[data-mental-confidence]');
