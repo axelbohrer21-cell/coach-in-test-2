@@ -2884,8 +2884,14 @@ function subscribeToWorkspaceData(){
   });
 }
 
-supabase.auth.onAuthStateChange((_event,session)=>{
+supabase.auth.onAuthStateChange((event,session)=>{
   if(session?.user){
+    // Supabase emits TOKEN_REFRESHED and other session events during normal use.
+    // Reloading the whole workspace for those events resets the active page to the dashboard.
+    // The initial session is already handled by getSession() below; only load again when
+    // a genuinely new user signs in or the active account changes.
+    const sameWorkspaceUser=state.user?.id===session.user.id&&Boolean(state.profile);
+    if(sameWorkspaceUser||event==='TOKEN_REFRESHED'||event==='USER_UPDATED')return;
     window.setTimeout(()=>loadWorkspace().catch(error=>showAuth(`Erreur de chargement : ${error.message}`)),0);
   }else{
     stopRealtimeChannels();
