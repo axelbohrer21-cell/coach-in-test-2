@@ -104,8 +104,8 @@ test('bras libre selects keyframes from the non-dominant arm landmarks', () => {
 
 test('bras non dominant follows the opposite side for a left-handed player too', () => {
   const landmarks = Array.from({ length: 33 }, () => ({ visibility: 0.1 }));
-  for (const index of [11, 13, 15]) landmarks[index] = { visibility: 0.95 };
-  for (const index of [12, 14, 16]) landmarks[index] = { visibility: 0.2 };
+  for (const index of [11, 13, 15]) landmarks[index] = { visibility: 0.2 };
+  for (const index of [12, 14, 16]) landmarks[index] = { visibility: 0.95 };
   const selected = selectTargetedPoseKeyframes(
     [{ ...frame(0.5), landmarks }],
     ['Bras non dominant'],
