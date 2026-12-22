@@ -367,7 +367,7 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8, ha
   const metricFor = (frame, label) => {
     const m = frame.frame_metrics || {}, angles = frame.joint_angles || {}, values = [];
     if (/hauteur du coude|elbow height/.test(label)) values.push(m[side + '_elbow_height_relative_to_shoulder_ratio']);
-    else if (/angle du coude|flexion du coude|elbow angle/.test(label)) values.push(angles[side + '_elbow'], m[side + '_elbow_interior_angle_deg']);
+    else if (/angle du coude|flexion du coude|elbow angle|^coude$/.test(label)) values.push(angles[side + '_elbow'], m[side + '_elbow_interior_angle_deg']);
     else if (/position du coude|coude|elbow position/.test(label)) return null;
     else if (/angle bras.tronc|angle du bras|arm torso/.test(label)) values.push(angles[side + '_arm_torso']);
     else if (/genou|jambe|knee|flexion des jambes|extension des jambes/.test(label)) values.push(angles.left_knee, angles.right_knee, m.left_knee_flexion_proxy_deg, m.right_knee_flexion_proxy_deg);
