@@ -89,3 +89,19 @@ test("ne lisse pas une vitesse manquante en créant une observation intermédiai
   const result = segmentGesturePhases(frames);
   assert.equal(result.available, false);
 });
+
+
+test("signale prudemment une inversion horizontale du bassin sans la présenter comme une mesure de vitesse", () => {
+  const hipXs = [.4, .43, .46, .49, .52, .49, .46, .43, .4, .37, .34, .31];
+  const frames = hipXs.map((hipX, i) => {
+    const sample = frame(i / 10, .2 + Math.min(i, 7) * .065);
+    sample.landmarks[23] = { x: hipX - .05, y: .58, visibility: .99 };
+    sample.landmarks[24] = { x: hipX + .05, y: .58, visibility: .99 };
+    return sample;
+  });
+  const result = segmentGesturePhases(frames);
+  assert.equal(result.available, true);
+  assert.ok(result.direction_changes_2d.length >= 1);
+  assert.equal(result.direction_changes_2d[0].confidence, "faible");
+  assert.match(result.direction_changes_2d[0].basis, /Inversion du déplacement horizontal apparent/);
+});
