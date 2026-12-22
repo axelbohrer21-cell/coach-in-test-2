@@ -133,3 +133,27 @@ test('poignet gaucher cible le poignet gauche et aucune mesure non demandée', (
   assert.deepEqual(spec.segments, [[13, 15]]);
   assert.deepEqual(spec.angleTriplets, []);
 });
+
+
+test('raquette, lancer et contact ne sélectionnent pas des images sur la seule visibilité du bras', () => {
+  const landmarks = Array.from({ length: 33 }, () => ({ visibility: 0.99 }));
+  const frames = [0.1, 0.5, 0.9].map(timestamp => ({
+    ...frame(timestamp),
+    landmarks
+  }));
+  for (const criterion of ['Raquette', 'Lancer de balle', 'Point de contact', 'Balle']) {
+    assert.deepEqual(selectTargetedPoseKeyframes(frames, [criterion], 8), [], criterion);
+  }
+});
+
+test('poignet utilise uniquement la visibilité du coude et du poignet du côté dominant', () => {
+  const makeFrame = (timestamp, rightVisibility, leftVisibility) => {
+    const landmarks = Array.from({ length: 33 }, () => ({ visibility: 0.1 }));
+    for (const index of [14, 16]) landmarks[index] = { visibility: rightVisibility };
+    for (const index of [13, 15]) landmarks[index] = { visibility: leftVisibility };
+    return { ...frame(timestamp), landmarks };
+  };
+  const frames = [makeFrame(0.1, 0.2, 0.99), makeFrame(0.5, 0.99, 0.2)];
+  const selected = selectTargetedPoseKeyframes(frames, ['Poignet'], 1, 'right');
+  assert.deepEqual(selected.map(item => item.timestamp), [0.5]);
+});
