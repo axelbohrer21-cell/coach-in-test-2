@@ -267,7 +267,7 @@ test('kinematic phase segmentation excludes frames without reliable target track
   const frames=Array.from({length:12},(_,i)=>{
     const landmarks=Array.from({length:33},()=>({x:.5,y:.5,visibility:.9}));
     landmarks[16]={x:.3+(i%4)*.08,y:.4,visibility:.95};
-    return {timestamp:i*.1,tracking_status:i%3===0?'identity_uncertain':'tracked',visibility:.9,landmarks,
+    return {timestamp:i*.1,tracking_status:i%2===0?'identity_uncertain':'tracked',visibility:.9,landmarks,
       frame_metrics:{left_knee_flexion_proxy_deg:20,right_knee_flexion_proxy_deg:22}};
   });
   const result=segmentTargetedKeyframesByKinematics(frames);
