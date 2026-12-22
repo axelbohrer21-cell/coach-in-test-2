@@ -1622,22 +1622,40 @@ async function saveCourtCalibration(analysisId){
     toast('Court calibré. Écart moyen estimé entre les pieds : '+mean+' m.');
   }catch(error){toast(error.message||'Impossible de calibrer le court.','error');}
 }
-async function getVideoDuration(file){
+async async function getVideoDuration(file){
   const objectUrl=URL.createObjectURL(file),video=document.createElement('video');
   video.muted=true;video.playsInline=true;video.preload='metadata';
-  const waitFor=(target,event)=>new Promise((resolve,reject)=>{
-    const done=()=>{cleanup();resolve();};
-    const fail=()=>{cleanup();reject(new Error('Impossible de décoder cette vidéo. Vérifie son format et son intégrité.'));};
-    const cleanup=()=>{target.removeEventListener(event,done);target.removeEventListener('error',fail);};
-    target.addEventListener(event,done,{once:true});target.addEventListener('error',fail,{once:true});
+  let timeoutId=null;
+  const waitForMetadata=()=>new Promise((resolve,reject)=>{
+    let settled=false;
+    const cleanup=()=>{
+      video.removeEventListener('loadedmetadata',done);
+      video.removeEventListener('error',fail);
+      if(timeoutId!==null)clearTimeout(timeoutId);
+    };
+    const finish=(callback,value)=>{
+      if(settled)return;
+      settled=true;cleanup();callback(value);
+    };
+    const done=()=>finish(resolve);
+    const fail=()=>finish(reject,new Error('Safari n’a pas réussi à lire les informations de cette vidéo. Essaie une vidéo MP4 ou MOV réexportée.'));
+    video.addEventListener('loadedmetadata',done,{once:true});
+    video.addEventListener('error',fail,{once:true});
+    timeoutId=setTimeout(()=>finish(reject,new Error('La préparation de la vidéo dépasse 15 secondes sur cet appareil. Vérifie le format de la vidéo, puis réessaie.')),15000);
+    video.src=objectUrl;
+    video.load();
+    if(video.readyState>=1)done();
   });
   try{
-    const metadataReady=waitFor(video,'loadedmetadata');video.src=objectUrl;await metadataReady;
+    await waitForMetadata();
     const duration=Number(video.duration),sourceWidth=Number(video.videoWidth),sourceHeight=Number(video.videoHeight);
     validateVideoDuration(duration);
     if(!sourceWidth||!sourceHeight)throw new Error('Les dimensions de la vidéo sont illisibles.');
     return duration;
-  }finally{URL.revokeObjectURL(objectUrl);video.removeAttribute('src');video.load();}
+  }finally{
+    if(timeoutId!==null)clearTimeout(timeoutId);
+    video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(objectUrl);
+  }
 }
 async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType='general',handedness='right',cameraView='unknown',criterionId='',criterionLabel='',subtheme='',indicators=[]}){
   const [targetAnalysis,biomechanics,objectTracking,poseDomain,strikeDetection,ballProximity]=await Promise.all([
