@@ -176,6 +176,16 @@ test('keyframe observations remain criterion-specific and avoid unsupported norm
   assert.equal(unavailable.status, 'not_observable');
 });
 
+test('bare elbow criterion describes only its measured elbow angle on a keyframe', () => {
+  const result = describeTargetedKeyframeCriterion('Coude', {
+    right_elbow_interior_angle_deg: 121,
+    right_knee_flexion_proxy_deg: 38,
+  }, 'right');
+  assert.equal(result.status, 'descriptive_2d');
+  assert.match(result.observation, /Angle apparent du coude : 121,0°/);
+  assert.doesNotMatch(result.observation, /genou/i);
+});
+
 test('short criterion labels resolve only their matching evidence metrics', () => {
   const result = buildTargetedVideoEvidence({
     frames: frames(),
