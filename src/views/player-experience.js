@@ -88,10 +88,17 @@ export function playerMatchesPage() {
 }
 
 export function clubLifePage(isCoach=false) {
-  const events=[...(state.clubEvents||[])].sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at)));
+  const events=[...(state.clubEvents||[])].filter(row=>!Number.isNaN(new Date(row.starts_at).getTime())).sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at)));
   const now=Date.now();
-  const upcoming=events.filter(row=>new Date(row.ends_at||row.starts_at).getTime()>=now);
-  const past=events.filter(row=>new Date(row.ends_at||row.starts_at).getTime()<now);
+  const eventEnd=row=>new Date(row.ends_at||row.starts_at).getTime();
+  const upcoming=events.filter(row=>eventEnd(row)>=now);
+  const past=events.filter(row=>eventEnd(row)<now);
+  const seasonLabel=row=>{
+    const date=new Date(row.starts_at);
+    const year=date.getFullYear()-(date.getMonth()<8?1:0);
+    return `${year}–${year+1}`;
+  };
+  const pastSeasons=[...new Set(past.map(seasonLabel))].sort((a,b)=>Number(b.slice(0,4))-Number(a.slice(0,4)));
   const dateRange=row=>{
     const start=new Date(row.starts_at);
     const end=row.ends_at?new Date(row.ends_at):start;
@@ -122,7 +129,7 @@ export function clubLifePage(isCoach=false) {
     return `<article class="club-event-card ${isPast?'is-past':''}">
       <div class="club-event-date"><span class="club-event-date-month">${Number.isNaN(start.getTime())?'CLUB':start.toLocaleDateString('fr-FR',{month:'short'}).replace('.','')}</span><strong>${Number.isNaN(start.getTime())?'—':start.toLocaleDateString('fr-FR',{day:'2-digit'})}</strong><span class="club-event-date-year">${Number.isNaN(start.getTime())?'':start.toLocaleDateString('fr-FR',{year:'numeric'})}</span></div>
       <div class="club-event-body">
-        <div class="club-event-meta"><span class="club-event-type">${safe(row.event_type||'Événement')}</span><span class="club-event-state">${isPast?'✓ ÉVÉNEMENT TERMINÉ':'À VENIR'}</span></div>
+        <div class="club-event-meta"><span class="club-event-type">${safe(row.event_type||'Événement')}</span><span class="club-event-state">${isPast?'✓ ÉVÉNEMENT TERMINÉ':'● À VENIR'}</span></div>
         <h3>${safe(row.title)}</h3>
         <div class="club-event-date-range"><span aria-hidden="true">▦</span><strong>${safe(dateLabel)}</strong></div>
         ${row.description?'<p>'+safe(row.description)+'</p>':''}
@@ -148,5 +155,5 @@ export function clubLifePage(isCoach=false) {
       <div class="span-2 dialog-actions"><button class="btn primary" type="submit">＋ Publier dans la vie du club</button></div>
     </form></section>`:''}
     <section class="panel"><div class="section-heading"><div><p class="eyebrow">À VENIR</p><h2>Les prochains rendez-vous</h2></div><span class="tag tag-green">${upcoming.length} événement(s)</span></div>${upcoming.map(eventCard).join('')||'<div class="empty-state"><h3>Pas encore d’événement annoncé</h3><p>Les prochains tournois, stages et animations apparaîtront ici.</p></div>'}</section>
-    ${past.length?`<section class="panel"><div class="section-heading"><div><p class="eyebrow">SOUVENIRS DU CLUB</p><h2>Événements passés</h2></div></div>${past.slice().reverse().map(row=>eventCard(row,true)).join('')}</section>`:''}`;
+    ${past.length?`<section class="panel club-history-panel"><div class="section-heading"><div><p class="eyebrow">SOUVENIRS DU CLUB</p><h2>Historique des saisons</h2><p class="club-history-subtitle">Tous les événements terminés, classés par saison sportive.</p></div><span class="tag">${past.length} archive(s)</span></div>${pastSeasons.map(season=>`<section class="club-season-group"><div class="club-season-heading"><span class="club-season-icon">▣</span><div><span>ARCHIVES DE LA SAISON</span><h3>Saison ${season}</h3></div><b>${past.filter(row=>seasonLabel(row)===season).length} événement(s)</b></div>${past.filter(row=>seasonLabel(row)===season).slice().reverse().map(row=>eventCard(row,true)).join('')}</section>`).join('')}</section>`:''}`;
 }
