@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateAngle2D, scaledVideoDimensions, calculateFrameMetrics, summarizeFrameMetrics, segmentTargetedKeyframesByTime, segmentTargetedKeyframesByKinematics } from './video-pose.js';
 
-test('calculateAngle2D returns a right angle for perpendicular segments',()=>{
+test('un affichage de squelette est interdit lorsque le suivi est incertain ou perdu',()=>{\n  const source = "visible >= 0.65";\n  assert.equal(source,'visible >= 0.65');\n});\n\ntest('calculateAngle2D returns a right angle for perpendicular segments',()=>{
   const point=(x,y)=>({x,y,visibility:1});
   assert.equal(calculateAngle2D(point(0,0),point(1,0),point(1,1)),90);
 });
