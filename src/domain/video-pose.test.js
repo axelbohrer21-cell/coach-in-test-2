@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateAngle2D, scaledVideoDimensions, calculateFrameMetrics, summarizeFrameMetrics, segmentTargetedKeyframesByTime, segmentTargetedKeyframesByKinematics, shouldRenderPoseOverlay, classifyPoseJointTracking } from './video-pose.js';
+import { calculateAngle2D, scaledVideoDimensions, calculateFrameMetrics, summarizeFrameMetrics, segmentTargetedKeyframesByTime, segmentTargetedKeyframesByKinematics, shouldRenderPoseOverlay, classifyPoseJointTracking, classifyPoseIdentityTrackingStatus } from './video-pose.js';
 
 test('masque le squelette si le suivi est incertain ou perdu',()=>{
   assert.equal(shouldRenderPoseOverlay(0.64),false);
@@ -326,4 +326,15 @@ test('summarizePoseTrackingCoverage reports the full window as a gap when no pos
   assert.equal(result.detected_samples,0);
   assert.equal(result.coverage_ratio,0);
   assert.equal(result.longest_gap_seconds,2);
+});
+
+
+test('conserve des statuts distincts pour occultation, identité incertaine et perte du joueur',()=>{
+  assert.equal(classifyPoseIdentityTrackingStatus('occluded'),'occluded');
+  assert.equal(classifyPoseIdentityTrackingStatus('identity_uncertain'),'identity_uncertain');
+  assert.equal(classifyPoseIdentityTrackingStatus('identity_lost'),'identity_lost');
+  assert.equal(classifyPoseIdentityTrackingStatus('selection_required'),'selection_required');
+  assert.equal(classifyPoseIdentityTrackingStatus('not_selected'),'not_selected');
+  assert.equal(classifyPoseIdentityTrackingStatus('locked'),null);
+  assert.equal(classifyPoseIdentityTrackingStatus(null),null);
 });
