@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { segmentGesturePhases } from "./video-motion-segmentation.js";
+import { segmentGesturePhases, detectApparentHorizontalDirectionChanges } from "./video-motion-segmentation.js";
 
 function frame(timestamp, wristX, wristY = 0.5) {
   const landmarks = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.99 }));
@@ -92,24 +92,15 @@ test("ne lisse pas une vitesse manquante en créant une observation intermédiai
 
 
 test("signale prudemment une inversion horizontale du bassin sans la présenter comme une mesure de vitesse", () => {
-  const hipXs = Array.from({ length: 18 }, (_, i) =>
-    i < 9 ? .45 + i * .018 : .45 + (17 - i) * .018
-  );
-  const frames = Array.from({ length: 18 }, (_, i) => {
-    const progress = i < 4 ? 0 : i < 10 ? (i - 3) / 6 : 1;
-    const sample = frame(i / 10, .2 + Math.min(i, 10) * .055);
-    sample.landmarks[11] = { x: .42, y: .35, visibility: .99 };
-    sample.landmarks[12] = { x: .58, y: .35, visibility: .99 };
-    sample.landmarks[23] = { x: hipXs[i] - .05, y: .58, visibility: .99 };
-    sample.landmarks[24] = { x: hipXs[i] + .05, y: .58, visibility: .99 };
-    sample.landmarks[14] = { x: .55 + progress * .18, y: .45 - progress * .12, visibility: .99 };
-    sample.landmarks[25] = { x: .44, y: .72 - progress * .02, visibility: .99 };
-    sample.landmarks[26] = { x: .56, y: .72 - progress * .02, visibility: .99 };
-    return sample;
-  });
-  const result = segmentGesturePhases(frames);
-  assert.equal(result.available, true);
-  assert.ok(result.direction_changes_2d.length >= 1);
-  assert.equal(result.direction_changes_2d[0].confidence, "faible");
-  assert.match(result.direction_changes_2d[0].basis, /Inversion du déplacement horizontal apparent/);
+  const xs = [.40, .43, .46, .49, .52, .55, .52, .49, .46, .43, .40];
+  const samples = xs.map((x, index) => ({
+    timestamp: index / 10,
+    hips: { x, y: .58 }
+  }));
+  const changes = detectApparentHorizontalDirectionChanges(samples, .23);
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].confidence, "faible");
+  assert.equal(changes[0].direction, "vers la gauche dans l’image");
+  assert.match(changes[0].basis, /Inversion du déplacement horizontal apparent/);
+  assert.deepEqual(detectApparentHorizontalDirectionChanges(samples, 0), []);
 });
