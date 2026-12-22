@@ -452,5 +452,8 @@ test('les angles affichés en lecture restent limités aux critères réellement
     { key: 'right_knee', label: 'Genou D', value: 121 }
   ]);
   assert.deepEqual(filterPlaybackJointAngles(angles, ['Déplacement du bassin']), []);
+  assert.deepEqual(filterPlaybackJointAngles(angles, ['Rotation des épaules']), []);
+  assert.deepEqual(filterPlaybackJointAngles(angles, ['Rotation du bassin']), []);
+  assert.deepEqual(filterPlaybackJointAngles(angles, ['Placement des appuis']), []);
   assert.deepEqual(filterPlaybackJointAngles(angles, []), []);
 });
