@@ -1280,13 +1280,15 @@ $('#page-content').addEventListener('change',async event=>{
     if(form){
       const submit=form.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
       const startInput=form.elements.analysis_start_seconds,endInput=form.elements.analysis_end_seconds;
+      delete form.dataset.videoDurationSeconds;
       getVideoDuration(file).then(duration=>{
+        form.dataset.videoDurationSeconds=String(duration);
         if(endInput){endInput.max=String(duration);endInput.value=String(Math.min(12,duration));}
         if(startInput)startInput.max=String(Math.max(0,duration-1));
         const segmentHint=form.querySelector('.video-segment-window .tiny');
         if(segmentHint)segmentHint.textContent='Vidéo : '+duration.toFixed(1)+' s. Sélectionne une fenêtre de 1 à 20 secondes ; privilégie 5 à 12 secondes autour du geste.';
         if(submit)submit.disabled=false;
-      }).catch(error=>{input.value='';if(submit)submit.disabled=false;if(hint)hint.textContent='250 Mo maximum · 20 secondes maximum';toast(error.message||'Durée vidéo illisible.','error');});
+      }).catch(error=>{delete form.dataset.videoDurationSeconds;input.value='';if(submit)submit.disabled=false;if(hint)hint.textContent='250 Mo maximum · 20 secondes maximum';toast(error.message||'Durée vidéo illisible.','error');});
     }
     return;
   }
@@ -1906,10 +1908,12 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
   if(!['video/mp4','video/quicktime','video/webm'].includes(videoMime)){toast('Format accepté : MP4, MOV ou WEBM.','error');return;}
   if(file.size>262144000){toast('La vidéo dépasse la limite de 250 Mo.','error');return;}
   if(!form.elements.consent.checked){toast('Confirme que tu disposes de l’autorisation du joueur avant l’analyse.','error');return;}
-  button.disabled=true;button.textContent='Préparation de la vidéo…';
+  button.disabled=true;button.textContent='Vérification du fichier vidéo…';
   let analysisId=null,videoPath=null,uploaded=false,recordCreated=false;
   try{
-    const duration=await getVideoDuration(file);
+    const cachedDuration=Number(form.dataset.videoDurationSeconds);
+    const duration=Number.isFinite(cachedDuration)&&cachedDuration>0?cachedDuration:await getVideoDuration(file);
+    validateVideoDuration(duration);
     const analysisStart=Number(form.elements.analysis_start_seconds?.value??0);
     const analysisEnd=Number(form.elements.analysis_end_seconds?.value??Math.min(12,duration));
     const validatedWindow=validateVideoAnalysisWindow(analysisStart,analysisEnd,duration);
@@ -1917,9 +1921,11 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
     analysisId=crypto.randomUUID();
     const extension=file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4';
     videoPath=state.user.id+'/'+playerId+'/'+analysisId+'/original.'+extension;
+    button.textContent='Envoi de la vidéo vers Coach In…';
     const {error:uploadError}=await supabase.storage.from('coach-in-videos').upload(videoPath,file,{contentType:videoMime,upsert:false});
-    if(uploadError)throw uploadError;
+    if(uploadError)throw new Error('Échec de l’envoi de la vidéo : '+(uploadError.message||String(uploadError)));
     uploaded=true;
+    button.textContent='Enregistrement de la vidéo…';
     const {error:insertError}=await supabase.from('coach_video_analyses').insert({
       id:analysisId,coach_id:state.user.id,player_id:playerId,title,stroke_type:'general',
       video_path:videoPath,video_mime:videoMime,video_size_bytes:file.size,
@@ -1928,7 +1934,7 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
     });
     if(insertError)throw insertError;
     recordCreated=true;
-    button.textContent='Suivi du joueur et analyse automatique…';
+    button.textContent='Initialisation du moteur biomécanique…';
     const poseAnalysis=await analyzeVideoPose(file,{startSeconds:safeAnalysisStart,endSeconds:safeAnalysisEnd,indicators:[],handedness,enableObjectDetection:true});
     if(poseAnalysis.available)poseAnalysis.gesture_detection=detectTennisGesture(poseAnalysis.frames,{handedness});
     const detected=poseAnalysis.gesture_detection||{};
