@@ -14,7 +14,7 @@ const INDICATOR_RULES = [
   { test: /placement des appuis|écartement des appuis|largeur des appuis/i, metrics: ["stance_width_to_body_height_ratio"] },
   { test: /^(?:tronc|posture)$/i, metrics: ["trunk_lean_from_vertical_deg"] },
   { test: /position du tronc|inclinaison du tronc/i, metrics: ["trunk_lean_from_vertical_deg"] },
-  { test: /^(?:bassin|replacement|déplacement)$/i, metrics: ["body_center_path_image_ratio"] },
+  { test: /^(?:replacement|déplacement)$/i, metrics: ["body_center_path_image_ratio"] },
   { test: /replacement|déplacement latéral|trajectoire du bassin/i, metrics: ["body_center_path_image_ratio"] },
 ];
 
