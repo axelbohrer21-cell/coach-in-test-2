@@ -49,3 +49,10 @@ test('un critère nommé simplement Coude active uniquement le ciblage du coude 
   assert.equal(spec.highlightTrunk, false);
   assert.deepEqual(spec.labels, ['Coude']);
 });
+
+test('un libellé contenant le mot coude reconnaît le critère sans activer les autres zones', () => {
+  const spec = getTargetedOverlaySpec(['Observation du coude dominant'], 'right');
+  assert.deepEqual(spec.angleTriplets.map(item => item.key), ['right_elbow']);
+  assert.equal(spec.highlightFeet, false);
+  assert.equal(spec.highlightTrunk, false);
+});
