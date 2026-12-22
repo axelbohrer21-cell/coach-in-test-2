@@ -127,19 +127,29 @@ test('best pose overlay is null when no frame image was exported',()=>{
   assert.equal(selectBestAnnotatedPoseFrame([{visibility:.99,overlay_data_url:null}]),null);
 });
 
-import { calculatePoseSampleCount, summarizePoseTrackingCoverage } from './video-pose.js';
+import { calculatePoseSampleCount, summarizePoseTrackingCoverage, chooseAdaptivePoseSamplingRate } from './video-pose.js';
 
-test('pose sampling targets thirty requested frames per second and caps at 600',()=>{
+test('pose sampling supports a 50 fps target and caps at 1000 observations',()=>{
   assert.equal(calculatePoseSampleCount(1),30);
   assert.equal(calculatePoseSampleCount(5.29),158);
   assert.equal(calculatePoseSampleCount(15),450);
   assert.equal(calculatePoseSampleCount(20),600);
-  assert.equal(calculatePoseSampleCount(30),600);
+  assert.equal(calculatePoseSampleCount(20,50),1000);
+  assert.equal(calculatePoseSampleCount(30,50),1000);
 });
-test('pose sampling supports thirty and twenty-four fps profiles',()=>{
+test('pose sampling supports twenty, thirty and twenty-four fps fallback profiles',()=>{
+  assert.equal(calculatePoseSampleCount(10,20),200);
   assert.equal(calculatePoseSampleCount(10,30),300);
   assert.equal(calculatePoseSampleCount(10,24),240);
   assert.equal(calculatePoseSampleCount(10,60),0);
+});
+test('adaptive sampling keeps 50 fps on fast devices and falls back when inference is slow',()=>{
+  assert.equal(chooseAdaptivePoseSamplingRate(50,Array(8).fill(18)),50);
+  assert.equal(chooseAdaptivePoseSamplingRate(50,Array(8).fill(38)),30);
+  assert.equal(chooseAdaptivePoseSamplingRate(50,Array(8).fill(60)),20);
+  assert.equal(chooseAdaptivePoseSamplingRate(30,Array(8).fill(50)),20);
+  assert.equal(chooseAdaptivePoseSamplingRate(20,Array(8).fill(10)),20);
+  assert.equal(chooseAdaptivePoseSamplingRate(50,Array(7).fill(60)),50);
 });
 test('pose sampling rejects windows shorter than one second and invalid durations',()=>{
   assert.equal(calculatePoseSampleCount(.99),0);
