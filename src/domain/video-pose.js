@@ -383,8 +383,10 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8, ha
     const focusSide = /bras non dominant|bras libre/.test(label)
       ? (side === 'left' ? 'right' : 'left')
       : side;
+    if (/raquette|lancer|contact|balle/.test(label)) return [];
     if (/angle bras.tronc|angle du bras|arm torso/.test(label)) return focusSide === 'left' ? [11, 13, 15, 23] : [12, 14, 16, 24];
-    if (/coude|bras|raquette|poignet|lancer|contact|balle/.test(label)) return focusSide === 'left' ? [11, 13, 15] : [12, 14, 16];
+    if (/poignet|wrist/.test(label)) return focusSide === 'left' ? [13, 15] : [14, 16];
+    if (/coude|bras/.test(label)) return focusSide === 'left' ? [11, 13, 15] : [12, 14, 16];
     if (/genou|jambe|knee|flexion des jambes|extension des jambes/.test(label)) return [23, 24, 25, 26, 27, 28];
     if (/appui|pied|foot|stance|ecartement/.test(label)) return [23, 24, 25, 26, 27, 28, 31, 32];
     if (/tronc|posture|inclinaison|epaule|shoulder/.test(label)) return [11, 12, 23, 24];
@@ -393,6 +395,7 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8, ha
   };
   const visibilityFor = (frame, label) => {
     const indices = landmarkIndicesFor(label);
+    if (!indices.length) return null;
     const values = indices.map(index => frame?.landmarks?.[index]?.visibility)
       .filter(value => typeof value === 'number' && Number.isFinite(value) && value >= 0.45);
     if (values.length < Math.min(2, indices.length)) return null;
