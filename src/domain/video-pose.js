@@ -30,15 +30,20 @@ export function selectObservedPoseFrameForPlayback(frames, mediaTime, maxGapSeco
   if (!Array.isArray(frames) || !Number.isFinite(Number(mediaTime))) return null;
   const time = Number(mediaTime);
   const tolerance = Number.isFinite(Number(maxGapSeconds)) ? Math.max(0, Number(maxGapSeconds)) : 0.05;
-  let best = null, bestGap = Infinity;
+  let nearest = null, nearestGap = Infinity;
   for (const frame of frames) {
-    if (frame?.tracking_status !== 'tracked' ||
-        !Number.isFinite(frame?.timestamp) ||
-        !Array.isArray(frame?.landmarks) || frame.landmarks.length < 33) continue;
+    if (!Number.isFinite(frame?.timestamp)) continue;
     const gap = Math.abs(frame.timestamp - time);
-    if (gap <= tolerance && gap < bestGap) { best = frame; bestGap = gap; }
+    if (gap <= tolerance && gap < nearestGap) {
+      nearest = frame;
+      nearestGap = gap;
+    }
   }
-  return best;
+  // The closest analysed sample is authoritative, including an explicit lost
+  // or uncertain sample. Never bridge that gap with a neighbouring old pose.
+  if (nearest?.tracking_status !== 'tracked' ||
+      !Array.isArray(nearest?.landmarks) || nearest.landmarks.length < 33) return null;
+  return nearest;
 }
 
 export function shouldRenderPoseOverlay(visibility){const value=Number(visibility);return Number.isFinite(value)&&value>=.65;}
