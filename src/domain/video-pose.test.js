@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateAngle2D, scaledVideoDimensions, calculateFrameMetrics, summarizeFrameMetrics, segmentTargetedKeyframesByTime, segmentTargetedKeyframesByKinematics, shouldRenderPoseOverlay } from './video-pose.js';
+import { calculateAngle2D, scaledVideoDimensions, calculateFrameMetrics, summarizeFrameMetrics, segmentTargetedKeyframesByTime, segmentTargetedKeyframesByKinematics, shouldRenderPoseOverlay, classifyPoseJointTracking } from './video-pose.js';
 
 test('masque le squelette si le suivi est incertain ou perdu',()=>{
   assert.equal(shouldRenderPoseOverlay(0.64),false);
@@ -18,6 +18,18 @@ test('calculateAngle2D returns a right angle for perpendicular segments',()=>{
 test('calculateAngle2D returns null when a required landmark is not visible',()=>{
   const point=(x,y,visibility=1)=>({x,y,visibility});
   assert.equal(calculateAngle2D(point(0,0),point(1,0,.1),point(1,1)),null);
+});
+test('calculateAngle2D rejects out-of-frame and non-finite landmarks',()=>{
+  const point=(x,y,visibility=1)=>({x,y,visibility});
+  assert.equal(calculateAngle2D(point(-0.02,.2),point(.4,.4),point(.6,.7)),null);
+  assert.equal(calculateAngle2D(point(.2,.2),point(.4,.4),point(Number.NaN,.7)),null);
+});
+test('joint tracking marks out-of-frame landmarks as lost even with high visibility',()=>{
+  const points=Array.from({length:33},()=>({x:.5,y:.5,visibility:1}));
+  points[15]={x:1.2,y:.4,visibility:1};
+  const tracked=classifyPoseJointTracking(points);
+  assert.equal(tracked[15].status,'lost');
+  assert.equal(tracked[14].status,'tracked');
 });
 test('calculateAngle2D returns null for a zero-length segment',()=>{
   const point=(x,y)=>({x,y,visibility:1});
