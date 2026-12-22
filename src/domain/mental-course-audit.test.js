@@ -134,6 +134,6 @@ test('player question, written-answer, explanation and submission controls are w
   ]) {
     assert.ok(mentalSource.includes(selector) || appSource.includes(selector), `Missing interaction hook: ${selector}`);
   }
-  assert.ok(appSource.includes('card.dataset.answered=\'true\''));
+  assert.ok(appSource.includes("card.dataset.answered='true'"));
   assert.ok(appSource.includes('unanswered'));
 });
