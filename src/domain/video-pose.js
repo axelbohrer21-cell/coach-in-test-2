@@ -156,7 +156,7 @@ function drawArrow(ctx,x1,y1,x2,y2,color,width=4){
 export function getTargetedOverlaySpec(indicators=[],handedness='right'){
   const dominant=handedness==='left'?'left':'right',opposite=dominant==='left'?'right':'left';
   const side=(name,part)=>({shoulder:name==='left'?11:12,elbow:name==='left'?13:14,wrist:name==='left'?15:16,hip:name==='left'?23:24,knee:name==='left'?25:26,ankle:name==='left'?27:28})[part];
-  const spec={segments:[],angleTriplets:[],highlightShoulderLine:false,highlightPelvisLine:false,highlightFeet:false,highlightTrunk:false,highlightPelvisPath:false,highlightElbowHeight:false,highlightWrist:false,wristSide:dominant,labels:[]};
+  const spec={segments:[],angleTriplets:[],highlightShoulderLine:false,highlightPelvisLine:false,highlightFeet:false,highlightTrunk:false,highlightPelvisPath:false,highlightElbowHeight:false,highlightWrist:false,wristSide:dominant,elbowHeightSide:dominant,labels:[]};
   const addArmSegments=name=>{const sh=side(name,'shoulder'),el=side(name,'elbow'),wr=side(name,'wrist');spec.segments.push([sh,el],[el,wr]);};
   const addArm=name=>{const sh=side(name,'shoulder'),el=side(name,'elbow'),wr=side(name,'wrist');addArmSegments(name);spec.angleTriplets.push({a:sh,b:el,c:wr,key:name==='left'?'left_elbow':'right_elbow'});};
   const addLeg=name=>{const hip=side(name,'hip'),knee=side(name,'knee'),ankle=side(name,'ankle');spec.segments.push([hip,knee],[knee,ankle]);spec.angleTriplets.push({a:hip,b:knee,c:ankle,key:name==='left'?'left_knee':'right_knee'});};
