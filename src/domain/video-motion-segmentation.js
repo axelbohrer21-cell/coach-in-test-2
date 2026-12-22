@@ -51,7 +51,19 @@ function sampleMotion(previous, current, dt, scale) {
  * Les phases sont des repères de revue, jamais des preuves d'impact ni des mesures 3D.
  */
 export function segmentGesturePhases(frames, { handedness = "right" } = {}) {
-  const trackedFrames = Array.isArray(frames) ? frames.map((frame, sourceIndex) => ({ frame, sourceIndex })).filter(item => item.frame?.tracking_status === 'tracked' && Number.isFinite(Number(item.frame?.timestamp))) : [];
+  const observedFrames = Array.isArray(frames) ? frames.map((frame, sourceIndex) => ({ frame, sourceIndex })).filter(item => item.frame?.tracking_status === 'tracked' && Number.isFinite(Number(item.frame?.timestamp))) : [];
+  // Analyze only the longest uninterrupted tracked run. Combining separate runs could
+  // create a gesture phase that never existed continuously in the observed video.
+  let trackedFrames = [];
+  let currentRun = [];
+  for (const item of observedFrames) {
+    if (currentRun.length && item.sourceIndex !== currentRun[currentRun.length - 1].sourceIndex + 1) {
+      if (currentRun.length > trackedFrames.length) trackedFrames = currentRun;
+      currentRun = [];
+    }
+    currentRun.push(item);
+  }
+  if (currentRun.length > trackedFrames.length) trackedFrames = currentRun;
   if (trackedFrames.length < 8) return {
     available: false, reason: "Pas assez d’images fiables pour segmenter le mouvement.", phases: [],
     impact_detection: "not_detected", method: "multi_joint_2d_motion"
