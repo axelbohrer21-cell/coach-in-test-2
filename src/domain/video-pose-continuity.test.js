@@ -53,7 +53,18 @@ test('calcule les repères corporels uniquement à partir de points réellement 
   assert.equal(partial.shoulder_width, null);
 });
 
-test('ne considère pas les articulations hors image comme des observations visibles', () => {\n  const pose = fullPose();\n  pose.forEach(point => { point.x = 1.2; });\n  const result = updatePoseContinuity(pose, null, 1000);\n  assert.equal(result.status, 'lost');\n  assert.equal(result.diagnostics.visible_landmarks, 0);\n});\n\ntest('réinitialise la réacquisition après un intervalle temporel trop long', () => {
+test('ne considère pas les articulations hors image comme des observations visibles', () => {\n  const pose = fullPose();\n  pose.forEach(point => { point.x = 1.2; });\n  const result = updatePoseContinuity(pose, null, 1000);\n  assert.equal(result.status, 'lost');\n  assert.equal(result.diagnostics.visible_landmarks, 0);\n});\n\ntest('interrompt la continuité sur un saut spatial brutal et exige une réacquisition stable', () => {
+  const first = updatePoseContinuity(fullPose(), null, 1000);
+  const second = updatePoseContinuity(fullPose(0.01), first.state, 1033);
+  assert.equal(second.status, 'tracked');
+  const jump = updatePoseContinuity(fullPose(0.31), second.state, 1066);
+  assert.equal(jump.status, 'uncertain');
+  assert.equal(jump.diagnostics.continuity_break, true);
+  const stable = updatePoseContinuity(fullPose(0.31), jump.state, 1099);
+  assert.equal(stable.status, 'tracked');
+});
+
+test('réinitialise la réacquisition après un intervalle temporel trop long', () => {
   const first = updatePoseContinuity(fullPose(), null, 1000);
   const second = updatePoseContinuity(fullPose(), first.state, 1033);
   assert.equal(second.status, 'tracked');
