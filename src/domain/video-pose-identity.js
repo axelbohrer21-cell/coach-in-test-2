@@ -37,6 +37,7 @@ export function selectLockedPoseCandidate(candidates, previousState = null, time
     landmarks, index, descriptor:describePose(landmarks), quality:candidateQuality(landmarks)
   })).filter(item => item.descriptor && item.quality >= 0.24);
 
+  if (previousState?.expired) return {landmarks:null,status:'identity_lost',state:previousState,diagnostics:{candidate_count:poses.length,reason:'manual_reselection_required'}};
   if (!previousState?.locked) {
     if (!poses.length) return {landmarks:null,status:'not_selected',state:null,diagnostics:{candidate_count:0}};
     const selected = poses.sort((a,b)=>b.quality-a.quality)[0];
@@ -55,12 +56,12 @@ export function selectLockedPoseCandidate(candidates, previousState = null, time
     const expired = elapsed > MAX_OCCLUSION_MS;
     return {
       landmarks:null,status:expired?'identity_lost':'occluded',
-      state:expired?{locked:false}:previousState,
+      state:expired?{locked:true,expired:true}:previousState,
       diagnostics:{candidate_count:0,occlusion_ms:elapsed,identity_retained:!expired}
     };
   }
   if (elapsed > MAX_OCCLUSION_MS) {
-    return {landmarks:null,status:'identity_lost',state:{locked:false},diagnostics:{candidate_count:poses.length,occlusion_ms:elapsed}};
+    return {landmarks:null,status:'identity_lost',state:{locked:true,expired:true},diagnostics:{candidate_count:poses.length,occlusion_ms:elapsed}};
   }
 
   const dt = Math.max(0.001, elapsed / 1000);
