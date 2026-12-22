@@ -52,11 +52,14 @@ export function buildPoseBodyReference(landmarks) {
 function smoothObservedLandmarks(current, previous, deltaMs) {
   if (!Array.isArray(current)) return [];
   if (!Array.isArray(previous) || previous.length !== current.length) return current.map(point => ({ ...point }));
-  // A light One-Euro-inspired low-pass blend reduces jitter without predicting missing points.
-  const alpha = clamp(0.34 + (Math.max(0, deltaMs) / 1000) * 1.8, 0.34, 0.68);
+  // Adaptive observed-only smoothing: reduce jitter at rest and avoid lag during fast movement.
+  const dt = Math.max(0.001, Math.max(0, deltaMs) / 1000);
   return current.map((point, index) => {
     const old = previous[index];
     if (!validPoint(point) || !validPoint(old)) return { ...point };
+    const speed = Math.hypot(point.x - old.x, point.y - old.y) / dt;
+    // Smooth only small jitter; rapidly moving joints follow the current detector observation.
+    const alpha = clamp(0.72 + speed * 0.12, 0.72, 1);
     return {
       ...point,
       x: Number((old.x + alpha * (point.x - old.x)).toFixed(6)),
