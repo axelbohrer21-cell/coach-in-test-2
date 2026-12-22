@@ -5,9 +5,15 @@
   "type": "module",
   "scripts": {
     "test": "node --test src/domain/*.test.js",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "build": "node scripts/prepare-mediapipe.mjs && vite build"
   },
   "devDependencies": {
-    "@playwright/test": "^1.56.1"
+    "@playwright/test": "^1.56.1",
+    "vite": "^6.4.1"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.5.0",
+    "@supabase/supabase-js": "2.119.2"
   }
 }

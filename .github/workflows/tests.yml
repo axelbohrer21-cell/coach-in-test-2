@@ -1,0 +1,30 @@
+name: Coach In tests
+# Runs on every branch update and pull request to main.
+# Includes video comparison renderer syntax validation.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, feature/video-analysis-20s-targeted]
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check frontend JavaScript syntax
+        run: |
+          node --check src/app.js
+          node --check src/views/pages.js
+          node --check src/domain/video-pose.js
+          node --check src/domain/video-target-analysis.js
+      - name: Install runtime dependencies for domain tests
+        run: npm install --ignore-scripts
+      - name: Run domain tests
+        run: npm test

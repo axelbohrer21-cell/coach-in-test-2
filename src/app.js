@@ -16,9 +16,10 @@ import { validateWeeklyAvailabilityChange, validateOneOffCoachBlock } from './do
 import { PLAYER_COLORS } from './domain/player-colors.js';
 import { FFT_RANKINGS } from './domain/fft-ranking.js';
 import { normalizeVideoTimestampNotes, createVideoTimestampNote, formatVideoTimestamp } from './domain/video-notes.js';
-import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg } from './domain/video-annotations.js';
-import { videoSyncCorrection, videoSyncPlaybackAction, estimateFrameDuration } from './domain/video-compare.js';
+import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg, updateVideoAnnotationWindow, removeVideoAnnotation, moveVideoAnnotation, moveVideoAnnotationPoint } from './domain/video-annotations.js';
+import { estimateFrameDuration } from './domain/video-frame-timing.js';
 import { buildVideoLearningPlan } from './domain/video-pedagogy.js';
+import { calculateCustomAngle2D, summarizeCustomAngleSeries } from './domain/video-custom-angles.js';
 
 import { isTeachingDate, isWithinTeachingWindow, isPrivateLessonDateAllowed, GROUP_SEASON, COACH_B_GROUP_BLOCKS } from './domain/group-calendar.js';
 import { groupCriteria, recommendChallenge, hasEvaluationContent, selectRecentObservationDays } from './domain/progression.js';
@@ -34,8 +35,17 @@ const coachObjectives=()=>state.sessionObjectives?.length?state.sessionObjective
 import { buildSessionProgression } from './domain/session-progression.js';
 import { buildAdaptiveTrainingProgram } from './domain/intelligence.js';
 import { getCoachScheduleType } from './domain/coach-schedule.js';
-import { analyzeVideoPose, comparePoseMetricSummaries } from './domain/video-pose.js';
+import { analyzeVideoPose, selectTargetedPoseKeyframes, segmentTargetedKeyframesByTime, segmentTargetedKeyframesByKinematics } from './domain/video-pose.js';
+import { validateVideoDuration, validateVideoAnalysisWindow } from './domain/video-constraints.js';
+import { getVideoIndicators, normalizeVideoIndicators } from './domain/video-indicators.js';
+import { buildTargetedVideoEvidence, describeTargetedKeyframeCriterion } from './domain/video-target-analysis.js';
+import { buildBiomechanicalToolPlan } from './domain/video-biomechanical-decision.js';
+import { createCoachFeedbackSnapshot } from './domain/video-coach-annotation.js';
+import { detectTennisGesture } from './domain/video-gesture-recognition.js';
+import { detectStrikeCandidates } from './domain/video-strike-events.js';
+import { detectBallNearHandCandidates } from './domain/video-ball-hand-proximity.js';
 import { solveCourtHomography, calibratedFootDistances } from './domain/court-calibration.js';
+import { trackSeededVideoObjectBidirectional, proposeBallRacketContact, combineRacketPointTracks, proposeBallRacketHeadProximity } from './domain/video-object-tracking.js';
 const courtCalibrationSelections=new Map();
 const videoAnnotationDrafts=new Map();
 
@@ -100,6 +110,7 @@ let messageRetryCount = 0;
 let videoCameraStream = null;
 let videoCameraRecorder = null;
 let videoCameraChunks = [];
+let videoCameraRecordingTimeout = null;
 const coachNav = [ ['dashboard','Vue d’ensemble','⌂'], ['players','Joueurs','♙'], ['planning','Planning','▦'], ['group-calendar','Cours collectifs','◷'], ['sessions','Séances','◎'], ['physical','Prépa physique','↗'], ['videos','Analyse vidéo','▣'], ['notifications','Notifications','♧'], ['messages','Messages','✉'], ['club','Vie du club','♧'], ['settings','Paramètres','⚙'] ];
 const adminNav = [ ['coaches','Gestion des coachs','♙'] ];
 const playerNav = [ ['dashboard','Accueil','⌂'], ['planning','Planning des coachs','▦'], ['sessions','Séances','◎'], ['bookings','Mes réservations','◷'], ['notifications','Notifications','♢'], ['messages','Messages','✉'], ['videos','Vidéos','▣'], ['club','Mon club','♧'] ];
@@ -380,6 +391,8 @@ $('#page-actions').addEventListener('click', event => {
 });
 
 $('#page-content').addEventListener('submit',async event=>{
+ const videoForm=event.target.closest('#video-analysis-form');
+ if(videoForm){event.preventDefault();event.stopPropagation();await submitVideoAnalysis(videoForm);return;}
  const form=event.target.closest('#unavailability-form');
  if(!form)return;
  event.preventDefault();
@@ -413,6 +426,91 @@ $('#page-content').addEventListener('click',async event=>{
  const remove=event.target.closest('[data-physical-delete]');
  if(remove){if(!confirm('Supprimer définitivement cette séance de ta bibliothèque ?'))return;try{await dataService.deletePhysicalProgram(remove.dataset.physicalDelete);state.physicalPrograms=(state.physicalPrograms||[]).filter(x=>x.id!==remove.dataset.physicalDelete);toast('Séance supprimée.');render('physical');}catch(error){toast(error.message||'Suppression impossible.','error');}}
 });
+function updateAnnotationTrackFromPointer(event,track){
+  const row=track.closest('[data-video-annotation-row]');
+  const id=track.dataset.videoId,annotationId=track.dataset.annotationId;
+  const layer=$('[data-video-annotation-layer="'+id+'"]');
+  if(!row||!layer)return;
+  const startField=row.querySelector('[data-video-annotation-time="start"]');
+  const endField=row.querySelector('[data-video-annotation-time="end"]');
+  const currentRows=videoAnnotationDrafts.get(id)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));
+  const current=currentRows.find(item=>item.id===annotationId);if(!current)return;
+  const rect=track.getBoundingClientRect();
+  const raw=Math.max(0,Math.min(20,(event.clientX-rect.left)/Math.max(1,rect.width)*20));
+  const value=Math.round(raw*20)/20;
+  const handle=track._dragHandle;
+  let start=Number(startField.value),end=Number(endField.value);
+  if(handle==='start')start=Math.min(value,Math.max(0,end-.05));
+  else end=Math.max(value,Math.min(20,start+.05));
+  start=Number(start.toFixed(2));end=Number(end.toFixed(2));
+  startField.value=String(start);endField.value=String(end);
+  const updated=updateVideoAnnotationWindow(currentRows,annotationId,start,end);
+  videoAnnotationDrafts.set(id,updated);
+  const left=start/20*100,width=(end-start)/20*100;
+  const fill=track.querySelector('.video-annotation-track-fill');
+  const startHandle=track.querySelector('[data-video-annotation-handle="start"]');
+  const endHandle=track.querySelector('[data-video-annotation-handle="end"]');
+  if(fill){fill.style.left=left+'%';fill.style.width=width+'%';}
+  if(startHandle){startHandle.style.left=left+'%';startHandle.setAttribute('aria-label','Début à '+start+' secondes');}
+  if(endHandle){endHandle.style.left=end/20*100+'%';endHandle.setAttribute('aria-label','Fin à '+end+' secondes');}
+  layer.innerHTML=renderVideoAnnotationSvg(updated,id,$('[data-video-player="'+id+'"]')?.currentTime);
+}
+$('#page-content').addEventListener('pointerdown',event=>{
+  const handle=event.target.closest('[data-video-annotation-handle]');
+  if(!handle)return;
+  const track=handle.closest('[data-video-annotation-track]');
+  if(!track)return;
+  track._dragHandle=handle.dataset.videoAnnotationHandle;
+  handle.setPointerCapture?.(event.pointerId);
+  updateAnnotationTrackFromPointer(event,track);
+  event.preventDefault();
+});
+$('#page-content').addEventListener('pointermove',event=>{
+  const track=event.target.closest('[data-video-annotation-track]');
+  if(!track?._dragHandle)return;
+  updateAnnotationTrackFromPointer(event,track);
+  event.preventDefault();
+});
+const finishAnnotationTrackDrag=event=>{
+  const track=event.target.closest('[data-video-annotation-track]');
+  if(track?._dragHandle)delete track._dragHandle;
+};
+$('#page-content').addEventListener('pointerup',finishAnnotationTrackDrag);
+$('#page-content').addEventListener('pointercancel',finishAnnotationTrackDrag);
+$('#page-content').addEventListener('keydown',event=>{
+  const handle=event.target.closest('[data-video-annotation-handle]');
+  if(!handle||!['ArrowLeft','ArrowRight'].includes(event.key))return;
+  const track=handle.closest('[data-video-annotation-track]'),row=track?.closest('[data-video-annotation-row]');
+  if(!track||!row)return;
+  const field=row.querySelector('[data-video-annotation-time="'+handle.dataset.videoAnnotationHandle+'"]');
+  field.value=String(Math.max(0,Math.min(20,Number(field.value)+(event.key==='ArrowRight'?.25:-.25))));
+  const rows=videoAnnotationDrafts.get(track.dataset.videoId)||[];
+  const item=rows.find(value=>value.id===track.dataset.annotationId);
+  const start=Number(row.querySelector('[data-video-annotation-time="start"]').value),end=Number(row.querySelector('[data-video-annotation-time="end"]').value);
+  if(item&&start<=end){const updated=updateVideoAnnotationWindow(rows,item.id,start,end);videoAnnotationDrafts.set(track.dataset.videoId,updated);updateAnnotationTrackFromPointer({clientX:track.getBoundingClientRect().left+(Number(field.value)/20)*track.getBoundingClientRect().width},Object.assign(track,{_dragHandle:handle.dataset.videoAnnotationHandle}));delete track._dragHandle;}
+  event.preventDefault();
+});
+$('#page-content').addEventListener('change',event=>{
+  const field=event.target.closest('[data-video-annotation-time]');
+  if(!field)return;
+  const id=field.dataset.videoId,annotationId=field.dataset.annotationId,layer=$('[data-video-annotation-layer="'+id+'"]');
+  if(!layer)return;
+  const rows=videoAnnotationDrafts.get(id)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));
+  const current=rows.find(item=>item.id===annotationId);if(!current)return;
+  const row=field.closest('[data-video-annotation-row]');
+  const startField=row?.querySelector('[data-video-annotation-time="start"]');
+  const endField=row?.querySelector('[data-video-annotation-time="end"]');
+  const start=Number(startField?.value),end=Number(endField?.value);
+  if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<start||end>20){toast('Intervalle invalide : vérifie le début et la fin (0 à 20 s).','error');startField.value=String(current.start_seconds??0);endField.value=String(current.end_seconds??Math.min(20,(current.start_seconds??0)+1.5));return;}
+  const updated=updateVideoAnnotationWindow(rows,annotationId,start,end);
+  videoAnnotationDrafts.set(id,updated);
+  layer.innerHTML=renderVideoAnnotationSvg(updated,id,$('[data-video-player="'+id+'"]')?.currentTime);
+});
+function syncVideoAnnotationTimeline(id,rows){
+  const host=$('[data-video-annotation-layer="'+id+'"]')?.closest('.video-review-player')?.querySelector('.video-annotation-timeline');
+  if(!host)return;
+  host.innerHTML='<div class="video-annotation-timeline-heading"><b>Timeline des tracés</b><small>Modifie les temps ou retire un tracé, puis enregistre.</small></div>'+(rows.length?rows.map((item,index)=>{const start=Number.isFinite(item.start_seconds)?item.start_seconds:0;const end=Number.isFinite(item.end_seconds)?item.end_seconds:Math.min(20,start+1.5);return '<div class="video-annotation-row" data-video-annotation-row><span class="video-annotation-row-label">#'+(index+1)+' · '+escapeHtml(item.tool)+'</span><div class="video-annotation-track" data-video-annotation-track data-video-id="'+id+'" data-annotation-id="'+escapeHtml(item.id)+'" role="group" aria-label="Déplacer le début ou la fin du tracé entre 0 et 20 secondes"><span class="video-annotation-track-fill" style="left:'+(start/20*100)+'%;width:'+((end-start)/20*100)+'%"></span><button type="button" class="video-annotation-handle video-annotation-handle-start" data-video-annotation-handle="start" style="left:'+(start/20*100)+'%" aria-label="Début à '+start+' secondes"></button><button type="button" class="video-annotation-handle video-annotation-handle-end" data-video-annotation-handle="end" style="left:'+(end/20*100)+'%" aria-label="Fin à '+end+' secondes"></button></div><label>Début (s)<input type="number" min="0" max="20" step="0.05" value="'+start+'" data-video-annotation-time="start" data-video-id="'+id+'" data-annotation-id="'+escapeHtml(item.id)+'"></label><label>Fin (s)<input type="number" min="0" max="20" step="0.05" value="'+end+'" data-video-annotation-time="end" data-video-id="'+id+'" data-annotation-id="'+escapeHtml(item.id)+'"></label><button type="button" class="btn subtle" data-video-annotation-delete data-video-id="'+id+'" data-annotation-id="'+escapeHtml(item.id)+'">Supprimer</button></div>';}).join(''):'<p class="tiny muted">Aucun tracé pour le moment.</p>');
+}
 function videoAnnotationPoint(event,layer){
   const rect=layer.getBoundingClientRect();
   if(!rect.width||!rect.height)return null;
@@ -420,14 +518,32 @@ function videoAnnotationPoint(event,layer){
 }
 $('#page-content').addEventListener('pointerdown',event=>{
   const layer=event.target.closest('[data-video-annotation-layer]');
-  if(!layer||layer.dataset.drawing!=='true')return;
+  if(!layer)return;
+  const pointHandle=event.target.closest('[data-video-annotation-point-index]');
+  if(layer.dataset.editingPoints==='true'&&pointHandle){
+    const id=layer.dataset.videoId,annotationId=pointHandle.dataset.videoAnnotationId,index=Number(pointHandle.dataset.videoAnnotationPointIndex);
+    const rows=videoAnnotationDrafts.get(id)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));
+    const item=rows.find(value=>value.id===annotationId&&value.tool==='freehand');if(!item)return;
+    layer._videoPointDraft={annotationId,index};layer.setPointerCapture?.(event.pointerId);event.preventDefault();return;
+  }
+  if(layer.dataset.moving==='true'){
+    const shape=event.target.closest('[data-video-annotation-id]');if(!shape)return;
+    const id=layer.dataset.videoId,annotationId=shape.dataset.videoAnnotationId,rows=videoAnnotationDrafts.get(id)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));
+    const item=rows.find(value=>value.id===annotationId);if(!item)return;
+    layer._videoMoveDraft={annotationId,start:videoAnnotationPoint(event,layer),original:item.points.map(point=>({...point}))};layer.setPointerCapture?.(event.pointerId);event.preventDefault();return;
+  }
+  if(layer.dataset.drawing!=='true')return;
   const id=layer.dataset.videoId,point=videoAnnotationPoint(event,layer);
   if(!point)return;
   const tools=layer.closest('.video-review-player')?.querySelector('.video-annotation-tools');
   const tool=tools?.querySelector('[data-video-annotation-tool]')?.value||'arrow';
   const color=tools?.querySelector('[data-video-annotation-color]')?.value||'#ff5a5f';
   const rows=videoAnnotationDrafts.has(id)?videoAnnotationDrafts.get(id):normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));
-  const draft=createVideoAnnotation({id:crypto.randomUUID(),tool,color,points:[point,{...point,x:Math.min(1,point.x+0.001),y:Math.min(1,point.y+0.001)}]});
+  const video=layer.closest('.video-annotation-stage')?.querySelector('[data-video-player]');
+  const start=Number(video?.currentTime);
+  const durationValue=Number(tools?.querySelector('[data-video-annotation-duration]')?.value||1.5);
+  const duration=Number.isFinite(durationValue)?Math.max(.25,Math.min(5,durationValue)):1.5;
+  const draft=createVideoAnnotation({id:crypto.randomUUID(),tool,color,points:[point,{...point,x:Math.min(1,point.x+0.001),y:Math.min(1,point.y+0.001)}],...(Number.isFinite(start)?{start_seconds:Number(start.toFixed(3)),end_seconds:Number(Math.min(20,start+duration).toFixed(3))}:{})});
   if(!draft)return;
   videoAnnotationDrafts.set(id,rows);
   layer._videoAnnotationDraft=draft;
@@ -436,24 +552,39 @@ $('#page-content').addEventListener('pointerdown',event=>{
 });
 $('#page-content').addEventListener('pointermove',event=>{
   const layer=event.target.closest('[data-video-annotation-layer]');
+  if(layer?._videoPointDraft&&layer.dataset.editingPoints==='true'){
+    const edit=layer._videoPointDraft,point=videoAnnotationPoint(event,layer);
+    if(point){const id=layer.dataset.videoId,rows=videoAnnotationDrafts.get(id)||[],updated=moveVideoAnnotationPoint(rows,edit.annotationId,edit.index,point.x,point.y);videoAnnotationDrafts.set(id,updated);layer.innerHTML=renderVideoAnnotationSvg(updated,id,$('[data-video-player="'+id+'"]')?.currentTime);}
+    event.preventDefault();return;
+  }
+  if(layer?._videoMoveDraft&&layer.dataset.moving==='true'){
+    const move=layer._videoMoveDraft,point=videoAnnotationPoint(event,layer);
+    if(point&&move.start){const dx=point.x-move.start.x,dy=point.y-move.start.y,id=layer.dataset.videoId,rows=videoAnnotationDrafts.get(id)||[];const updated=rows.map(item=>item.id===move.annotationId?{...item,points:move.original.map(original=>({x:Math.max(0,Math.min(1,original.x+dx)),y:Math.max(0,Math.min(1,original.y+dy))}))}:item);videoAnnotationDrafts.set(id,updated);layer.innerHTML=renderVideoAnnotationSvg(updated,id,$('[data-video-player="'+id+'"]')?.currentTime);}
+    event.preventDefault();return;
+  }
   const draft=layer?._videoAnnotationDraft;
   if(!layer||!draft||layer.dataset.drawing!=='true')return;
   const point=videoAnnotationPoint(event,layer);if(!point)return;
   if(draft.tool==='freehand'){if(draft.points.length<240)draft.points.push(point);}
   else draft.points[1]=point;
   const rows=videoAnnotationDrafts.get(layer.dataset.videoId)||[];
-  layer.innerHTML=renderVideoAnnotationSvg([...rows,draft],layer.dataset.videoId);
+  const video=layer.closest('.video-annotation-stage')?.querySelector('[data-video-player]');
+  layer.innerHTML=renderVideoAnnotationSvg([...rows,draft],layer.dataset.videoId,video?.currentTime);
   event.preventDefault();
 });
 const finishVideoAnnotation=event=>{
   const layer=event.target.closest('[data-video-annotation-layer]');
+  if(layer?._videoPointDraft){delete layer._videoPointDraft;const id=layer.dataset.videoId,rows=videoAnnotationDrafts.get(id)||[];layer.innerHTML=renderVideoAnnotationSvg(rows,id,$('[data-video-player="'+id+'"]')?.currentTime);event.preventDefault();return;}
+  if(layer?._videoMoveDraft){delete layer._videoMoveDraft;const id=layer.dataset.videoId,rows=videoAnnotationDrafts.get(id)||[];layer.innerHTML=renderVideoAnnotationSvg(rows,id,$('[data-video-player="'+id+'"]')?.currentTime);event.preventDefault();return;}
   const draft=layer?._videoAnnotationDraft;
   if(!layer||!draft)return;
   delete layer._videoAnnotationDraft;
   const id=layer.dataset.videoId,rows=videoAnnotationDrafts.get(id)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));
   const final=createVideoAnnotation(draft);
   if(final){rows.push(final);videoAnnotationDrafts.set(id,rows);}
-  layer.innerHTML=renderVideoAnnotationSvg(rows,id);
+  const video=layer.closest('.video-annotation-stage')?.querySelector('[data-video-player]');
+  layer.innerHTML=renderVideoAnnotationSvg(rows,id,video?.currentTime);
+  syncVideoAnnotationTimeline(id,rows);
   event.preventDefault();
 };
 $('#page-content').addEventListener('pointerup',finishVideoAnnotation);
@@ -481,34 +612,150 @@ function trackPresentedVideoFrames(video){
       }
     }
     if(Number.isFinite(mediaTime))previousMediaTime=mediaTime;
+    // Synchronise the pose overlay with frames actually presented by the decoder,
+    // rather than waiting for the lower-frequency HTMLMediaElement timeupdate event.
+    const layer=video.closest('.video-annotation-stage')?.querySelector('[data-video-annotation-layer]');
+    if(layer&&layer.dataset.drawing!=='true'&&video.dataset.poseTrackingEnabled==='true'&&Number.isFinite(mediaTime)){
+      renderVideoPosePlaybackOverlayFrame(layer,video,mediaTime);
+    }
     if(video.isConnected)video.requestVideoFrameCallback(onFrame);
   };
   video.requestVideoFrameCallback(onFrame);
 }
-$('#page-content').addEventListener('play',event=>{
+function renderVideoPosePlaybackOverlay(layer,video,mediaTime=Number(video.currentTime)){
+  let frames=[];
+  try{frames=JSON.parse(layer.dataset.poseFrames||'[]');}catch{return '';}
+  if(!Array.isArray(frames)||!frames.length)return '';
+  const time=Number(mediaTime);
+  if(!Number.isFinite(time))return '';
+  // Binary-search the two samples surrounding the presented video frame.
+  let low=0,high=frames.length-1;
+  while(low<high){const mid=(low+high)>>1;if(Number(frames[mid]?.timestamp||0)<time)low=mid+1;else high=mid;}
+  const rightIndex=low,leftIndex=Math.max(0,rightIndex-1);
+  const left=frames[leftIndex],right=frames[rightIndex];
+  const firstTime=Number(frames[0]?.timestamp),lastTime=Number(frames[frames.length-1]?.timestamp);
+  // Never extrapolate beyond the first/last analysed sample. Even a short edge
+  // interval must remain blank rather than displaying a pose at an unobserved time.
+  if(!Number.isFinite(firstTime)||!Number.isFinite(lastTime)||time<firstTime||time>lastTime)return '';
+  // A missing/uncertain inference is a hard tracking boundary: never interpolate across it.
+  if(left?.tracking_status!=='tracked'||right?.tracking_status!=='tracked'||!Array.isArray(left?.landmarks)||left.landmarks.length<33||!Array.isArray(right?.landmarks)||right.landmarks.length<33)return '';
+  const leftTime=Number(left?.timestamp),rightTime=Number(right?.timestamp);
+  // Never extrapolate or bridge a long detection gap: an absent pose is preferable
+  // to a convincing-looking skeleton at a position the model did not observe.
+  const nearestDelta=Math.min(Math.abs(time-leftTime),Math.abs(rightTime-time));
+  if(!Number.isFinite(leftTime)||!Number.isFinite(rightTime)||nearestDelta>0.10||rightTime-leftTime>0.10)return '';
+  const mix=rightIndex===leftIndex||rightTime<=leftTime?0:Math.max(0,Math.min(1,(time-leftTime)/(rightTime-leftTime)));
+  const leftPoints=Array.isArray(left?.landmarks)?left.landmarks:[];
+  const rightPoints=Array.isArray(right?.landmarks)?right.landmarks:[];
+  const landmarks=leftPoints.map((point,index)=>{
+    const next=rightPoints[index];
+    const aVisibility=Number(point?.visibility??0),bVisibility=Number(next?.visibility??0);
+    if(!next||!Number.isFinite(Number(point?.x))||!Number.isFinite(Number(point?.y))||!Number.isFinite(Number(next?.x))||!Number.isFinite(Number(next?.y))||aVisibility<0.45||bVisibility<0.45)return null;
+    return {...point,x:Number(point.x)+(Number(next.x)-Number(point.x))*mix,y:Number(point.y)+(Number(next.y)-Number(point.y))*mix,visibility:Math.min(aVisibility,bVisibility)};
+  });
+  const links=[[0,1],[1,2],[2,3],[3,7],[0,4],[4,5],[5,6],[6,8],[9,10],[11,12],[11,13],[13,15],[15,17],[15,19],[15,21],[17,19],[12,14],[14,16],[16,18],[16,20],[16,22],[18,20],[11,23],[12,24],[23,24],[23,25],[25,27],[27,29],[27,31],[29,31],[24,26],[26,28],[28,30],[28,32],[30,32]];
+  const visible=(index)=>{const point=landmarks[index];return point&&Number.isFinite(Number(point.x))&&Number.isFinite(Number(point.y))&&Number(point.visibility??0)>=0.45;};
+  const lines=links.filter(([a,b])=>visible(a)&&visible(b)).map(([a,b])=>'<line x1="'+(landmarks[a].x*1000)+'" y1="'+(landmarks[a].y*1000)+'" x2="'+(landmarks[b].x*1000)+'" y2="'+(landmarks[b].y*1000)+'" stroke="#62e6c1" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>').join('');
+  const joints=Array.from({length:33},(_,index)=>index).filter(visible).map(index=>'<circle cx="'+(landmarks[index].x*1000)+'" cy="'+(landmarks[index].y*1000)+'" r="8" fill="#ffe66d" stroke="#071326" stroke-width="3" vector-effect="non-scaling-stroke"/>').join('');
+  const leftAngles=left?.joint_angles||{},rightAngles=right?.joint_angles||{};
+  const angles={};
+  for(const key of new Set([...Object.keys(leftAngles),...Object.keys(rightAngles)])){
+    const a=Number(leftAngles[key]),b=Number(rightAngles[key]);
+    angles[key]=Number.isFinite(a)&&Number.isFinite(b)?a+(b-a)*mix:null;
+  }
+  const readings=[['left_elbow','Coude G'],['right_elbow','Coude D'],['left_knee','Genou G'],['right_knee','Genou D']].filter(([key])=>Number.isFinite(angles[key]));
+  const angleText=readings.length?'<g class="video-centered-indicators"><rect x="245" y="24" width="510" height="'+(48+Math.ceil(readings.length/2)*42)+'" rx="22" fill="#071326" fill-opacity=".88" stroke="#c8f36a" stroke-opacity=".65" stroke-width="2"/><text x="500" y="58" text-anchor="middle" fill="#c8f36a" font-size="24" font-weight="800" letter-spacing="2">REPÈRES TECHNIQUES</text>'+readings.map(([key,label],i)=>'<text x="'+(i%2===0?365:635)+'" y="'+(96+Math.floor(i/2)*42)+'" text-anchor="middle" fill="#ffffff" font-size="28" font-weight="800">'+label+' · '+Math.round(angles[key])+'°</text>').join('')+'</g>':'';
+  return '<g class="video-auto-pose-overlay" pointer-events="none">'+lines+joints+angleText+'</g>';
+}
+function isVideoAtPoseKeyframe(video,time=Number(video.currentTime)){
+  let keyframes=[];
+  try{keyframes=JSON.parse(video.dataset.poseKeyframes||'[]').map(Number).filter(Number.isFinite);}catch{return false;}
+  return Number.isFinite(time)&&keyframes.some(timestamp=>Math.abs(timestamp-time)<=0.18);
+}
+function renderVideoPlaybackOverlay(layer,video){
+  const annotations=videoAnnotationDrafts.get(layer.dataset.videoId)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));
+  const showPose=video.dataset.poseTrackingEnabled==='true'&&((video.paused&&video.dataset.showPoseKeyframe==='true'&&isVideoAtPoseKeyframe(video))||!video.paused);
+  layer.innerHTML=renderVideoAnnotationSvg(annotations,layer.dataset.videoId,video.currentTime)+(showPose?renderVideoPosePlaybackOverlay(layer,video):'');
+}
+function renderVideoPosePlaybackOverlayFrame(layer,video,mediaTime){
+  const markup=renderVideoPosePlaybackOverlay(layer,video,mediaTime);
+  const current=layer.querySelector('.video-auto-pose-overlay');
+  if(current){if(markup)current.outerHTML=markup;else current.remove();}
+  else if(markup)layer.insertAdjacentHTML('beforeend',markup);
+}
+$('#page-content').addEventListener('timeupdate',event=>{
   const video=event.target.closest?.('[data-video-player]');
-  if(video)trackPresentedVideoFrames(video);
+  if(!video)return;
+  const layer=video.closest('.video-annotation-stage')?.querySelector('[data-video-annotation-layer]');
+  if(!layer||layer.dataset.drawing==='true')return;
+  renderVideoPlaybackOverlay(layer,video);
+  const review=video.closest('.video-review-player');
+  const pauseToggle=review?.querySelector('[data-video-keyframe-pause]');
+  if(pauseToggle?.getAttribute('aria-pressed')==='true'&&!video.paused){
+    let keyframes=[];
+    try{keyframes=JSON.parse(video.dataset.poseKeyframes||'[]').map(Number).filter(Number.isFinite).sort((a,b)=>a-b);}catch{}
+    let next=Number(video.dataset.nextKeyframeIndex||0);
+    if(next<keyframes.length&&video.currentTime>=keyframes[next]){
+      const timestamp=keyframes[next];
+      video.dataset.nextKeyframeIndex=String(next+1);
+      video.dataset.autoKeyframePaused='true';
+      video.pause();
+      video.currentTime=timestamp;
+      const marker=review.querySelector('[data-video-keyframe-marker="'+timestamp+'"]');
+      review.querySelectorAll('[data-video-keyframe-marker]').forEach(node=>node.classList.toggle('is-current',node===marker));
+      const status=review.querySelector('[data-video-keyframe-status]');
+      if(status)status.textContent='Pause sur image-clé · '+timestamp.toFixed(2)+' s · reprise automatique dans 3 secondes';
+      clearTimeout(video._autoKeyframeResumeTimer);
+      video._autoKeyframeResumeTimer=setTimeout(()=>{
+        if(!video.isConnected||video.dataset.autoKeyframePaused!=='true'||!video.paused||pauseToggle?.getAttribute('aria-pressed')!=='true')return;
+        video.dataset.autoKeyframePaused='false';
+        const resume=video.play();
+        if(resume&&typeof resume.catch==='function')resume.catch(()=>{
+          if(status)status.textContent='Image-clé conservée en pause · appuie sur Lecture pour reprendre.';
+        });
+      },3000);
+    }
+  }
 },true);
 
-function syncVideoComparison(event){
-  const source=event.target.closest?.('[data-video-compare-main],[data-video-compare-player]');
-  if(!source)return;
-  const panel=source.closest('.video-review-player')?.querySelector('.video-compare-panel');
-  if(!panel||panel.dataset.sync!=='true')return;
-  const primary=panel.querySelector('[data-video-compare-main]'),secondary=panel.querySelector('[data-video-compare-player]');
-  if(!primary||!secondary)return;
-  const target=source===primary?secondary:primary;
-  const action=videoSyncPlaybackAction(event.type,target.paused);
-  if(action==='play'){target.play().catch(()=>{});return;}
-  if(action==='pause'){target.pause();return;}
-  if(event.type==='ratechange'){target.playbackRate=source.playbackRate;return;}
-  if(['timeupdate','seeked','loadedmetadata'].includes(event.type)){
-    const correction=videoSyncCorrection(source.currentTime,target.currentTime);
-    if(correction!==null&&Number.isFinite(target.duration))target.currentTime=Math.min(correction,target.duration);
-  }
-}
-for(const eventName of ['play','pause','timeupdate','seeked','ratechange','loadedmetadata'])$('#page-content').addEventListener(eventName,syncVideoComparison,true);
+$('#page-content').addEventListener('seeking',event=>{
+  const video=event.target.closest?.('[data-video-player]');
+  if(!video)return;
+  video.dataset.showPoseKeyframe='false';
+  const layer=video.closest('.video-annotation-stage')?.querySelector('[data-video-annotation-layer]');
+  if(layer)renderVideoPlaybackOverlay(layer,video);
+  try{
+    const keyframes=JSON.parse(video.dataset.poseKeyframes||'[]').map(Number).filter(Number.isFinite).sort((a,b)=>a-b);
+    video.dataset.nextKeyframeIndex=String(keyframes.findIndex(time=>time>video.currentTime+.02)<0?keyframes.length:keyframes.findIndex(time=>time>video.currentTime+.02));
+  }catch{video.dataset.nextKeyframeIndex='0';}
+},true);
 
+$('#page-content').addEventListener('seeked',event=>{
+  const video=event.target.closest?.('[data-video-player]');
+  if(!video)return;
+  video.dataset.showPoseKeyframe=String(video.paused&&isVideoAtPoseKeyframe(video));
+  const layer=video.closest('.video-annotation-stage')?.querySelector('[data-video-annotation-layer]');
+  if(layer&&layer.dataset.drawing!=='true')renderVideoPlaybackOverlay(layer,video);
+},true);
+
+$('#page-content').addEventListener('play',event=>{
+  const video=event.target.closest?.('[data-video-player]');
+  if(video){
+    video.dataset.autoKeyframePaused='false';
+    clearTimeout(video._autoKeyframeResumeTimer);
+    video.dataset.showPoseKeyframe='false';
+    video.dataset.poseTrackingEnabled=String(Boolean(video.closest('.video-review-player')?.querySelector('[data-video-annotation-layer]')?.dataset.poseFrames));
+    const layer=video.closest('.video-annotation-stage')?.querySelector('[data-video-annotation-layer]');
+    if(layer)renderVideoPlaybackOverlay(layer,video);
+    trackPresentedVideoFrames(video);
+  }
+},true);
+
+
+$('#page-content').addEventListener('keydown',event=>{
+  const joint=event.target.closest?.('[data-pose-joint-index]');
+  if(joint&&(event.key==='Enter'||event.key===' ')){event.preventDefault();joint.dispatchEvent(new MouseEvent('click',{bubbles:true}));}
+});
 $('#page-content').addEventListener('keydown', event=>{
   const rosterCard=event.target.closest('[data-player-card-edit]');
   if(rosterCard&&(event.key==='Enter'||event.key===' ')){event.preventDefault();playerCardDialog(rosterCard.dataset.playerCardEdit);return;}
@@ -518,6 +765,85 @@ $('#page-content').addEventListener('keydown', event=>{
   if(card&&(event.key==='Enter'||event.key===' ')){event.preventDefault();card.click();}
 });
 
+$('#page-content').addEventListener('click',event=>{
+  const angleReset=event.target.closest('[data-custom-angle-reset]');
+  if(angleReset){
+    const inspector=angleReset.closest('[data-video-pose-inspector]');
+    if(inspector){
+      inspector._customAngleJoints=[];
+      inspector.querySelectorAll('.video-pose-joint.is-angle-selected').forEach(item=>item.classList.remove('is-angle-selected'));
+      const status=inspector.querySelector('[data-custom-angle-status]'),result=inspector.querySelector('[data-custom-angle-result]');
+      if(status)status.textContent='Choisis trois articulations : A, sommet (B), C.';
+      if(result)result.textContent='La mesure apparaîtra après la troisième sélection.';
+    }
+    return;
+  }
+  const poseJoint=event.target.closest('[data-pose-joint-index]');
+  const poseSeek=event.target.closest('[data-pose-seek]');
+  if(poseJoint||poseSeek){
+    const target=poseJoint||poseSeek,id=target.closest('[data-analysis-id]')?.dataset.analysisId||target.dataset.analysisId,timestamp=Number(target.closest('[data-video-segment-card]')?.dataset.timestamp||target.dataset.poseTimestamp||target.closest('.video-segment-card')?.querySelector('[data-pose-seek]')?.dataset.poseTimestamp||0),inspector=target.closest('.video-pose-panel')?.querySelector('[data-video-pose-inspector]'),output=inspector?.querySelector('[data-video-pose-inspector-result]'),measure=inspector?.querySelector('[data-pose-measure]'),player=$('[data-video-player="'+id+'"]');
+    if(player&&Number.isFinite(timestamp)){player.pause();player.currentTime=timestamp;}
+    if(poseJoint&&output){
+      const label=poseJoint.dataset.poseJointLabel||'Articulation',angle=poseJoint.dataset.poseAngle,angleLabel=poseJoint.dataset.poseAngleLabel||'Angle',delta=poseJoint.dataset.poseDelta;
+      output.innerHTML='<strong>'+escapeHtml(label)+'</strong><span>'+escapeHtml(angleLabel)+' : '+(angle!==''?escapeHtml(angle)+'°':'non calculé pour ce point')+'</span><small>'+(delta!==''?'Déplacement apparent depuis l’échantillon précédent : '+(Number(delta)*100).toFixed(2)+' % de la diagonale normalisée de l’image (distance 2D).':'Déplacement précédent indisponible.')+'</small>';
+      const selected=inspector?._customAngleJoints||[];
+      const jointIndex=Number(poseJoint.dataset.poseJointIndex);
+      if(selected.length&&Math.abs(Number(selected[0].timestamp)-timestamp)>.02){
+        const angleStatus=inspector?.querySelector('[data-custom-angle-status]');
+        if(angleStatus)angleStatus.textContent='Garde les trois points sur la même image ('+selected[0].timestamp+' s), ou réinitialise la sélection.';
+        return;
+      }
+      if(Number.isInteger(jointIndex)&&!selected.some(item=>item.index===jointIndex)){
+        selected.push({index:jointIndex,label, x:Number(poseJoint.dataset.poseX),y:Number(poseJoint.dataset.poseY),visibility:Number(poseJoint.dataset.poseVisibility||1),timestamp});
+        if(selected.length>3)selected.shift();
+        if(inspector)inspector._customAngleJoints=selected;
+      }
+      inspector?.querySelectorAll('.video-pose-joint.is-angle-selected').forEach(item=>item.classList.remove('is-angle-selected'));
+      selected.forEach(item=>inspector?.querySelectorAll('[data-pose-joint-index="'+item.index+'"]').forEach(node=>node.classList.add('is-angle-selected')));
+      const angleStatus=inspector?.querySelector('[data-custom-angle-status]');
+      if(angleStatus){
+        angleStatus.textContent=selected.length===0?'Choisis trois articulations : A, sommet (B), C.':selected.length===1?'A : '+selected[0].label+' · sélectionne le sommet B.':selected.length===2?'A : '+selected[0].label+' · B : '+selected[1].label+' · sélectionne C.':'Angle A–B–C : '+selected.map(item=>item.label).join(' → ')+' · sélectionne une articulation pour recommencer.';
+      }
+      const result=inspector?.querySelector('[data-custom-angle-result]');
+      if(result&&selected.length===3){
+        const angleValue=calculateCustomAngle2D(selected[0],selected[1],selected[2]);
+        const gallery=[...(inspector.closest('.video-pose-panel')?.querySelectorAll('.video-segment-card')||[])];
+        const series=[];
+        for(const card of gallery){
+          const points=selected.map(item=>card.querySelector('[data-pose-joint-index="'+item.index+'"]'));
+          if(points.some(point=>!point))continue;
+          const frameAngle=calculateCustomAngle2D(...points.map(point=>({x:Number(point.dataset.poseX),y:Number(point.dataset.poseY),visibility:Number(point.dataset.poseVisibility||1)})));
+          if(frameAngle!==null)series.push({timestamp:Number(card.querySelector('[data-pose-seek]')?.dataset.poseTimestamp||0),angle:frameAngle});
+        }
+        const summary=summarizeCustomAngleSeries(series);
+        result.innerHTML=angleValue===null?'<span>Angle indisponible : articulation masquée ou géométrie non exploitable.</span>':'<strong>'+angleValue+'°</strong><span>Angle 2D projeté · '+series.length+' images-clés mesurées.</span>'+(summary?'<small>Sur la séquence : min '+summary.min+'° · max '+summary.max+'° · moyenne '+summary.mean+'° ('+summary.samples+' mesures).</small>'+ (series.length>1?'<svg class="video-custom-angle-chart" viewBox="0 0 320 92" role="img" aria-label="Évolution de l’angle sur les images-clés">'+(()=>{const low=summary.min,span=Math.max(1,summary.max-low),first=series[0].timestamp,last=series[series.length-1].timestamp,points=series.map(item=>({x:12+(last===first?0:(item.timestamp-first)/(last-first))*296,y:76-((item.angle-low)/span)*60}));return '<polyline points="'+points.map(point=>point.x.toFixed(1)+','+point.y.toFixed(1)).join(' ')+'" fill="none" stroke="#ffb66d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+points.map(point=>'<circle cx="'+point.x.toFixed(1)+'" cy="'+point.y.toFixed(1)+'" r="3" fill="#fff"/>').join('');})()+'</svg>':''):'');
+      }
+      inspector?.querySelectorAll('.video-pose-joint.is-selected').forEach(item=>item.classList.remove('is-selected'));poseJoint.classList.add('is-selected');
+      if(measure){measure.disabled=!player;measure.dataset.poseTimestamp=String(timestamp);}
+    }
+    return;
+  }
+  const measureButton=event.target.closest('[data-pose-measure]');
+  if(measureButton){
+    const id=measureButton.dataset.analysisId,player=$('[data-video-player="'+id+'"]'),tools=player?.closest('.video-review-player')?.querySelector('.video-annotation-tools'),layer=player?.closest('.video-annotation-stage')?.querySelector('[data-video-annotation-layer]'),tool=tools?.querySelector('[data-video-annotation-tool]');
+    if(player&&tools&&layer&&tool){player.pause();if(Number.isFinite(Number(measureButton.dataset.poseTimestamp)))player.currentTime=Number(measureButton.dataset.poseTimestamp);tool.value='line';layer.dataset.drawing='true';layer.dataset.moving='false';layer.dataset.editingPoints='false';layer.classList.add('is-drawing');layer.classList.remove('is-moving','is-editing-points');const draw=tools.querySelector('[data-video-annotation-toggle]');if(draw){draw.setAttribute('aria-pressed','true');draw.textContent='Terminer le dessin';}toast('Trace deux points sur la vidéo pour mesurer une distance en pixels.','info');}
+    return;
+  }
+  const toggle=event.target.closest('[data-video-annotation-move-toggle],[data-video-annotation-point-toggle]');if(!toggle)return;
+  const id=toggle.dataset.videoId,layer=$('[data-video-annotation-layer="'+id+'"]');if(!layer)return;
+  const pointMode=toggle.hasAttribute('data-video-annotation-point-toggle');
+  if(pointMode){
+    const active=layer.dataset.editingPoints!=='true';layer.dataset.editingPoints=String(active);layer.dataset.moving='false';layer.dataset.drawing='false';layer.classList.toggle('is-editing-points',active);layer.classList.remove('is-moving');
+    const move=layer.closest('.video-review-player')?.querySelector('[data-video-annotation-move-toggle]');if(move){move.setAttribute('aria-pressed','false');move.textContent='↔ Déplacer un tracé';}
+    const draw=layer.closest('.video-review-player')?.querySelector('[data-video-annotation-toggle]');if(draw){draw.setAttribute('aria-pressed','false');draw.textContent='＋ Annoter la vidéo';}
+    toggle.setAttribute('aria-pressed',String(active));toggle.textContent=active?'✓ Modification des points active':'⌖ Modifier les points';
+    toast(active?'Sélectionne un point blanc d’un tracé libre et fais-le glisser.':'Modification des points désactivée.');return;
+  }
+  const active=layer.dataset.moving!=='true';layer.dataset.moving=String(active);layer.dataset.editingPoints='false';layer.dataset.drawing='false';layer.classList.toggle('is-moving',active);layer.classList.remove('is-editing-points');
+  const point=layer.closest('.video-review-player')?.querySelector('[data-video-annotation-point-toggle]');if(point){point.setAttribute('aria-pressed','false');point.textContent='⌖ Modifier les points';}
+  const draw=layer.closest('.video-review-player')?.querySelector('[data-video-annotation-toggle]');if(draw){draw.setAttribute('aria-pressed','false');draw.textContent='＋ Annoter la vidéo';}
+  toggle.setAttribute('aria-pressed',String(active));toggle.textContent=active?'✓ Déplacement actif':'↔ Déplacer un tracé';toast(active?'Sélectionne un tracé puis fais-le glisser.':'Mode déplacement désactivé.');
+});
 $('#page-content').addEventListener('click', async event=>{
   const bookSlot=event.target.closest('[data-book-slot]');
   if(bookSlot){bookingDialog({coachId:bookSlot.dataset.coach,date:bookSlot.dataset.date,time:bookSlot.dataset.time,court:bookSlot.dataset.court,courts:String(bookSlot.dataset.courts||bookSlot.dataset.court||'1').split(',').map(Number),maxDuration:Number(bookSlot.dataset.maxDuration||120)});return;}
@@ -525,6 +851,66 @@ $('#page-content').addEventListener('click', async event=>{
   if(ownPlayerCard&&!event.target.closest('button,a,label,input,select,textarea')){playerCardProfileDialog();return;}
   const rosterCard=event.target.closest('[data-player-card-edit]');
   if(rosterCard&&!event.target.closest('button,a,label,input,select,textarea,[data-player-sheet],[data-edit-player],[data-share-player]')){playerCardDialog(rosterCard.dataset.playerCardEdit);return;}
+  const trackSeek=event.target.closest('[data-video-track-seek]');
+  if(trackSeek){
+    const video=$('[data-video-player="'+trackSeek.dataset.videoId+'"]');
+    const timestamp=Number(trackSeek.dataset.trackTime)/1000;
+    if(video&&Number.isFinite(timestamp)){video.pause();video.currentTime=timestamp;}
+    return;
+  }
+  const trackSeedButton=event.target.closest('[data-video-track-seed]');
+  if(trackSeedButton){
+    const id=trackSeedButton.dataset.videoId,video=$('[data-video-player="'+id+'"]');
+    if(!video)return;
+    video.pause();video.dataset.objectSeedMode=trackSeedButton.dataset.videoTrackSeed||'';
+    const status=video.closest('.video-review-player')?.querySelector('[data-video-track-status]');
+    if(status)status.textContent='Mode de sélection actif : clique sur '+(video.dataset.objectSeedMode==='ball'?'le centre de la balle':video.dataset.objectSeedMode==='racket_handle'?'le manche de raquette':'la tête de raquette')+' dans l’image.';
+    toast('Sélectionne le point de '+(video.dataset.objectSeedMode==='ball'?'la balle':video.dataset.objectSeedMode==='racket_handle'?'le manche de raquette':'la tête de raquette')+' sur l’image en pause. Pour l’axe de raquette, choisis tête et manche sur la même image.','info');
+    return;
+  }
+  const seedStage=event.target.closest('.video-annotation-stage');
+  const seedVideo=seedStage?.querySelector('[data-video-player]');
+  if(seedVideo&&seedVideo.dataset.objectSeedMode){
+    const rect=seedVideo.getBoundingClientRect();
+    const x=Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width));
+    const y=Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height));
+    const objectType=seedVideo.dataset.objectSeedMode;
+    seedVideo.dataset.objectSeedMode='';
+    const status=seedStage.closest('.video-review-player')?.querySelector('[data-video-track-status]');
+    if(status)status.textContent='Calcul local du suivi '+(objectType==='ball'?'de la balle':objectType==='racket_handle'?'du manche de raquette':'de la tête de raquette')+'…';
+    await trackVideoObjectFromCoachSeed(seedVideo.dataset.videoPlayer,objectType,x,y);
+    return;
+  }
+  const keyframePause=event.target.closest('[data-video-keyframe-pause]');
+  if(keyframePause){
+    const video=$('[data-video-player="'+keyframePause.dataset.videoId+'"]');
+    const active=keyframePause.getAttribute('aria-pressed')!=='true';
+    keyframePause.setAttribute('aria-pressed',String(active));
+    keyframePause.textContent=active?'Ⅱ Arrêt sur images-clés activé':'Ⅱ Arrêt sur images-clés';
+    if(video){
+      if(!active&&video.dataset.autoKeyframePaused==='true'){
+        clearTimeout(video._autoKeyframeResumeTimer);
+        video.dataset.autoKeyframePaused='false';
+        const resume=video.play();
+        if(resume&&typeof resume.catch==='function')resume.catch(()=>{});
+      }
+      const keyframes=JSON.parse(video.dataset.poseKeyframes||'[]').map(Number);
+      const nextIndex=keyframes.findIndex(time=>time>video.currentTime+.02);
+      video.dataset.nextKeyframeIndex=String(nextIndex<0?keyframes.length:nextIndex);
+    }
+    return;
+  }
+  const keyframeSeek=event.target.closest('[data-video-keyframe-seek]');
+  if(keyframeSeek){
+    const video=$('[data-video-player="'+keyframeSeek.dataset.videoId+'"]');
+    const timestamp=Number(keyframeSeek.dataset.videoKeyframeSeek);
+    if(video&&Number.isFinite(timestamp)){video.pause();video.currentTime=timestamp;}
+    const review=keyframeSeek.closest('.video-review-player');
+    review?.querySelectorAll('[data-video-keyframe-marker]').forEach(node=>node.classList.toggle('is-current',node===keyframeSeek));
+    const status=review?.querySelector('[data-video-keyframe-status]');
+    if(status)status.textContent='Image-clé sélectionnée · '+timestamp.toFixed(2)+' s';
+    return;
+  }
   const videoStep=event.target.closest('[data-video-step]');
   if(videoStep){
     const video=$('[data-video-player="'+videoStep.dataset.videoId+'"]');
@@ -543,22 +929,22 @@ $('#page-content').addEventListener('click', async event=>{
     if(video){video.loop=!video.loop;videoLoop.setAttribute('aria-pressed',String(video.loop));videoLoop.textContent=video.loop?'Boucle activée':'Boucle';}
     return;
   }
-  const videoCompareSync=event.target.closest('[data-video-compare-sync]');
-  if(videoCompareSync){
-    const panel=videoCompareSync.closest('.video-compare-panel');
-    if(panel){const active=panel.dataset.sync!=='true';panel.dataset.sync=String(active);videoCompareSync.setAttribute('aria-pressed',String(active));videoCompareSync.textContent=active?'Synchronisation activée':'Synchroniser les lectures';if(active){const primary=panel.querySelector('[data-video-compare-main]'),secondary=panel.querySelector('[data-video-compare-player]');if(primary&&secondary){secondary.currentTime=primary.currentTime;secondary.playbackRate=primary.playbackRate;if(!primary.paused)secondary.play().catch(()=>{});}}}
-    return;
-  }
   const videoAnnotationToggle=event.target.closest('[data-video-annotation-toggle]');
   if(videoAnnotationToggle){
     const id=videoAnnotationToggle.dataset.videoId,layer=$('[data-video-annotation-layer="'+id+'"]');
-    if(layer){const active=layer.dataset.drawing!=='true';layer.dataset.drawing=String(active);layer.classList.toggle('is-drawing',active);videoAnnotationToggle.setAttribute('aria-pressed',String(active));videoAnnotationToggle.textContent=active?'Terminer le dessin':'＋ Annoter la vidéo';}
+    if(layer){const active=layer.dataset.drawing!=='true';layer.dataset.drawing=String(active);layer.dataset.moving='false';layer.dataset.editingPoints='false';layer.classList.toggle('is-drawing',active);layer.classList.remove('is-moving','is-editing-points');const move=layer.closest('.video-review-player')?.querySelector('[data-video-annotation-move-toggle]');if(move){move.setAttribute('aria-pressed','false');move.textContent='↔ Déplacer un tracé';}const point=layer.closest('.video-review-player')?.querySelector('[data-video-annotation-point-toggle]');if(point){point.setAttribute('aria-pressed','false');point.textContent='⌖ Modifier les points';}videoAnnotationToggle.setAttribute('aria-pressed',String(active));videoAnnotationToggle.textContent=active?'Terminer le dessin':'＋ Annoter la vidéo';}
     return;
   }
   const videoAnnotationUndo=event.target.closest('[data-video-annotation-undo]');
   if(videoAnnotationUndo){
     const id=videoAnnotationUndo.dataset.videoId,layer=$('[data-video-annotation-layer="'+id+'"]');
     if(layer){const rows=videoAnnotationDrafts.get(id)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]'));rows.pop();videoAnnotationDrafts.set(id,rows);layer.innerHTML=renderVideoAnnotationSvg(rows,id);}
+    return;
+  }
+  const videoAnnotationDelete=event.target.closest('[data-video-annotation-delete]');
+  if(videoAnnotationDelete){
+    const id=videoAnnotationDelete.dataset.videoId,annotationId=videoAnnotationDelete.dataset.annotationId,layer=$('[data-video-annotation-layer="'+id+'"]');
+    if(layer){const rows=removeVideoAnnotation(videoAnnotationDrafts.get(id)||normalizeVideoAnnotations(JSON.parse(layer.dataset.initialAnnotations||'[]')),annotationId);videoAnnotationDrafts.set(id,rows);layer.innerHTML=renderVideoAnnotationSvg(rows,id,$('[data-video-player="'+id+'"]')?.currentTime);syncVideoAnnotationTimeline(id,rows);}
     return;
   }
   const videoAnnotationSave=event.target.closest('[data-video-annotation-save]');
@@ -879,50 +1265,36 @@ $('#page-content').addEventListener('change',async event=>{
     }
     return;
   }
-  if(event.target.matches('[data-video-compare-select]')){
-    const panel=event.target.closest('.video-compare-panel'),video=panel?.querySelector('[data-video-compare-player]'),option=event.target.selectedOptions?.[0],url=option?.dataset.videoUrl||'';
-    const metricTarget=panel?.querySelector('[data-video-metric-comparison]');
-    if(metricTarget){
-      if(!option?.value){
-        metricTarget.innerHTML='<small>Choisis une vidéo de référence pour comparer les repères mesurés.</small>';
-      }else if(option.dataset.videoMetricCompatible!=='true'){
-        metricTarget.innerHTML='<small>'+escapeHtml(option.dataset.videoMetricReason||'Les conditions ne permettent pas une comparaison métrique fiable.')+'</small>';
-      }else{
-        let current={},previous={};try{current=JSON.parse(panel.dataset.currentMetrics||'{}');previous=JSON.parse(option.dataset.videoMetrics||'{}');}catch{}
-        const differences=comparePoseMetricSummaries(current,previous);
-        metricTarget.innerHTML=differences.length?'<b>Écarts des repères mesurés</b><small>Variation entre deux analyses comparables · ce n’est pas une note de progrès.</small><div class="video-technical-readout">'+differences.map(item=>'<article><strong>'+item.label+'</strong><span>Δ '+(item.delta>0?'+':'')+item.delta.toFixed(2)+item.unit+'</span><small>Avant '+item.previous.toFixed(2)+item.unit+' · Maintenant '+item.current.toFixed(2)+item.unit+' · '+item.valid_samples+' images valides minimum</small></article>').join('')+'</div>':'<small>Pas assez de mesures fiables communes pour comparer ces deux vidéos. Vérifie le cadrage et la visibilité des articulations.</small>';
-      }
-    }
-    if(panel){panel.dataset.sync='false';const syncButton=panel.querySelector('[data-video-compare-sync]');if(syncButton){syncButton.setAttribute('aria-pressed','false');syncButton.textContent='Synchroniser les lectures';}}
-    if(video){
-      if(url){video.src=url;video.hidden=false;panel.querySelector('.video-compare-videos').hidden=false;video.load();}
-      else{video.pause();video.removeAttribute('src');video.load();video.hidden=true;panel.querySelector('.video-compare-videos').hidden=true;}
-    }
-    return;
-  }
   if(event.target.matches('#video-analysis-form [name="video"]')){
     const input=event.target,form=input.form,file=input.files?.[0];
     const hint=input.closest('.video-file-label')?.querySelector('small');
     if(!file)return;
     const mime=file.type.split(';')[0].trim();
     if(!['video/mp4','video/quicktime','video/webm'].includes(mime)){
-      toast('Format accepté : MP4, MOV ou WEBM.','error');input.value='';if(hint)hint.textContent='250 Mo maximum · 10 minutes maximum';return;
+      toast('Format accepté : MP4, MOV ou WEBM.','error');input.value='';if(hint)hint.textContent='250 Mo maximum · 20 secondes maximum';return;
     }
     if(file.size>262144000){
-      toast('La vidéo dépasse la limite de 250 Mo.','error');input.value='';if(hint)hint.textContent='250 Mo maximum · 10 minutes maximum';return;
+      toast('La vidéo dépasse la limite de 250 Mo.','error');input.value='';if(hint)hint.textContent='250 Mo maximum · 20 secondes maximum';return;
     }
     if(hint)hint.textContent=file.name+' · '+(file.size/1048576).toFixed(1)+' Mo · fichier sélectionné';
     if(form){
       const submit=form.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
       const startInput=form.elements.analysis_start_seconds,endInput=form.elements.analysis_end_seconds;
+      delete form.dataset.videoDurationSeconds;
       getVideoDuration(file).then(duration=>{
+        form.dataset.videoDurationSeconds=String(duration);
         if(endInput){endInput.max=String(duration);endInput.value=String(Math.min(12,duration));}
         if(startInput)startInput.max=String(Math.max(0,duration-1));
         const segmentHint=form.querySelector('.video-segment-window .tiny');
-        if(segmentHint)segmentHint.textContent='Vidéo : '+duration.toFixed(1)+' s. Sélectionne une fenêtre de 1 à 15 secondes ; privilégie 5 à 12 secondes autour du geste.';
+        if(segmentHint)segmentHint.textContent='Vidéo : '+duration.toFixed(1)+' s. Sélectionne une fenêtre de 1 à 20 secondes ; privilégie 5 à 12 secondes autour du geste.';
         if(submit)submit.disabled=false;
-      }).catch(error=>toast(error.message||'Durée vidéo illisible.','error'));
+      }).catch(error=>{delete form.dataset.videoDurationSeconds;input.value='';if(submit)submit.disabled=false;if(hint)hint.textContent='250 Mo maximum · 20 secondes maximum';toast(error.message||'Durée vidéo illisible.','error');});
     }
+    return;
+  }
+  if(event.target.matches('#video-analysis-form [name="stroke_type"]')){
+    const form=event.target.form,host=form?.querySelector('[data-video-indicator-options]');
+    if(host)host.innerHTML=getVideoIndicators(event.target.value).map(indicator=>'<label><input type="checkbox" name="video_indicators" value="'+escapeHtml(indicator)+'"><span>'+escapeHtml(indicator)+'</span></label>').join('');
     return;
   }
   if(event.target.matches('#video-analysis-form [name="video_theme"]')){
@@ -946,7 +1318,21 @@ $('#page-content').addEventListener('change',async event=>{
       if(hint)hint.textContent=rows.length+' geste(s) disponible(s), réunis dans une seule liste.';
     }
     const strokeByTheme={'coup droit':'forehand','revers':'backhand','service':'serve','retour':'return','retour de service':'return','volée':'volley','déplacements':'footwork'};
-    if(form?.elements.stroke_type)form.elements.stroke_type.value=strokeByTheme[normalize(theme)]||'general';
+    const stroke=strokeByTheme[normalize(theme)]||'general';
+    if(form?.elements.stroke_type){form.elements.stroke_type.value=stroke;const host=form.querySelector('[data-video-indicator-options]');if(host)host.innerHTML=getVideoIndicators(stroke).map(indicator=>'<label><input type="checkbox" name="video_indicators" value="'+escapeHtml(indicator)+'"><span>'+escapeHtml(indicator)+'</span></label>').join('');}
+    return;
+  }
+  if(event.target.matches('#video-analysis-form [name="video_criterion"]')){
+    const form=event.target.form,selected=(state.criteria||[]).find(row=>String(row.id)===String(event.target.value));
+    if(!form||!selected)return;
+    const normalize=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+    const description=normalize([selected.criterion,selected.subtheme,selected.main_theme].filter(Boolean).join(' '));
+    const mappings=[['coup droit','forehand'],['revers','backhand'],['service','serve'],['volee','volley'],['retour','return'],['deplacement','footwork']];
+    const match=mappings.find(([label])=>description.includes(label));
+    const stroke=match?.[1]||form.elements.stroke_type?.value||'general';
+    if(form.elements.stroke_type)form.elements.stroke_type.value=stroke;
+    const host=form.querySelector('[data-video-indicator-options]');
+    if(host)host.innerHTML=getVideoIndicators(stroke).map(indicator=>'<label><input type="checkbox" name="video_indicators" value="'+escapeHtml(indicator)+'"><span>'+escapeHtml(indicator)+'</span></label>').join('');
     return;
   }
   const input=event.target.closest('[data-group-rain-day]');
@@ -1123,7 +1509,7 @@ $('#page-content').addEventListener('change',async event=>{
 });
 
 function filterSessionCards(){
-  const normalize=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim();
+  const normalize=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
   const query=normalize($('#session-search')?.value||'');
   const cards=[...$('#page-content').querySelectorAll('[data-session-card]')];
   let visible=0;
@@ -1150,7 +1536,7 @@ function filterSessionCards(){
   const empty=$('#session-search-empty');if(empty)empty.hidden=visible>0||!query;
 }
 function filterPlayerCards(){
-  const normalize=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
+  const normalize=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   const query=normalize(state.filters.search);
   const type=state.filters.playerType||'all';
   $('#page-content').querySelectorAll('[data-player-search]').forEach(card=>{
@@ -1187,6 +1573,7 @@ function startVideoRecording(){
     videoCameraRecorder=new MediaRecorder(videoCameraStream,{...(mimeType?{mimeType}:{}),videoBitsPerSecond:8000000});
     videoCameraRecorder.ondataavailable=event=>{if(event.data?.size)videoCameraChunks.push(event.data);};
     videoCameraRecorder.onstop=()=>{
+      if(videoCameraRecordingTimeout!==null){window.clearTimeout(videoCameraRecordingTimeout);videoCameraRecordingTimeout=null;}
       const recorder=videoCameraRecorder,type=recorder?.mimeType||mimeType||'video/webm';
       const ext=type.includes('mp4')?'mp4':'webm';
       const file=new File(videoCameraChunks,'coach-in-capture.'+ext,{type});
@@ -1203,6 +1590,12 @@ function startVideoRecording(){
       const form=$('#video-analysis-form');if(form)void submitVideoAnalysis(form,{fromCamera:true});
     };
     videoCameraRecorder.start(1000);
+    videoCameraRecordingTimeout=window.setTimeout(()=>{
+      if(videoCameraRecorder?.state==='recording'){
+        toast('Limite de 20 secondes atteinte. La vidéo va être arrêtée automatiquement.');
+        stopVideoRecording();
+      }
+    },20000);
     const record=$('[data-camera-record]');if(record){record.disabled=false;record.textContent='■ Stop';record.classList.remove('primary');record.classList.add('danger');}
     const status=$('#camera-status');if(status)status.textContent='Enregistrement en cours…';
     const hint=$('#camera-hint');if(hint)hint.textContent='Appuie sur Stop avec le même bouton pour terminer et lancer automatiquement l’analyse IA.';
@@ -1269,63 +1662,294 @@ async function saveCourtCalibration(analysisId){
 async function getVideoDuration(file){
   const objectUrl=URL.createObjectURL(file),video=document.createElement('video');
   video.muted=true;video.playsInline=true;video.preload='metadata';
-  const waitFor=(target,event)=>new Promise((resolve,reject)=>{
+  const waitForMetadata=(target,timeoutMs=12000)=>new Promise((resolve,reject)=>{
+    let timer=0;
+    const cleanup=()=>{
+      window.clearTimeout(timer);
+      target.removeEventListener('loadedmetadata',done);
+      target.removeEventListener('error',fail);
+      target.removeEventListener('abort',fail);
+      target.removeEventListener('stalled',fail);
+    };
     const done=()=>{cleanup();resolve();};
-    const fail=()=>{cleanup();reject(new Error('Impossible de décoder cette vidéo. Vérifie son format et son intégrité.'));};
-    const cleanup=()=>{target.removeEventListener(event,done);target.removeEventListener('error',fail);};
-    target.addEventListener(event,done,{once:true});target.addEventListener('error',fail,{once:true});
+    const fail=()=>{cleanup();reject(new Error('Le navigateur n’arrive pas à lire les informations de cette vidéo. Essaie de nouveau avec un fichier MP4 ou MOV.'));};
+    timer=window.setTimeout(()=>{cleanup();reject(new Error('La préparation de la vidéo a expiré après 12 secondes : le navigateur ne parvient pas à lire ses métadonnées. Réexporte la vidéo en MP4 (H.264) puis réessaie.'));},timeoutMs);
+    target.addEventListener('loadedmetadata',done,{once:true});
+    target.addEventListener('error',fail,{once:true});
+    target.addEventListener('abort',fail,{once:true});
+    target.addEventListener('stalled',fail,{once:true});
   });
   try{
-    const metadataReady=waitFor(video,'loadedmetadata');video.src=objectUrl;await metadataReady;
+    const metadataReady=waitForMetadata(video);video.src=objectUrl;video.load();await metadataReady;
     const duration=Number(video.duration),sourceWidth=Number(video.videoWidth),sourceHeight=Number(video.videoHeight);
-    if(!Number.isFinite(duration)||duration<=0||duration>600)throw new Error('La vidéo doit durer 10 minutes maximum.');
+    validateVideoDuration(duration);
     if(!sourceWidth||!sourceHeight)throw new Error('Les dimensions de la vidéo sont illisibles.');
     return duration;
-  }finally{URL.revokeObjectURL(objectUrl);video.removeAttribute('src');video.load();}
+  }finally{URL.revokeObjectURL(objectUrl);video.pause();video.removeAttribute('src');video.load();}
 }
-async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType='general',handedness='right',cameraView='unknown',criterionId='',criterionLabel='',subtheme=''}){
-  const {data,error}=await supabase.functions.invoke('analyze-tennis-video',{body:{analysis_id:analysisId,theme,objective,pose_analysis:poseAnalysis,stroke_type:strokeType,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:criterionLabel,subtheme}});
+async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType='general',handedness='right',cameraView='unknown',criterionId='',criterionLabel='',subtheme='',indicators=[]}){
+  if(!poseAnalysis?.available||!Array.isArray(poseAnalysis.frames)||poseAnalysis.frames.length<3){
+    throw new Error(poseAnalysis?.reason||'Détection corporelle insuffisante : vérifie que le joueur est entièrement visible et que la vidéo est lisible sur cet appareil.');
+  }
+  const normalizedIndicators=normalizeVideoIndicators(indicators);
+  const targetedEvidence=buildTargetedVideoEvidence(poseAnalysis,{strokeType,handedness,indicators:normalizedIndicators});
+  const poseFrames=Array.isArray(poseAnalysis.frames)?poseAnalysis.frames:[];
+  const previousObjectTracking=(state.videoAnalyses||[]).find(row=>row.id===analysisId)?.analysis_result?.local_object_tracking||{};
+  // Mouvement du bras = candidat uniquement : aucun contact balle-raquette n'est inféré.
+  targetedEvidence.strike_event_detection=detectStrikeCandidates(poseFrames,{handedness});
+  const ballTrack=poseAnalysis.object_detection?.ball;
+  targetedEvidence.ball_hand_proximity=detectBallNearHandCandidates(poseFrames,ballTrack,{handedness});
+  // Pour la proximité raquette, privilégie le suivi balle vérifié par le coach
+  // lorsqu'il existe ; sinon utilise les détections automatiques locales.
+  const seededBallTrack=previousObjectTracking.ball;
+  const ballTrackForRacketProximity=Array.isArray(seededBallTrack?.observations)&&
+    seededBallTrack.observations.some(item=>item?.status==='tracked')
+    ?seededBallTrack:ballTrack;
+  targetedEvidence.ball_racket_proximity=proposeBallRacketHeadProximity(
+    ballTrackForRacketProximity,
+    previousObjectTracking.racket_head,
+    previousObjectTracking.racket_handle
+  );
+  const visibleLandmarks=poseFrames.filter(frame=>Array.isArray(frame.landmarks)&&frame.landmarks.length>=33);
+  const visibilityFor=ids=>visibleLandmarks.length>0&&visibleLandmarks.filter(frame=>ids.every(id=>(frame.landmarks[id]?.visibility??0)>=0.45)).length>=Math.max(3,Math.ceil(visibleLandmarks.length*0.5));
+  const captureEvidence={
+    poseAvailable:visibleLandmarks.length>=3,
+    shouldersVisible:visibilityFor([11,12]),
+    hipsVisible:visibilityFor([23,24]),
+    anklesVisible:visibilityFor([27,28]),
+    feetVisible:visibilityFor([27,28,31,32]),
+    requiredJointTripletVisible:visibleLandmarks.length>=3&&[...Array(visibleLandmarks.length)].filter((_,index)=>[11,13,15,23,25,27,24,26,28].every(id=>(visibleLandmarks[index].landmarks[id]?.visibility??0)>=0.45)).length>=3,
+    // La balle peut être détectée localement ; la raquette exige un point initial coach.
+    ballTracked:Math.max(Number(poseAnalysis.object_detection?.ball?.tracked_frames||0),Number(previousObjectTracking.ball?.tracked_frames||0))>1,
+    racketTracked:Number(previousObjectTracking.racket_axis?.tracked_frames||0)>1,
+    timestampsReliable:poseAnalysis.summary?.sample_rate_hz>=9,
+    cameraView,
+    fps:null,
+    spatialCalibration:false
+  };
+  targetedEvidence.biomechanical_tool_plans=normalizedIndicators.map(indicator=>buildBiomechanicalToolPlan({
+    strokeType,criterionLabel:indicator,capture:captureEvidence
+  }));
+  const selectedKeyframes=selectTargetedPoseKeyframes(poseFrames,normalizedIndicators,3,handedness);
+  const gestureContext={coach_selected_gesture:strokeType,detected_gesture:poseAnalysis.gesture_detection?.gesture||null,detected_family:poseAnalysis.gesture_detection?.gesture_family||null,detection_status:poseAnalysis.gesture_detection?.status||'not_available',detection_confidence:poseAnalysis.gesture_detection?.confidence??null,coach_selection_is_authoritative:true};
+  targetedEvidence.gesture_context=gestureContext;
+  targetedEvidence.criterion_scope={requested_indicators:normalizedIndicators,measurement_scope:'strictly_requested_criteria_only',unrequested_body_parts_excluded:true};
+  const measurementKeyMatches=(key,criterion)=>{
+    const label=String(criterion||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    const name=String(key||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    if(/rotation des epaules|orientation des epaules|rotation du bassin/.test(label))return false;
+    if(/hauteur du coude/.test(label))return /elbow_height_relative_to_shoulder_ratio/.test(name);
+    if(/position du coude|bras non dominant|bras libre/.test(label))return false;
+    if(/angle bras.tronc|angle du bras/.test(label))return /arm_torso/.test(name);
+    if(/angle du coude|flexion du coude/.test(label))return /elbow_interior_angle|elbow$/.test(name);
+    if(/genou|jambe|knee/.test(label))return /knee|genou/.test(name);
+    if(/tronc|posture|inclinaison/.test(label))return /trunk|tronc|lean/.test(name);
+    if(/epaule|shoulder/.test(label))return /shoulder|epaule/.test(name);
+    if(/bassin|pelvis/.test(label))return /pelvis|hip|bassin/.test(name);
+    if(/appui|pied|foot|ecartement des appuis/.test(label))return /foot|pied|ankle|appui|stance_width|foot_spacing/.test(name);
+    if(/replacement|deplacement|trajectoire du bassin/.test(label))return /body_center_path_image_ratio/.test(name);
+    return false;
+  };
+  const filterMeasurements=(source,criterion)=>Object.fromEntries(Object.entries(source||{}).filter(([key,value])=>measurementKeyMatches(key,criterion)&&typeof value==='number'&&Number.isFinite(value)));
+  targetedEvidence.targeted_keyframes=selectedKeyframes.map((frame,index)=>({
+    frame_id:'targeted-'+(index+1),
+    timestamp_seconds:frame.timestamp,
+    gesture_type:strokeType,
+    criterion_labels:normalizedIndicators,
+    measurement_scope:'requested_criteria_only',
+    selection_basis:normalizedIndicators.some(criterion=>Object.keys({...filterMeasurements(frame.joint_angles,criterion),...filterMeasurements(frame.frame_metrics,criterion)}).length>0)?'requested_criterion_measurement':'relevant_landmark_visibility_for_coach_review',
+    visibility:frame.visibility,
+    joint_angles_2d:Object.fromEntries(Object.entries(frame.joint_angles||{}).filter(([key,value])=>normalizedIndicators.some(criterion=>measurementKeyMatches(key,criterion))&&typeof value==='number'&&Number.isFinite(value))),
+    frame_metrics_2d:Object.fromEntries(Object.entries(frame.frame_metrics||{}).filter(([key,value])=>normalizedIndicators.some(criterion=>measurementKeyMatches(key,criterion))&&typeof value==='number'&&Number.isFinite(value))),
+    criterion_measurements:Object.fromEntries(normalizedIndicators.map(criterion=>[criterion,{...filterMeasurements(frame.joint_angles,criterion),...filterMeasurements(frame.frame_metrics,criterion)}]).filter(([,values])=>Object.keys(values).length>0)),
+    criterion_observations:normalizedIndicators.map(criterion=>({
+      criterion,
+      ...describeTargetedKeyframeCriterion(criterion,{...filterMeasurements(frame.joint_angles,criterion),...filterMeasurements(frame.frame_metrics,criterion)},handedness)
+    })),
+    overlay_available:Boolean(frame.overlay_data_url),
+    evidence_status:'2d_pose_annotation_for_coach_review',
+    limitations:['Repères 2D issus de la pose estimée.','Aucune validation du contact balle-raquette.','Perspective et occultations peuvent modifier les angles apparents.']
+  }));
+  targetedEvidence.keyframe_selection={
+    method:'criterion_specific_metrics_or_relevant_landmark_visibility',
+    ranking_basis:'largest_within_clip_deviation_or_relevant_landmark_visibility',
+    gesture_type:strokeType,
+    detected_gesture:gestureContext.detected_gesture,
+    detection_status:gestureContext.detection_status,
+    requested_indicators:normalizedIndicators,
+    selected_count:selectedKeyframes.length,
+    maximum_count:3,
+    temporal_coverage:'beginning_middle_end_when_evidence_exists',
+    coach_validation_required:true,
+    no_measurable_criterion_fallback:selectedKeyframes.length>0&&!selectedKeyframes.some(frame=>
+      normalizedIndicators.some(criterion=>Object.keys({...filterMeasurements(frame.joint_angles,criterion),...filterMeasurements(frame.frame_metrics,criterion)}).length>0)
+    )
+  };
+  targetedEvidence.object_tracking={...previousObjectTracking,...(poseAnalysis.object_detection?.ball?{ball:poseAnalysis.object_detection.ball}:{})};
+  targetedEvidence.object_detection_note=poseAnalysis.object_detection?.error||poseAnalysis.object_detection?.ball?.explanation||null;
+  targetedEvidence.temporal_phase_map=segmentTargetedKeyframesByKinematics(
+    poseFrames,
+    { handedness, startSeconds:poseAnalysis.summary?.analysis_start_seconds, endSeconds:poseAnalysis.summary?.analysis_end_seconds }
+  );
+  targetedEvidence.temporal_navigation_map=segmentTargetedKeyframesByTime(
+    selectedKeyframes,
+    poseAnalysis.summary?.analysis_start_seconds ?? selectedKeyframes[0]?.timestamp,
+    poseAnalysis.summary?.analysis_end_seconds ?? selectedKeyframes[selectedKeyframes.length-1]?.timestamp
+  );
+  targetedEvidence.tool_selection_policy="Le détecteur local renvoie des objets de la classe générique « sports ball » : cela ne permet pas d’identifier spécifiquement une balle de tennis. Toute proposition doit être vérifiée visuellement par le coach. L’axe 2D de la raquette nécessite deux initialisations visuelles, sur la tête et le manche. Une proximité ne prouve jamais un contact ; les images manquantes ne sont pas interpolées.";
+  targetedEvidence.capture_evidence=captureEvidence;
+  const {data,error}=await supabase.functions.invoke('analyze-tennis-video',{body:{analysis_id:analysisId,theme,objective,pose_analysis:poseAnalysis,targeted_evidence:targetedEvidence,stroke_type:strokeType,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:criterionLabel,subtheme,indicators:normalizeVideoIndicators(indicators)}});
   if(error||data?.error){
     const {data:latest}=await supabase.from('coach_video_analyses').select('status').eq('id',analysisId).maybeSingle();
     if(latest?.status!=='completed')throw new Error(data?.error||error?.message||'Le service d’analyse locale n’a pas répondu.');
   }
 }
+
+async function seekTrackingFrame(video, seconds){
+  if(Math.abs(Number(video.currentTime||0)-seconds)<0.001)return;
+  await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{cleanup();reject(new Error('Le navigateur n’a pas pu lire une image de suivi.'));},5000);
+    const done=()=>{cleanup();resolve();};
+    const fail=()=>{cleanup();reject(new Error('Impossible de décoder une image de suivi.'));};
+    const cleanup=()=>{clearTimeout(timer);video.removeEventListener('seeked',done);video.removeEventListener('error',fail);};
+    video.addEventListener('seeked',done,{once:true});video.addEventListener('error',fail,{once:true});
+    video.currentTime=seconds;
+  });
+}
+
+async function trackVideoObjectFromCoachSeed(analysisId,objectType,x,y){
+  const analysis=(state.videoAnalyses||[]).find(row=>row.id===analysisId);
+  const player=$('[data-video-player="'+analysisId+'"]');
+  const status=player?.closest('.video-review-player')?.querySelector('[data-video-track-status]');
+  if(!analysis||analysis.coach_id!==state.user.id||!analysis.video_path||!player){
+    toast('Vidéo ou autorisation coach introuvable.','error');return;
+  }
+  if(status)status.textContent='Téléchargement privé de la vidéo pour le calcul local…';
+  let objectUrl=null,sourceVideo=null;
+  try{
+    const {data:blob,error}=await supabase.storage.from('coach-in-videos').download(analysis.video_path);
+    if(error||!blob)throw error||new Error('La vidéo privée est introuvable.');
+    objectUrl=URL.createObjectURL(blob);
+    sourceVideo=document.createElement('video');sourceVideo.muted=true;sourceVideo.playsInline=true;sourceVideo.preload='auto';
+    await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>{cleanup();reject(new Error('La vidéo n’a pas pu être préparée pour le suivi.'));},10000);
+      const ready=()=>{cleanup();resolve();},failed=()=>{cleanup();reject(new Error('Le fichier vidéo ne peut pas être décodé sur cet appareil.'));};
+      const cleanup=()=>{clearTimeout(timer);sourceVideo.removeEventListener('loadeddata',ready);sourceVideo.removeEventListener('error',failed);};
+      sourceVideo.addEventListener('loadeddata',ready,{once:true});sourceVideo.addEventListener('error',failed,{once:true});
+      sourceVideo.src=objectUrl;sourceVideo.load();
+    });
+    const duration=validateVideoDuration(Number(sourceVideo.duration));
+    const selectedTime=Math.max(0,Math.min(Math.max(0,duration-0.001),Number(player.currentTime)||0));
+    // Trade a small amount of spatial resolution for denser temporal sampling.
+    // The frame-count cap bounds the raw pixel buffer on memory-constrained phones.
+    const width=Math.min(320,sourceVideo.videoWidth||320);
+    const height=Math.max(1,Math.round(width*(sourceVideo.videoHeight||180)/(sourceVideo.videoWidth||320)));
+    const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+    const context=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+    if(!context)throw new Error('Le calcul d’image local est indisponible sur ce navigateur.');
+    const start=0,end=duration;
+    const count=Math.max(1,Math.min(300,Math.ceil((end-start)*15)+1));
+    const frames=[];
+    for(let index=0;index<count;index++){
+      const seconds=count===1?start:Math.min(duration-0.001,start+(end-start)*index/(count-1));
+      await seekTrackingFrame(sourceVideo,seconds);
+      context.drawImage(sourceVideo,0,0,width,height);
+      const pixels=context.getImageData(0,0,width,height);
+      frames.push({timestamp_ms:Math.round(seconds*1000),width,height,data:pixels.data});
+      if(status&&index%20===0)status.textContent='Préparation du suivi local… '+(index+1)+' / '+count+' images';
+    }
+    const seedFrameIndex=frames.reduce((best,frame,index)=>Math.abs(frame.timestamp_ms/1000-selectedTime)<Math.abs(frames[best].timestamp_ms/1000-selectedTime)?index:best,0);
+    const result=trackSeededVideoObjectBidirectional(frames,{x,y},{objectType,seedFrameIndex});
+    frames.length=0;
+    if(result.status==='seed_not_observable')throw new Error(result.explanation||'Le point choisi ne peut pas être suivi. Choisis un point plus contrasté.');
+    const seededTrack={...result,seed:{x:Number(x.toFixed(5)),y:Number(y.toFixed(5)),timestamp_ms:Math.round(selectedTime*1000)},updated_at:new Date().toISOString()};
+    let next=null;
+    await patchVideoAnalysisResult(analysisId,current=>{
+      const localAnalysis=current.local_analysis||{},evidence=localAnalysis.targeted_evidence||{};
+      const previous={...(evidence.object_tracking||{}),...(current.local_object_tracking||{})};
+      next={...previous,[objectType]:seededTrack};
+      const ball=next.ball?.observations||[],racket=next.racket_head?.observations||[];
+      const asTrack=items=>items.filter(item=>Number.isFinite(item.x)&&Number.isFinite(item.y)).map(item=>({timestamp_ms:item.timestamp_ms,x:item.x,y:item.y,visibility:item.confidence??1}));
+      if(ball.length&&racket.length)next.contact_candidate=proposeBallRacketContact(asTrack(ball),asTrack(racket));
+      if(next.racket_head?.observations?.length&&next.racket_handle?.observations?.length){
+        next.racket_axis=combineRacketPointTracks(next.racket_head,next.racket_handle);
+      }
+      const capture={...(evidence.capture_evidence||{}),ballTracked:Number(next.ball?.tracked_frames||0)>1,racketTracked:Number(next.racket_axis?.tracked_frames||0)>1};
+      const requested=evidence.criterion_scope?.requested_indicators||current.local_request?.indicators||[];
+      const plans=requested.map(indicator=>buildBiomechanicalToolPlan({strokeType:current.local_request?.stroke_type||current.stroke_type||'general',criterionLabel:indicator,capture}));
+      // Recompute the displayed proximity evidence from the freshly saved coach tracks.
+      // This remains a 2D proximity candidate; it never confirms physical contact.
+      const ballRacketProximity=proposeBallRacketHeadProximity(next.ball,next.racket_head,next.racket_handle);
+      return {...current,local_object_tracking:next,local_analysis:{...localAnalysis,targeted_evidence:{...evidence,object_tracking:next,ball_racket_proximity:ballRacketProximity,capture_evidence:capture,biomechanical_tool_plans:plans}}};
+    });
+    await dataService.loadCoachWorkspace(state.user.id);render('videos');
+    const refreshedPlayer=$('[data-video-player="'+analysisId+'"]');
+    if(refreshedPlayer)refreshedPlayer.currentTime=selectedTime;
+    const tracked=result.tracked_frames||0;
+    toast((objectType==='ball'?'Balle':objectType==='racket_handle'?'Manche de raquette':'Tête de raquette')+' : '+tracked+' image(s) suivie(s) localement. Vérifie la trajectoire avant validation.');
+  }catch(error){
+    if(status)status.textContent=error.message||'Suivi local impossible.';
+    toast(error.message||'Impossible de suivre cet objet.','error');
+  }finally{
+    if(objectUrl)URL.revokeObjectURL(objectUrl);
+    if(sourceVideo){sourceVideo.pause();sourceVideo.removeAttribute('src');sourceVideo.load();}
+  }
+}
 async function submitVideoAnalysis(form,{fromCamera=false}={}){
   const button=form.querySelector('button[type=submit]'),file=form.elements.video.files?.[0];
-  const playerId=form.elements.player_id.value,title=String(form.elements.title.value||'').trim(),stroke=form.elements.stroke_type.value,handedness=form.elements.handedness?.value||'right',cameraView=form.elements.camera_view?.value||'unknown',theme=String(form.elements.video_theme?.value||'').trim(),criterionId=String(form.elements.video_criterion?.value||'').trim(),selectedCriterion=(state.criteria||[]).find(row=>String(row.id)===criterionId),objective=[ 'Thématique analysée : '+theme, selectedCriterion?'Geste observé : '+selectedCriterion.criterion+'. Sous-thème : '+(selectedCriterion.subtheme||theme) : '' ].filter(Boolean).join(' ');
-  if(!file||!title||!playerId||!theme||!criterionId||!selectedCriterion){toast('Renseigne le joueur, le titre, la thématique, le critère observé et la vidéo.','error');return;}
+  const playerId=form.elements.player_id?.value||'';
+  const title=String(form.elements.title?.value||'').normalize('NFC').replace(/\\s+/g,' ').trim().slice(0,120);
+  const handedness=form.elements.handedness?.value||'right',cameraView=form.elements.camera_view?.value||'unknown';
+  const theme='Analyse automatique';
+  const objective=String(form.elements.video_objective?.value||'Analyse automatique complète du geste visible : suivi du corps, phases observables, mesures biomécaniques 2D et éléments de jeu détectables.');
+  if(title.length<2){toast('Le titre doit contenir au moins 2 caractères.','error');return;}
+  if(!file||!title||!playerId){toast('Renseigne le joueur, le titre et la vidéo.','error');return;}
   const videoMime=file.type.split(';')[0].trim();
   if(!['video/mp4','video/quicktime','video/webm'].includes(videoMime)){toast('Format accepté : MP4, MOV ou WEBM.','error');return;}
   if(file.size>262144000){toast('La vidéo dépasse la limite de 250 Mo.','error');return;}
   if(!form.elements.consent.checked){toast('Confirme que tu disposes de l’autorisation du joueur avant l’analyse.','error');return;}
-  button.disabled=true;button.textContent='Préparation de la vidéo…';
+  button.disabled=true;button.textContent='Vérification du fichier vidéo…';
   let analysisId=null,videoPath=null,uploaded=false,recordCreated=false;
   try{
-    const duration=await getVideoDuration(file);
+    const cachedDuration=Number(form.dataset.videoDurationSeconds);
+    const duration=Number.isFinite(cachedDuration)&&cachedDuration>0?cachedDuration:await getVideoDuration(file);
+    validateVideoDuration(duration);
     const analysisStart=Number(form.elements.analysis_start_seconds?.value??0);
     const analysisEnd=Number(form.elements.analysis_end_seconds?.value??Math.min(12,duration));
-    if(!Number.isFinite(analysisStart)||!Number.isFinite(analysisEnd)||analysisStart<0||analysisEnd>duration||analysisEnd-analysisStart<1||analysisEnd-analysisStart>15){
-      throw new Error('Sélectionne une fenêtre valide de 1 à 15 secondes, comprise dans la vidéo.');
-    }
+    const validatedWindow=validateVideoAnalysisWindow(analysisStart,analysisEnd,duration);
+    const safeAnalysisStart=validatedWindow.start,safeAnalysisEnd=validatedWindow.end;
     analysisId=crypto.randomUUID();
     const extension=file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4';
     videoPath=state.user.id+'/'+playerId+'/'+analysisId+'/original.'+extension;
-    const {error:uploadError}=await supabase.storage.from('coach-in-videos').upload(videoPath,file,{contentType:videoMime,upsert:false});
-    if(uploadError)throw uploadError;
+    button.textContent='Envoi de la vidéo vers Coach In…';
+    let uploadTimer;
+    const uploadResult=await Promise.race([
+      supabase.storage.from('coach-in-videos').upload(videoPath,file,{contentType:videoMime,upsert:false}),
+      new Promise((_,reject)=>{uploadTimer=setTimeout(()=>reject(new Error('L’envoi de la vidéo prend trop de temps ou la connexion est interrompue. Vérifie le réseau puis réessaie.')),120000);})
+    ]).finally(()=>clearTimeout(uploadTimer));
+    const {error:uploadError}=uploadResult;
+    if(uploadError)throw new Error('Échec de l’envoi de la vidéo : '+(uploadError.message||String(uploadError)));
     uploaded=true;
+    button.textContent='Enregistrement de la vidéo…';
     const {error:insertError}=await supabase.from('coach_video_analyses').insert({
-      id:analysisId,coach_id:state.user.id,player_id:playerId,title,stroke_type:stroke,
+      id:analysisId,coach_id:state.user.id,player_id:playerId,title,stroke_type:'general',
       video_path:videoPath,video_mime:videoMime,video_size_bytes:file.size,
       duration_seconds:Number(duration.toFixed(2)),status:'uploaded',
-      analysis_result:{local_request:{theme,objective,stroke_type:stroke,handedness,camera_view:cameraView,criterion_id:criterionId,criterion_label:selectedCriterion.criterion,subtheme:selectedCriterion.subtheme||theme,analysis_start_seconds:analysisStart,analysis_end_seconds:analysisEnd}}
+      analysis_result:{local_request:{theme,objective,stroke_type:'auto',handedness,camera_view:cameraView,criterion_id:'',criterion_label:'Analyse automatique complète',subtheme:'Analyse automatique',indicators:[],analysis_start_seconds:safeAnalysisStart,analysis_end_seconds:safeAnalysisEnd,analysis_mode:'automatic_video_first'}}
     });
     if(insertError)throw insertError;
     recordCreated=true;
-    button.textContent='Détection locale sur le téléphone…';
-    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:analysisStart,endSeconds:analysisEnd});
-    button.textContent='Enregistrement du bilan…';
-    await runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType:stroke,handedness,cameraView,criterionId,criterionLabel:selectedCriterion.criterion,subtheme:selectedCriterion.subtheme||theme});
-    toast('Analyse terminée. Vérifie les observations avant de les transmettre au joueur.');
+    button.textContent='Initialisation du moteur biomécanique…';
+    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:safeAnalysisStart,endSeconds:safeAnalysisEnd,indicators:[],handedness,enableObjectDetection:true});
+    if(poseAnalysis.available)poseAnalysis.gesture_detection=detectTennisGesture(poseAnalysis.frames,{handedness});
+    const detected=poseAnalysis.gesture_detection||{};
+    // A heuristic gesture is only a candidate. It must not silently select
+    // service-specific measurements or change the analysis scope.
+    const stroke='general';
+    const indicators=poseAnalysis.available?getVideoIndicators(stroke):[];
+    button.textContent='Construction du rapport biomécanique…';
+    await runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType:stroke,handedness,cameraView,criterionId:'',criterionLabel:'Analyse automatique complète',subtheme:'Analyse automatique',indicators});
+    toast('Analyse automatique terminée. Les mesures et hypothèses sont disponibles pour vérification.');
     await dataService.loadCoachWorkspace(state.user.id);render('videos');
   }catch(error){
     const message=error.message||'Impossible de traiter cette vidéo.';
@@ -1337,13 +1961,12 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
       if(videoPath&&uploaded)await supabase.storage.from('coach-in-videos').remove([videoPath]);
       toast(message,'error');
     }
-  }finally{if(button.isConnected){button.disabled=false;button.textContent='Lancer l’analyse locale';}}
+  }finally{if(button.isConnected){button.disabled=false;button.textContent='Lancer l’analyse automatique';}}
 }
 async function retryVideoAnalysis(analysisId){
   const row=(state.videoAnalyses||[]).find(item=>item.id===analysisId);
-  const retryableStatus=['uploaded','failed','processing'].includes(row?.status);
-  const emptyCompleted=row?.status==='completed'&&row?.analysis_result?.pose_analysis?.available!==true;
-  if(!row||!row.video_path||(!retryableStatus&&!emptyCompleted)){toast('Cette vidéo ne peut pas être relancée.','error');return;}
+  const retryableStatus=['uploaded','failed','processing','completed'].includes(row?.status);
+  if(!row||!row.video_path||!retryableStatus){toast('Cette vidéo ne peut pas être relancée. Vérifie que le fichier original est toujours conservé.','error');return;}
   const request=row.analysis_result?.local_request||{};
   const theme=String(request.theme||'').trim(),objective=String(request.objective||'').trim();
   if(!theme||!objective){toast('Les paramètres pédagogiques de cette ancienne analyse sont absents.','error');return;}
@@ -1354,8 +1977,14 @@ async function retryVideoAnalysis(analysisId){
     await supabase.from('coach_video_analyses').update({status:'processing',analysis_error:null,updated_at:new Date().toISOString()}).eq('id',analysisId).eq('coach_id',state.user.id);
     render('videos');
     toast('Reprise de l’analyse locale sur cet appareil…');
-    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:request.analysis_start_seconds??0,endSeconds:request.analysis_end_seconds??null});
-    await runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType:request.stroke_type||row.stroke_type||'general',handedness:request.handedness||'right',cameraView:request.camera_view||'unknown',criterionId:request.criterion_id||'',criterionLabel:request.criterion_label||'',subtheme:request.subtheme||''});
+    const handedness=request.handedness||'right';
+    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:request.analysis_start_seconds??0,endSeconds:request.analysis_end_seconds??null,indicators:request.indicators||[],handedness,enableObjectDetection:true});
+    if(poseAnalysis.available)poseAnalysis.gesture_detection=detectTennisGesture(poseAnalysis.frames,{handedness});
+    // Keep the analysis scope neutral until the coach explicitly confirms
+    // a gesture; a heuristic candidate is evidence for review, not a decision.
+    const strokeType='general';
+    const indicators=Array.isArray(request.indicators)&&request.indicators.length?request.indicators:(poseAnalysis.available?getVideoIndicators(strokeType):[]);
+    await runStoredVideoPoseAnalysis({analysisId,theme:theme||'Analyse automatique',objective:objective||'Analyse automatique complète du geste détecté.',poseAnalysis,strokeType,handedness,cameraView:request.camera_view||'unknown',criterionId:'',criterionLabel:'Analyse automatique complète',subtheme:'Analyse automatique',indicators});
     await dataService.loadCoachWorkspace(state.user.id);render('videos');
     toast('Analyse terminée. Vérifie les observations avant de les transmettre au joueur.');
   }catch(error){
@@ -1414,19 +2043,15 @@ async function patchVideoAnalysisResult(analysisId,patch,columns={}){
 async function saveVideoChecklist(form){
   const id=form.elements.analysis_id.value;
   const row=(state.videoAnalyses||[]).find(item=>item.id===id);
-  if(!row||!Array.isArray(row.analysis_result?.coach_checklist)){toast('Grille technique introuvable.','error');return;}
+  if(!row||row.coach_id!==state.user.id||!Array.isArray(row.analysis_result?.coach_checklist)){toast('Grille technique introuvable ou non autorisée.','error');return;}
   try{
-    await patchVideoAnalysisResult(id,current=>({
-      ...current,
-      coach_checklist:(Array.isArray(current.coach_checklist)?current.coach_checklist:[]).map((item,index)=>({
-        ...item,
-        status:['to_review','validated','to_work','not_observable'].includes(form.elements['status_'+index]?.value)?form.elements['status_'+index].value:'to_review',
-        coach_note:String(form.elements['note_'+index]?.value||'').trim().slice(0,500),
-        reviewed_at:new Date().toISOString(),
-      })),
-      coach_checklist_reviewed_at:new Date().toISOString(),
-    }));
-    await dataService.loadCoachWorkspace(state.user.id);render('videos');toast('Grille technique enregistrée.');
+    const reviewedAt=new Date().toISOString();
+    await patchVideoAnalysisResult(id,current=>{
+      const checklist=(Array.isArray(current.coach_checklist)?current.coach_checklist:[]).map((item,index)=>({...item,status:['to_review','validated','to_work','not_observable'].includes(form.elements['status_'+index]?.value)?form.elements['status_'+index].value:'to_review',coach_note:String(form.elements['note_'+index]?.value||'').trim().slice(0,500),reviewed_at:reviewedAt}));
+      const history=createCoachFeedbackSnapshot({analysisId:id,coachId:state.user.id,gestureId:current.local_request?.stroke_type||current.local_analysis?.stroke_type||row.stroke_type,checklist,previous:current.coach_feedback_history,now:reviewedAt});
+      return {...current,coach_checklist:checklist,coach_checklist_reviewed_at:reviewedAt,coach_feedback_history:history,coach_feedback_summary:{total_events:history.length,validated_criteria:history.reduce((sum,event)=>sum+event.entries.filter(entry=>entry.status==='validated').length,0),training_eligible:history.reduce((sum,event)=>sum+event.entries.filter(entry=>entry.status==='validated'&&Boolean(entry.coach_note)).length,0),policy:'coach_confirmed_only_no_automatic_model_training'}};
+    });
+    await dataService.loadCoachWorkspace(state.user.id);render('videos');toast('Retour du coach enregistré dans l’historique pédagogique privé.');
   }catch(error){toast(error.message||'Impossible d’enregistrer la grille technique.','error');}
 }
 
@@ -1626,7 +2251,7 @@ function sessionBuilderDialog(playerId=null, sessionDate=toLocalISO(new Date()),
  '<div id="session-builder-preview" class="span-2"></div><div class="dialog-actions span-2"><button type="button" class="btn subtle" data-close>Annuler</button><button type="submit" class="btn primary" data-generate-session>Générer la séance</button></div></form>');
  const form=$('#session-builder-form');if(form){updateSessionObjectiveOptions();updateSessionCriterionOptions((state.criteria||[]).find(row=>normTheme(row.criterion)===normTheme(priority?.criterion))?.id||'');if(priority&&!programStep?.objective&&!programStep?.exerciseId){const recommended=coachObjectives().find(goal=>goal.criteria.some(item=>normTheme(item)===normTheme(priority.criterion)))||coachObjectives().find(goal=>normTheme(goal.theme)===normTheme(priority.main_theme));if(recommended){form.elements.theme.value=recommended.theme;updateSessionObjectiveOptions();form.elements.objective_id.value=recommended.id;updateSessionCriterionOptions((state.criteria||[]).find(row=>normTheme(row.criterion)===normTheme(priority?.criterion))?.id||'');}}form.elements.level.value=player?.player_type==='Compétition'?'Compétition':'Intermédiaire';if(programStep){const focusKey=normTheme(programStep.focus);const stepGoal=coachObjectives().find(goal=>normTheme(goal.label)===focusKey||(goal.criteria||[]).some(item=>normTheme(item)===focusKey))||coachObjectives().find(goal=>normTheme(programStep.focus).includes(normTheme(goal.theme))&&normTheme(goal.theme).length>3);if(stepGoal){form.elements.theme.value=stepGoal.theme;updateSessionObjectiveOptions();form.elements.objective_id.value=stepGoal.id;updateSessionCriterionOptions((state.criteria||[]).find(row=>normTheme(row.criterion)===focusKey)?.id||'');}activeProgramStep.initialTheme=form.elements.theme.value;}const tip=form.querySelector('.session-builder-tip');if(tip&&programStep)tip.innerHTML='<strong>'+escapeHtml(programStep.title||'Séance du cycle')+' · '+escapeHtml(programStep.stage||'')+'</strong><p>Objectif du cycle préchargé : '+escapeHtml(programStep.objective||'')+'</p><small>Validation attendue : '+escapeHtml(programStep.success||'à définir')+'. Tu peux ajuster ces deux champs avant de générer.</small>';}
 }
-function normTheme(v){return String(v||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]/g,'');}
+function normTheme(v){return String(v||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');}
 function updateSessionBuilderMode(){const form=$('#session-builder-form');if(!form)return;const libraryMode=form.elements.creation_mode.value==='library',fields=$('#session-library-fields');if(fields)fields.classList.toggle('hidden',!libraryMode);const tip=form.querySelector('.session-builder-tip');if(tip)tip.innerHTML=libraryMode?'<strong>Bibliothèque du coach</strong><p>Les exercices enregistrés restent sélectionnables.</p>':'<strong>Création originale guidée</strong><p>Les situations sont inventées à partir du bilan, de tes objectifs pédagogiques et des thèmes du programme collectif.</p>';}
 function applySessionRecommendationToBuilder(playerId){
   generatedSessionRecommendation=recommendSessionExercises({playerId,evaluations:state.evaluations,evaluationCriteria:state.evaluationCriteria,library:state.library,sessions:state.sessions,challenges:state.challenges,videoAnalyses:state.videoAnalyses,coachId:state.user?.id||null});
@@ -1926,7 +2551,7 @@ function renderPlayerSheetDialog(playerId){
   const themeCounts=new Map();
   criteria.forEach(row=>{const key=row.main_theme||'Autres';themeCounts.set(key,(themeCounts.get(key)||0)+1);});
   const themeSummary=[...themeCounts].sort((a,b)=>b[1]-a[1]).map(([theme,count])=>'<div class="theme-progress-row"><span>'+escapeHtml(theme)+'</span><div class="theme-progress-track"><i style="width:'+Math.min(100,count/Math.max(1,...themeCounts.values())*100)+'%"></i></div><b>'+count+'</b></div>').join('');
-  const normalizeShot=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim();
+  const normalizeShot=value=>String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
   const shotDomains=[
     {id:'forehand',label:'Coup droit',match:['coup droit','cd ','cd-','cd_']},
     {id:'backhand',label:'Revers',match:['revers','rv ','rv-','rv_']},

@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: ['qa/**', 'feat/video-analysis-quality-2026-11-28', 'feature/coach-profile-photo-player-planning']
+    branches: ['qa/**', 'feat/video-analysis-quality-2026-11-28', 'feature/coach-profile-photo-player-planning', 'feature/video-analysis-20s-targeted']
   workflow_dispatch:
 
 permissions:
@@ -25,11 +25,26 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
+      - name: Install runtime dependencies for domain tests
+        run: npm install --ignore-scripts
       - name: Run domain test suite
         run: npm test
       - name: Syntax-check application JavaScript
         run: |
           find src -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+
+  edge-function-check:
+    name: Supabase Edge Function type check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check video analysis Edge Function
+        run: deno check supabase/functions/analyze-tennis-video/index.ts
 
   browser-e2e:
     name: Browser smoke, auth invitation and role separation (Chromium + WebKit iPhone)
@@ -46,5 +61,14 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Install Chromium and WebKit
         run: npx playwright install --with-deps chromium webkit
+      - name: Download and prepare open-license tennis video fixtures
+        run: |
+          mkdir -p tests/e2e/fixtures
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          curl --fail --location --retry 3 --output tests/e2e/fixtures/tennis-practice.webm 'https://upload.wikimedia.org/wikipedia/commons/b/bd/Federer_v._Clilic_Practice_with_Crowd.webm'
+          ffmpeg -y -i tests/e2e/fixtures/tennis-practice.webm -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart tests/e2e/fixtures/tennis-practice.mp4
+      - name: Prepare local MediaPipe WASM and model for real inference
+        run: node scripts/prepare-mediapipe.mjs
       - name: Run browser E2E tests
         run: npm run test:e2e

@@ -77,6 +77,7 @@ test('coach account creation is available only through a coach invitation link',
 
 test('invalid credentials are reported without opening an authenticated workspace', async ({ page }) => {
   await page.goto('/');
+  await expect.poll(() => page.evaluate(() => window.__coachInAppLoaded === true), { timeout: 10000 }).toBe(true);
   await page.locator('input[name="email"]').fill('joueur@example.test');
   await page.locator('input[name="password"]').fill('motdepasse-invalide');
   await page.locator('#auth-submit').click();

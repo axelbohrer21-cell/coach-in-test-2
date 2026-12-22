@@ -1,0 +1,158 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildTargetedVideoEvidence, segmentGesturePhases, describeTargetedKeyframeCriterion } from './video-target-analysis.js';
+import { getTargetedOverlaySpec } from './video-pose.js';
+
+function frames(count = 8) {
+  return Array.from({ length: count }, (_, index) => {
+    const x = index < 4 ? index * 0.02 : 0.08 + (index - 4) * 0.12;
+    const landmarks = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.9 }));
+    landmarks[11] = { x: 0.42, y: 0.32, visibility: 0.95 };
+    landmarks[12] = { x: 0.58, y: 0.32, visibility: 0.95 };
+    landmarks[23] = { x: 0.45, y: 0.55, visibility: 0.95 };
+    landmarks[24] = { x: 0.55, y: 0.55, visibility: 0.95 };
+    landmarks[16] = { x, y: 0.4, visibility: 0.95 };
+    return {
+      timestamp: index * 0.1,
+      visibility: 0.9,
+      landmarks,
+      joint_angles: { right_elbow: 110 + index, left_elbow: 95 },
+      frame_metrics: {
+        shoulder_tilt_deg: { mean: 7, valid_samples: 8 },
+        left_knee_flexion_proxy_deg: 35,
+        right_knee_flexion_proxy_deg: 42,
+        trunk_lean_from_vertical_deg: 9,
+      },
+    };
+  });
+}
+
+test('segments phases from dominant wrist motion without claiming ball contact', () => {
+  const result = segmentGesturePhases(frames());
+  assert.equal(result.available, true);
+  assert.equal(result.phases.length, 3);
+  assert.equal(result.impact_detection, 'not_detected');
+  assert.match(result.note, /Aucun contact raquette-balle n’est détecté/);
+});
+
+test('refuses phase segmentation when the dominant wrist is not visible', () => {
+  const hidden = frames().map(frame => ({ ...frame, landmarks: frame.landmarks.map((point, index) => index === 16 ? { ...point, visibility: 0.1 } : point) }));
+  assert.equal(segmentGesturePhases(hidden).available, false);
+});
+
+test('returns measured context only for supported indicators and manual review otherwise', () => {
+  const result = buildTargetedVideoEvidence({
+    frames: frames(),
+    summary: { metrics: { shoulder_tilt_deg: { mean: 7, min: 2, max: 11, valid_samples: 8 } } },
+  }, { strokeType: 'forehand', indicators: ['Angle du coude', 'Hauteur du point de contact', 'Préparation de la raquette'] });
+  assert.equal(result.indicators.length, 3);
+  assert.equal(result.indicators[0].status, 'measured_context_only');
+  assert.equal(result.indicators[1].status, 'coach_visual_review_required');
+  assert.equal(result.indicators[2].status, 'coach_visual_review_required');
+  assert.ok(result.indicators[0].measurements.some(item => item.key === 'right_elbow'));
+  assert.ok(result.indicators[0].phase_evidence.length > 0);
+  assert.ok(result.indicators[0].phase_evidence.every(phase => phase.measurements.length > 0));
+});
+
+test('keeps axial shoulder and pelvis rotation for coach review while measuring apparent replacement path', () => {
+  const result = buildTargetedVideoEvidence({
+    frames: frames(),
+    summary: { metrics: {
+      shoulder_tilt_deg: { mean: 4, min: 1, max: 8, valid_samples: 8 },
+      pelvis_tilt_deg: { mean: 3, min: 0, max: 6, valid_samples: 8 },
+      body_center_path_image_ratio: { total: 0.42, valid_samples: 8 },
+    } },
+  }, { indicators: ['Rotation des épaules', 'Rotation du bassin', 'Replacement'] });
+  assert.equal(result.indicators[0].status, 'coach_visual_review_required');
+  assert.equal(result.indicators[0].measurements.length, 0);
+  assert.equal(result.indicators[1].status, 'coach_visual_review_required');
+  assert.equal(result.indicators[1].measurements.length, 0);
+  assert.equal(result.indicators[2].measurements[0].total, 0.42);
+});
+
+test('handles empty pose and empty indicator lists safely', () => {
+  const result = buildTargetedVideoEvidence({ available: false, frames: [] }, { indicators: [] });
+  assert.equal(result.indicators.length, 0);
+  assert.equal(result.phases.available, false);
+});
+
+test('shows dominant elbow position without presenting an unrequested elbow angle', () => {
+  const right = getTargetedOverlaySpec(['Position du coude'], 'right');
+  assert.deepEqual(right.segments, [[12, 14], [14, 16]]);
+  assert.equal(right.angleTriplets.length, 0);
+  const left = getTargetedOverlaySpec(['Position du coude'], 'left');
+  assert.deepEqual(left.segments, [[11, 13], [13, 15]]);
+  assert.equal(left.angleTriplets.length, 0);
+});
+
+test('draws the elbow angle only when elbow angle is the selected indicator', () => {
+  const spec = getTargetedOverlaySpec(['Angle du coude'], 'right');
+  assert.equal(spec.angleTriplets[0].key, 'right_elbow');
+});
+
+test('draws the shoulder-to-elbow angle for an arm-trunk indicator', () => {
+  const spec = getTargetedOverlaySpec(['Angle bras-tronc'], 'right');
+  assert.deepEqual(spec.angleTriplets[0], { a: 24, b: 12, c: 14, key: 'right_arm_torso' });
+});
+
+test('renders a distinct shoulder-level reference for elbow-height observations', () => {
+  const spec = getTargetedOverlaySpec(['Hauteur du coude'], 'right');
+  assert.equal(spec.highlightElbowHeight, true);
+  assert.equal(spec.elbowHeightSide, 'right');
+  assert.deepEqual(spec.segments, [[12, 14], [14, 16]]);
+  assert.equal(spec.angleTriplets.length, 0);
+});
+
+test('targets shoulder and pelvis reference lines without claiming 3D rotation', () => {
+  const shoulders = getTargetedOverlaySpec(['Rotation des épaules']);
+  assert.equal(shoulders.highlightShoulderLine, true);
+  const pelvis = getTargetedOverlaySpec(['Rotation du bassin']);
+  assert.equal(pelvis.highlightPelvisLine, true);
+});
+
+test('measures elbow height separately from elbow flexion and maps leg extension', () => {
+  const result = buildTargetedVideoEvidence({
+    frames: frames(),
+    summary: { metrics: {
+      right_elbow_interior_angle_deg: { mean: 118, min: 110, max: 125, valid_samples: 8 },
+      right_elbow_height_relative_to_shoulder_ratio: { mean: 0.18, min: 0.1, max: 0.25, valid_samples: 8 },
+      left_knee_flexion_proxy_deg: { mean: 34, min: 29, max: 41, valid_samples: 8 },
+      right_knee_flexion_proxy_deg: { mean: 37, min: 30, max: 43, valid_samples: 8 },
+    } },
+  }, { indicators: ['Hauteur du coude', 'Extension des jambes'] });
+  assert.equal(result.indicators[0].status, 'measured_context_only');
+  assert.equal(result.indicators[0].measurements[0].key, 'right_elbow_height_relative_to_shoulder_ratio');
+  assert.equal(result.indicators[1].status, 'measured_context_only');
+});
+
+test('requires visual review for elbow position when no matching metric exists', () => {
+  const result = buildTargetedVideoEvidence({ frames: frames() }, { indicators: ['Position du coude'] });
+  assert.equal(result.indicators[0].status, 'coach_visual_review_required');
+  assert.equal(result.indicators[0].measurements.length, 0);
+});
+
+test('does not draw a false racket-ball contact annotation for an unmeasurable indicator', () => {
+  const spec = getTargetedOverlaySpec(['Hauteur du point de contact', 'Trajectoire de la raquette']);
+  assert.deepEqual(spec.segments, []);
+  assert.equal(spec.angleTriplets.length, 0);
+});
+
+
+test('keyframe observations remain criterion-specific and avoid unsupported normative judgments', () => {
+  const above = describeTargetedKeyframeCriterion('Hauteur du coude', {
+    right_elbow_height_relative_to_shoulder_ratio: 0.12,
+    right_elbow_interior_angle_deg: 91
+  }, 'right');
+  assert.equal(above.status, 'descriptive_2d');
+  assert.match(above.observation, /au-dessus du niveau apparent de l’épaule/);
+  assert.doesNotMatch(above.observation, /angle du coude/i);
+  assert.doesNotMatch(above.observation, /trop haut/i);
+
+  const below = describeTargetedKeyframeCriterion('Hauteur du coude', {
+    right_elbow_height_relative_to_shoulder_ratio: -0.08
+  }, 'right');
+  assert.match(below.observation, /en dessous du niveau apparent de l’épaule/);
+
+  const unavailable = describeTargetedKeyframeCriterion('Position du coude', {}, 'right');
+  assert.equal(unavailable.status, 'not_observable');
+});

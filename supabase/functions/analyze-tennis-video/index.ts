@@ -1,4 +1,4 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { mergeVideoAnalysisReport } from "../_shared/video-analysis-preservation.js";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
 
 const ALLOWED_ORIGINS = new Set([
@@ -16,7 +16,12 @@ function corsHeadersForOrigin(origin: string | null) {
     "X-Content-Type-Options": "nosniff",
     "Cache-Control": "no-store",
   };
-  if (origin && ALLOWED_ORIGINS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  // Preserve the Vercel branch-preview origins used by Coach In QA without allowing arbitrary sites.
+  const isAllowedOrigin = Boolean(origin && (
+    ALLOWED_ORIGINS.has(origin) ||
+    /^https:\/\/coach-[a-z0-9-]+-coaching-axel1\.vercel\.app$/.test(origin)
+  ));
+  if (origin && isAllowedOrigin) headers["Access-Control-Allow-Origin"] = origin;
   return headers;
 }
 const json = (body: unknown, status = 200, origin: string | null = null) =>
@@ -45,7 +50,7 @@ function normalizePose(value: any) {
     const overlay = typeof frame?.overlay_data_url === "string" &&
       /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(frame.overlay_data_url) &&
       frame.overlay_data_url.length <= 1_200_000 ? frame.overlay_data_url : null;
-    const metricKeys = ["shoulder_tilt_deg","pelvis_tilt_deg","shoulder_pelvis_tilt_difference_deg","trunk_lean_from_vertical_deg","left_knee_interior_angle_deg","right_knee_interior_angle_deg","left_knee_flexion_proxy_deg","right_knee_flexion_proxy_deg","left_elbow_interior_angle_deg","right_elbow_interior_angle_deg","stance_width_to_body_height_ratio","body_center_x","body_center_y"];
+    const metricKeys = ["shoulder_tilt_deg","pelvis_tilt_deg","shoulder_pelvis_tilt_difference_deg","trunk_lean_from_vertical_deg","left_knee_interior_angle_deg","right_knee_interior_angle_deg","left_knee_flexion_proxy_deg","right_knee_flexion_proxy_deg","left_elbow_interior_angle_deg","right_elbow_interior_angle_deg","left_elbow_height_relative_to_shoulder_ratio","right_elbow_height_relative_to_shoulder_ratio","stance_width_to_body_height_ratio","body_center_x","body_center_y"];
     const frameMetrics: Record<string, number | null> = {};
     for (const key of metricKeys) frameMetrics[key] = finite(frame?.frame_metrics?.[key]);
     return {
@@ -94,6 +99,182 @@ function angleStats(frames: any[], key: string) {
 }
 function formatAngle(value: number | null) { return value === null ? "non mesurable" : Math.round(value) + "°"; }
 
+
+function normalizeTargetedEvidence(value: any) {
+  if (!value || typeof value !== "object") return null;
+  const phaseSource = value.phases && typeof value.phases === "object" ? value.phases : {};
+  const phases = Array.isArray(phaseSource.phases) ? phaseSource.phases.slice(0, 5).map((phase: any) => ({
+    id: cleanText(phase?.id, 60),
+    label: cleanText(phase?.label, 100),
+    start_seconds: finite(phase?.start_seconds),
+    end_seconds: finite(phase?.end_seconds),
+    confidence: ["faible", "moyenne", "élevée"].includes(phase?.confidence) ? phase.confidence : "faible",
+    basis: cleanText(phase?.basis, 300),
+  })) : [];
+  const indicators = Array.isArray(value.indicators) ? value.indicators.slice(0, 20).map((item: any) => ({
+    indicator: cleanText(item?.indicator, 120),
+    status: item?.status === "measured_context_only" ? "measured_context_only" : "coach_visual_review_required",
+    measurements: Array.isArray(item?.measurements) ? item.measurements.slice(0, 8).map((measurement: any) => ({
+      key: cleanText(measurement?.key, 80),
+      label: cleanText(measurement?.label, 120),
+      mean: finite(measurement?.mean),
+      total: finite(measurement?.total),
+      min: finite(measurement?.min),
+      max: finite(measurement?.max),
+      valid_samples: Math.max(0, Math.min(120, Math.floor(finite(measurement?.valid_samples) ?? 0))),
+    })).filter((measurement: any) => measurement.key && measurement.label) : [],
+    phase_evidence: Array.isArray(item?.phase_evidence) ? item.phase_evidence.slice(0, 5).map((phase: any) => ({
+      phase_id: cleanText(phase?.phase_id, 60),
+      phase_label: cleanText(phase?.phase_label, 100),
+      start_seconds: finite(phase?.start_seconds),
+      end_seconds: finite(phase?.end_seconds),
+      measurements: Array.isArray(phase?.measurements) ? phase.measurements.slice(0, 8).map((measurement: any) => ({
+        key: cleanText(measurement?.key, 80),
+        label: cleanText(measurement?.label, 120),
+        mean: finite(measurement?.mean),
+        min: finite(measurement?.min),
+        max: finite(measurement?.max),
+        valid_samples: Math.max(0, Math.min(120, Math.floor(finite(measurement?.valid_samples) ?? 0))),
+      })).filter((measurement: any) => measurement.key && measurement.label) : [],
+    })).filter((phase: any) => phase.phase_id && phase.phase_label) : [],
+    note: cleanText(item?.note, 400),
+    measurement_summary: cleanText(item?.measurement_summary, 700),
+    improvement_focus: cleanText(item?.improvement_focus, 900),
+    interpretation: cleanText(item?.interpretation, 500),
+  })).filter((item: any) => item.indicator) : [];
+  const targetedKeyframes = Array.isArray(value.targeted_keyframes) ? value.targeted_keyframes.slice(0, 3).map((frame: any, index: number) => ({
+    frame_id: cleanText(frame?.frame_id, 40) || "targeted-" + (index + 1),
+    timestamp_seconds: finite(frame?.timestamp_seconds),
+    visibility: finite(frame?.visibility),
+    criterion_labels: Array.isArray(frame?.criterion_labels) ? frame.criterion_labels.slice(0, 20).map((item: any) => cleanText(item, 120)).filter(Boolean) : [],
+    selection_basis: cleanText(frame?.selection_basis, 100) || "relevant_landmark_visibility_for_coach_review",
+    criterion_measurements: Object.fromEntries(Object.entries(frame?.criterion_measurements || {}).slice(0, 20).map(([criterion, values]: [string, any]) => [cleanText(criterion, 120), Object.fromEntries(Object.entries(values && typeof values === "object" ? values : {}).slice(0, 24).map(([key, val]: [string, any]) => [cleanText(key, 80), finite(val)]).filter(([key, val]) => key && val !== null))]).filter(([criterion, values]) => criterion && Object.keys(values).length)),
+    criterion_observations: Array.isArray(frame?.criterion_observations) ? frame.criterion_observations.slice(0, 20).map((item: any) => ({
+      criterion: cleanText(item?.criterion, 120),
+      status: item?.status === "descriptive_2d" ? "descriptive_2d" : "not_observable",
+      observation: cleanText(item?.observation, 500),
+      technical_note: cleanText(item?.technical_note, 700),
+    })).filter((item: any) => item.criterion && item.observation) : [],
+    joint_angles_2d: Object.fromEntries(Object.entries(frame?.joint_angles_2d || {}).slice(0, 16).map(([key, val]: [string, any]) => [cleanText(key, 60), finite(val)]).filter(([key, val]) => key && val !== null)),
+    frame_metrics_2d: Object.fromEntries(Object.entries(frame?.frame_metrics_2d || {}).slice(0, 24).map(([key, val]: [string, any]) => [cleanText(key, 80), finite(val)]).filter(([key, val]) => key && val !== null)),
+    overlay_available: frame?.overlay_available === true,
+    evidence_status: "2d_pose_annotation_for_coach_review",
+    limitations: ["Repères 2D issus de la pose estimée.", "Contact balle-raquette non validé.", "Perspective et occultations susceptibles de modifier les angles apparents."],
+  })).filter((frame: any) => frame.timestamp_seconds !== null && frame.timestamp_seconds >= 0) : [];
+  const keyframeSelection = value.keyframe_selection && typeof value.keyframe_selection === "object" ? {
+    method: cleanText(value.keyframe_selection.method, 100),
+    requested_indicators: Array.isArray(value.keyframe_selection.requested_indicators) ? value.keyframe_selection.requested_indicators.slice(0, 20).map((item: any) => cleanText(item, 120)).filter(Boolean) : [],
+    selected_count: targetedKeyframes.length,
+    maximum_count: 3,
+    coach_validation_required: true,
+    no_measurable_criterion_fallback: value.keyframe_selection.no_measurable_criterion_fallback === true,
+  } : null;
+  const normalizeObjectTrack = (track: any, objectType: string) => {
+    if (!track || typeof track !== "object") return null;
+    const observations = Array.isArray(track.observations) ? track.observations.slice(0, 120).map((item: any) => {
+      const x = finite(item?.x), y = finite(item?.y), timestamp = finite(item?.timestamp_ms);
+      const valid = x !== null && y !== null && x >= 0 && x <= 1 && y >= 0 && y <= 1;
+      const bbox = item?.bbox && typeof item.bbox === "object" ? {
+        x: finite(item.bbox.x), y: finite(item.bbox.y), width: finite(item.bbox.width), height: finite(item.bbox.height)
+      } : null;
+      return {
+        timestamp_ms: Math.max(0, Math.round(timestamp ?? 0)),
+        x: valid ? x : null, y: valid ? y : null,
+        confidence: Math.max(0, Math.min(1, finite(item?.confidence) ?? 0)),
+        status: ["detected", "tracked", "coach_seeded", "not_observable", "frame_dimensions_changed"].includes(item?.status) ? item.status : "not_observable",
+        source: cleanText(item?.source, 50) || "local_tracking",
+        bbox,
+        angle_2d_deg: finite(item?.angle_2d_deg),
+        length_image_ratio: finite(item?.length_image_ratio),
+        head: item?.head && typeof item.head === "object" ? { x: finite(item.head.x), y: finite(item.head.y) } : null,
+        handle: item?.handle && typeof item.handle === "object" ? { x: finite(item.handle.x), y: finite(item.handle.y) } : null,
+      };
+    }) : [];
+    return {
+      status: cleanText(track.status, 50) || "not_available",
+      object_type: objectType,
+      tracked_frames: Math.max(0, Math.min(120, Math.floor(finite(track.tracked_frames) ?? 0))),
+      method: cleanText(track.method, 100),
+      model_class: cleanText(track.model_class, 80),
+      explanation: cleanText(track.explanation, 500),
+      automatic_initialization: track.automatic_initialization === true,
+      coach_seed_required: track.coach_seed_required === true,
+      coach_confirmation_required: true,
+      observations,
+      limitations: Array.isArray(track.limitations) ? track.limitations.slice(0, 8).map((item: any) => cleanText(item, 240)).filter(Boolean) : [],
+    };
+  };
+  const objectTrackingSource = value.object_tracking && typeof value.object_tracking === "object" ? value.object_tracking : {};
+  const objectTracking = {
+    ball: normalizeObjectTrack(objectTrackingSource.ball, "ball"),
+    racket_head: normalizeObjectTrack(objectTrackingSource.racket_head, "racket_head"),
+    racket_handle: normalizeObjectTrack(objectTrackingSource.racket_handle, "racket_handle"),
+    racket_axis: normalizeObjectTrack(objectTrackingSource.racket_axis, "racket_axis"),
+  };
+  const contactSource = objectTrackingSource.contact_candidate && typeof objectTrackingSource.contact_candidate === "object" ? objectTrackingSource.contact_candidate : null;
+  const contactCandidate = contactSource ? {
+    status: cleanText(contactSource.status, 50) || "not_observable",
+    candidate: contactSource.candidate && typeof contactSource.candidate === "object" ? {
+      timestamp_ms: finite(contactSource.candidate.timestamp_ms),
+      distance_image_ratio: finite(contactSource.candidate.distance_image_ratio),
+      ball_timestamp_ms: finite(contactSource.candidate.ball_timestamp_ms),
+      racket_timestamp_ms: finite(contactSource.candidate.racket_timestamp_ms),
+      temporal_delta_ms: finite(contactSource.candidate.temporal_delta_ms),
+    } : null,
+    aligned_samples: Math.max(0, Math.min(120, Math.floor(finite(contactSource.aligned_samples) ?? 0))),
+    eligible_samples: Math.max(0, Math.min(120, Math.floor(finite(contactSource.eligible_samples) ?? 0))),
+    explanation: cleanText(contactSource.explanation, 500),
+    coach_confirmation_required: true,
+    limitations: Array.isArray(contactSource.limitations) ? contactSource.limitations.slice(0, 8).map((item: any) => cleanText(item, 240)).filter(Boolean) : [],
+  } : null;
+  const temporalSource = value.temporal_phase_map && typeof value.temporal_phase_map === "object" ? value.temporal_phase_map : {};
+  const temporalPhases = Array.isArray(temporalSource.phases) ? temporalSource.phases.slice(0, 3).map((phase: any) => ({
+    id: cleanText(phase?.id, 60),
+    label: cleanText(phase?.label, 100),
+    start_seconds: finite(phase?.start_seconds),
+    end_seconds: finite(phase?.end_seconds),
+    keyframe_timestamps: Array.isArray(phase?.keyframe_timestamps) ? phase.keyframe_timestamps.slice(0, 8).map((value: any) => finite(value)).filter((value: number | null) => value !== null) : [],
+    keyframe_count: Math.max(0, Math.min(120, Math.floor(finite(phase?.keyframe_count) ?? 0))),
+    confidence: cleanText(phase?.confidence, 30) || "faible",
+    basis: cleanText(phase?.basis, 300) || cleanText(phase?.evidence_status, 80),
+    indicators: phase?.indicators && typeof phase.indicators === "object" ? Object.fromEntries(Object.entries(phase.indicators).slice(0, 12).map(([key, item]) => [cleanText(key, 80), finite(item)]).filter(([key, item]) => key && item !== null)) : {},
+
+  })).filter((phase: any) => phase.id && phase.start_seconds !== null && phase.end_seconds !== null) : [];
+  const temporalPhaseMap = {
+    available: temporalSource.available === true && temporalPhases.length > 0,
+    method: cleanText(temporalSource.method, 80) || "equal_temporal_thirds",
+    phases: temporalPhases,
+    peak_wrist_motion_seconds: finite(temporalSource.peak_wrist_motion_seconds),
+    usable_wrist_speed_samples: Math.max(0, Math.min(120, Math.floor(finite(temporalSource.usable_wrist_speed_samples) ?? 0))),
+    total_pose_frames: Math.max(0, Math.min(120, Math.floor(finite(temporalSource.total_pose_frames) ?? 0))),
+    evidence_status: cleanText(temporalSource.evidence_status, 80) || "temporal_navigation_only",
+    limitations: Array.isArray(temporalSource.limitations) ? temporalSource.limitations.slice(0, 8).map((item: any) => cleanText(item, 240)).filter(Boolean) : [],
+    impact_detection: "not_detected",
+    coach_validation_required: true,
+    note: cleanText(temporalSource.note, 500) || "Repères temporels uniquement ; phases biomécaniques et contact non détectés.",
+  };
+  return {
+    version: 1,
+    stroke_type: cleanText(value.stroke_type, 40) || "general",
+    handedness: value.handedness === "left" ? "left" : "right",
+    phases: {
+      available: phaseSource.available === true && phases.length > 0,
+      phases,
+      impact_detection: "not_detected",
+      note: cleanText(phaseSource.note, 500) || "Les phases sont des repères temporels approximatifs ; le contact balle-raquette n’est pas détecté.",
+    },
+    indicators,
+    targeted_keyframes: targetedKeyframes,
+    keyframe_selection: keyframeSelection,
+    temporal_phase_map: temporalPhaseMap,
+    object_tracking: objectTracking.ball || objectTracking.racket_head || objectTracking.racket_handle || objectTracking.racket_axis ? { ...objectTracking, contact_candidate: contactCandidate } : null,
+    object_detection_note: cleanText(value.object_detection_note, 400),
+    measured_indicators: indicators.filter((item: any) => item.status === "measured_context_only").length,
+    manual_review_indicators: indicators.filter((item: any) => item.status !== "measured_context_only").length,
+    safety_note: cleanText(value.safety_note, 500) || "Mesures descriptives 2D uniquement ; validation du coach nécessaire.",
+  };
+}
+
 function buildLocalReport(pose: any, theme: string, objective: string, strokeContext: any = {}) {
   const frames = pose.frames || [];
   const visible = frames.filter((frame: any) => frame.visibility >= 0.45);
@@ -132,15 +313,22 @@ function buildLocalReport(pose: any, theme: string, objective: string, strokeCon
     right_knee_flexion_proxy_deg:"Flexion estimée du genou droit",
     left_elbow_interior_angle_deg:"Angle du coude gauche",
     right_elbow_interior_angle_deg:"Angle du coude droit",
+    left_elbow_height_relative_to_shoulder_ratio:"Hauteur relative du coude gauche par rapport à l’épaule",
+    right_elbow_height_relative_to_shoulder_ratio:"Hauteur relative du coude droit par rapport à l’épaule",
     stance_width_to_body_height_ratio:"Écartement des appuis rapporté à la taille visible",
     body_center_path_image_ratio:"Déplacement apparent du bassin dans l’image",
   };
+  const targetedMetricKeys = new Set((normalizeTargetedEvidence(strokeContext.targeted_evidence)?.indicators || []).flatMap((item: any) =>
+    (item.measurements || []).map((measurement: any) =>
+      measurement.key === "left_elbow" ? "left_elbow_interior_angle_deg" :
+      measurement.key === "right_elbow" ? "right_elbow_interior_angle_deg" : measurement.key)
+  ));
   const technicalReadout = Object.entries(pose.summary?.metrics || {}).map(([key, value]: [string, any]) => ({
     key, label:metricLabels[key] || key, unit:key.includes("ratio") ? "ratio image" : "°",
     mean:finite(value?.mean), min:finite(value?.min), max:finite(value?.max),
     total:finite(value?.total), valid_samples:finite(value?.valid_samples) ?? 0,
     note:value?.note || "Mesure descriptive 2D dépendante du cadrage ; à interpréter avec la vidéo.",
-  })).filter((item:any)=>item.valid_samples>=4 || (item.key==="body_center_path_image_ratio"&&item.valid_samples>=4));
+  })).filter((item:any)=>targetedMetricKeys.has(item.key) && item.valid_samples>=4);
   const strengths: string[] = [];
   if (frames.length) strengths.push("Repères corporels détectés sur " + frames.length + " images échantillonnées ; " + visible.length + " présentent une visibilité suffisante pour les mesures.");
   if (meanVisibility >= 0.7) strengths.push("La silhouette est globalement bien détectée sur la séquence. Cela décrit la qualité de détection, pas la qualité du geste.");
@@ -172,7 +360,19 @@ function buildLocalReport(pose: any, theme: string, objective: string, strokeCon
     smash:[["Placement sous la balle","Le joueur ajuste-t-il ses pas pour se placer sous la trajectoire ?"],["Préparation","La main libre aide-t-elle à suivre la balle et à organiser le corps ?"],["Position armée","La préparation du bras est-elle fluide et confortable ?"],["Contact","Le contact est-il haut et devant le corps ?"],["Impulsion et réception","L’impulsion est-elle maîtrisée et la réception équilibrée ?"],["Enchaînement","Le joueur retrouve-t-il rapidement une position de jeu ?"]],
   };
   const strokeType=cleanText(strokeContext.stroke_type,40)||"general";
-  const coachChecklist=(checklistTemplates[strokeType]||[["Préparation","Le joueur s’organise-t-il suffisamment tôt ?"],["Appuis et équilibre","Les appuis sont-ils adaptés à la situation ?"],["Zone de frappe","Le joueur trouve-t-il une distance de frappe confortable ?"],["Accompagnement","Le geste correspond-il à l’intention de jeu ?"],["Replacement","Le joueur retrouve-t-il une position utile ?"]]).map(([criterion,prompt],index)=>({id:"check_"+(index+1),criterion,prompt,status:"to_review",automation:"manual"}));
+  const requestedIndicators: string[]=Array.isArray(strokeContext.indicators)
+    ? [...new Set<string>(strokeContext.indicators.map((value:any)=>cleanText(value,120)).filter((value:string)=>Boolean(value)))].slice(0,20)
+    : [];
+  const targetedEvidence=normalizeTargetedEvidence(strokeContext.targeted_evidence);
+  const evidenceByIndicator=new Map((targetedEvidence?.indicators||[]).map((item:any)=>[item.indicator,item]));
+  const coachChecklist=requestedIndicators.length
+    ? requestedIndicators.map((criterion:string,index:number)=>({
+        id:"indicator_"+(index+1),criterion,
+        prompt:"Observer uniquement cet indicateur sur la séquence et noter ce qui est réellement visible. Ne pas déduire d’autres défauts techniques.",
+        status:"to_review",automation:"manual",
+        evidence:evidenceByIndicator.get(criterion)||null,
+      }))
+    : (checklistTemplates[strokeType]||[["Préparation","Le joueur s’organise-t-il suffisamment tôt ?"],["Appuis et équilibre","Les appuis sont-ils adaptés à la situation ?"],["Zone de frappe","Le joueur trouve-t-il une distance de frappe confortable ?"],["Accompagnement","Le geste correspond-il à l’intention de jeu ?"],["Replacement","Le joueur retrouve-t-il une position utile ?"]]).map(([criterion,prompt],index)=>({id:"check_"+(index+1),criterion,prompt,status:"to_review",automation:"manual"}));
   if(selectedDrill&&frames.length>=7&&meanVisibility>=0.58&&detectionCoverage>=0.35){
     corrections.push({
       priority:"Priorité de travail proposée · à confirmer par le coach",
@@ -226,7 +426,7 @@ function buildLocalReport(pose: any, theme: string, objective: string, strokeCon
     limitations,
     confidence,
     pose_analysis: pose,
-    local_analysis: { method:"MediaPipe Pose Landmarker Lite · mesures géométriques 2D et règles pédagogiques explicables", theme:cleanText(theme,100), objective:cleanText(objective,300), criterion_id:cleanText(strokeContext.criterion_id,100), criterion_label:criterionLabel, subtheme, stroke_type:cleanText(strokeContext.stroke_type,40)||"general", handedness:cleanText(strokeContext.handedness,10)||"right", camera_view:cleanText(strokeContext.camera_view,20)||"unknown", camera_context_note:"La vue de caméra influence les mesures 2D. Les vues ne sont pas interchangeables et ne permettent pas de reconstituer seules la biomécanique 3D.", angle_statistics:stats, frames_with_usable_visibility:visible.length, samples_requested:requestedSamples, detection_coverage:Number(detectionCoverage.toFixed(2)) },
+    local_analysis: { method:"MediaPipe Pose Landmarker Lite · mesures géométriques 2D et règles pédagogiques explicables", theme:cleanText(theme,100), objective:cleanText(objective,300), criterion_id:cleanText(strokeContext.criterion_id,100), criterion_label:criterionLabel, subtheme, indicators:requestedIndicators, targeted_evidence:targetedEvidence, phase_segmentation:targetedEvidence?.phases||null, object_tracking:targetedEvidence?.object_tracking||null, stroke_type:cleanText(strokeContext.stroke_type,40)||"general", handedness:cleanText(strokeContext.handedness,10)||"right", camera_view:cleanText(strokeContext.camera_view,20)||"unknown", camera_context_note:"La vue de caméra influence les mesures 2D. Les vues ne sont pas interchangeables et ne permettent pas de reconstituer seules la biomécanique 3D.", angle_statistics:stats, frames_with_usable_visibility:visible.length, samples_requested:requestedSamples, detection_coverage:Number(detectionCoverage.toFixed(2)) },
   };
 }
 
@@ -254,13 +454,22 @@ Deno.serve(async (req: Request) => {
   const serializedPoseLength = JSON.stringify(pose).length;
   const { data: analysis, error: readError } = await supabase
     .from("coach_video_analyses")
-    .select("id,coach_id,player_id,title,stroke_type,status,analysis_result")
+    .select("id,coach_id,player_id,title,stroke_type,status,analysis_result,duration_seconds")
     .eq("id", analysisId).eq("coach_id", user.id).single();
   if (readError || !analysis) return respond({ error: "Analyse introuvable ou accès refusé." }, 404);
+  const sourceDuration = finite(analysis.duration_seconds);
+  if (sourceDuration === null || sourceDuration <= 0 || sourceDuration > 20) {
+    return respond({ error: "Analyse refusée : la vidéo source doit être identifiable et ne pas dépasser 20 secondes." }, 422);
+  }
   if (!pose.available || pose.frames.length < 3) {
     const message=pose.reason || "Détection corporelle insuffisante : aucune analyse technique fiable ne peut être produite.";
     await supabase.from("coach_video_analyses").update({status:"failed",analysis_error:message.slice(0,500),updated_at:new Date().toISOString()}).eq("id",analysisId).eq("coach_id",user.id);
     return respond({ error: message }, 422);
+  }
+  const analysisStart = finite(pose.summary?.analysis_start_seconds);
+  const analysisEnd = finite(pose.summary?.analysis_end_seconds);
+  if (analysisStart === null || analysisEnd === null || analysisStart < 0 || analysisEnd > sourceDuration || analysisEnd <= analysisStart || analysisEnd - analysisStart > 20) {
+    return respond({ error: "Fenêtre d’analyse invalide : elle doit rester dans la vidéo source et ne pas dépasser 20 secondes." }, 422);
   }
   if (serializedPoseLength > 7_000_000) return respond({ error: "Les repères calculés sont trop volumineux. Essaie une vidéo plus courte." }, 413);
 
@@ -270,17 +479,14 @@ Deno.serve(async (req: Request) => {
   if (markError) return respond({ error: "Impossible de démarrer l’analyse." }, 500);
 
   try {
-    const report = buildLocalReport(pose, cleanText(payload?.theme,100), cleanText(payload?.objective,300), {stroke_type:payload?.stroke_type,handedness:payload?.handedness,camera_view:payload?.camera_view,criterion_id:payload?.criterion_id,criterion_label:payload?.criterion_label,subtheme:payload?.subtheme});
+    const requestedIndicators: string[]=Array.isArray(payload?.indicators)?payload.indicators.map((value:unknown)=>cleanText(value,120)).filter((value:string)=>Boolean(value)).slice(0,20):[];
+    const report = buildLocalReport(pose, cleanText(payload?.theme,100), cleanText(payload?.objective,300), {stroke_type:payload?.stroke_type,handedness:payload?.handedness,camera_view:payload?.camera_view,criterion_id:payload?.criterion_id,criterion_label:payload?.criterion_label,subtheme:payload?.subtheme,indicators:requestedIndicators,targeted_evidence:payload?.targeted_evidence});
     // Preserve the original coach-selected context so interrupted analyses can be retried
     // on the exact same player, criterion, handedness, camera view and time window.
     const previousResult = analysis.analysis_result && typeof analysis.analysis_result === "object"
       ? analysis.analysis_result
       : {};
-    const finalReport = {
-      ...previousResult,
-      ...report,
-      local_request: previousResult.local_request || null,
-    };
+    const finalReport = mergeVideoAnalysisReport(previousResult, report);
     const { error: saveError } = await supabase.from("coach_video_analyses").update({
       status:"completed", analysis_result:finalReport, analysis_error:null,
       model_name:"MediaPipe Pose Landmarker Lite · local", confidence:finalReport.confidence,

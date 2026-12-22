@@ -1,0 +1,679 @@
+{
+  "schema_version": "1.0.0",
+  "title": "Coach In — Référentiel biomécanique quantitatif du tennis",
+  "updated_at": "2026-12-21",
+  "status": "research_seed_not_individual_diagnostic",
+  "policy": {
+    "use": "Comparer des mesures vidéo uniquement lorsque le repère anatomique, la phase, le plan caméra et la méthode sont compatibles avec l'étude.",
+    "interpretation": "Les moyennes et écarts-types publiés décrivent les groupes étudiés. Ils ne constituent pas des normes obligatoires ni des seuils de correction pour chaque joueur.",
+    "uncertainty": "Une vidéo monoculaire 2D ne reproduit pas une capture 3D multi-caméras ou des capteurs inertiels. Afficher la provenance et le niveau de fiabilité avec chaque mesure.",
+    "no_data_rule": "Ne pas fabriquer de valeurs de référence pour les gestes ou indicateurs sans source quantitative adéquate."
+  },
+  "measures": [
+    {
+      "id": "serve_trophy_trunk_inclination",
+      "stroke": "serve",
+      "phase": "loading",
+      "label": "Inclinaison du tronc en position trophée",
+      "unit": "deg",
+      "mean": 25,
+      "sd": 7.1,
+      "population": "Joueurs de tennis des études incluses dans une revue systématique et méta-analyse",
+      "method": "Angles articulaires harmonisés selon conventions ISB; synthèse de plusieurs études",
+      "source_ids": [
+        "serve_meta_2024"
+      ],
+      "camera_requirement": "Mesure 3D ou vue strictement compatible avec la définition angulaire; la 2D oblique ne suffit pas",
+      "status": "published_group_mean"
+    },
+    {
+      "id": "serve_trophy_front_knee_flexion",
+      "stroke": "serve",
+      "phase": "loading",
+      "label": "Flexion du genou avant en position trophée",
+      "unit": "deg",
+      "mean": 64.5,
+      "sd": 9.7,
+      "population": "Joueurs de tennis des études incluses dans une revue systématique et méta-analyse",
+      "method": "Angles articulaires harmonisés; synthèse de 11 études",
+      "source_ids": [
+        "serve_meta_2024"
+      ],
+      "camera_requirement": "Vue latérale calibrée ou capture 3D; identifier sans ambiguïté le genou avant",
+      "status": "published_group_mean"
+    },
+    {
+      "id": "serve_trophy_back_knee_flexion",
+      "stroke": "serve",
+      "phase": "loading",
+      "label": "Flexion du genou arrière en position trophée",
+      "unit": "deg",
+      "mean": 67.4,
+      "sd": 16.4,
+      "population": "Joueurs de tennis des études incluses dans une revue systématique et méta-analyse",
+      "method": "Synthèse de 8 études",
+      "source_ids": [
+        "serve_meta_2024"
+      ],
+      "camera_requirement": "Vue latérale calibrée ou capture 3D",
+      "status": "published_group_mean"
+    },
+    {
+      "id": "serve_racket_low_point_shoulder_rotation",
+      "stroke": "serve",
+      "phase": "racket_drop",
+      "label": "Rotation latérale de l'épaule au point bas de raquette",
+      "unit": "deg",
+      "mean": 130.1,
+      "sd": 26.5,
+      "population": "Joueurs de tennis des études incluses dans une revue systématique et méta-analyse",
+      "method": "Synthèse de 9 études; définition dépendante du repère anatomique",
+      "source_ids": [
+        "serve_meta_2024"
+      ],
+      "camera_requirement": "Capture 3D recommandée; non déductible de façon fiable d'une vue 2D unique",
+      "status": "published_group_mean"
+    },
+    {
+      "id": "serve_impact_shoulder_elevation",
+      "stroke": "serve",
+      "phase": "contact_window",
+      "label": "Élévation de l'épaule à l'impact",
+      "unit": "deg",
+      "mean": 110.7,
+      "sd": 16.9,
+      "population": "Joueurs de tennis des études incluses dans une revue systématique et méta-analyse",
+      "method": "Synthèse principale de 8 études; analyse de sensibilité rapportée à 104.6 ± 6.1°",
+      "source_ids": [
+        "serve_meta_2024"
+      ],
+      "camera_requirement": "Capture 3D; ne pas assimiler à l'angle apparent du bras sur une image",
+      "status": "published_group_mean"
+    },
+    {
+      "id": "serve_impact_elbow_flexion",
+      "stroke": "serve",
+      "phase": "contact_window",
+      "label": "Flexion du coude à l'impact",
+      "unit": "deg",
+      "mean": 30.1,
+      "sd": 15.9,
+      "population": "Joueurs de tennis des études incluses dans une revue systématique et méta-analyse",
+      "method": "Synthèse principale de 9 études; analyse de sensibilité rapportée à 29.2 ± 9.9°",
+      "source_ids": [
+        "serve_meta_2024"
+      ],
+      "camera_requirement": "Vue latérale calibrée ou capture 3D; coude et épaule visibles",
+      "status": "published_group_mean"
+    },
+    {
+      "id": "forehand_pelvis_angular_velocity_impact_elite",
+      "stroke": "forehand",
+      "phase": "forward_swing",
+      "label": "Vitesse angulaire du bassin à l'impact — groupe élite",
+      "unit": "deg_per_s",
+      "mean": 295,
+      "sd": null,
+      "population": "6 joueurs élite ATP; coups droits croisés et long de ligne analysés",
+      "method": "Analyse cinématique 3D; valeurs rapportées en comparaison avec joueurs high-performance",
+      "source_ids": [
+        "forehand_skill_2010"
+      ],
+      "camera_requirement": "Capture 3D; estimation 2D non comparable",
+      "status": "published_group_value",
+      "comparison_group": {
+        "label": "High-performance",
+        "mean": 168,
+        "unit": "deg_per_s"
+      }
+    },
+    {
+      "id": "forehand_upper_trunk_angular_velocity_impact_elite",
+      "stroke": "forehand",
+      "phase": "forward_swing",
+      "label": "Vitesse angulaire du tronc supérieur à l'impact — groupe élite",
+      "unit": "deg_per_s",
+      "mean": 453,
+      "sd": null,
+      "population": "6 joueurs élite ATP; coups droits croisés et long de ligne analysés",
+      "method": "Analyse cinématique 3D",
+      "source_ids": [
+        "forehand_skill_2010"
+      ],
+      "camera_requirement": "Capture 3D; estimation 2D non comparable",
+      "status": "published_group_value",
+      "comparison_group": {
+        "label": "High-performance",
+        "mean": 292,
+        "unit": "deg_per_s"
+      }
+    },
+    {
+      "id": "forehand_shoulder_linear_velocity_impact_elite",
+      "stroke": "forehand",
+      "phase": "forward_swing",
+      "label": "Vitesse linéaire de l'épaule à l'impact — groupe élite",
+      "unit": "m_per_s",
+      "mean": 2,
+      "sd": null,
+      "population": "6 joueurs élite ATP; coups droits croisés et long de ligne analysés",
+      "method": "Analyse cinématique 3D",
+      "source_ids": [
+        "forehand_skill_2010"
+      ],
+      "camera_requirement": "Capture 3D; estimation 2D non comparable",
+      "status": "published_group_value",
+      "comparison_group": {
+        "label": "High-performance",
+        "mean": 1.2,
+        "unit": "m_per_s"
+      }
+    },
+    {
+      "id": "forehand_racket_velocity_impact_elite",
+      "stroke": "forehand",
+      "phase": "forward_swing",
+      "label": "Vitesse de raquette à l'impact — groupe élite",
+      "unit": "m_per_s",
+      "mean": 33.1,
+      "sd": 2.4,
+      "population": "6 joueurs élite ATP; coups droits croisés et long de ligne analysés",
+      "method": "Analyse cinématique 3D; moyenne et écart-type publiés",
+      "source_ids": [
+        "forehand_timing_2010"
+      ],
+      "camera_requirement": "Système calibré de suivi de raquette; pas mesurable à partir du seul squelette 2D",
+      "status": "published_group_mean",
+      "comparison_group": {
+        "label": "High-performance",
+        "mean": 31.1,
+        "sd": 1.9,
+        "unit": "m_per_s"
+      }
+    },
+    {
+      "id": "forehand_pelvis_peak_velocity_timing_elite",
+      "stroke": "forehand",
+      "phase": "forward_swing",
+      "label": "Moment du pic de vitesse angulaire du bassin avant l'impact — groupe élite",
+      "unit": "ms_before_impact",
+      "mean": 75,
+      "sd": 8,
+      "population": "6 joueurs élite ATP",
+      "method": "Système Vicon 8 caméras à 400 Hz; timing moyen ± écart-type",
+      "source_ids": [
+        "forehand_timing_2010"
+      ],
+      "camera_requirement": "Vidéo haute fréquence synchronisée et suivi cinématique; pas estimable proprement depuis une vidéo standard",
+      "status": "published_group_mean",
+      "comparison_group": {
+        "label": "High-performance",
+        "mean": 93,
+        "sd": 12,
+        "unit": "ms_before_impact"
+      }
+    },
+    {
+      "id": "forehand_trunk_peak_velocity_timing_elite",
+      "stroke": "forehand",
+      "phase": "forward_swing",
+      "label": "Moment du pic de vitesse angulaire du tronc avant l'impact — groupe élite",
+      "unit": "ms_before_impact",
+      "mean": 57,
+      "sd": 4,
+      "population": "6 joueurs élite ATP",
+      "method": "Système Vicon 8 caméras à 400 Hz",
+      "source_ids": [
+        "forehand_timing_2010"
+      ],
+      "camera_requirement": "Vidéo haute fréquence synchronisée et suivi cinématique",
+      "status": "published_group_mean",
+      "comparison_group": {
+        "label": "High-performance",
+        "mean": 75,
+        "sd": 11,
+        "unit": "ms_before_impact"
+      }
+    },
+    {
+      "id": "backhand_one_handed_shoulder_alignment_end_backswing",
+      "stroke": "backhand_one_handed",
+      "phase": "unit_turn",
+      "label": "Alignement des épaules à la fin de l'armement",
+      "unit": "deg",
+      "mean": 119.1,
+      "sd": null,
+      "population": "6 joueurs universitaires masculins de haut niveau en revers à une main",
+      "method": "Deux caméras haute vitesse à 200 Hz; angle d'alignement des épaules à la fin du backswing",
+      "source_ids": [
+        "backhand_reid_elliott_2002"
+      ],
+      "camera_requirement": "Vue arrière calibrée ou capture 3D; angle défini selon la convention de l'étude",
+      "status": "published_group_value",
+      "comparison_group": {
+        "label": "Revers à deux mains",
+        "mean": 83.4,
+        "unit": "deg"
+      }
+    },
+    {
+      "id": "backhand_two_handed_shoulder_alignment_end_backswing",
+      "stroke": "backhand_two_handed",
+      "phase": "unit_turn",
+      "label": "Alignement des épaules à la fin de l'armement",
+      "unit": "deg",
+      "mean": 83.4,
+      "sd": null,
+      "population": "12 joueurs universitaires masculins de haut niveau en revers à deux mains",
+      "method": "Deux caméras haute vitesse à 200 Hz; angle d'alignement des épaules à la fin du backswing",
+      "source_ids": [
+        "backhand_reid_elliott_2002"
+      ],
+      "camera_requirement": "Vue arrière calibrée ou capture 3D; angle défini selon la convention de l'étude",
+      "status": "published_group_value",
+      "comparison_group": {
+        "label": "Revers à une main",
+        "mean": 119.1,
+        "unit": "deg"
+      }
+    },
+    {
+      "id": "backhand_one_handed_contact_forward_distance",
+      "stroke": "backhand_one_handed",
+      "phase": "contact_window",
+      "label": "Distance du contact devant le corps",
+      "unit": "m",
+      "mean": 0.59,
+      "sd": null,
+      "population": "6 joueurs universitaires masculins de haut niveau en revers à une main",
+      "method": "Mesure spatiale au contact dans l'étude comparative SH/DH",
+      "source_ids": [
+        "backhand_reid_elliott_2002"
+      ],
+      "camera_requirement": "Repère spatial calibré; nécessite échelle et orientation du joueur",
+      "status": "published_group_value",
+      "comparison_group": {
+        "label": "Revers à deux mains",
+        "mean": 0.4,
+        "unit": "m"
+      }
+    },
+    {
+      "id": "backhand_two_handed_contact_forward_distance",
+      "stroke": "backhand_two_handed",
+      "phase": "contact_window",
+      "label": "Distance du contact devant le corps",
+      "unit": "m",
+      "mean": 0.4,
+      "sd": null,
+      "population": "12 joueurs universitaires masculins de haut niveau en revers à deux mains",
+      "method": "Mesure spatiale au contact dans l'étude comparative SH/DH",
+      "source_ids": [
+        "backhand_reid_elliott_2002"
+      ],
+      "camera_requirement": "Repère spatial calibré; nécessite échelle et orientation du joueur",
+      "status": "published_group_value",
+      "comparison_group": {
+        "label": "Revers à une main",
+        "mean": 0.59,
+        "unit": "m"
+      }
+    },
+    {
+      "id": "backhand_one_handed_racket_acceleration_onset",
+      "stroke": "backhand_one_handed",
+      "phase": "forward_swing",
+      "label": "Début de l'accélération horizontale de la raquette avant impact",
+      "unit": "s_before_impact",
+      "mean": 0.13,
+      "sd": null,
+      "population": "6 joueurs universitaires masculins de haut niveau en revers à une main",
+      "method": "Analyse temporelle avec vidéo haute vitesse 200 Hz",
+      "source_ids": [
+        "backhand_reid_elliott_2002"
+      ],
+      "camera_requirement": "Suivi raquette et impact synchronisé; fréquence d'image élevée",
+      "status": "published_group_value",
+      "comparison_group": {
+        "label": "Revers à deux mains",
+        "mean": 0.08,
+        "unit": "s_before_impact"
+      }
+    },
+    {
+      "id": "backhand_two_handed_racket_acceleration_onset",
+      "stroke": "backhand_two_handed",
+      "phase": "forward_swing",
+      "label": "Début de l'accélération horizontale de la raquette avant impact",
+      "unit": "s_before_impact",
+      "mean": 0.08,
+      "sd": null,
+      "population": "12 joueurs universitaires masculins de haut niveau en revers à deux mains",
+      "method": "Analyse temporelle avec vidéo haute vitesse 200 Hz",
+      "source_ids": [
+        "backhand_reid_elliott_2002"
+      ],
+      "camera_requirement": "Suivi raquette et impact synchronisé; fréquence d'image élevée",
+      "status": "published_group_value",
+      "comparison_group": {
+        "label": "Revers à une main",
+        "mean": 0.13,
+        "unit": "s_before_impact"
+      }
+    },
+    {
+      "id": "forehand_volley_racket_forearm_angle",
+      "stroke": "volley_forehand",
+      "phase": "contact_window",
+      "label": "Angle raquette-avant-bras observé entre début du takeback et impact",
+      "unit": "deg",
+      "mean": null,
+      "sd": null,
+      "population": "15 joueurs masculins étudiants de niveaux différents; étude cinématique de la volée coup droit",
+      "method": "Analyse cinématique; valeurs rapportées entre 97.9 ± 9.9° et 108.5 ± 12.2° du début de l'armement à l'impact, groupes expert et non expert",
+      "source_ids": [
+        "volley_forehand_mitsuhashi_2021"
+      ],
+      "camera_requirement": "Vue latérale/oblique calibrée avec suivi de l'axe de raquette et de l'avant-bras",
+      "status": "published_observed_range",
+      "reported_range": {
+        "lower_mean": 97.9,
+        "lower_sd": 9.9,
+        "upper_mean": 108.5,
+        "upper_sd": 12.2,
+        "unit": "deg",
+        "time_description": "Plage rapportée entre le début du takeback et l'impact; l'étude indique l'absence de différence entre groupes experts et non experts."
+      }
+    },
+    {
+      "id": "forehand_volley_takeback_racket_angle_expert",
+      "stroke": "volley_forehand",
+      "phase": "unit_turn",
+      "label": "Angle de la raquette à la fin de l'armement — groupe expert",
+      "unit": "deg",
+      "mean": -47.2,
+      "sd": 15,
+      "population": "Groupe expert de l'étude sur la volée coup droit; 15 joueurs masculins au total dans l'étude",
+      "method": "Angle de déplacement de raquette à la fin du backswing selon la convention de l'étude",
+      "source_ids": [
+        "volley_forehand_mitsuhashi_2021"
+      ],
+      "camera_requirement": "Vue et repère angulaire identiques à l'étude; convention de signe indispensable",
+      "status": "published_group_mean",
+      "comparison_group": {
+        "label": "Groupe non expert",
+        "mean": -66.8,
+        "sd": 10,
+        "unit": "deg"
+      }
+    },
+    {
+      "id": "return_split_step_landing_after_server_contact",
+      "stroke": "return",
+      "phase": "split_step",
+      "label": "Atterrissage du split-step après contact serveur-raquette/balle",
+      "unit": "ms_after_server_contact",
+      "mean": 133,
+      "sd": null,
+      "population": "12 joueurs experts masculins en retour de première balle sur surface dure",
+      "method": "11 variables temporelles mesurées à 300 Hz; organisation temporelle référencée au contact service-raquette/balle",
+      "source_ids": [
+        "return_spatiotemporal_navia_2022"
+      ],
+      "camera_requirement": "Vidéo haute fréquence synchronisée avec l'instant de contact du serveur",
+      "status": "published_group_value"
+    },
+    {
+      "id": "return_lateral_movement_onset_after_server_contact",
+      "stroke": "return",
+      "phase": "first_movement",
+      "label": "Début du déplacement latéral après contact du serveur",
+      "unit": "ms_after_server_contact",
+      "mean": 177,
+      "sd": null,
+      "population": "12 joueurs experts masculins en retour de première balle sur surface dure",
+      "method": "Début moyen du déplacement latéral vers la balle, sans erreur de réponse",
+      "source_ids": [
+        "return_spatiotemporal_navia_2022"
+      ],
+      "camera_requirement": "Vidéo haute fréquence synchronisée avec l'instant de contact du serveur",
+      "status": "published_group_value"
+    }
+  ],
+  "sources": [
+    {
+      "id": "serve_meta_2024",
+      "title": "Kinematics characteristics of key point of interest during tennis serve among tennis players: a systematic review and meta-analysis",
+      "year": 2024,
+      "publication": "Frontiers in Sports and Active Living",
+      "doi": "10.3389/fspor.2024.1432030",
+      "url": "https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2024.1432030/full",
+      "evidence_level": "systematic_review_meta_analysis",
+      "notes": "Valeurs moyennes regroupées à des points clés du service; les auteurs signalent une hétérogénéité et des paramètres non quantifiés."
+    },
+    {
+      "id": "forehand_skill_2010",
+      "title": "Kinematic differences of elite and high-performance tennis players in the cross court and down the line forehand",
+      "year": 2011,
+      "publication": "Journal of Sports Sciences",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/21309302/",
+      "evidence_level": "comparative_3d_biomechanics_study",
+      "notes": "Comparaison de groupes élite et high-performance; les valeurs varient selon direction du coup."
+    },
+    {
+      "id": "forehand_timing_2010",
+      "title": "Key Factors and Timing Patterns in the Tennis Forehand of Different Skill Levels",
+      "year": 2010,
+      "publication": "Journal of Sports Science and Medicine",
+      "url": "https://www.jssm.org/hf.php?id=jssm-09-643.xml",
+      "evidence_level": "comparative_3d_biomechanics_study",
+      "notes": "6 joueurs ATP élite et 7 joueurs high-performance; Vicon 8 caméras, 400 Hz; 12 coups par joueur."
+    },
+    {
+      "id": "serve_world_class_2003",
+      "title": "Kinematics used by world class tennis players to produce high-velocity serves",
+      "year": 2003,
+      "publication": "Sports Biomechanics",
+      "doi": "10.1080/14763140308522807",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/14658245/",
+      "evidence_level": "3d_competition_biomechanics_study",
+      "notes": "20 joueurs en compétition aux Jeux olympiques de Sydney 2000; deux caméras synchronisées 200 Hz; 20 repères corporels et raquette."
+    },
+    {
+      "id": "backhand_reid_elliott_2002",
+      "title": "The one- and two-handed backhands in tennis",
+      "year": 2002,
+      "publication": "Sports Biomechanics",
+      "doi": "10.1080/14763140208522786",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/14658135/",
+      "evidence_level": "comparative_high_speed_video_biomechanics_study",
+      "notes": "18 joueurs universitaires masculins de haut niveau (SH n=6; DH n=12); deux caméras synchronisées 200 Hz, axe optique ~60°, marqueurs anatomiques, erreurs de calibration rapportées. Comparaison séparée des techniques une et deux mains."
+    },
+    {
+      "id": "volley_forehand_mitsuhashi_2021",
+      "title": "A Study on the Characteristics of Upper Limb Movements in Forehand Volley",
+      "year": 2021,
+      "publication": "Journal of Tennis Science",
+      "doi": "10.34351/tennis.29.0_1",
+      "url": "https://www.jstage.jst.go.jp/article/tennis/29/0/29_1/_article/-char/en",
+      "evidence_level": "kinematic_comparative_study",
+      "notes": "15 joueurs masculins étudiants de niveaux différents. L'étude signale elle-même le manque de données quantitatives sur la volée. L'angle raquette-avant-bras est rapporté entre 97.9 ± 9.9° et 108.5 ± 12.2° de début de takeback à impact, sans différence entre niveaux; le groupe expert montre une rotation du haut du tronc supérieure dans certaines phases et un takeback de raquette à -47.2 ± 15.0° contre -66.8 ± 10.0° chez les non experts."
+    },
+    {
+      "id": "return_spatiotemporal_navia_2022",
+      "title": "The spatiotemporal control of expert tennis players when returning first serves: A perception-action perspective",
+      "year": 2022,
+      "publication": "Journal of Sports Sciences",
+      "doi": "10.1080/02640414.2021.1976484",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/34530683/",
+      "evidence_level": "expert_perception_action_timing_study",
+      "notes": "12 joueurs experts masculins; 11 variables temporelles analysées à 300 Hz; split-step et premier déplacement latéral référencés au contact du serveur."
+    },
+    {
+      "id": "volley_backhand_forehand_2026",
+      "title": "Analysis of Upper-Limb Movement Characteristics in Tennis Volleys Based on Skill-Level Differences: Kinematic Features of the Backhand Versus Forehand Volley",
+      "year": 2026,
+      "publication": "Journal of Functional Morphology and Kinesiology",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13214886/",
+      "evidence_level": "three_dimensional_comparative_kinematic_study",
+      "notes": "12 joueurs expérimentés et 8 peu expérimentés; trois caméras et reconstruction 3D; mesure rotation épaules/bassin, torsion épaules-bassin et angle raquette-avant-bras. Les valeurs numériques détaillées ne sont pas reprises ici faute de vérification du tableau complet."
+    },
+    {
+      "id": "smash_zhang_2011",
+      "title": "Kinematical Analysis on the Technology of Overhead Smash between Badminton and Tennis",
+      "year": 2011,
+      "publication": "Applied Mechanics and Materials",
+      "doi": "10.4028/www.scientific.net/AMM.117-119.158",
+      "url": "https://www.scientific.net/AMM.117-119.158",
+      "evidence_level": "3d_kinematic_study",
+      "notes": "Étude cinématique 3D descriptive du smash tennis et badminton; résumé accessible décrit l'ordre des pics de vitesse angulaire épaule-coude-poignet mais ne fournit pas de valeurs numériques utilisables ici."
+    },
+    {
+      "id": "slice_elbow_loading_2012",
+      "title": "Subject-specific computer simulation model for determining elbow loading in one-handed tennis backhand groundstrokes",
+      "year": 2012,
+      "publication": "Journal of Applied Biomechanics",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/22303789/",
+      "evidence_level": "subject_specific_musculoskeletal_simulation",
+      "notes": "Comparaison topspin/slice pour un joueur élite; différences cinématiques principalement à l'épaule, mais aucune moyenne populationnelle généralisable n'est fournie."
+    },
+    {
+      "id": "smash_forehand_overhead_model_2024",
+      "title": "How execution of tennis forehand overhead smash changes the shoulder complex kinematics: musculoskeletal modeling",
+      "year": 2024,
+      "publication": "Journal of Biomechanics",
+      "url": "https://www.sciencedirect.com/science/article/pii/S0966636223009487",
+      "evidence_level": "subject_specific_musculoskeletal_model",
+      "notes": "Modèle musculosquelettique spécifique, trois vitesses et trois modèles d'épaule; contact défini à 70 ± 5 % du mouvement; erreurs de marqueurs dépendantes du modèle. Pas une norme populationnelle."
+    },
+    {
+      "id": "serve_2d_expert_reliability_2023",
+      "title": "The expert eye? An inter-rater comparison of elite tennis serve kinematics and performance",
+      "year": 2023,
+      "publication": "Journal of Sports Sciences",
+      "doi": "10.1080/02640414.2023.2298102",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/38155177/",
+      "evidence_level": "2d_expert_inter_rater_reliability",
+      "notes": "Deux experts évaluent 300 joueurs (150 hommes, 150 femmes; trois groupes d'âge) sous deux angles de caméra. Accord fort pour score global, rythme, action du tronc et poussée des jambes; accord plus faible pour la vitesse de rotation interne de l'épaule. Soutient l'observation qualitative experte en 2D, pas une mesure angulaire automatique."
+    },
+    {
+      "id": "tennis_stroke_scoping_review_2023",
+      "title": "Biomechanical analyses of different serve and groundstroke techniques in tennis: A systematic scoping review",
+      "year": 2023,
+      "publication": "Sports",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10434869/",
+      "evidence_level": "systematic_scoping_review",
+      "notes": "23 études et 229 participants âgés de 18 à 62 ans. Résultats hétérogènes selon âge, sexe, niveau, type de coup, direction, stance et matériel de mesure. Les comparaisons doivent préserver ces contextes."
+    },
+    {
+      "id": "markerless_tennis_motion_review_2025",
+      "title": "Unlocking the potential of video-based markerless motion analysis to study world-class sporting performance",
+      "year": 2025,
+      "publication": "Review article",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/41140067/",
+      "evidence_level": "markerless_motion_analysis_review",
+      "notes": "La capture markerless en compétition est prometteuse mais nécessite validation rigoureuse en conditions réelles, optimisation des modèles, jeux de données sport-spécifiques et points anatomiques exacts."
+    },
+    {
+      "id": "video_2d_event_detection_sampling_2024",
+      "title": "Automating Video-Based Two-Dimensional Motion Analysis in Sport? Implications for Gait Event Detection, Pose Estimation, and Performance Parameter Analysis",
+      "year": 2024,
+      "publication": "Scandinavian Journal of Medicine & Science in Sports",
+      "doi": "10.1111/sms.14693",
+      "url": "https://onlinelibrary.wiley.com/doi/full/10.1111/sms.14693",
+      "evidence_level": "2d_motion_analysis_methodology",
+      "notes": "Dans le protocole étudié, 100 Hz minimum était requis pour détecter certains événements; un décalage d'événement de 20 ms pouvait modifier l'angle de compression du genou jusqu'à 20°. Ne pas généraliser ce seuil à tous les gestes; il démontre la sensibilité du timing."
+    },
+    {
+      "id": "tennis_markerless_mechanical_work_2025",
+      "title": "Evaluation of a markerless motion capture system for measuring mechanical work during tennis strokes",
+      "year": 2025,
+      "publication": "Journal of Sports Sciences",
+      "doi": "10.1080/02640414.2025.2555096",
+      "url": "https://www.tandfonline.com/doi/full/10.1080/02640414.2025.2555096",
+      "evidence_level": "markerless_validation_study",
+      "notes": "16 joueurs, 10 services, coups droits et revers; comparaison markerless HRNet/OpenPose avec capture marker-based et forces de réaction. Résultats prometteurs pour le travail mécanique externe, mais erreurs aléatoires importantes pour le travail interne, notamment avec artefacts haute fréquence."
+    }
+  ],
+  "unsupported_strokes": [
+    "slice",
+    "smash"
+  ],
+  "note": "Référentiel scientifique conservateur. Le slice et le smash sont couverts par des profils qualitatifs sans fausses normes chiffrées. Chaque mesure quantitative reste attachée à son protocole, échantillon et limites.",
+  "research_policy": {
+    "minimum_requirements_for_reference_comparison": [
+      "Same operational definition, coordinate system, and anatomical convention",
+      "Same stroke variant, direction, incoming-ball context, and phase",
+      "Camera geometry compatible with the source measurement",
+      "Calibration and scale for spatial/linear measures",
+      "Sufficient frame rate and synchronization for velocity/timing measures",
+      "Visible, non-occluded landmarks and racket/ball when required",
+      "Measurement uncertainty reported"
+    ],
+    "evidence_tiers": {
+      "A": "Systematic review/meta-analysis or replicated high-quality 3D studies",
+      "B": "Peer-reviewed primary study with explicit sample, protocol, and quantitative results",
+      "C": "Peer-reviewed descriptive or subject-specific study; hypothesis only, not population norm",
+      "D": "Coaching video/commercial analysis; pedagogical illustration only"
+    },
+    "display_rules": [
+      "Always show sample size, sex/age/skill level, context, method, camera setup, mean and SD where published.",
+      "Never merge one-handed and two-handed backhand data.",
+      "Never merge different stroke directions or serve types when context differs.",
+      "A group mean is never an individual target, pass/fail threshold, or injury-risk threshold.",
+      "Prioritize within-player repeatability across comparable clips over distance to an elite group mean.",
+      "Show incompatible studies side-by-side; do not pool them.",
+      "Une évaluation qualitative experte en 2D peut être utile pour certains critères globaux (rythme, action du tronc, poussée), mais ne valide pas automatiquement les rotations articulaires fines.",
+      "Les seuils de fréquence d'images dépendent de l'événement et du protocole; un événement mal horodaté peut fortement biaiser un angle calculé.",
+      "Les modèles markerless doivent être validés sur le geste, le niveau, la vue caméra et les conditions réelles avant d'être utilisés pour une mesure de performance."
+    ],
+    "video_capture_recommendations": {
+      "pose_2d": "Only planar projected angles and normalized image-space trajectories; never claim 3D joint rotation.",
+      "calibrated_2d": "Known court dimensions or calibration object required for planar distances; report plane and calibration error.",
+      "multi_view_3d": "Required for most transverse-plane rotations, joint angular velocities, and laboratory-comparable segment sequencing.",
+      "high_speed": "High frame rates and synchronized timestamps required for contact timing, racket speed, and short event intervals; standard 30/60 fps is insufficient for many peak-velocity measures."
+    }
+  },
+  "evidence_profiles": {
+    "slice": {
+      "status": "qualitative_or_subject_specific_evidence_only",
+      "sources": [
+        "slice_elbow_loading_2012"
+      ],
+      "findings": [
+        "A subject-specific elite-player model found broadly comparable wrist and elbow angle-time histories for topspin and slice one-handed backhands under matched impact conditions.",
+        "Major kinematic differences were reported at the shoulder.",
+        "No population reference means or generalizable coaching thresholds are available."
+      ],
+      "permitted_use": "Qualitative shoulder-focused review only.",
+      "prohibited_use": "No numeric population norm; do not infer elbow load or injury risk from ordinary 2D video."
+    },
+    "smash": {
+      "status": "limited_descriptive_evidence",
+      "sources": [
+        "smash_zhang_2011",
+        "smash_forehand_overhead_model_2024"
+      ],
+      "findings": [
+        "A 3D descriptive tennis-overhead study reported the shoulder angular-velocity peak before elbow and wrist peaks, with elbow and wrist peaks nearly synchronous.",
+        "A subject-specific forehand-overhead musculoskeletal model reports joint-angle trajectories and model-dependent marker errors; it is not a population norm."
+      ],
+      "permitted_use": "Qualitative sequencing review; model-specific curves only if the full protocol is reproduced.",
+      "prohibited_use": "No universal peak-angle or peak-velocity threshold."
+    },
+    "volley": {
+      "status": "quantitative_3d_group_comparison_available",
+      "sources": [
+        "volley_forehand_mitsuhashi_2021",
+        "volley_backhand_forehand_2026"
+      ],
+      "findings": [
+        "A 2026 three-camera 3D study of 12 experienced and 8 less-experienced players measured bilateral shoulder rotation, pelvic rotation, shoulder-pelvis twist, and racket-forearm angle at backswing and impact.",
+        "Skill-related effects were found for selected backhand-volley variables; forehand-volley differences were not identical.",
+        "Exact means/SDs must be extracted from full tables before adding numeric norms."
+      ],
+      "permitted_use": "Track named variables and study contrasts.",
+      "prohibited_use": "Do not derive numeric means from p-values or effect sizes."
+    }
+  }
+}

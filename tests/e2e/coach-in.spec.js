@@ -142,6 +142,7 @@ async function mockBootstrap(page, { configStatus = 200 } = {}) {
         body: `${supabaseStub}
           try {
             await import('./app.js');
+            window.__coachInAppLoaded = true;
           } catch (error) {
             const box = document.getElementById('auth-error');
             if (box) {
@@ -169,15 +170,15 @@ async function boot(page, role = 'player') {
 }
 
 async function signIn(page) {
+  await expect.poll(() => page.evaluate(() => window.__coachInAppLoaded === true), { timeout: 10000 }).toBe(true);
   const bootError = (await page.locator('#auth-error').textContent())?.trim();
   if (bootError) throw new Error('Application boot failed: ' + bootError);
   await page.locator('input[name="email"]').fill('test@coach-in.test');
   await page.locator('input[name="password"]').fill('test-password-123');
   await page.locator('#auth-submit').click();
-  await page.waitForTimeout(250);
+  await expect(page.locator('#navigation .nav-item').first()).toBeVisible({ timeout: 10000 });
   const authError = (await page.locator('#auth-error').textContent())?.trim();
   if (authError) throw new Error('Mock authentication/workspace error: ' + authError);
-  await expect(page.locator('#navigation .nav-item').first()).toBeVisible();
 }
 
 test('configuration indisponible : l’application échoue proprement sans basculer vers une autre base', async ({ page }) => {
@@ -401,10 +402,11 @@ test('les cours particuliers restent possibles pendant les vacances hors stages,
       now: new Date('2026-12-01T08:00:00+01:00')
     }).courts);
     const errors = [];
+    const validationNow = new Date('2026-12-01T08:00:00+01:00');
     for (const date of dates) {
       try {
         await bookingService.request({
-          coachId: 'coach-b', date, time: '10:00', duration: 60, court: 1
+          coachId: 'coach-b', date, time: '10:00', duration: 60, court: 1, now: validationNow
         });
       } catch (error) {
         errors.push(error.message);
@@ -413,7 +415,7 @@ test('les cours particuliers restent possibles pendant les vacances hors stages,
     let holidayCourt4Allowed = false;
     try {
       await bookingService.request({
-        coachId: 'coach-b', date: '2026-12-21', time: '10:00', duration: 60, court: 4
+        coachId: 'coach-b', date: '2026-12-21', time: '10:00', duration: 60, court: 4, now: validationNow
       });
       holidayCourt4Allowed = true;
     } catch {}

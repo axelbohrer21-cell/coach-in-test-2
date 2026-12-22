@@ -1,0 +1,87 @@
+{
+  "schema_version": "1.0.0",
+  "clip": {
+    "clip_id": "pilot_0001",
+    "duration_ms": 8200,
+    "consent_status": "documented",
+    "source_reference": "private_storage_object_ref",
+    "player_reference": "player_pseudo_001",
+    "session_reference": "session_pseudo_001"
+  },
+  "gesture": {
+    "gesture_id": "forehand",
+    "coach_confirmed": true,
+    "handedness": "right",
+    "variation": "crosscourt",
+    "player_level": "competition"
+  },
+  "camera_view": "lateral",
+  "video_quality": {
+    "body_visibility": "full",
+    "racket_visibility": "full",
+    "ball_visibility": "partial",
+    "frame_rate_fps": 120,
+    "resolution": "1920x1080"
+  },
+  "phases": [
+    {
+      "phase_id": "preparation",
+      "start_ms": 0,
+      "end_ms": 1900,
+      "visibility": "visible",
+      "confidence": "certain",
+      "quality": "good",
+      "evidence_type": [
+        "direct_visual",
+        "pose_2d"
+      ],
+      "coach_observation": "Example only — replace with coach observation.",
+      "annotator_id": "coach_pseudo_A"
+    },
+    {
+      "phase_id": "forward_swing",
+      "start_ms": 1900,
+      "end_ms": 4300,
+      "visibility": "visible",
+      "confidence": "probable",
+      "quality": "good",
+      "evidence_type": [
+        "direct_visual",
+        "tracked_racket"
+      ],
+      "coach_observation": "Example only — replace with coach observation.",
+      "annotator_id": "coach_pseudo_A"
+    },
+    {
+      "phase_id": "follow_through",
+      "start_ms": 4300,
+      "end_ms": 8200,
+      "visibility": "visible",
+      "confidence": "certain",
+      "quality": "good",
+      "evidence_type": [
+        "direct_visual"
+      ],
+      "coach_observation": "Example only — replace with coach observation.",
+      "annotator_id": "coach_pseudo_A"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "ball_racket_contact",
+      "timestamp_ms": 4300,
+      "status": "estimated",
+      "confidence": "probable",
+      "evidence_type": [
+        "direct_visual"
+      ],
+      "annotator_id": "coach_pseudo_A",
+      "notes": "Example only. Do not mark confirmed unless both ball and racket are visually tracked."
+    }
+  ],
+  "review": {
+    "second_annotator_id": null,
+    "agreement_status": "not_reviewed",
+    "arbitration_notes": "Synthetic template only; not a real clip or validated annotation."
+  }
+}
