@@ -230,3 +230,41 @@ test('rejects aggregate metrics whose declared valid sample count is below the m
   assert.equal(elbow.valid_samples, 4);
   assert.notEqual(elbow.mean, 179);
 });
+
+
+test('short keyframe criteria describe only directly measured genou, appuis and tronc values', () => {
+  const knee = describeTargetedKeyframeCriterion('Genou', {
+    left_knee_flexion_proxy_deg: 42,
+    right_knee_flexion_proxy_deg: 51,
+    right_elbow_interior_angle_deg: 122,
+  });
+  assert.equal(knee.status, 'descriptive_2d');
+  assert.match(knee.observation, /gauche 42\.0° · droit 51\.0°/);
+  assert.doesNotMatch(knee.observation, /coude/i);
+
+  const feet = describeTargetedKeyframeCriterion('Appuis', {
+    stance_width_to_body_height_ratio: 0.58,
+    trunk_lean_from_vertical_deg: 13,
+  });
+  assert.equal(feet.status, 'descriptive_2d');
+  assert.match(feet.observation, /Écartement relatif des appuis/);
+  assert.doesNotMatch(feet.observation, /tronc/i);
+
+  const trunk = describeTargetedKeyframeCriterion('Tronc', {
+    trunk_lean_from_vertical_deg: 13,
+    stance_width_to_body_height_ratio: 0.58,
+  });
+  assert.equal(trunk.status, 'descriptive_2d');
+  assert.match(trunk.observation, /Inclinaison apparente du tronc : 13\.0°/);
+  assert.doesNotMatch(trunk.observation, /appuis/i);
+});
+
+test('bassin and replacement keyframes do not present clip-level trajectory as an instantaneous measure', () => {
+  for (const criterion of ['Bassin', 'Replacement', 'Déplacement']) {
+    const result = describeTargetedKeyframeCriterion(criterion, {
+      pelvis_tilt_deg: 8,
+      body_center_path_image_ratio: 0.31,
+    });
+    assert.equal(result.status, 'not_observable');
+  }
+});
