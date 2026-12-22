@@ -115,3 +115,21 @@ test('bras non dominant follows the opposite side for a left-handed player too',
   assert.equal(selected.length, 1);
   assert.equal(selected[0].timestamp, 0.5);
 });
+
+
+test('poignet cible le poignet dominant sans afficher un angle de coude', () => {
+  const spec = getTargetedOverlaySpec(['Poignet'], 'right');
+  assert.equal(spec.highlightWrist, true);
+  assert.equal(spec.wristSide, 'right');
+  assert.deepEqual(spec.segments, [[14, 16]]);
+  assert.deepEqual(spec.angleTriplets, []);
+  assert.deepEqual(spec.labels, ['Poignet']);
+});
+
+test('poignet gaucher cible le poignet gauche et aucune mesure non demandée', () => {
+  const spec = getTargetedOverlaySpec(['Poignet'], 'left');
+  assert.equal(spec.highlightWrist, true);
+  assert.equal(spec.wristSide, 'left');
+  assert.deepEqual(spec.segments, [[13, 15]]);
+  assert.deepEqual(spec.angleTriplets, []);
+});
