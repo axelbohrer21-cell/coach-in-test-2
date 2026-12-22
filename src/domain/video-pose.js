@@ -337,6 +337,7 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8, ha
   if (!labels.length) return [];
   const side = handedness === 'left' ? 'left' : 'right';
   const annotated = frames.filter(frame =>
+    frame?.tracking_status === 'tracked' &&
     Number.isFinite(frame?.timestamp) &&
     typeof frame?.overlay_data_url === 'string' &&
     /^data:image\/jpeg;base64,/.test(frame.overlay_data_url)
