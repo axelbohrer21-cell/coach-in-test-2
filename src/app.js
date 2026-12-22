@@ -1919,6 +1919,7 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
     recordCreated=true;
     button.textContent='Suivi du joueur et analyse automatique…';
     const poseAnalysis=await analyzeVideoPose(file,{startSeconds:safeAnalysisStart,endSeconds:safeAnalysisEnd,indicators:[],handedness,enableObjectDetection:true});
+    if(poseAnalysis.summary?.target_selection_required)throw new Error('Plusieurs joueurs sont visibles au début de la séquence. Pour éviter de suivre le mauvais joueur, recadre la vidéo pour isoler le joueur à analyser, puis relance.');
     if(poseAnalysis.available)poseAnalysis.gesture_detection=detectTennisGesture(poseAnalysis.frames,{handedness});
     const detected=poseAnalysis.gesture_detection||{};
     // A heuristic gesture is only a candidate. It must not silently select
@@ -1956,7 +1957,8 @@ async function retryVideoAnalysis(analysisId){
     render('videos');
     toast('Reprise de l’analyse locale sur cet appareil…');
     const handedness=request.handedness||'right';
-    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:request.analysis_start_seconds??0,endSeconds:request.analysis_end_seconds??null,indicators:request.indicators||[],handedness,enableObjectDetection:true});
+    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:request.analysis_start_seconds??0,endSeconds:request.analysis_end_seconds??null,indicators:request.indicators||[],handedness,enableObjectDetection:true,targetCandidateIndex:request.target_candidate_index??null});
+    if(poseAnalysis.summary?.target_selection_required)throw new Error('Plusieurs joueurs sont visibles au début de la séquence. L’analyse est arrêtée pour ne pas verrouiller la mauvaise personne. Recadre la vidéo pour isoler le joueur à analyser, puis relance.');
     if(poseAnalysis.available)poseAnalysis.gesture_detection=detectTennisGesture(poseAnalysis.frames,{handedness});
     // Keep the analysis scope neutral until the coach explicitly confirms
     // a gesture; a heuristic candidate is evidence for review, not a decision.
