@@ -222,9 +222,9 @@ test('targeted keyframes do not rank axial shoulder rotation from a 2D shoulder-
 });
 
 test('segmentTargetedKeyframesByTime maps selected frames into temporal thirds without claiming biomechanical phases',()=>{
-  const frames=[{timestamp: 1},
-    tracking_status: 'tracked',{timestamp: 4},
-    tracking_status: 'tracked',{timestamp:8}];
+  const frames=[{timestamp: 1, tracking_status: 'tracked'},
+    {timestamp: 4, tracking_status: 'tracked'},
+    {timestamp: 8, tracking_status: 'tracked'}];
   const result=segmentTargetedKeyframesByTime(frames,0,9);
   assert.equal(result.available,true);
   assert.equal(result.method,'equal_temporal_thirds');
@@ -234,8 +234,7 @@ test('segmentTargetedKeyframesByTime maps selected frames into temporal thirds w
   assert.match(result.note,/contact balle-raquette ne sont pas détectés/);
 });
 test('segmentTargetedKeyframesByTime rejects invalid time windows',()=>{
-  assert.equal(segmentTargetedKeyframesByTime([{timestamp: 1}],
-    tracking_status: 'tracked',2,2).available,false);
+  assert.equal(segmentTargetedKeyframesByTime([{timestamp: 1, tracking_status: 'tracked'}],0,0).available,false);
   assert.deepEqual(segmentTargetedKeyframesByTime(null,0,2).phases,[]);
 });
 
