@@ -1734,7 +1734,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     if(/hauteur du coude/.test(label))return /elbow_height_relative_to_shoulder_ratio/.test(name);
     if(/position du coude|bras non dominant|bras libre/.test(label))return false;
     if(/angle bras.tronc|angle du bras/.test(label))return /arm_torso/.test(name);
-    if(/angle du coude|flexion du coude/.test(label))return /elbow_interior_angle|elbow$/.test(name);
+    if(/^(?:coude|angle du coude|flexion du coude)$/.test(label))return /elbow_interior_angle|elbow$/.test(name);
     if(/genou|jambe|knee/.test(label))return /knee|genou/.test(name);
     if(/tronc|posture|inclinaison/.test(label))return /trunk|tronc|lean/.test(name);
     if(/epaule|shoulder/.test(label))return /shoulder|epaule/.test(name);
