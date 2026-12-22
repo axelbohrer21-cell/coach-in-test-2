@@ -4,7 +4,7 @@ import { selectTargetedPoseKeyframes } from './video-pose.js';
 
 const image = 'data:image/jpeg;base64,AA==';
 const frame = (timestamp, joint_angles = {}, frame_metrics = {}) => ({
-  timestamp, visibility: 0.9, overlay_data_url: image, joint_angles, frame_metrics
+  timestamp, tracking_status: 'tracked', visibility: 0.9, overlay_data_url: image, joint_angles, frame_metrics
 });
 
 test('coude: sélectionne les images selon les angles du coude uniquement', () => {
