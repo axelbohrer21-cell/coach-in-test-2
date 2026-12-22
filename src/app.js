@@ -1922,7 +1922,12 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
     const extension=file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4';
     videoPath=state.user.id+'/'+playerId+'/'+analysisId+'/original.'+extension;
     button.textContent='Envoi de la vidéo vers Coach In…';
-    const {error:uploadError}=await supabase.storage.from('coach-in-videos').upload(videoPath,file,{contentType:videoMime,upsert:false});
+    let uploadTimer;
+    const uploadResult=await Promise.race([
+      supabase.storage.from('coach-in-videos').upload(videoPath,file,{contentType:videoMime,upsert:false}),
+      new Promise((_,reject)=>{uploadTimer=setTimeout(()=>reject(new Error('L’envoi de la vidéo prend trop de temps ou la connexion est interrompue. Vérifie le réseau puis réessaie.')),120000);})
+    ]).finally(()=>clearTimeout(uploadTimer));
+    const {error:uploadError}=uploadResult;
     if(uploadError)throw new Error('Échec de l’envoi de la vidéo : '+(uploadError.message||String(uploadError)));
     uploaded=true;
     button.textContent='Enregistrement de la vidéo…';
