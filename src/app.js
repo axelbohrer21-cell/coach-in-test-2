@@ -1660,19 +1660,30 @@ async function saveCourtCalibration(analysisId){
 async function getVideoDuration(file){
   const objectUrl=URL.createObjectURL(file),video=document.createElement('video');
   video.muted=true;video.playsInline=true;video.preload='metadata';
-  const waitFor=(target,event)=>new Promise((resolve,reject)=>{
+  const waitForMetadata=(target,timeoutMs=12000)=>new Promise((resolve,reject)=>{
+    let timer=0;
+    const cleanup=()=>{
+      window.clearTimeout(timer);
+      target.removeEventListener('loadedmetadata',done);
+      target.removeEventListener('error',fail);
+      target.removeEventListener('abort',fail);
+      target.removeEventListener('stalled',fail);
+    };
     const done=()=>{cleanup();resolve();};
-    const fail=()=>{cleanup();reject(new Error('Impossible de décoder cette vidéo. Vérifie son format et son intégrité.'));};
-    const cleanup=()=>{target.removeEventListener(event,done);target.removeEventListener('error',fail);};
-    target.addEventListener(event,done,{once:true});target.addEventListener('error',fail,{once:true});
+    const fail=()=>{cleanup();reject(new Error('Le navigateur n’arrive pas à lire les informations de cette vidéo. Essaie de nouveau avec un fichier MP4 ou MOV.'));};
+    timer=window.setTimeout(()=>{cleanup();reject(new Error('La préparation de la vidéo a expiré après 12 secondes : le navigateur ne parvient pas à lire ses métadonnées. Réexporte la vidéo en MP4 (H.264) puis réessaie.'));},timeoutMs);
+    target.addEventListener('loadedmetadata',done,{once:true});
+    target.addEventListener('error',fail,{once:true});
+    target.addEventListener('abort',fail,{once:true});
+    target.addEventListener('stalled',fail,{once:true});
   });
   try{
-    const metadataReady=waitFor(video,'loadedmetadata');video.src=objectUrl;await metadataReady;
+    const metadataReady=waitForMetadata(video);video.src=objectUrl;video.load();await metadataReady;
     const duration=Number(video.duration),sourceWidth=Number(video.videoWidth),sourceHeight=Number(video.videoHeight);
     validateVideoDuration(duration);
     if(!sourceWidth||!sourceHeight)throw new Error('Les dimensions de la vidéo sont illisibles.');
     return duration;
-  }finally{URL.revokeObjectURL(objectUrl);video.removeAttribute('src');video.load();}
+  }finally{URL.revokeObjectURL(objectUrl);video.pause();video.removeAttribute('src');video.load();}
 }
 async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType='general',handedness='right',cameraView='unknown',criterionId='',criterionLabel='',subtheme='',indicators=[]}){
   if(!poseAnalysis?.available||!Array.isArray(poseAnalysis.frames)||poseAnalysis.frames.length<3){
