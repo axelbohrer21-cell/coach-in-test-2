@@ -1,5 +1,6 @@
 import { state } from '../core/state.js';
 import { coachSettingsPage } from './coach-settings.js';
+import { mentalCoachingPage } from './mental-coaching.js';
 import { getCoachSeason } from '../domain/seasons.js';
 import { escapeHtml, formatDate, formatTime } from '../core/dom.js';
 import { emptyState, playerName, sessionCard, statCard } from './shared.js';
@@ -60,6 +61,7 @@ export const pageMeta = {
   'group-calendar': ['Saison en cours', 'Cours collectifs', 'Calendrier annuel, objectifs de séances et programme pédagogique.'],
   sessions: ['Terrain', 'Séances', 'Prépare et retrouve le contenu des entraînements.'],
   physical: ['Préparation athlétique', 'Préparation physique', 'Des séances physiques de 60 minutes adaptées aux exigences du tennis et aux effectifs de 4 à 10 joueurs.'],
+  mental: ['Préparation mentale', 'Mental Performance', 'Des cours et exercices pratiques pour entraîner les habiletés mentales au tennis.'],
   videos: ['Analyse technique', 'Analyse vidéo', 'Importe une séquence et obtiens des repères locaux à vérifier sur le terrain.'],
   reports: ['Progression', 'Évaluations', 'Observe les compétences travaillées et les progrès.'],
   bookings: ['Réservations', 'Demandes de cours', 'Consulte les demandes et les cours réservés.'],
@@ -87,6 +89,7 @@ export function renderPage(page) {
   if (page === 'group-calendar') return groupCalendarPage();
   if (page === 'sessions') return sessionsPage(isCoach);
   if (page === 'physical' && isCoach) return physicalTrainingPage();
+  if (page === 'mental' && isCoach) return mentalCoachingPage();
   if (page === 'videos') return videoAnalysisPage(isCoach);
   if (page === 'reports') return reportsPage(isCoach);
   if (page === 'bookings') return bookingsPage(isCoach);
