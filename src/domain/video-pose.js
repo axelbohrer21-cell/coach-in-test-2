@@ -14,13 +14,15 @@ const MIN_SAMPLES=20,MAX_SAMPLES=1000,SAMPLES_PER_SECOND=30,MAX_OVERLAYS=8;
 export function filterPlaybackJointAngles(angles, criterionLabels = []) {
   if (!angles || typeof angles !== 'object' || !Array.isArray(criterionLabels)) return [];
   const text = criterionLabels.filter(value => typeof value === 'string').join(' ')
-    .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const allowed = /coude|elbow/.test(text) ? 'elbow' : /genou|knee/.test(text) ? 'knee' : null;
   if (!allowed) return [];
+  const side = /\\b(droit|droite|right)\\b/.test(text) ? 'right'
+    : /\\b(gauche|left)\\b/.test(text) ? 'left' : null;
   return [
-    ['left_elbow','Coude G','elbow'], ['right_elbow','Coude D','elbow'],
-    ['left_knee','Genou G','knee'], ['right_knee','Genou D','knee']
-  ].filter(([key,,joint]) => joint === allowed && Number.isFinite(angles[key]))
+    ['left_elbow','Coude G','elbow','left'], ['right_elbow','Coude D','elbow','right'],
+    ['left_knee','Genou G','knee','left'], ['right_knee','Genou D','knee','right']
+  ].filter(([key,,joint,frameSide]) => joint === allowed && (!side || side === frameSide) && Number.isFinite(angles[key]))
    .map(([key,label]) => ({key,label,value:angles[key]}));
 }
 
