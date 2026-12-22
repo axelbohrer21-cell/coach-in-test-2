@@ -5,6 +5,7 @@ const OBJECT_MODEL_URL='/mediapipe/efficientdet_lite0.tflite';
 import { MAX_ANALYSIS_WINDOW_SECONDS, validateVideoDuration } from './video-constraints.js';
 import { buildBiomechanicalOverlay } from './video-biomechanical-overlay.js';
 import { trackDetectedObjectCandidates } from './video-object-tracking.js';
+import { updatePoseContinuity } from './video-pose-continuity.js';
 const MIN_SAMPLES=24,MAX_SAMPLES=600,SAMPLES_PER_SECOND=30,MAX_OVERLAYS=8;
 export function shouldRenderPoseOverlay(visibility){const value=Number(visibility);return Number.isFinite(value)&&value>=.65;}
 export function classifyPoseJointTracking(landmarks){
@@ -201,7 +202,7 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
     const sampleCount=calculatePoseSampleCount(analysisDuration,targetFps);
     const OVERLAY_SAMPLE_INDICES=overlayIndices(sampleCount);
     const frames=[],objectDetectionFrames=[],canvas=document.createElement('canvas');analysisCanvas=document.createElement('canvas');const analysisContext=analysisCanvas.getContext('2d',{alpha:false,willReadFrequently:false});if(!analysisContext)throw new Error('Canvas indisponible pour l’analyse vidéo.');const dimensions=scaledVideoDimensions(video.videoWidth,video.videoHeight,720);analysisCanvas.width=dimensions.width;analysisCanvas.height=dimensions.height;let overlay=null,bestVisibility=0,lastTimestamp=0;
-    const inferenceDurations=[];let inferenceStartedAt=0;const analysisWallStartedAt=typeof performance!=='undefined'?performance.now():Date.now();
+    const inferenceDurations=[];let inferenceStartedAt=0,poseContinuityState=null;const analysisWallStartedAt=typeof performance!=='undefined'?performance.now():Date.now();
     for(let i=0;i<sampleCount;i++){
       const seconds=analysisStart+analysisDuration*(i+.5)/sampleCount;
       await new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=()=>reject(new Error('Impossible de parcourir la vidéo pour la détection de pose.'));video.currentTime=seconds;});
@@ -225,8 +226,8 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
         }catch(error){objectDetectionError=error?.message||'Erreur du détecteur local de balle.';try{objectDetector.close();}catch{}objectDetector=null;}
       }
       objectDetectionFrames.push({timestamp_ms:frameTimestamp,detections:ballDetections});
-      const points=result.landmarks?.[0];if(!points){frames.push({timestamp:Number(seconds.toFixed(3)),visibility:0,landmarks:[],joint_angles:{},biomechanical_overlay:null,frame_metrics:null,foot_spacing_image_ratio:null,overlay_data_url:null,tracking_status:'lost'});continue;}
-      const landmarks=points.map(roundPoint),visible=landmarks.filter(p=>(p.visibility??0)>.5).length/landmarks.length;const jointTracking=classifyPoseJointTracking(landmarks);
+      const points=result.landmarks?.[0];if(!points){poseContinuityState={status:'lost',reacquire_count:0,timestamp_ms:frameTimestamp,smoothed_landmarks:null};frames.push({timestamp:Number(seconds.toFixed(3)),visibility:0,landmarks:[],joint_angles:{},biomechanical_overlay:null,frame_metrics:null,foot_spacing_image_ratio:null,overlay_data_url:null,tracking_status:'lost',body_reference:null});continue;}
+      const rawLandmarks=points.map(roundPoint);const continuity=updatePoseContinuity(rawLandmarks,poseContinuityState,frameTimestamp);poseContinuityState=continuity.state;const landmarks=continuity.landmarks,visible=continuity.confidence;const jointTracking=classifyPoseJointTracking(landmarks);
       const leftKnee=calculateAngle2D(landmarks[23],landmarks[25],landmarks[27]),rightKnee=calculateAngle2D(landmarks[24],landmarks[26],landmarks[28]);
       const leftElbow=calculateAngle2D(landmarks[11],landmarks[13],landmarks[15]),rightElbow=calculateAngle2D(landmarks[12],landmarks[14],landmarks[16]);
       const leftHip=calculateAngle2D(landmarks[11],landmarks[23],landmarks[25]),rightHip=calculateAngle2D(landmarks[12],landmarks[24],landmarks[26]);
@@ -237,9 +238,9 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
       const footSpacing=Number(Math.abs(landmarks[27].x-landmarks[28].x).toFixed(3));
       const jointAngles={left_knee:leftKnee,right_knee:rightKnee,left_elbow:leftElbow,right_elbow:rightElbow,left_hip:leftHip,right_hip:rightHip,left_arm_torso:leftArmTorso,right_arm_torso:rightArmTorso,leg_spread:legSpread};
       const frameMetrics=calculateFrameMetrics(landmarks);
-      const previous=frames.length?frames[frames.length-1].landmarks:null;
-      const frameOverlay=OVERLAY_SAMPLE_INDICES.has(i)&&shouldRenderPoseOverlay(visible)?drawOverlay(canvas,analysisCanvas,landmarks,previous,seconds,jointAngles,indicators,handedness):null;
-      frames.push({timestamp:Number(seconds.toFixed(3)),visibility:Number(visible.toFixed(2)),landmarks,joint_angles:jointAngles,biomechanical_overlay:buildBiomechanicalOverlay(landmarks,jointAngles),frame_metrics:frameMetrics,foot_spacing_image_ratio:footSpacing,overlay_data_url:frameOverlay,tracking_status:visible>=.65?'tracked':visible>=.4?'low_visibility':'lost',joint_tracking:jointTracking});
+      const previous=frames.length&&frames[frames.length-1].tracking_status==='tracked'?frames[frames.length-1].landmarks:null;
+      const frameOverlay=OVERLAY_SAMPLE_INDICES.has(i)&&continuity.status==='tracked'&&shouldRenderPoseOverlay(visible)?drawOverlay(canvas,analysisCanvas,landmarks,previous,seconds,jointAngles,indicators,handedness):null;
+      frames.push({timestamp:Number(seconds.toFixed(3)),visibility:Number(visible.toFixed(2)),landmarks,joint_angles:jointAngles,biomechanical_overlay:buildBiomechanicalOverlay(landmarks,jointAngles),frame_metrics:frameMetrics,foot_spacing_image_ratio:footSpacing,overlay_data_url:frameOverlay,tracking_status:continuity.status==='tracked'?'tracked':continuity.status==='uncertain'?'low_visibility':'lost',joint_tracking:jointTracking,body_reference:continuity.body_reference,tracking_diagnostics:continuity.diagnostics});
       if(frameOverlay&&visible>bestVisibility&&visible>.48){bestVisibility=visible;overlay=frameOverlay;}
     }
     if(!frames.length)return {available:false,reason:'Aucune silhouette complète détectée de façon exploitable.'};
