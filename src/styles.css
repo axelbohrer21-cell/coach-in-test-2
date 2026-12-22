@@ -10690,3 +10690,28 @@ img, video, canvas, svg {
  .club-event-body h3{font-size:17px}
  .club-event-card>.btn{margin-left:64px}
 }
+
+
+/* Vie du club — cartes événement dynamiques, lisibles sur mobile */
+.club-event-card{display:flex;align-items:flex-start;gap:15px;margin:14px 0;padding:16px;border:1px solid rgba(111,160,194,.24);border-radius:20px;background:linear-gradient(145deg,rgba(19,43,64,.96),rgba(10,27,43,.98));box-shadow:0 10px 24px rgba(0,0,0,.13);}
+.club-event-card.is-past{background:linear-gradient(145deg,rgba(22,39,58,.92),rgba(11,25,40,.98));border-color:rgba(132,157,184,.19);}
+.club-event-date{width:66px;height:82px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid rgba(111,202,223,.36);border-radius:17px;background:linear-gradient(155deg,#173e5b,#102b46);box-shadow:inset 0 1px rgba(255,255,255,.07);}
+.club-event-date-month{color:#9ceee3;font-size:10px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase;}
+.club-event-date strong{color:#f5f8fc;font-size:27px;line-height:1;font-weight:900;}
+.club-event-date-year{color:#9cb4c9;font-size:10px;font-weight:750;}
+.club-event-body{flex:1;min-width:0;display:grid;gap:10px;}
+.club-event-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.club-event-type,.club-event-state{display:inline-flex;align-items:center;min-height:25px;padding:5px 9px;border-radius:999px;font-size:9px;font-weight:900;letter-spacing:1px;text-transform:uppercase;}
+.club-event-type{background:rgba(196,242,104,.13);color:#c7f36b;}
+.club-event-state{background:rgba(102,219,196,.11);color:#8ce5d6;}
+.club-event-card.is-past .club-event-state{background:rgba(146,169,190,.12);color:#b4c3d1;}
+.club-event-body h3{margin:0;color:#f5f8fc;font-size:19px;line-height:1.2;letter-spacing:-.45px;}
+.club-event-date-range{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid rgba(119,218,206,.22);border-radius:12px;background:linear-gradient(90deg,rgba(66,188,174,.11),rgba(66,188,174,.035));color:#a9eee3;font-size:12px;line-height:1.35;}
+.club-event-date-range strong{font-weight:850;}
+.club-event-body p{margin:0;color:#b9c9dd;font-size:13px;line-height:1.55;white-space:pre-wrap;}
+.club-event-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.club-event-details span{display:grid;gap:5px;min-width:0;padding:10px 11px;border:1px solid rgba(130,167,196,.15);border-radius:12px;background:rgba(5,19,33,.36);}
+.club-event-details b{color:#7f9ab2;font-size:9px;letter-spacing:1.1px;}
+.club-event-details strong{overflow-wrap:anywhere;color:#dce8f4;font-size:12px;line-height:1.35;font-weight:750;}
+.club-event-card>.btn{align-self:flex-start;flex:none;}
+@media(max-width:650px){.club-event-card{gap:11px;margin:12px 0;padding:13px;border-radius:17px;flex-wrap:wrap;}.club-event-date{width:55px;height:72px;border-radius:14px;}.club-event-date strong{font-size:24px;}.club-event-body{flex:1 1 calc(100% - 66px);gap:9px;}.club-event-body h3{font-size:17px;}.club-event-date-range{font-size:11px;padding:9px 10px;}.club-event-details{grid-template-columns:1fr 1fr;}.club-event-details span{padding:9px;}.club-event-card>.btn{margin-left:66px;}}
