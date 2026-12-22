@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { selectObservedPoseFrameForPlayback, calculateAngle2D, scaledVideoDimensions, calculateFrameMetrics, summarizeFrameMetrics, segmentTargetedKeyframesByTime, segmentTargetedKeyframesByKinematics, shouldRenderPoseOverlay, classifyPoseJointTracking, classifyPoseIdentityTrackingStatus } from './video-pose.js';
+import { filterPlaybackJointAngles, selectObservedPoseFrameForPlayback, calculateAngle2D, scaledVideoDimensions, calculateFrameMetrics, summarizeFrameMetrics, segmentTargetedKeyframesByTime, segmentTargetedKeyframesByKinematics, shouldRenderPoseOverlay, classifyPoseJointTracking, classifyPoseIdentityTrackingStatus } from './video-pose.js';
 
 test('masque le squelette si le suivi est incertain ou perdu',()=>{
   assert.equal(shouldRenderPoseOverlay(0.64),false);
