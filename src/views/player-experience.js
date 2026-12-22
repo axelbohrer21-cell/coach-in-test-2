@@ -110,21 +110,26 @@ export function clubLifePage(isCoach=false) {
     const end=row.ends_at?new Date(row.ends_at):null;
     if(Number.isNaN(start.getTime())) return '';
     const time=value=>value.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-    if(!end||Number.isNaN(end.getTime())) return time(start);
-    if(start.toDateString()===end.toDateString()&&start.getTime()===end.getTime()) return time(start);
+    if(!end||Number.isNaN(end.getTime())||start.getTime()===end.getTime()) return time(start);
     if(start.toDateString()===end.toDateString()) return `${time(start)} – ${time(end)}`;
-    return `${time(start)} (début) · ${time(end)} (fin)`;
+    const stamp=value=>value.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' · '+time(value);
+    return `${stamp(start)} → ${stamp(end)}`;
   };
-  const eventCard=row=>{
+  const eventCard=(row,isPast=false)=>{
     const link=safeHttpUrl(row.signup_url);
     const start=new Date(row.starts_at);
-    return `<article class="club-event-card">
-      <div class="club-event-date"><strong>${Number.isNaN(start.getTime())?'—':start.toLocaleDateString('fr-FR',{day:'2-digit'})}</strong><span>${Number.isNaN(start.getTime())?'':start.toLocaleDateString('fr-FR',{month:'short'})}</span></div>
+    const dateLabel=dateRange(row);
+    return `<article class="club-event-card ${isPast?'is-past':''}">
+      <div class="club-event-date"><span class="club-event-date-month">${Number.isNaN(start.getTime())?'CLUB':start.toLocaleDateString('fr-FR',{month:'short'}).replace('.','')}</span><strong>${Number.isNaN(start.getTime())?'—':start.toLocaleDateString('fr-FR',{day:'2-digit'})}</strong><span class="club-event-date-year">${Number.isNaN(start.getTime())?'':start.toLocaleDateString('fr-FR',{year:'numeric'})}</span></div>
       <div class="club-event-body">
-        <div class="club-event-meta"><span class="club-event-type">${safe(row.event_type||'Événement')}</span><span class="club-event-date-range">▣ ${safe(dateRange(row))}</span></div>
+        <div class="club-event-meta"><span class="club-event-type">${safe(row.event_type||'Événement')}</span><span class="club-event-state">${isPast?'✓ ÉVÉNEMENT TERMINÉ':'À VENIR'}</span></div>
         <h3>${safe(row.title)}</h3>
+        <div class="club-event-date-range"><span aria-hidden="true">▦</span><strong>${safe(dateLabel)}</strong></div>
         ${row.description?'<p>'+safe(row.description)+'</p>':''}
-        <div class="club-event-details"><span>◷ ${safe(timeRange(row)||'Horaire à confirmer')}</span><span>⌖ ${safe(row.location||'Lieu à confirmer')}</span></div>
+        <div class="club-event-details">
+          <span><b>HORAIRE</b><strong>${safe(timeRange(row)||'À confirmer')}</strong></span>
+          <span><b>LIEU</b><strong>${safe(row.location||'À confirmer')}</strong></span>
+        </div>
         ${link?'<a class="btn subtle club-signup" href="'+link+'" target="_blank" rel="noopener noreferrer">Informations / inscription ↗</a>':''}
       </div>
       ${isCoach&&row.created_by===state.user?.id?'<button class="btn danger" data-delete-club-event="'+safe(row.id)+'">Supprimer</button>':''}
@@ -143,5 +148,5 @@ export function clubLifePage(isCoach=false) {
       <div class="span-2 dialog-actions"><button class="btn primary" type="submit">＋ Publier dans la vie du club</button></div>
     </form></section>`:''}
     <section class="panel"><div class="section-heading"><div><p class="eyebrow">À VENIR</p><h2>Les prochains rendez-vous</h2></div><span class="tag tag-green">${upcoming.length} événement(s)</span></div>${upcoming.map(eventCard).join('')||'<div class="empty-state"><h3>Pas encore d’événement annoncé</h3><p>Les prochains tournois, stages et animations apparaîtront ici.</p></div>'}</section>
-    ${past.length?`<section class="panel"><div class="section-heading"><div><p class="eyebrow">SOUVENIRS DU CLUB</p><h2>Événements passés</h2></div></div>${past.slice().reverse().map(eventCard).join('')}</section>`:''}`;
+    ${past.length?`<section class="panel"><div class="section-heading"><div><p class="eyebrow">SOUVENIRS DU CLUB</p><h2>Événements passés</h2></div></div>${past.slice().reverse().map(row=>eventCard(row,true)).join('')}</section>`:''}`;
 }
