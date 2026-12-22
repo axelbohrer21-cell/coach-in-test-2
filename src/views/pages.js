@@ -1,6 +1,6 @@
 import { state } from '../core/state.js';
 import { coachSettingsPage } from './coach-settings.js';
-import { mentalCoachingPage } from './mental-coaching.js';
+import { mentalCoachingPage, playerMentalCoachingPage } from './mental-coaching.js';
 import { getCoachSeason } from '../domain/seasons.js';
 import { escapeHtml, formatDate, formatTime } from '../core/dom.js';
 import { emptyState, playerName, sessionCard, statCard } from './shared.js';
@@ -89,7 +89,7 @@ export function renderPage(page) {
   if (page === 'group-calendar') return groupCalendarPage();
   if (page === 'sessions') return sessionsPage(isCoach);
   if (page === 'physical' && isCoach) return physicalTrainingPage();
-  if (page === 'mental' && isCoach) return mentalCoachingPage();
+  if (page === 'mental') return isCoach ? mentalCoachingPage() : playerMentalCoachingPage();
   if (page === 'videos') return videoAnalysisPage(isCoach);
   if (page === 'reports') return reportsPage(isCoach);
   if (page === 'bookings') return bookingsPage(isCoach);
