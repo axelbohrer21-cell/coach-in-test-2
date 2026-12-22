@@ -10734,3 +10734,37 @@ img, video, canvas, svg {
 .club-season-heading h3{margin:3px 0 0;color:#e8f3fb;font-size:18px;font-weight:850;letter-spacing:-.3px;}
 .club-season-heading>b{color:#a8bed0;font-size:11px;white-space:nowrap;}
 @media(max-width:650px){.club-season-heading{gap:9px;padding:10px 11px;}.club-season-heading h3{font-size:16px;}.club-season-heading>b{font-size:10px;}}
+
+
+/* Vie du club — direction artistique jeune, vive et sportive */
+.club-history-panel{position:relative;overflow:hidden;background:radial-gradient(ellipse at 100% 0%,rgba(131,91,255,.13),transparent 36%),radial-gradient(ellipse at 0% 100%,rgba(44,211,190,.09),transparent 34%),linear-gradient(145deg,#10263a,#0b1c2d 72%);border-color:rgba(120,174,208,.26);}
+.club-history-panel>.section-heading{align-items:center;}
+.club-history-panel>.section-heading h2{letter-spacing:-.7px;}
+.club-history-panel>.section-heading .eyebrow{color:#c4f36a;}
+.club-history-panel>.section-heading .tag{border:1px solid rgba(155,235,121,.3);background:linear-gradient(110deg,rgba(170,239,102,.18),rgba(67,215,184,.14));color:#d0ff8b;}
+.club-event-card{position:relative;isolation:isolate;overflow:hidden;border:1px solid rgba(112,188,216,.25);border-radius:20px;box-shadow:0 12px 30px rgba(0,0,0,.16);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease;}
+.club-event-card:before{content:"";position:absolute;z-index:-1;left:0;top:14px;bottom:14px;width:4px;border-radius:0 6px 6px 0;background:linear-gradient(180deg,#c7f36b,#45d6bd,#8b7bff);}
+.club-event-card:not(.is-past){background:radial-gradient(ellipse at 100% 0%,rgba(66,219,173,.14),transparent 48%),linear-gradient(145deg,#123b3b,#102c39 70%);border-color:rgba(116,235,164,.48);box-shadow:0 12px 30px rgba(35,201,139,.10);}
+.club-event-card:not(.is-past):before{background:linear-gradient(180deg,#caff65,#4fe0b0);}
+.club-event-card:not(.is-past) .club-event-type{background:linear-gradient(110deg,rgba(196,245,102,.2),rgba(68,219,173,.16));color:#d7ff8b;border:1px solid rgba(182,241,116,.22);}
+.club-event-card:not(.is-past) .club-event-state{background:rgba(65,226,160,.16);color:#83f3bc;border:1px solid rgba(91,233,174,.22);}
+.club-event-card:not(.is-past) .club-event-date{background:linear-gradient(155deg,#2c775b,#15516a);border-color:rgba(144,244,170,.45);box-shadow:0 6px 18px rgba(41,210,149,.14);}
+.club-event-card:not(.is-past) .club-event-date-range{background:linear-gradient(100deg,rgba(190,245,101,.12),rgba(69,216,185,.1));border-color:rgba(126,231,173,.27);color:#d4f7bd;}
+.club-event-card.is-past{background:radial-gradient(ellipse at 100% 0%,rgba(142,112,255,.12),transparent 48%),linear-gradient(145deg,#1b2b48,#172238 75%);border-color:rgba(143,145,255,.27);filter:none;}
+.club-event-card.is-past:before{background:linear-gradient(180deg,#a99aff,#64b8e9,#5ad9c0);}
+.club-event-card.is-past .club-event-date{background:linear-gradient(155deg,#51417e,#285276);border-color:rgba(180,160,255,.35);}
+.club-event-card.is-past .club-event-type{background:rgba(166,145,255,.16);color:#c6baff;border:1px solid rgba(166,145,255,.2);}
+.club-event-card.is-past .club-event-state{background:rgba(102,185,224,.13);color:#9edbfa;border:1px solid rgba(102,185,224,.2);}
+.club-event-card.is-past .club-event-date-range{background:linear-gradient(100deg,rgba(163,143,255,.11),rgba(89,185,229,.08));border-color:rgba(157,157,241,.22);color:#c4d5fa;}
+.club-event-details span{background:rgba(7,18,35,.42);border-color:rgba(140,173,210,.17);}
+.club-event-details b{color:#9bb2cb;}
+.club-event-card .club-event-body h3{letter-spacing:-.55px;}
+.club-season-group{border-top:1px solid rgba(137,157,220,.2);}
+.club-season-heading{position:relative;overflow:hidden;border-color:rgba(151,133,255,.28);background:linear-gradient(105deg,rgba(117,91,224,.22),rgba(47,163,189,.13),rgba(47,200,155,.1));box-shadow:inset 0 1px rgba(255,255,255,.04);}
+.club-season-icon{background:linear-gradient(145deg,rgba(158,133,255,.28),rgba(75,193,219,.2));color:#c7bcff;}
+.club-season-heading>div>span{color:#aeb6ee;}
+.club-season-heading h3{color:#f2f3ff;}
+.club-season-heading>b{padding:6px 9px;border-radius:999px;background:rgba(119,176,226,.12);color:#b7d8f6;}
+.club-event-card .btn.subtle{border-color:rgba(126,198,231,.3);background:rgba(63,142,190,.13);color:#bcecff;}
+@media(hover:hover){.club-event-card:hover{transform:translateY(-2px);border-color:rgba(151,215,228,.48);box-shadow:0 16px 34px rgba(0,0,0,.22);}}
+@media(prefers-reduced-motion:reduce){.club-event-card{transition:none;}}
