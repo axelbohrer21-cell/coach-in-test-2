@@ -17,8 +17,8 @@ export function filterPlaybackJointAngles(angles, criterionLabels = []) {
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const allowed = /coude|elbow/.test(text) ? 'elbow' : /genou|knee/.test(text) ? 'knee' : null;
   if (!allowed) return [];
-  const side = /\\b(droit|droite|right)\\b/.test(text) ? 'right'
-    : /\\b(gauche|left)\\b/.test(text) ? 'left' : null;
+  const side = /\b(droit|droite|right)\b/.test(text) ? 'right'
+    : /\b(gauche|left)\b/.test(text) ? 'left' : null;
   return [
     ['left_elbow','Coude G','elbow','left'], ['right_elbow','Coude D','elbow','right'],
     ['left_knee','Genou G','knee','left'], ['right_knee','Genou D','knee','right']
