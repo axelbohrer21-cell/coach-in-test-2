@@ -442,8 +442,10 @@ test('la lecture refuse une pose suivie sans 33 repères', () => {
 test('les angles affichés en lecture restent limités aux critères réellement enregistrés sur l’image', () => {
   const angles = { left_elbow: 132, right_elbow: 145, left_knee: 118, right_knee: 121 };
   assert.deepEqual(filterPlaybackJointAngles(angles, ['Angle du coude droit']), [
-    { key: 'left_elbow', label: 'Coude G', value: 132 },
     { key: 'right_elbow', label: 'Coude D', value: 145 }
+  ]);
+  assert.deepEqual(filterPlaybackJointAngles(angles, ['Angle du coude gauche']), [
+    { key: 'left_elbow', label: 'Coude G', value: 132 }
   ]);
   assert.deepEqual(filterPlaybackJointAngles(angles, ['Flexion du genou']), [
     { key: 'left_knee', label: 'Genou G', value: 118 },
