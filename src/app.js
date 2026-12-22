@@ -1753,7 +1753,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     selection_basis:normalizedIndicators.some(criterion=>Object.keys({...filterMeasurements(frame.joint_angles,criterion,handedness),...filterMeasurements(frame.frame_metrics,criterion,handedness)}).length>0)?'requested_criterion_measurement':'relevant_landmark_visibility_for_coach_review',
     visibility:frame.visibility,
     joint_angles_2d:Object.fromEntries(Object.entries(frame.joint_angles||{}).filter(([key,value])=>normalizedIndicators.some(criterion=>measurementKeyMatches(key,criterion,handedness))&&typeof value==='number'&&Number.isFinite(value))),
-    frame_metrics_2d:Object.fromEntries(Object.entries(frame.frame_metrics||{}).filter(([key,value])=>normalizedIndicators.some(criterion=>measurementKeyMatches(key,criterion))&&typeof value==='number'&&Number.isFinite(value))),
+    frame_metrics_2d:Object.fromEntries(Object.entries(frame.frame_metrics||{}).filter(([key,value])=>normalizedIndicators.some(criterion=>measurementKeyMatches(key,criterion,handedness))&&typeof value==='number'&&Number.isFinite(value))),
     criterion_measurements:Object.fromEntries(normalizedIndicators.map(criterion=>[criterion,{...filterMeasurements(frame.joint_angles,criterion),...filterMeasurements(frame.frame_metrics,criterion)}]).filter(([,values])=>Object.keys(values).length>0)),
     criterion_observations:normalizedIndicators.map(criterion=>({
       criterion,
