@@ -126,6 +126,12 @@ export function clubLifePage(isCoach=false) {
     const link=safeHttpUrl(row.signup_url);
     const start=new Date(row.starts_at);
     const dateLabel=dateRange(row);
+    const end=row.ends_at?new Date(row.ends_at):null;
+    const validEnd=end&&!Number.isNaN(end.getTime())?end:null;
+    const clock=value=>value.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+    const scheduleMarkup=validEnd&&start.toDateString()!==validEnd.toDateString()
+      ? '<span class="club-event-time-point"><small>DÉBUT</small><strong>'+clock(start)+'</strong></span><span class="club-event-time-separator" aria-hidden="true">→</span><span class="club-event-time-point"><small>FIN</small><strong>'+clock(validEnd)+'</strong></span>'
+      : '<strong class="club-event-time-single">'+safe(timeRange(row)||'Horaire à confirmer')+'</strong>';
     return `<article class="club-event-card ${isPast?'is-past':''}">
       <div class="club-event-date"><span class="club-event-date-month">${Number.isNaN(start.getTime())?'CLUB':start.toLocaleDateString('fr-FR',{month:'short'}).replace('.','')}</span><strong>${Number.isNaN(start.getTime())?'—':start.toLocaleDateString('fr-FR',{day:'2-digit'})}</strong><span class="club-event-date-year">${Number.isNaN(start.getTime())?'':start.toLocaleDateString('fr-FR',{year:'numeric'})}</span></div>
       <div class="club-event-body">
@@ -134,8 +140,8 @@ export function clubLifePage(isCoach=false) {
         <div class="club-event-date-range"><span aria-hidden="true">▦</span><strong>${safe(dateLabel)}</strong></div>
         ${row.description?'<p>'+safe(row.description)+'</p>':''}
         <div class="club-event-details">
-          <div class="club-event-info-tile club-event-time-tile"><span class="club-event-info-icon" aria-hidden="true">◷</span><div><b>QUAND ?</b><strong>${safe(timeRange(row)||'À confirmer')}</strong></div></div>
-          <div class="club-event-info-tile club-event-place-tile"><span class="club-event-info-icon" aria-hidden="true">⌖</span><div><b>OÙ ?</b><strong>${safe(row.location||'Lieu à confirmer')}</strong></div></div>
+          <div class="club-event-info-tile club-event-time-tile"><span class="club-event-info-icon" aria-hidden="true">◷</span><div class="club-event-info-copy"><b>HORAIRES</b><div class="club-event-schedule">${scheduleMarkup}</div></div></div>
+          <div class="club-event-info-tile club-event-place-tile"><span class="club-event-info-icon" aria-hidden="true">⌖</span><div class="club-event-info-copy"><b>LIEU</b><strong class="club-event-place-value">${safe(row.location||'Lieu à confirmer')}</strong></div></div>
         </div>
         ${link?'<a class="btn subtle club-signup" href="'+link+'" target="_blank" rel="noopener noreferrer">Informations / inscription ↗</a>':''}
       </div>
