@@ -283,6 +283,25 @@ test('bassin and replacement keyframes do not present clip-level trajectory as a
   }
 });
 
+test('stance and displacement descriptions remain limited to observed image-plane ratios', () => {
+  const stance = describeTargetedKeyframeCriterion('Placement des appuis', {
+    stance_width_to_body_height_ratio: 0.82
+  });
+  assert.equal(stance.status, 'descriptive_2d');
+  assert.match(stance.observation, /Écartement relatif des appuis dans l’image/);
+  assert.doesNotMatch(stance.observation, /stabilité|force|distance terrain|vitesse/i);
+  const missingStance = describeTargetedKeyframeCriterion('Placement des appuis', {});
+  assert.equal(missingStance.status, 'not_observable');
+  const displacement = describeTargetedKeyframeCriterion('Déplacement', {
+    body_center_path_image_ratio: 0.31
+  });
+  assert.equal(displacement.status, 'descriptive_2d');
+  assert.match(displacement.observation, /0\.310/);
+  assert.doesNotMatch(displacement.observation, /mètres|vitesse|distance terrain/i);
+  const missingDisplacement = describeTargetedKeyframeCriterion('Déplacement', {});
+  assert.equal(missingDisplacement.status, 'not_observable');
+});
+
 test('shoulder and pelvis inclination never fall through to a trunk angle measurement', () => {
   const values = {
     shoulder_tilt_deg: 17,
