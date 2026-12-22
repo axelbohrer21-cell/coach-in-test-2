@@ -1738,7 +1738,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     if(/genou|jambe|knee/.test(label))return /knee|genou/.test(name);
     if(/tronc|posture|inclinaison/.test(label))return /trunk|tronc|lean/.test(name);
     if(/epaule|shoulder/.test(label))return /shoulder|epaule/.test(name);
-    if(/bassin|pelvis/.test(label))return /pelvis|hip|bassin/.test(name);
+    if(/^(?:bassin|pelvis)$/.test(label))return false; // Le déplacement du bassin est une mesure de trajectoire sur le clip, pas une mesure de cette image-clé.
     if(/appui|pied|foot|ecartement des appuis/.test(label))return /foot|pied|ankle|appui|stance_width|foot_spacing/.test(name);
     if(/replacement|deplacement|trajectoire du bassin/.test(label))return /body_center_path_image_ratio/.test(name);
     return false;
