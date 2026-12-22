@@ -137,6 +137,32 @@ export function segmentGesturePhases(frames, { handedness = "right" } = {}) {
   const timeAt = index => Number(samples[index].timestamp.toFixed(3));
   const firstTime = timeAt(0), lastTime = timeAt(samples.length - 1);
   const onsetTime = timeAt(onsetIndex), peakTime = timeAt(peakIndex), endTime = timeAt(Math.max(onsetIndex, endIndex));
+  // Repère les inversions horizontales du centre du bassin comme indices
+  // 2D de changement de direction. Ce signal n'est pas une mesure de vitesse.
+  const horizontal = samples.map((sample, index) => {
+    if (!index || !sample.hips || !samples[index - 1].hips) return null;
+    const dt = sample.timestamp - samples[index - 1].timestamp;
+    if (!(dt > 0) || dt > 0.35) return null;
+    return (sample.hips.x - samples[index - 1].hips.x) / bodyScale;
+  });
+  const directionChanges = [];
+  let previousDirection = 0, lastChangeTime = -Infinity;
+  for (let index = 0; index < horizontal.length; index += 1) {
+    const value = horizontal[index];
+    if (!finite(value) || Math.abs(value) < 0.08) continue;
+    const direction = Math.sign(value);
+    if (previousDirection && direction !== previousDirection &&
+        samples[index].timestamp - lastChangeTime >= 0.12) {
+      directionChanges.push({
+        timestamp_seconds: Number(samples[index].timestamp.toFixed(3)),
+        direction: direction > 0 ? "vers la droite dans l’image" : "vers la gauche dans l’image",
+        basis: "Inversion du déplacement horizontal apparent du centre du bassin entre deux images suivies.",
+        confidence: "faible"
+      });
+      lastChangeTime = samples[index].timestamp;
+    }
+    previousDirection = direction;
+  }
   const visibilityRatio = mean(samples.map(sample => sample.visibility));
   const validRatio = valid.length / Math.max(1, trackedFrames.length - 1);
   const confidence = validRatio >= 0.8 && visibilityRatio >= 0.8 && active.length >= 4 ? "moyenne" : "faible";
@@ -170,6 +196,7 @@ export function segmentGesturePhases(frames, { handedness = "right" } = {}) {
     },
     movement_window: { start_seconds: onsetTime, end_seconds: endTime },
     impact_detection: "not_detected",
+    direction_changes_2d: directionChanges,
     confidence,
     diagnostics: {
       valid_motion_samples: valid.length,
