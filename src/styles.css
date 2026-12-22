@@ -10666,3 +10666,27 @@ img, video, canvas, svg {
 
 /* Auth visibility guard: hidden login must never cover the app. */
 #auth-view.auth-wrap.hidden{display:none!important;}
+
+
+/* Coach In — event cards with explicit multi-day date ranges */
+.club-event-card{gap:14px;padding:18px 0;align-items:flex-start}
+.club-event-date{width:64px;height:70px;border-radius:16px;background:linear-gradient(155deg,#143653,#102740);border-color:rgba(117,190,224,.38);box-shadow:inset 0 1px rgba(255,255,255,.04)}
+.club-event-date strong{font-size:25px;color:#f5f8fc}
+.club-event-date span{font-size:11px;font-weight:850;letter-spacing:.5px}
+.club-event-body{display:grid;gap:9px}
+.club-event-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.club-event-type{display:inline-flex;align-items:center;padding:5px 9px;border-radius:999px;background:rgba(196,242,104,.12);color:#c7f36b;font-size:10px;font-weight:900;letter-spacing:1.1px;text-transform:uppercase}
+.club-event-date-range{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid rgba(112,211,206,.24);border-radius:10px;background:rgba(51,169,170,.09);color:#a8eee2;font-size:11px;font-weight:800;line-height:1.35}
+.club-event-body h3{margin:0;font-size:18px;line-height:1.25;letter-spacing:-.02em}
+.club-event-body p{margin:0;font-size:13px;line-height:1.55}
+.club-event-details{display:grid;gap:6px;padding:10px 12px;border:1px solid rgba(130,167,196,.14);border-radius:12px;background:rgba(5,19,33,.36)}
+.club-event-details span{color:#b9c9dd;font-size:12px;line-height:1.4}
+.club-event-card>.btn{align-self:flex-start}
+@media(max-width:650px){
+ .club-event-card{gap:10px;padding:16px 0;flex-wrap:wrap}
+ .club-event-date{width:54px;height:62px}
+ .club-event-body{flex:1 1 calc(100% - 66px);gap:8px}
+ .club-event-date-range{font-size:11px}
+ .club-event-body h3{font-size:17px}
+ .club-event-card>.btn{margin-left:64px}
+}
