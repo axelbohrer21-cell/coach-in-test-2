@@ -5,6 +5,7 @@ import { authService } from './services/auth.js';
 import { dataService } from './services/data.js';
 import { pageMeta, renderPage, libraryItemsForCoach, libraryCard } from './views/pages.js';
 import { playerGameCardMarkup } from './views/player-experience.js';
+import { mentalLearningService } from './services/mental-learning.js';
 import { bookingService } from './services/booking.js';
 import { notificationService } from './services/notifications.js';
 import { coachSettingsService } from './services/coach-settings.js';
@@ -102,7 +103,7 @@ let videoCameraRecorder = null;
 let videoCameraChunks = [];
 const coachNav = [ ['dashboard','Vue d’ensemble','⌂'], ['players','Joueurs','♙'], ['planning','Planning','▦'], ['group-calendar','Cours collectifs','◷'], ['sessions','Séances','◎'], ['physical','Prépa physique','↗'], ['mental','Mental Performance','✦'], ['videos','Analyse vidéo','▣'], ['notifications','Notifications','♧'], ['messages','Messages','✉'], ['club','Vie du club','♧'], ['settings','Paramètres','⚙'] ];
 const adminNav = [ ['coaches','Gestion des coachs','♙'] ];
-const playerNav = [ ['dashboard','Accueil','⌂'], ['planning','Planning des coachs','▦'], ['sessions','Séances','◎'], ['bookings','Mes réservations','◷'], ['notifications','Notifications','♢'], ['messages','Messages','✉'], ['videos','Vidéos','▣'], ['club','Mon club','♧'] ];
+const playerNav = [ ['dashboard','Accueil','⌂'], ['planning','Planning des coachs','▦'], ['sessions','Séances','◎'], ['mental','Mental Performance','✦'], ['bookings','Mes réservations','◷'], ['notifications','Notifications','♢'], ['messages','Messages','✉'], ['videos','Vidéos','▣'], ['club','Mon club','♧'] ];
 
 function showAuth(message='') {
   $('#auth-view').classList.remove('hidden'); $('#app-view').classList.add('hidden');
@@ -302,6 +303,10 @@ function render(page) {
   }
   if(page==='videos') initializeCourtCalibrationCanvases();
   if(page==='planning') loadWeatherForecast($('#weather-city-select')?.value||'marseille');
+  if(page==='mental' && !state.mentalResponsesLoaded && !state.mentalResponsesLoading){
+    state.mentalResponsesLoading=true;
+    mentalLearningService.loadCurrentUserResponses().then(rows=>{state.mentalResponses=rows;state.mentalResponsesLoaded=true;}).catch(error=>{state.mentalResponsesLoaded=true;toast(error.message||'Impossible de charger les réponses mentales.','error');}).finally(()=>{state.mentalResponsesLoading=false;if(state.currentPage==='mental')render('mental');});
+  }
   subscribeToMessages();
   if(page==='messages')markVisibleConversationRead();
 }
@@ -393,6 +398,35 @@ $('#page-content').addEventListener('submit',async event=>{
  }catch(error){toast(error.message||'Impossible de bloquer ce créneau.','error');}
 });
 
+$('#page-content').addEventListener('submit',async event=>{
+ const form=event.target.closest('form[data-mental-response-form]');
+ if(!form)return;
+ event.preventDefault();
+ if(state.profile?.role!=='player'){toast('Cette rubrique est réservée aux joueurs.','error');return;}
+ const submit=form.querySelector('button[type="submit"]');
+ if(submit){submit.disabled=true;submit.textContent='Envoi des réponses…';}
+ try{
+  const values=Object.fromEntries(new FormData(form).entries());
+  const answers={...values,confidence:Number(values.confidence||5)};
+  const saved=await mentalLearningService.savePlayerResponse({moduleId:form.dataset.moduleId,moduleTitle:form.dataset.moduleTitle,answers});
+  state.mentalResponses=[saved,...(state.mentalResponses||[])];
+  state.mentalResponsesLoaded=true;
+  toast('Tes réponses ont été envoyées à ton coach.');
+  render('mental');
+ }catch(error){toast(error.message||'Impossible d’envoyer tes réponses.','error');if(submit){submit.disabled=false;submit.textContent='Réessayer l’envoi';}}
+});
+$('#page-content').addEventListener('input',event=>{
+ const slider=event.target.closest('[data-mental-confidence]');
+ if(!slider)return;
+ const output=slider.closest('label')?.querySelector('[data-mental-confidence-output]');
+ if(output)output.textContent=slider.value;
+});
+$('#page-content').addEventListener('click',async event=>{
+ if(!event.target.closest('[data-mental-refresh]'))return;
+ state.mentalResponsesLoaded=false;
+ state.mentalResponsesLoading=false;
+ render('mental');
+});
 $('#page-content').addEventListener('submit',event=>{
  if(event.target?.id!=='physical-training-form')return;
  event.preventDefault();
