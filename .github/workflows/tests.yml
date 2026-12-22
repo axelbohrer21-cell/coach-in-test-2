@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feature/video-analysis-20s-targeted]
+    branches: [main, feature/video-analysis-20s-targeted, feat/video-pose-temporal-continuity]
 
 jobs:
   unit-tests:
