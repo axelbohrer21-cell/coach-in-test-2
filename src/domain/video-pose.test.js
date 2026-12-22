@@ -289,7 +289,7 @@ test('pose tracking coverage reports no evidence instead of fabricating a full-b
 });
 
 test('per-joint tracking distinguishes tracked, low-confidence and lost landmarks without interpolation',()=>{
-  const landmarks=Array.from({length:33},()=>({visibility:0.9}));
+  const landmarks=Array.from({length:33},()=>({x:0.5,y:0.5,visibility:0.9}));
   landmarks[3].visibility=0.5;
   landmarks[4].visibility=0.2;
   const states=classifyPoseJointTracking(landmarks);
