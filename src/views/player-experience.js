@@ -110,9 +110,10 @@ export function clubLifePage(isCoach=false) {
     const end=row.ends_at?new Date(row.ends_at):null;
     if(Number.isNaN(start.getTime())) return '';
     const time=value=>value.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-    if(!end) return time(start);
+    if(!end||Number.isNaN(end.getTime())) return time(start);
+    if(start.toDateString()===end.toDateString()&&start.getTime()===end.getTime()) return time(start);
     if(start.toDateString()===end.toDateString()) return `${time(start)} – ${time(end)}`;
-    return `Début ${time(start)} · Fin ${time(end)}`;
+    return `${time(start)} (début) · ${time(end)} (fin)`;
   };
   const eventCard=row=>{
     const link=safeHttpUrl(row.signup_url);
