@@ -10945,3 +10945,63 @@ img, video, canvas, svg {
 .mental-text-submit{justify-self:start;margin-top:3px;font-size:12px}
 .mental-player-answer-field .mental-explanation-slide{margin-top:4px}
 .mental-confidence-label>label{margin:0;display:grid;gap:7px}
+
+
+/* COACH IN — bright, consistent mental-course identity across every lesson step */
+.mental-indigo{--mental-accent:#9aa8ff;--mental-tint:#30396f}
+.mental-lime{--mental-accent:#d5f36b;--mental-tint:#40551e}
+.mental-turquoise{--mental-accent:#58e5df;--mental-tint:#14515a}
+.mental-coral{--mental-accent:#ff9b80;--mental-tint:#633247}
+.mental-plum{--mental-accent:#e0a0ff;--mental-tint:#512c67}
+.mental-course-card .mental-course-summary{background:linear-gradient(115deg,color-mix(in srgb,var(--mental-accent) 13%,transparent),transparent 72%)}
+.mental-course-card .mental-course-icon{box-shadow:0 6px 18px color-mix(in srgb,var(--mental-accent) 20%,transparent)}
+.mental-course-card[open] .mental-course-summary{border-bottom:1px solid color-mix(in srgb,var(--mental-accent) 40%,transparent)}
+.mental-course-card .mental-section-number{box-shadow:0 5px 15px color-mix(in srgb,var(--mental-accent) 15%,transparent)}
+.mental-course-card .mental-section-body h4{color:var(--mental-accent)}
+.mental-course-card .mental-glossary>div{border-color:color-mix(in srgb,var(--mental-accent) 30%,#e4eaf5);background:linear-gradient(145deg,color-mix(in srgb,var(--mental-accent) 9%,#fff),#fff)}
+.mental-course-card .mental-glossary dt{color:color-mix(in srgb,var(--mental-accent) 65%,#26324b)}
+.mental-course-card .mental-drill{border-color:color-mix(in srgb,var(--mental-accent) 36%,#2b4563);background:linear-gradient(155deg,color-mix(in srgb,var(--mental-tint) 48%,#0b1a2e),#0b1a2e)}
+.mental-course-card .mental-drill-head span{display:inline-flex;align-items:center;width:max-content;padding:5px 8px;border-radius:99px;background:color-mix(in srgb,var(--mental-accent) 16%,transparent);color:var(--mental-accent)}
+.mental-course-card .mental-drill-coach-guide{border-color:color-mix(in srgb,var(--mental-accent) 28%,#e4e9fb);background:color-mix(in srgb,var(--mental-accent) 8%,#f4f7ff)}
+.mental-course-card .mental-drill-coach-guide>b{color:color-mix(in srgb,var(--mental-accent) 70%,#27334e)}
+.mental-course-card .mental-coach-question{border-color:color-mix(in srgb,var(--mental-accent) 30%,#e0e7f2);border-left:4px solid var(--mental-accent);background:linear-gradient(145deg,color-mix(in srgb,var(--mental-accent) 7%,#fff),#fff)}
+.mental-course-card .mental-coach-question .mental-question-kicker{color:color-mix(in srgb,var(--mental-accent) 70%,#27334e)}
+.mental-course-card .mental-coach-question li.is-best>b{background:color-mix(in srgb,var(--mental-accent) 18%,#fff);color:color-mix(in srgb,var(--mental-accent) 70%,#18304b)}
+.mental-course-card .mental-timeline-heading>div span,.mental-course-card .mental-timeline-heading>b{color:color-mix(in srgb,var(--mental-accent) 70%,#26324b)}
+.mental-course-card .mental-timeline-heading>b{background:color-mix(in srgb,var(--mental-accent) 18%,#fff)}
+.mental-course-card .mental-timeline-number{background:color-mix(in srgb,var(--mental-accent) 22%,#fff);color:color-mix(in srgb,var(--mental-accent) 70%,#26324b)}
+.mental-course-card .mental-timeline-step:nth-child(odd){border-color:color-mix(in srgb,var(--mental-accent) 20%,#e6ebf4)}
+.mental-player-course .mental-course-content{background:linear-gradient(180deg,color-mix(in srgb,var(--mental-accent) 5%,#fff),#fff 240px)}
+.mental-player-course .mental-player-form-heading{margin:18px 0 12px;padding:17px;border:1px solid color-mix(in srgb,var(--mental-accent) 35%,#e0e7f2);border-radius:15px;background:linear-gradient(115deg,color-mix(in srgb,var(--mental-accent) 16%,#fff),#fff 75%)}
+.mental-player-course .mental-player-form-heading>span{display:inline-flex;padding:5px 9px;border-radius:99px;background:var(--mental-accent);color:#15233c;font-size:10px;font-weight:950;letter-spacing:.08em}
+.mental-player-course .mental-player-form-heading h4{margin:8px 0 4px;color:#17284b;font-size:18px}
+.mental-player-course .mental-player-form-heading p{margin:0;color:#526174;font-size:12px;line-height:1.55}
+.mental-player-course .mental-player-question{border-color:color-mix(in srgb,var(--mental-accent) 32%,#dfe6f2);border-top:4px solid var(--mental-accent);background:linear-gradient(150deg,color-mix(in srgb,var(--mental-accent) 7%,#fff),#fff 48%)}
+.mental-player-course .mental-question-kicker{display:inline-flex;padding:5px 8px;border-radius:99px;background:color-mix(in srgb,var(--mental-accent) 17%,#fff);font-weight:950}
+.mental-player-course .mental-answer-option{border-color:color-mix(in srgb,var(--mental-accent) 24%,#dfe6f2);transition:transform .16s,border-color .16s,background .16s}
+.mental-player-course .mental-answer-option:hover{transform:translateX(3px);border-color:var(--mental-accent)}
+.mental-player-course .mental-answer-option:has(input:checked){box-shadow:0 5px 15px color-mix(in srgb,var(--mental-accent) 16%,transparent)}
+.mental-player-course .mental-player-exercise{position:relative;overflow:hidden;border-color:color-mix(in srgb,var(--mental-accent) 35%,#e2e8f0);background:linear-gradient(155deg,color-mix(in srgb,var(--mental-accent) 10%,#fff),#fff 65%);box-shadow:0 6px 18px color-mix(in srgb,var(--mental-accent) 9%,transparent)}
+.mental-player-course .mental-player-exercise::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--mental-accent)}
+.mental-player-course .mental-player-exercise .mental-drill-head span{display:inline-flex;width:max-content;padding:5px 8px;border-radius:99px;background:color-mix(in srgb,var(--mental-accent) 18%,#fff);color:color-mix(in srgb,var(--mental-accent) 70%,#17284b)}
+.mental-player-course .mental-player-exercise .mental-drill-head b{color:#17284b;font-size:15px}
+.mental-player-course .mental-success{padding:10px;border:1px solid color-mix(in srgb,var(--mental-accent) 28%,#e2e8f0);border-radius:10px;background:color-mix(in srgb,var(--mental-accent) 8%,#fff)}
+.mental-player-course .mental-success strong{color:color-mix(in srgb,var(--mental-accent) 70%,#17284b)}
+.mental-player-course .mental-success span{color:#465675}
+.mental-player-course .mental-player-answer-field>label>span{color:#25324a}
+.mental-player-course .mental-player-answer-field textarea{border-color:color-mix(in srgb,var(--mental-accent) 30%,#cbd5e1)}
+.mental-player-course .mental-player-answer-field textarea:focus{outline-color:var(--mental-accent);border-color:var(--mental-accent)}
+.mental-player-course .mental-text-submit,.mental-player-course .mental-question-submit{border-color:var(--mental-accent);background:color-mix(in srgb,var(--mental-accent) 13%,#fff);color:color-mix(in srgb,var(--mental-accent) 70%,#17284b);font-weight:850}
+.mental-player-course .mental-text-submit:hover,.mental-player-course .mental-question-submit:hover{background:color-mix(in srgb,var(--mental-accent) 24%,#fff)}
+.mental-player-course .mental-player-reflection{border-color:color-mix(in srgb,var(--mental-accent) 35%,#e0e7ff);background:linear-gradient(145deg,color-mix(in srgb,var(--mental-accent) 10%,#f8faff),#fff)}
+.mental-player-course .mental-player-reflection h4{color:color-mix(in srgb,var(--mental-accent) 70%,#17284b)}
+.mental-player-course .mental-confidence-label{border:1px solid color-mix(in srgb,var(--mental-accent) 28%,#e0e7ff);background:color-mix(in srgb,var(--mental-accent) 7%,#fff)}
+.mental-player-course .mental-confidence-label strong{color:color-mix(in srgb,var(--mental-accent) 70%,#17284b)}
+.mental-player-course .mental-confidence-label input{accent-color:var(--mental-accent)}
+.mental-player-course .mental-lesson-timeline{border-color:color-mix(in srgb,var(--mental-accent) 30%,#dce5f4);background:linear-gradient(145deg,color-mix(in srgb,var(--mental-accent) 8%,#f7faff),#fff)}
+.mental-player-course .mental-explanation-coach{border-left-color:var(--mental-accent);background:color-mix(in srgb,var(--mental-accent) 7%,#fff)}
+.mental-player-course .mental-explanation-coach b{color:color-mix(in srgb,var(--mental-accent) 70%,#26324b)}
+.mental-player-course .mental-takeaway{border-color:color-mix(in srgb,var(--mental-accent) 45%,#243b5a);background:linear-gradient(135deg,color-mix(in srgb,var(--mental-tint) 70%,#0b1b30),#0b1b30)}
+.mental-player-course .mental-player-submit button{background:linear-gradient(120deg,color-mix(in srgb,var(--mental-accent) 85%,#fff),var(--mental-accent));border-color:var(--mental-accent);color:#14243b;font-weight:950}
+.mental-player-course .mental-player-submit button:hover{filter:brightness(1.06);transform:translateY(-1px)}
+@media(max-width:620px){.mental-player-course .mental-player-form-heading{padding:14px}.mental-player-course .mental-player-exercise{padding:14px}.mental-player-course .mental-player-question{padding:14px}.mental-player-course .mental-lesson-timeline{padding:13px}}
