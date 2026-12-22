@@ -86,14 +86,17 @@ test('calculateFrameMetrics refuses ratios when torso or body endpoints are not 
 });
 test('summarizeFrameMetrics reports only metrics that have valid samples',()=>{
   const result=summarizeFrameMetrics([
-    {frame_metrics:{trunk_lean_from_vertical_deg:5,body_center_x:.4,body_center_y:.5}},
-    {frame_metrics:{trunk_lean_from_vertical_deg:9,body_center_x:.5,body_center_y:.5}},
-    {frame_metrics:{trunk_lean_from_vertical_deg:null,body_center_x:.6,body_center_y:.5}},
+    {tracking_status:'tracked',frame_metrics:{trunk_lean_from_vertical_deg:5,body_center_x:.4,body_center_y:.5}},
+    {tracking_status:'tracked',frame_metrics:{trunk_lean_from_vertical_deg:9,body_center_x:.5,body_center_y:.5}},
+    {tracking_status:'tracked',frame_metrics:{trunk_lean_from_vertical_deg:null,body_center_x:.6,body_center_y:.5}},
   ]);
   assert.equal(result.trunk_lean_from_vertical_deg.valid_samples,2);
   assert.equal(result.trunk_lean_from_vertical_deg.mean,7);
   assert.equal(result.body_center_path_image_ratio.valid_samples,3);
   assert.equal(result.left_knee_flexion_proxy_deg,undefined);
+  const withUntracked = summarizeFrameMetrics([{tracking_status:'tracked',frame_metrics:{trunk_lean_from_vertical_deg:10,body_center_x:.2,body_center_y:.2}},{tracking_status:'identity_uncertain',frame_metrics:{trunk_lean_from_vertical_deg:179,body_center_x:.9,body_center_y:.9}}]);
+  assert.equal(withUntracked.trunk_lean_from_vertical_deg.mean,10);
+  assert.equal(withUntracked.body_center_path_image_ratio,undefined);
 });
 
 import { selectAnnotatedPoseKeyframes } from './video-pose.js';
@@ -332,7 +335,7 @@ test('targeted keyframes return no image when all annotated frames are untracked
 });
 
 test('pose tracking coverage counts explicit lost frames and measures the longest unsupported interval',()=>{
-  const tracked=Array.from({length:5},(_,i)=>({timestamp:i*.1,visibility:.9,landmarks:Array.from({length:33},()=>({visibility:.9}))}));
+  const tracked=Array.from({length:5},(_,i)=>({timestamp:i*.1,tracking_status:'tracked',visibility:.9,landmarks:Array.from({length:33},()=>({visibility:.9}))}));
   const frames=[tracked[0],tracked[1],{timestamp:.2,visibility:0,landmarks:[],tracking_status:'lost'},tracked[3],tracked[4]];
   const coverage=summarizePoseTrackingCoverage(frames,.4);
   assert.equal(coverage.sample_count,5);
@@ -360,7 +363,7 @@ test('per-joint tracking distinguishes tracked, low-confidence and lost landmark
 });
 
 test('summarizePoseTrackingCoverage uses the absolute analysis window and counts only fully tracked poses',()=>{
-  const pose=(timestamp,visibility=0.9)=>({timestamp,visibility,landmarks:Array.from({length:33},()=>({visibility}))});
+  const pose=(timestamp,visibility=0.9)=>({timestamp,visibility,tracking_status:visibility>=.65?'tracked':'low_visibility',landmarks:Array.from({length:33},()=>({visibility}))});
   const result=summarizePoseTrackingCoverage([pose(10.1),pose(10.5,0.5),pose(10.9)],1,10);
   assert.equal(result.sample_count,3);
   assert.equal(result.detected_samples,2);
