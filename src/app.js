@@ -1622,7 +1622,7 @@ async function saveCourtCalibration(analysisId){
     toast('Court calibré. Écart moyen estimé entre les pieds : '+mean+' m.');
   }catch(error){toast(error.message||'Impossible de calibrer le court.','error');}
 }
-async async function getVideoDuration(file){
+async function getVideoDuration(file){
   const objectUrl=URL.createObjectURL(file),video=document.createElement('video');
   video.muted=true;video.playsInline=true;video.preload='metadata';
   let timeoutId=null;
