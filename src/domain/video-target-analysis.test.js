@@ -349,3 +349,23 @@ test('free-arm guidance stays on the non-dominant arm and never borrows dominant
     assert.doesNotMatch(item.improvement_focus, /angle du bras/);
   }
 });
+
+
+test('knee angle and extension labels resolve only to knee evidence', () => {
+  const pose = {
+    frames: frames(),
+    summary: { metrics: {
+      left_knee_flexion_proxy_deg: { mean: 38, min: 25, max: 52, valid_samples: 8 },
+      right_knee_flexion_proxy_deg: { mean: 44, min: 30, max: 58, valid_samples: 8 },
+      right_elbow_interior_angle_deg: { mean: 121, min: 110, max: 132, valid_samples: 8 },
+      trunk_lean_from_vertical_deg: { mean: 8, min: 4, max: 12, valid_samples: 8 },
+    } },
+  };
+  for (const indicator of ['Angle du genou', 'Extension du genou']) {
+    const item = buildTargetedVideoEvidence(pose, { indicators: [indicator] }).indicators[0];
+    assert.equal(item.status, 'measured_context_only');
+    assert.deepEqual(item.measurements.map(metric => metric.key).sort(), [
+      'left_knee_flexion_proxy_deg', 'right_knee_flexion_proxy_deg',
+    ]);
+  }
+});
