@@ -458,3 +458,22 @@ test('les angles affichés en lecture restent limités aux critères réellement
   assert.deepEqual(filterPlaybackJointAngles(angles, ['Placement des appuis']), []);
   assert.deepEqual(filterPlaybackJointAngles(angles, []), []);
 });
+
+test('les angles de lecture restent strictement liés au critère observé et au côté demandé',()=>{
+  const angles={left_elbow:112,right_elbow:138,left_knee:96,right_knee:121};
+  assert.deepEqual(filterPlaybackJointAngles(angles,['Coude droit']),[
+    {key:'right_elbow',label:'Coude D',value:138}
+  ]);
+  assert.deepEqual(filterPlaybackJointAngles(angles,['Genou gauche']),[
+    {key:'left_knee',label:'Genou G',value:96}
+  ]);
+  assert.deepEqual(filterPlaybackJointAngles(angles,['Épaule']),[]);
+  assert.deepEqual(filterPlaybackJointAngles(angles,['Rotation du bassin']),[]);
+});
+
+test('aucun angle de lecture ne peut être repris sans image suivie valide',()=>{
+  const lost={timestamp:2,tracking_status:'lost',landmarks:[],joint_angles:{right_elbow:138}};
+  const uncertain={timestamp:2.1,tracking_status:'identity_uncertain',landmarks:[],joint_angles:{right_elbow:138}};
+  assert.equal(selectObservedPoseFrameForPlayback([lost],2),null);
+  assert.equal(selectObservedPoseFrameForPlayback([uncertain],2.1),null);
+});
