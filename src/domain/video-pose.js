@@ -6,6 +6,7 @@ import { MAX_ANALYSIS_WINDOW_SECONDS, validateVideoDuration } from './video-cons
 import { buildBiomechanicalOverlay } from './video-biomechanical-overlay.js';
 import { trackDetectedObjectCandidates } from './video-object-tracking.js';
 const MIN_SAMPLES=24,MAX_SAMPLES=600,SAMPLES_PER_SECOND=30,MAX_OVERLAYS=8;
+export function shouldRenderPoseOverlay(visibility){const value=Number(visibility);return Number.isFinite(value)&&value>=.65;}
 export function classifyPoseJointTracking(landmarks){
   if(!Array.isArray(landmarks)||landmarks.length<33)return [];
   return landmarks.map((point,index)=>{const visibility=Number(point?.visibility??0);return {joint_index:index,status:visibility>=.65?'tracked':visibility>=.4?'low_confidence':'lost',visibility:Number((Number.isFinite(visibility)?visibility:0).toFixed(3))};});
@@ -237,7 +238,7 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
       const jointAngles={left_knee:leftKnee,right_knee:rightKnee,left_elbow:leftElbow,right_elbow:rightElbow,left_hip:leftHip,right_hip:rightHip,left_arm_torso:leftArmTorso,right_arm_torso:rightArmTorso,leg_spread:legSpread};
       const frameMetrics=calculateFrameMetrics(landmarks);
       const previous=frames.length?frames[frames.length-1].landmarks:null;
-      const frameOverlay=OVERLAY_SAMPLE_INDICES.has(i)&&visible>.35?drawOverlay(canvas,analysisCanvas,landmarks,previous,seconds,jointAngles,indicators,handedness):null;
+      const frameOverlay=OVERLAY_SAMPLE_INDICES.has(i)&&shouldRenderPoseOverlay(visible)?drawOverlay(canvas,analysisCanvas,landmarks,previous,seconds,jointAngles,indicators,handedness):null;
       frames.push({timestamp:Number(seconds.toFixed(3)),visibility:Number(visible.toFixed(2)),landmarks,joint_angles:jointAngles,biomechanical_overlay:buildBiomechanicalOverlay(landmarks,jointAngles),frame_metrics:frameMetrics,foot_spacing_image_ratio:footSpacing,overlay_data_url:frameOverlay,tracking_status:visible>=.65?'tracked':visible>=.4?'low_visibility':'lost',joint_tracking:jointTracking});
       if(frameOverlay&&visible>bestVisibility&&visible>.48){bestVisibility=visible;overlay=frameOverlay;}
     }

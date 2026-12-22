@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateAngle2D, scaledVideoDimensions, calculateFrameMetrics, summarizeFrameMetrics, segmentTargetedKeyframesByTime, segmentTargetedKeyframesByKinematics } from './video-pose.js';
+import { calculateAngle2D, scaledVideoDimensions, calculateFrameMetrics, summarizeFrameMetrics, segmentTargetedKeyframesByTime, segmentTargetedKeyframesByKinematics, shouldRenderPoseOverlay } from './video-pose.js';
+
+test('masque le squelette si le suivi est incertain ou perdu',()=>{
+  assert.equal(shouldRenderPoseOverlay(0.64),false);
+  assert.equal(shouldRenderPoseOverlay(0.39),false);
+  assert.equal(shouldRenderPoseOverlay(0),false);
+  assert.equal(shouldRenderPoseOverlay(Number.NaN),false);
+  assert.equal(shouldRenderPoseOverlay(0.65),true);
+  assert.equal(shouldRenderPoseOverlay(0.92),true);
+});
 
 test('calculateAngle2D returns a right angle for perpendicular segments',()=>{
   const point=(x,y)=>({x,y,visibility:1});
