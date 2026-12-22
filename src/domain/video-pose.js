@@ -1,4 +1,3 @@
-import * as mediaPipeTasksVision from '@mediapipe/tasks-vision';
 const MEDIAPIPE_WASM_PATH='/mediapipe/wasm';
 const MODEL_URL='/mediapipe/pose_landmarker_lite.task';
 const OBJECT_MODEL_URL='/mediapipe/efficientdet_lite0.tflite';
@@ -91,10 +90,14 @@ export function summarizeFrameMetrics(frames){
   return metrics;
 }
 let poseRuntimeOverride=null;
+let mediaPipeModulePromise=null;
 export function setPoseRuntimeForTests(runtime){poseRuntimeOverride=runtime||null;}
 async function loadMediaPipeRuntime(){
   if(poseRuntimeOverride)return poseRuntimeOverride;
-  const mp=mediaPipeTasksVision;
+  // Keep the large MediaPipe runtime out of the initial Coach In bundle.
+  // It is downloaded only when a coach actually launches a video analysis.
+  mediaPipeModulePromise ||= import('@mediapipe/tasks-vision');
+  const mp=await mediaPipeModulePromise;
   if(!mp?.FilesetResolver||!mp?.PoseLandmarker)throw new Error('Le moteur MediaPipe local est incomplet dans cette version de Coach In.');
   try{
     const vision=await mp.FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_PATH);
