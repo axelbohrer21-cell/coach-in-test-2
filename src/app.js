@@ -301,7 +301,7 @@ function render(page) {
     $('#page-content').innerHTML='<section class="panel"><h2>Impossible d’afficher cette page</h2><p class="muted">Une erreur de chargement est survenue. Réessaie ; si le problème persiste, contacte ton administrateur.</p></section>';
   }
   if(page==='videos') initializeCourtCalibrationCanvases();
-  if(page==='planning') loadWeatherForecast();
+  if(page==='planning') loadWeatherForecast($('#weather-city-select')?.value||'marseille');
   subscribeToMessages();
   if(page==='messages')markVisibleConversationRead();
 }
@@ -2896,32 +2896,45 @@ supabase.auth.onAuthStateChange((_event,session)=>{
 supabase.auth.getSession().then(({data,error})=>{if(error)return showAuth(error.message);if(data.session)loadWorkspace().catch(e=>showAuth(`Erreur de chargement : ${e.message}`));else showAuth();});
 
 
-async function loadWeatherForecast(){
+document.addEventListener('change',event=>{if(event.target?.matches?.('#weather-city-select'))loadWeatherForecast(event.target.value);});
+async function loadWeatherForecast(cityKey='marseille'){
  const panel=$('#weather-panel'); if(!panel)return;
+ const cities={
+  marseille:{name:'MARSEILLE',latitude:43.2965,longitude:5.3698},
+  paris:{name:'PARIS',latitude:48.8566,longitude:2.3522},
+  lyon:{name:'LYON',latitude:45.7640,longitude:4.8357},
+  toulouse:{name:'TOULOUSE',latitude:43.6047,longitude:1.4442},
+  nice:{name:'NICE',latitude:43.7102,longitude:7.2620}
+ };
+ const city=cities[cityKey]||cities.marseille;
+ const selector=$('#weather-city-select'); if(selector&&selector.value!==cityKey)selector.value=cityKey;
+ const cityLabel=$('#weather-city-label');if(cityLabel)cityLabel.textContent='MÉTÉO · '+city.name;
  const request=++weatherRequest;
- const summary=$('#weather-summary'); if(summary)summary.textContent='Chargement des prévisions…';
+ const riskValue=$('#weather-risk-value');if(riskValue)riskValue.textContent='…';
+ const riskTime=$('#weather-risk-time');if(riskTime)riskTime.textContent='Chargement des prévisions…';
+ const windValue=$('#weather-wind');if(windValue)windValue.textContent='— km/h';
+ const rainValue=$('#weather-rain');if(rainValue)rainValue.textContent='— mm';
+ const riskBar=$('#weather-risk-bar');if(riskBar)riskBar.style.width='0%';
  try{
-  const url='https://api.open-meteo.com/v1/forecast?latitude=43.282&longitude=5.516&current=temperature_2m,weather_code,wind_speed_10m&hourly=precipitation_probability,precipitation,weather_code,wind_speed_10m&forecast_days=2&timezone=Europe%2FParis';
-  const response=await fetch(url); if(!response.ok)throw new Error('Prévisions indisponibles');
-  const data=await response.json(); if(request!==weatherRequest||state.currentPage!=='planning')return;
-  const now=Date.now(); const times=data.hourly.time||[];
+  const url='https://api.open-meteo.com/v1/forecast?latitude='+city.latitude+'&longitude='+city.longitude+'&current=temperature_2m,weather_code,wind_speed_10m&hourly=precipitation_probability,precipitation,weather_code,wind_speed_10m&forecast_days=2&timezone=Europe%2FParis';
+  const response=await fetch(url);if(!response.ok)throw new Error('Prévisions indisponibles');
+  const data=await response.json();if(request!==weatherRequest||state.currentPage!=='planning')return;
+  const now=Date.now(),times=data.hourly?.time||[];
   const next=times.map((time,index)=>({time,index,stamp:new Date(time).getTime(),prob:Number(data.hourly.precipitation_probability?.[index]||0),rain:Number(data.hourly.precipitation?.[index]||0)})).filter(row=>row.stamp>=now&&row.stamp<=now+8*3600000);
   const max=next.reduce((best,row)=>row.prob>best.prob?row:best,{prob:0,rain:0,time:''});
   const fmt=time=>new Date(time).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-  const current=data.current||{};
-  const icon=$('#weather-icon'); if(icon)icon.textContent=weatherIcon(current.weather_code);
+  const current=data.current||{},icon=$('#weather-icon');if(icon)icon.textContent=weatherIcon(current.weather_code);
   const windRows=next.map(row=>Number(data.hourly.wind_speed_10m?.[row.index]??0));
   const wind=Math.round(Number(current.wind_speed_10m??(windRows.length?windRows.reduce((sum,value)=>sum+value,0)/windRows.length:0)));
-  const riskValue=$('#weather-risk-value'); if(riskValue)riskValue.textContent=next.length?max.prob+' %':'— %';
-  const riskTime=$('#weather-risk-time'); if(riskTime)riskTime.textContent=!next.length?'Prévisions horaires indisponibles':max.prob===0?'Aucune pluie prévue sur les 8 prochaines heures':max.time?'Vers '+fmt(max.time):'Sur les 8 prochaines heures';
-  const windValue=$('#weather-wind'); if(windValue)windValue.textContent=wind+' km/h';
-  const rainValue=$('#weather-rain'); if(rainValue)rainValue.textContent=next.length?max.rain.toFixed(1).replace('.',',')+' mm':'— mm';
-  const riskBar=$('#weather-risk-bar'); if(riskBar)riskBar.style.width=(next.length?Math.max(0,Math.min(100,max.prob)):0)+'%';
-  const riskLabel=$('#weather-risk-label');
-  const vigilance=$('#weather-vigilance');
+  if(riskValue)riskValue.textContent=next.length?max.prob+' %':'— %';
+  if(riskTime)riskTime.textContent=!next.length?'Prévisions horaires indisponibles':max.prob===0?'Aucune pluie prévue sur les 8 prochaines heures':max.time?'Vers '+fmt(max.time):'Sur les 8 prochaines heures';
+  if(windValue)windValue.textContent=wind+' km/h';
+  if(rainValue)rainValue.textContent=next.length?max.rain.toFixed(1).replace('.',',')+' mm':'— mm';
+  if(riskBar)riskBar.style.width=(next.length?Math.max(0,Math.min(100,max.prob)):0)+'%';
+  const riskLabel=$('#weather-risk-label'),vigilance=$('#weather-vigilance');
   if(vigilance)vigilance.dataset.level=max.prob>=60?'high':max.prob>=30?'moderate':'low';
   if(riskLabel)riskLabel.textContent=!next.length?'Données indisponibles':max.prob>=60?'Risque élevé · anticipe les terrains':max.prob>=30?'Risque modéré · reste attentif':'Risque faible · conditions plutôt favorables';
- }catch(error){if(request===weatherRequest&&state.currentPage==='planning'){const time=$('#weather-risk-time');if(time)time.textContent='Météo temporairement indisponible';const label=$('#weather-risk-label');if(label)label.textContent='Le planning reste disponible';}}
+ }catch(error){if(request===weatherRequest&&state.currentPage==='planning'){if(riskTime)riskTime.textContent='Météo temporairement indisponible';const label=$('#weather-risk-label');if(label)label.textContent='Le planning reste disponible';}}
 }
 function weatherDescription(code){const c=Number(code);if(c===0)return'ciel dégagé';if([1,2,3].includes(c))return'partiellement nuageux';if([45,48].includes(c))return'brouillard';if([51,53,55,56,57].includes(c))return'bruine';if([61,63,65,66,67,80,81,82].includes(c))return'pluie';if([71,73,75,77,85,86].includes(c))return'neige';if([95,96,99].includes(c))return'orage';return'conditions météo';}
 function weatherIcon(code){const c=Number(code);if(c===0)return'☀️';if([1,2].includes(c))return'🌤️';if([3,45,48].includes(c))return'☁️';if([51,53,55,56,57,61,63,65,66,67,80,81,82].includes(c))return'🌧️';if([71,73,75,77,85,86].includes(c))return'🌨️';if([95,96,99].includes(c))return'⛈️';return'🌤️';}
