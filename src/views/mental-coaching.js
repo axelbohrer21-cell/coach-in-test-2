@@ -89,7 +89,7 @@ const mentalDrillCoaching = {"focus":[["Observe si le joueur nomme un seul indic
 mentalModules.forEach(course => course.drills.forEach((drill,index)=>drill.push(...mentalDrillCoaching[course.id][index])));
 const mentalCorrectAnswerIndexes = {
   focus:[1,1,1], confidence:[1,2,0], emotions:[1,1,1], routines:[0,1,0],
-  pressure:[1,1,1], imagery:[1,1,1], mistakes:[1,1,1], tactics:[0,1,0],
+  pressure:[1,1,0], imagery:[1,1,1], mistakes:[1,0,1], tactics:[0,1,0],
   motivation:[1,1,1], breathing:[1,1,0], competition:[0,1,1], coach:[1,1,0]
 };
 mentalModules.forEach(course => {
