@@ -35,17 +35,9 @@ const coachObjectives=()=>state.sessionObjectives?.length?state.sessionObjective
 import { buildSessionProgression } from './domain/session-progression.js';
 import { buildAdaptiveTrainingProgram } from './domain/intelligence.js';
 import { getCoachScheduleType } from './domain/coach-schedule.js';
-import { analyzeVideoPose, selectTargetedPoseKeyframes, segmentTargetedKeyframesByTime, segmentTargetedKeyframesByKinematics } from './domain/video-pose.js';
 import { validateVideoDuration, validateVideoAnalysisWindow } from './domain/video-constraints.js';
 import { getVideoIndicators, normalizeVideoIndicators } from './domain/video-indicators.js';
-import { buildTargetedVideoEvidence, describeTargetedKeyframeCriterion } from './domain/video-target-analysis.js';
-import { buildBiomechanicalToolPlan } from './domain/video-biomechanical-decision.js';
-import { createCoachFeedbackSnapshot } from './domain/video-coach-annotation.js';
-import { detectTennisGesture } from './domain/video-gesture-recognition.js';
-import { detectStrikeCandidates } from './domain/video-strike-events.js';
-import { detectBallNearHandCandidates } from './domain/video-ball-hand-proximity.js';
 import { solveCourtHomography, calibratedFootDistances } from './domain/court-calibration.js';
-import { trackSeededVideoObjectBidirectional, proposeBallRacketContact, combineRacketPointTracks, proposeBallRacketHeadProximity } from './domain/video-object-tracking.js';
 const courtCalibrationSelections=new Map();
 const videoAnnotationDrafts=new Map();
 
@@ -1675,6 +1667,20 @@ async function getVideoDuration(file){
   }finally{URL.revokeObjectURL(objectUrl);video.removeAttribute('src');video.load();}
 }
 async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType='general',handedness='right',cameraView='unknown',criterionId='',criterionLabel='',subtheme='',indicators=[]}){
+  const [targetAnalysis,biomechanics,objectTracking,poseDomain,strikeDetection,ballProximity]=await Promise.all([
+    import('./domain/video-target-analysis.js'),
+    import('./domain/video-biomechanical-decision.js'),
+    import('./domain/video-object-tracking.js'),
+    import('./domain/video-pose.js'),
+    import('./domain/video-strike-events.js'),
+    import('./domain/video-ball-hand-proximity.js')
+  ]);
+  const {buildTargetedVideoEvidence,describeTargetedKeyframeCriterion}=targetAnalysis;
+  const {buildBiomechanicalToolPlan}=biomechanics;
+  const {proposeBallRacketHeadProximity}=objectTracking;
+  const {selectTargetedPoseKeyframes,segmentTargetedKeyframesByTime,segmentTargetedKeyframesByKinematics}=poseDomain;
+  const {detectStrikeCandidates}=strikeDetection;
+  const {detectBallNearHandCandidates}=ballProximity;
   if(!poseAnalysis?.available||!Array.isArray(poseAnalysis.frames)||poseAnalysis.frames.length<3){
     throw new Error(poseAnalysis?.reason||'Détection corporelle insuffisante : vérifie que le joueur est entièrement visible et que la vidéo est lisible sur cet appareil.');
   }
@@ -1805,6 +1811,10 @@ async function seekTrackingFrame(video, seconds){
 }
 
 async function trackVideoObjectFromCoachSeed(analysisId,objectType,x,y){
+  const [{trackSeededVideoObjectBidirectional,proposeBallRacketContact,combineRacketPointTracks,proposeBallRacketHeadProximity},{buildBiomechanicalToolPlan}]=await Promise.all([
+    import('./domain/video-object-tracking.js'),
+    import('./domain/video-biomechanical-decision.js')
+  ]);
   const analysis=(state.videoAnalyses||[]).find(row=>row.id===analysisId);
   const player=$('[data-video-player="'+analysisId+'"]');
   const status=player?.closest('.video-review-player')?.querySelector('[data-video-track-status]');
@@ -1914,6 +1924,8 @@ function requestPoseTargetSelection({timestamp_seconds,frame_data_url,candidates
 }
 
 async function submitVideoAnalysis(form,{fromCamera=false}={}){
+  const {analyzeVideoPose}=await import('./domain/video-pose.js');
+  const {detectTennisGesture}=await import('./domain/video-gesture-recognition.js');
   const button=form.querySelector('button[type=submit]'),file=form.elements.video.files?.[0];
   const playerId=form.elements.player_id?.value||'';
   const title=String(form.elements.title?.value||'').normalize('NFC').replace(/\\s+/g,' ').trim().slice(0,120);
@@ -1974,6 +1986,8 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
   }finally{if(button.isConnected){button.disabled=false;button.textContent='Lancer l’analyse automatique';}}
 }
 async function retryVideoAnalysis(analysisId){
+  const {analyzeVideoPose}=await import('./domain/video-pose.js');
+  const {detectTennisGesture}=await import('./domain/video-gesture-recognition.js');
   const row=(state.videoAnalyses||[]).find(item=>item.id===analysisId);
   const retryableStatus=['uploaded','failed','processing','completed'].includes(row?.status);
   if(!row||!row.video_path||!retryableStatus){toast('Cette vidéo ne peut pas être relancée. Vérifie que le fichier original est toujours conservé.','error');return;}
@@ -2052,6 +2066,7 @@ async function patchVideoAnalysisResult(analysisId,patch,columns={}){
 }
 
 async function saveVideoChecklist(form){
+  const {createCoachFeedbackSnapshot}=await import('./domain/video-coach-annotation.js');
   const id=form.elements.analysis_id.value;
   const row=(state.videoAnalyses||[]).find(item=>item.id===id);
   if(!row||row.coach_id!==state.user.id||!Array.isArray(row.analysis_result?.coach_checklist)){toast('Grille technique introuvable ou non autorisée.','error');return;}
