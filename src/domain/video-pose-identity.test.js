@@ -67,3 +67,34 @@ test('refuse un index de sélection qui ne correspond à aucun candidat valide',
   assert.equal(result.status,'selection_required');
   assert.equal(result.landmarks,null);
 });
+
+test('masque le squelette lorsque deux joueurs deviennent indiscernables au croisement',()=>{
+  const first=selectLockedPoseCandidate([pose(0.35)],null,1000);
+  // Deux candidats très proches : l'association ne doit pas choisir arbitrairement.
+  const crossing=selectLockedPoseCandidate([pose(0.48),pose(0.50)],first.state,1133);
+  assert.equal(crossing.status,'identity_uncertain');
+  assert.equal(crossing.landmarks,null);
+  assert.equal(crossing.state.locked,true);
+});
+
+test('réacquiert la cible après une ambiguïté lorsque sa trajectoire redevient identifiable',()=>{
+  const first=selectLockedPoseCandidate([pose(0.35)],null,1000);
+  const crossing=selectLockedPoseCandidate([pose(0.48),pose(0.50)],first.state,1133);
+  assert.equal(crossing.status,'identity_uncertain');
+  const reacquiredPose=pose(0.43);
+  const reacquired=selectLockedPoseCandidate([reacquiredPose],crossing.state,1166);
+  assert.equal(reacquired.status,'locked');
+  assert.equal(reacquired.landmarks,reacquiredPose);
+});
+
+test('ne verrouille pas un candidat invalide pendant une occultation partielle',()=>{
+  const first=selectLockedPoseCandidate([pose(0.3)],null,1000);
+  const partial=pose(0.31);
+  partial[11]={x:0.31,y:0.25,visibility:0.1};
+  partial[12]={x:0.31,y:0.25,visibility:0.1};
+  partial[23]={x:0.31,y:0.55,visibility:0.1};
+  partial[24]={x:0.31,y:0.55,visibility:0.1};
+  const result=selectLockedPoseCandidate([partial],first.state,1033);
+  assert.equal(result.status,'occluded');
+  assert.equal(result.landmarks,null);
+});
