@@ -90,13 +90,17 @@ function summarizeFramesMetric(frames, key) {
 function summarizeMetric(pose, key) {
   const sourceKey = sourceMetricKey(key);
   const summary = pose?.summary?.metrics?.[sourceKey];
-  if (summary && (finite(summary.mean) || finite(summary.total))) return {
+  const validSamples = Number(summary?.valid_samples ?? summary?.count ?? 0);
+  // A summary is authoritative only when it explicitly carries enough valid
+  // observations. Otherwise, recompute from tracked frame-level evidence.
+  if (summary && Number.isInteger(validSamples) && validSamples >= 3 &&
+      (finite(summary.mean) || finite(summary.total))) return {
     label: METRIC_LABELS[key] || key,
     mean: finite(summary.mean) ? Number(summary.mean) : null,
     total: finite(summary.total) ? Number(summary.total) : null,
     min: finite(summary.min) ? Number(summary.min) : null,
     max: finite(summary.max) ? Number(summary.max) : null,
-    valid_samples: Math.max(0, Math.floor(Number(summary.valid_samples ?? summary.count ?? 0))),
+    valid_samples: validSamples,
   };
   return summarizeFramesMetric(pose?.frames || [], key);
 }
