@@ -134,8 +134,8 @@ export function clubLifePage(isCoach=false) {
         <div class="club-event-date-range"><span aria-hidden="true">▦</span><strong>${safe(dateLabel)}</strong></div>
         ${row.description?'<p>'+safe(row.description)+'</p>':''}
         <div class="club-event-details">
-          <span><b>HORAIRE</b><strong>${safe(timeRange(row)||'À confirmer')}</strong></span>
-          <span><b>LIEU</b><strong>${safe(row.location||'À confirmer')}</strong></span>
+          <div class="club-event-info-tile club-event-time-tile"><span class="club-event-info-icon" aria-hidden="true">◷</span><div><b>QUAND ?</b><strong>${safe(timeRange(row)||'À confirmer')}</strong></div></div>
+          <div class="club-event-info-tile club-event-place-tile"><span class="club-event-info-icon" aria-hidden="true">⌖</span><div><b>OÙ ?</b><strong>${safe(row.location||'Lieu à confirmer')}</strong></div></div>
         </div>
         ${link?'<a class="btn subtle club-signup" href="'+link+'" target="_blank" rel="noopener noreferrer">Informations / inscription ↗</a>':''}
       </div>
