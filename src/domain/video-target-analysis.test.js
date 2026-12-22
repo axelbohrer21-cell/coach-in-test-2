@@ -310,3 +310,25 @@ test('pelvis rotation guidance does not fall through to shoulder rotation advice
   assert.match(result.indicators[0].improvement_focus, /coordination du bassin/);
   assert.doesNotMatch(result.indicators[0].improvement_focus, /orientation apparente des épaules/);
 });
+
+
+test('wrist, racket, toss and contact never inherit body measurements as automatic evidence', () => {
+  const pose = {
+    frames: frames(),
+    summary: { metrics: {
+      right_elbow_interior_angle_deg: { mean: 121, min: 110, max: 132, valid_samples: 8 },
+      trunk_lean_from_vertical_deg: { mean: 8, min: 4, max: 12, valid_samples: 8 },
+      body_center_path_image_ratio: { total: 0.3, valid_samples: 8 },
+    } },
+  };
+  const labels = ['Poignet', 'Raquette', 'Lancer de balle', 'Point de contact'];
+  const result = buildTargetedVideoEvidence(pose, { indicators: labels });
+  for (const item of result.indicators) {
+    assert.equal(item.status, 'coach_visual_review_required', item.indicator);
+    assert.equal(item.measurements.length, 0, item.indicator);
+  }
+  assert.match(result.indicators[0].improvement_focus, /poignet/);
+  assert.match(result.indicators[1].improvement_focus, /raquette/);
+  assert.match(result.indicators[2].improvement_focus, /lancer/);
+  assert.match(result.indicators[3].improvement_focus, /contact/);
+});
