@@ -1,0 +1,70 @@
+-- FORENSIC RECOVERY COPY FROM PREPRODUCTION MIGRATION REGISTRY
+-- Original version: 20261115185403
+-- Original name: secure_rpc_and_fix_booking_profile_policies
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+
+-- Coach In: sécurité des RPC et correction des règles de réservation/profil.
+-- Les RPC métier restent accessibles aux utilisateurs connectés uniquement.
+
+REVOKE EXECUTE ON FUNCTION public.add_existing_player_to_coach(text) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.cancel_private_booking(uuid) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.invite_coach_to_player(uuid, text) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.is_coach() FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.is_linked_player(uuid) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.request_private_booking(uuid, date, time without time zone, integer, smallint) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.respond_coach_player_invitation(uuid, boolean) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.review_private_booking(uuid, text, text) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.revoke_coach_player_invitation(uuid) FROM PUBLIC, anon;
+
+-- Cette fonction est déclenchée par le trigger d'inscription, pas appelée depuis l'API.
+REVOKE EXECUTE ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
+
+-- Un joueur peut modifier son propre profil. Un coach peut modifier uniquement
+-- le profil d'un joueur qui lui est associé.
+DROP POLICY IF EXISTS profiles_update_self_or_linked_player ON public.profiles;
+CREATE POLICY profiles_update_self_or_linked_player
+ON public.profiles
+FOR UPDATE
+TO authenticated
+USING (
+  id = (SELECT auth.uid())
+  OR (
+    public.is_coach()
+    AND EXISTS (
+      SELECT 1
+      FROM public.coach_players cp
+      WHERE cp.coach_id = (SELECT auth.uid())
+        AND cp.player_id = profiles.id
+    )
+  )
+)
+WITH CHECK (
+  id = (SELECT auth.uid())
+  OR (
+    public.is_coach()
+    AND EXISTS (
+      SELECT 1
+      FROM public.coach_players cp
+      WHERE cp.coach_id = (SELECT auth.uid())
+        AND cp.player_id = profiles.id
+    )
+  )
+);
+
+-- Un joueur ne peut créer une réservation que vers un coach auquel il est relié.
+DROP POLICY IF EXISTS booking_player_insert ON public.booking_requests;
+CREATE POLICY booking_player_insert
+ON public.booking_requests
+FOR INSERT
+TO authenticated
+WITH CHECK (
+  player_id = (SELECT auth.uid())
+  AND EXISTS (
+    SELECT 1
+    FROM public.coach_players cp
+    WHERE cp.player_id = (SELECT auth.uid())
+      AND cp.coach_id = booking_requests.coach_id
+  )
+);
+

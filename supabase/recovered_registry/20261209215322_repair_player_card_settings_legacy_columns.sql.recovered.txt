@@ -1,0 +1,12 @@
+-- FORENSIC RECOVERY COPY FROM PREPRODUCTION MIGRATION REGISTRY
+-- Original version: 20261209215322
+-- Original name: repair_player_card_settings_legacy_columns
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+alter table public.player_card_settings
+  alter column overall_override type smallint using overall_override::smallint;
+alter table public.player_card_settings
+  add column if not exists updated_by uuid references public.profiles(id);
+alter table public.player_card_settings
+  alter column updated_by set not null;
+drop policy if exists player_card_settings_select_self_or_linked_coach on public.player_card_settings;

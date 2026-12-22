@@ -1,0 +1,24 @@
+-- FORENSIC RECOVERY COPY FROM PREPRODUCTION MIGRATION REGISTRY
+-- Original version: 20261216160455
+-- Original name: align_test_function_execute_grants_with_production_20261216
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+
+revoke all on function private.clear_group_course_court_assignment() from public;
+revoke all on function private.get_coach_player_invitation_inbox() from service_role;
+revoke all on function private.get_player_coach_unavailability(uuid[]) from service_role;
+revoke all on function private.get_player_video_analyses() from service_role;
+revoke all on function private.rotate_coach_referral_link(uuid) from service_role;
+revoke all on function public.add_existing_player_to_coach(text) from service_role;
+revoke all on function public.cancel_private_booking(uuid) from service_role;
+revoke all on function public.get_player_coach_unavailability(uuid[]) from service_role;
+revoke all on function public.invite_coach_to_player(uuid,text) from service_role;
+revoke all on function public.mark_coach_in_message_read(uuid) from service_role;
+revoke all on function public.notify_player_achievement_unlocked(uuid) from service_role;
+revoke all on function public.notify_player_existing_evaluation(uuid) from service_role;
+revoke all on function public.respond_coach_player_invitation(uuid,boolean) from service_role;
+revoke all on function public.revoke_coach_player_invitation(uuid) from service_role;
+revoke all on function public.request_private_booking(uuid,date,time without time zone,integer,smallint) from public;
+revoke all on function public.review_private_booking(uuid,text,text) from public;
+grant execute on function public.purge_expired_coach_in_notifications() to service_role;
+

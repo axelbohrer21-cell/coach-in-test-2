@@ -1,0 +1,10 @@
+-- FORENSIC RECOVERY COPY FROM PRODUCTION MIGRATION REGISTRY
+-- Original version: 20261124153727
+-- Original name: harden_push_trigger_and_player_schedule_rpc
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+revoke all on function public.enqueue_coach_in_push() from public, anon, authenticated;
+revoke all on function public.get_player_coach_unavailability(uuid[]) from public, anon;
+grant execute on function public.get_player_coach_unavailability(uuid[]) to authenticated;
+create index if not exists idx_push_subscriptions_user_id on public.push_subscriptions(user_id);
+

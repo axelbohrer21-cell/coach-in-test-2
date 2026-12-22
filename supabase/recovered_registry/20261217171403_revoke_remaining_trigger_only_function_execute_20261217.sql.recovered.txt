@@ -1,0 +1,20 @@
+-- FORENSIC RECOVERY COPY FROM PREPRODUCTION MIGRATION REGISTRY
+-- Original version: 20261217171403
+-- Original name: revoke_remaining_trigger_only_function_execute_20261217
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+-- Trigger-only SECURITY DEFINER functions must not be callable as RPC endpoints.
+-- PostgreSQL invokes these functions through their attached triggers; revoking
+-- direct EXECUTE does not prevent trigger execution.
+begin;
+
+revoke all on function private.sync_player_to_core_coaches()
+  from public, anon, authenticated;
+
+revoke all on function private.validate_coach_b_group_schedule()
+  from public, anon, authenticated;
+
+revoke all on function private.validate_coach_b_group_session_schedule()
+  from public, anon, authenticated;
+
+commit;

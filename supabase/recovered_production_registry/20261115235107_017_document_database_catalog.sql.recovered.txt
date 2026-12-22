@@ -1,0 +1,31 @@
+-- FORENSIC RECOVERY COPY FROM PRODUCTION MIGRATION REGISTRY
+-- Original version: 20261115235107
+-- Original name: 017_document_database_catalog
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+comment on table public.profiles is 'COACH IN / 01 — Comptes, rôles et fiche joueur. Un profil unique par utilisateur Auth.';
+comment on table public.coach_players is 'COACH IN / 01 — Relations coach-joueur autorisées. Sert de base au contrôle d’accès.';
+comment on table public.coach_player_invitations is 'COACH IN / 01 — Invitations de partage de fiche entre coachs.';
+comment on table public.player_access_requests is 'COACH IN / 01 — Demandes de rattachement envoyées par les joueurs.';
+comment on table public.training_sessions is 'COACH IN / 02 — Planning et séances individuelles. created_by identifie le coach auteur.';
+comment on table public.group_sessions is 'COACH IN / 02 — Séances collectives planifiées.';
+comment on table public.group_course_series is 'COACH IN / 02 — Séries récurrentes de cours collectifs et objectifs annuels.';
+comment on table public.coach_unavailability is 'COACH IN / 02 — Indisponibilités privées du coach.';
+comment on table public.coach_weekly_availability is 'COACH IN / 02 — Plages hebdomadaires ouvertes aux demandes de cours particuliers.';
+comment on table public.booking_requests is 'COACH IN / 02 — Demandes de réservation de cours particuliers et décisions du coach.';
+comment on table public.session_library is 'COACH IN / 03 — Bibliothèque personnelle de séances collectives et particulières.';
+comment on table public.criteria_catalog is 'COACH IN / 04 — Catalogue de critères d’évaluation propre à chaque coach.';
+comment on table public.evaluations is 'COACH IN / 04 — Bilans joueurs. created_by conserve le coach auteur.';
+comment on table public.evaluation_criteria is 'COACH IN / 04 — Critères positifs et axes de progrès sélectionnés dans un bilan.';
+comment on table public.coach_session_notes is 'COACH IN / 04 — Notes privées accessibles uniquement au coach auteur.';
+comment on table public.player_challenges is 'COACH IN / 05 — Défis de progression propres à un coach et à un joueur.';
+comment on table public.player_achievements is 'COACH IN / 05 — Acquis validés, suivis séparément par coach.';
+comment on table public.coach_notifications is 'COACH IN / 06 — Notifications internes destinées aux coachs.';
+comment on table public.player_notifications is 'COACH IN / 06 — Notifications internes destinées aux joueurs.';
+comment on table public.notification_preferences is 'COACH IN / 06 — Préférences de notifications par utilisateur.';
+comment on table public.coach_settings is 'COACH IN / 06 — Paramètres personnels du coach.';
+comment on table public.coach_player_messages is 'COACH IN / 07 — Messages et pièces jointes privés entre un coach et un joueur.';
+comment on view public.player_sessions is 'COACH IN / VUES JOUEUR — Séances publiables du joueur, avec identification du coach auteur.';
+comment on view public.player_evaluations is 'COACH IN / VUES JOUEUR — Bilans publiables du joueur, avec identification du coach auteur.';
+comment on view public.player_evaluation_criteria is 'COACH IN / VUES JOUEUR — Critères visibles issus des bilans du joueur.';
+comment on view public.coach_player_invitation_inbox is 'COACH IN / VUES COACH — Boîte de réception des invitations de partage en attente.';

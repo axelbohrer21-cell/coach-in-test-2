@@ -1,0 +1,43 @@
+-- FORENSIC RECOVERY COPY FROM PRODUCTION MIGRATION REGISTRY
+-- Original version: 20261116083215
+-- Original name: add_recovered_footwork_criteria
+-- Local same-name candidate differs at SQL-token level; this copy preserves the registry version with environment-specific values redacted.
+-- DO NOT EXECUTE: archival copy only.
+
+insert into public.criteria_catalog (coach_id,main_theme,subtheme,criterion,criterion_type,display_order)
+select p.id,v.main_theme,v.subtheme,v.criterion,v.criterion_type,v.display_order
+from public.profiles p
+cross join (values
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Ajustement des appuis avant la frappe','positive',1),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Anticipation des déplacements','positive',2),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Coordination des déplacements et de la frappe','positive',3),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Déplacement efficace vers l’avant','positive',4),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Déplacement latéral efficace','positive',5),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Déplacement vers l’arrière maîtrisé','positive',6),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Équilibre dynamique','positive',7),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Explosivité au démarrage','positive',8),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Fluidité des déplacements','positive',9),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Gestion des petits pas d’ajustement','positive',10),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Placement par rapport à la balle','positive',11),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Qualité de la reprise d’appuis','positive',12),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Réactivité au démarrage','positive',13),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Repositionnement après la frappe','positive',14),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Stabilité des appuis','positive',15),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Utilisation des appuis en déplacement','positive',16),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Appui semi-ouvert','positive',17),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Replacement rapide','positive',18),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Appuis trop statiques','improvement',1),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Déséquilibre à la frappe','improvement',2),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Difficulté à changer de direction','improvement',3),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Difficulté à se déplacer vers l’avant','improvement',4),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Difficulté à se déplacer vers l’arrière','improvement',5),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Déplacements latéraux inefficaces','improvement',6),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Enchaînement des appuis irrégulier','improvement',7),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Mauvais placement par rapport à la balle','improvement',8),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Pas de reprise d’appui','improvement',9),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Reprise d’appuis trop tardive','improvement',10),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Replacement trop lent','improvement',11),
+ ('Jeu de jambes/déplacements','Jeu de jambes et déplacements','Utilisation insuffisante des petits pas d’ajustement','improvement',12)
+) as v(main_theme,subtheme,criterion,criterion_type,display_order)
+where p.email='redacted-email@example.invalid' and p.role='coach'
+and not exists(select 1 from public.criteria_catalog c where c.coach_id=p.id and c.main_theme=v.main_theme and c.subtheme=v.subtheme and c.criterion=v.criterion and c.criterion_type=v.criterion_type);

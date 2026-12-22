@@ -211,7 +211,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y postgresql-client gnupg
+          sudo apt-get install -y postgresql-client gnupg libtap-parser-sourcehandler-pgtap-perl
 
       - name: Decrypt backup into isolated runner workspace
         env:
@@ -404,6 +404,21 @@ jobs:
           ORDER BY schemaname;
           SQL
           echo "Application database restore completed in disposable PostgreSQL."
+
+      - name: Install pgTAP in the disposable PostgreSQL service
+        run: |
+          set -euo pipefail
+          pg_container_id="$(docker ps --filter ancestor=postgres:17 --format '{{.ID}}' | head -n 1)"
+          test -n "$pg_container_id"
+          docker exec --user root "$pg_container_id" bash -lc \
+            'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-17-pgtap && rm -rf /var/lib/apt/lists/*'
+
+      - name: Run pgTAP catalog contract tests on the disposable restore
+        env:
+          PGPASSWORD: restore_test_only
+        run: |
+          set -euo pipefail
+          PGPASSWORD=restore_test_only pg_prove --dbname=coach_in_restore --host=127.0.0.1 --port=5432 --username=postgres --ext .sql supabase/tests/rls_catalog.test.sql
 
       - name: Report managed Supabase components requiring a separate restore path
         run: |

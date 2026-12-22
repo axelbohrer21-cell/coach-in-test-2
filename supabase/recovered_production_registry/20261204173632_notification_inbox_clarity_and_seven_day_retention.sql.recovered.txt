@@ -1,0 +1,53 @@
+-- FORENSIC RECOVERY COPY FROM PRODUCTION MIGRATION REGISTRY
+-- Original version: 20261204173632
+-- Original name: notification_inbox_clarity_and_seven_day_retention
+-- DO NOT EXECUTE: archival copy only; environment-specific identifiers and credentials are redacted.
+
+-- Coach In: automatically purge notification inbox records older than seven days.
+create index if not exists coach_notifications_created_at_retention_idx
+  on public.coach_notifications(created_at);
+create index if not exists player_notifications_created_at_retention_idx
+  on public.player_notifications(created_at);
+
+create or replace function public.purge_expired_coach_in_notifications()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_coach_deleted integer := 0;
+  v_player_deleted integer := 0;
+begin
+  delete from public.coach_notifications
+  where created_at < now() - interval '7 days';
+  get diagnostics v_coach_deleted = row_count;
+
+  delete from public.player_notifications
+  where created_at < now() - interval '7 days';
+  get diagnostics v_player_deleted = row_count;
+
+  return v_coach_deleted + v_player_deleted;
+end;
+$function$;
+
+revoke all on function public.purge_expired_coach_in_notifications() from public, anon, authenticated;
+grant execute on function public.purge_expired_coach_in_notifications() to postgres, service_role;
+
+-- Remove already-expired records immediately, then keep the inbox clean every hour.
+select public.purge_expired_coach_in_notifications();
+
+do $$
+declare v_job record;
+begin
+  for v_job in select jobid from cron.job where jobname = 'coach-in-notification-retention'
+  loop
+    perform cron.unschedule(v_job.jobid);
+  end loop;
+  perform cron.schedule(
+    'coach-in-notification-retention',
+    '17 * * * *',
+    'select public.purge_expired_coach_in_notifications();'
+  );
+end;
+$$;
