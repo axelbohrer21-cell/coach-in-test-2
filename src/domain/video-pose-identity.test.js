@@ -122,3 +122,16 @@ test('refuse une image arrivée dans le désordre sans modifier le dernier verro
   assert.equal(outOfOrder.landmarks,null);
   assert.equal(outOfOrder.state,second.state);
 });
+
+
+test('refuse une association ambiguë lors d’un changement de direction rapide plutôt que suivre un autre joueur',()=>{
+  const first=selectLockedPoseCandidate([pose(0.35)],null,1000);
+  const moving=selectLockedPoseCandidate([pose(0.42)],first.state,1033);
+  assert.equal(moving.status,'locked');
+  // La cible repart brusquement vers la gauche tandis qu’un autre joueur occupe
+  // la zone prédite par l’ancienne vitesse : l’identité ne doit pas basculer.
+  const reversal=pose(0.39);
+  const other=pose(0.56,1.02);
+  const result=selectLockedPoseCandidate([other,reversal],moving.state,1066);
+  assert.notEqual(result.landmarks,other);
+});
