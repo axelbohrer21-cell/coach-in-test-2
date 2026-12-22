@@ -10661,3 +10661,69 @@ img, video, canvas, svg {
   #auth-view .auth-card .stack input,#auth-view .auth-card .stack select{min-height:37px!important;height:37px!important}
   #auth-view .auth-card #auth-submit{min-height:40px!important;height:40px!important}
 }
+
+
+/* Coach In mobile auth — full-page integrated card */
+@media(max-width:680px){
+  html:has(#auth-view:not(.hidden)),body:has(#auth-view:not(.hidden)){
+    width:100%;height:100%;min-height:0;overflow:hidden!important;
+    background:#061522!important;
+  }
+  #auth-view.auth-wrap{
+    position:fixed!important;inset:0!important;
+    width:100%!important;height:100vh!important;height:100svh!important;height:100dvh!important;
+    min-height:0!important;max-height:none!important;
+    padding:calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom))!important;
+    overflow:hidden!important;
+    background:
+      radial-gradient(ellipse at 86% 12%,rgba(54,198,208,.16),transparent 34%),
+      radial-gradient(ellipse at 7% 84%,rgba(178,239,94,.10),transparent 36%),
+      linear-gradient(155deg,#061522 0%,#09233a 56%,#071426 100%)!important;
+  }
+  #auth-view .auth-layout{
+    position:relative!important;display:block!important;
+    width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;
+    overflow:hidden!important;
+  }
+  #auth-view .auth-card{
+    position:absolute!important;inset:0!important;z-index:1!important;
+    display:flex!important;flex-direction:column!important;
+    width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;
+    margin:0!important;overflow-y:auto!important;overscroll-behavior:contain!important;
+    padding:clamp(205px,34dvh,270px) clamp(20px,5.5vw,30px) calc(18px + env(safe-area-inset-bottom))!important;
+    border:1px solid rgba(95,202,224,.26)!important;border-radius:26px!important;
+    background:linear-gradient(155deg,rgba(15,39,61,.98),rgba(7,22,39,.99))!important;
+    box-shadow:0 18px 48px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.025)!important;
+    scrollbar-width:none;
+  }
+  #auth-view .auth-card::-webkit-scrollbar{display:none}
+  #auth-view .auth-visual{
+    position:absolute!important;z-index:2!important;top:0!important;left:0!important;right:0!important;
+    height:clamp(190px,33dvh,255px)!important;min-height:0!important;
+    padding:calc(17px + env(safe-area-inset-top)) clamp(20px,5.5vw,30px) 12px!important;
+    background:transparent!important;border:0!important;
+    pointer-events:none;
+  }
+  #auth-view .auth-visual-top{display:none!important}
+  #auth-view .auth-visual-copy{margin:0!important;max-width:90%!important}
+  #auth-view .auth-visual-copy .eyebrow{font-size:9px!important;letter-spacing:2px!important;margin:0 0 8px!important}
+  #auth-view .auth-visual-copy h2{font-size:clamp(31px,8.5vw,43px)!important;line-height:.98!important;letter-spacing:-.06em!important;margin:0!important}
+  #auth-view .auth-visual-copy>p:last-child{font-size:12px!important;margin-top:8px!important}
+  #auth-view .auth-court-art{width:62vw!important;height:62vw!important;right:-20%!important;top:-30%!important;opacity:.42!important}
+  #auth-view .auth-card .auth-mobile-brand{display:none!important}
+  #auth-view .auth-card-heading{margin-bottom:clamp(13px,2.2dvh,20px)!important}
+  #auth-view .auth-card .stack{gap:clamp(10px,1.7dvh,14px)!important}
+  #auth-view .auth-card .stack input,#auth-view .auth-card .stack select{
+    min-height:clamp(45px,5.8dvh,53px)!important;padding:10px 14px!important;
+  }
+  #auth-view .auth-card #auth-submit{min-height:clamp(49px,6.2dvh,57px)!important}
+  #auth-view .auth-card-foot{margin-top:auto!important;padding-top:16px!important}
+}
+@media(max-height:700px) and (max-width:680px){
+  #auth-view .auth-card{padding-top:clamp(175px,29dvh,215px)!important}
+  #auth-view .auth-visual{height:clamp(165px,28dvh,205px)!important}
+  #auth-view .auth-card-heading{margin-bottom:10px!important}
+  #auth-view .auth-card .stack{gap:8px!important}
+  #auth-view .auth-card .stack input,#auth-view .auth-card .stack select{min-height:42px!important}
+  #auth-view .auth-card #auth-submit{min-height:46px!important}
+}
