@@ -16,7 +16,7 @@ const validPoint = point =>
   visibilityOf(point) >= MIN_VISIBILITY;
 
 function regionScore(landmarks, indices) {
-  return indices.reduce((sum, index) => sum + visibilityOf(landmarks[index]), 0) / indices.length;
+  return indices.reduce((sum, index) => sum + (validPoint(landmarks[index]) ? visibilityOf(landmarks[index]) : 0), 0) / indices.length;
 }
 
 export function buildPoseBodyReference(landmarks) {
