@@ -228,19 +228,20 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
       objectDetectionFrames.push({timestamp_ms:frameTimestamp,detections:ballDetections});
       const points=result.landmarks?.[0];if(!points){poseContinuityState={status:'lost',reacquire_count:0,timestamp_ms:frameTimestamp,smoothed_landmarks:null};frames.push({timestamp:Number(seconds.toFixed(3)),visibility:0,landmarks:[],joint_angles:{},biomechanical_overlay:null,frame_metrics:null,foot_spacing_image_ratio:null,overlay_data_url:null,tracking_status:'lost',body_reference:null});continue;}
       const rawLandmarks=points.map(roundPoint);const continuity=updatePoseContinuity(rawLandmarks,poseContinuityState,frameTimestamp);poseContinuityState=continuity.state;const landmarks=continuity.landmarks,visible=continuity.confidence;const jointTracking=classifyPoseJointTracking(landmarks);
-      const leftKnee=calculateAngle2D(landmarks[23],landmarks[25],landmarks[27]),rightKnee=calculateAngle2D(landmarks[24],landmarks[26],landmarks[28]);
-      const leftElbow=calculateAngle2D(landmarks[11],landmarks[13],landmarks[15]),rightElbow=calculateAngle2D(landmarks[12],landmarks[14],landmarks[16]);
-      const leftHip=calculateAngle2D(landmarks[11],landmarks[23],landmarks[25]),rightHip=calculateAngle2D(landmarks[12],landmarks[24],landmarks[26]);
+      const poseIsTracked=continuity.status==='tracked';
+      const leftKnee=poseIsTracked?calculateAngle2D(landmarks[23],landmarks[25],landmarks[27]):null,rightKnee=poseIsTracked?calculateAngle2D(landmarks[24],landmarks[26],landmarks[28]):null;
+      const leftElbow=poseIsTracked?calculateAngle2D(landmarks[11],landmarks[13],landmarks[15]):null,rightElbow=poseIsTracked?calculateAngle2D(landmarks[12],landmarks[14],landmarks[16]):null;
+      const leftHip=poseIsTracked?calculateAngle2D(landmarks[11],landmarks[23],landmarks[25]):null,rightHip=poseIsTracked?calculateAngle2D(landmarks[12],landmarks[24],landmarks[26]):null;
       // Angle bras-tronc au niveau de l'épaule et ouverture des jambes depuis le bassin.
-      const leftArmTorso=calculateAngle2D(landmarks[23],landmarks[11],landmarks[13]),rightArmTorso=calculateAngle2D(landmarks[24],landmarks[12],landmarks[14]);
-      const hipCenter={x:(landmarks[23].x+landmarks[24].x)/2,y:(landmarks[23].y+landmarks[24].y)/2};
-      const legSpread=calculateAngle2D(landmarks[27],{...hipCenter,visibility:Math.min(landmarks[23].visibility,landmarks[24].visibility)},landmarks[28]);
-      const footSpacing=Number(Math.abs(landmarks[27].x-landmarks[28].x).toFixed(3));
+      const leftArmTorso=poseIsTracked?calculateAngle2D(landmarks[23],landmarks[11],landmarks[13]):null,rightArmTorso=poseIsTracked?calculateAngle2D(landmarks[24],landmarks[12],landmarks[14]):null;
+      const hipCenter=poseIsTracked?{x:(landmarks[23].x+landmarks[24].x)/2,y:(landmarks[23].y+landmarks[24].y)/2}:null;
+      const legSpread=poseIsTracked?calculateAngle2D(landmarks[27],{...hipCenter,visibility:Math.min(landmarks[23].visibility,landmarks[24].visibility)},landmarks[28]):null;
+      const footSpacing=poseIsTracked?Number(Math.abs(landmarks[27].x-landmarks[28].x).toFixed(3)):null;
       const jointAngles={left_knee:leftKnee,right_knee:rightKnee,left_elbow:leftElbow,right_elbow:rightElbow,left_hip:leftHip,right_hip:rightHip,left_arm_torso:leftArmTorso,right_arm_torso:rightArmTorso,leg_spread:legSpread};
-      const frameMetrics=calculateFrameMetrics(landmarks);
+      const frameMetrics=poseIsTracked?calculateFrameMetrics(landmarks):null;
       const previous=frames.length&&frames[frames.length-1].tracking_status==='tracked'?frames[frames.length-1].landmarks:null;
       const frameOverlay=OVERLAY_SAMPLE_INDICES.has(i)&&continuity.status==='tracked'&&shouldRenderPoseOverlay(visible)?drawOverlay(canvas,analysisCanvas,landmarks,previous,seconds,jointAngles,indicators,handedness):null;
-      frames.push({timestamp:Number(seconds.toFixed(3)),visibility:Number(visible.toFixed(2)),landmarks,joint_angles:jointAngles,biomechanical_overlay:buildBiomechanicalOverlay(landmarks,jointAngles),frame_metrics:frameMetrics,foot_spacing_image_ratio:footSpacing,overlay_data_url:frameOverlay,tracking_status:continuity.status==='tracked'?'tracked':continuity.status==='uncertain'?'low_visibility':'lost',joint_tracking:jointTracking,body_reference:continuity.body_reference,tracking_diagnostics:continuity.diagnostics});
+      frames.push({timestamp:Number(seconds.toFixed(3)),visibility:Number(visible.toFixed(2)),landmarks,joint_angles:jointAngles,biomechanical_overlay:poseIsTracked?buildBiomechanicalOverlay(landmarks,jointAngles):null,frame_metrics:frameMetrics,foot_spacing_image_ratio:footSpacing,overlay_data_url:frameOverlay,tracking_status:continuity.status==='tracked'?'tracked':continuity.status==='uncertain'?'low_visibility':'lost',joint_tracking:jointTracking,body_reference:continuity.body_reference,tracking_diagnostics:continuity.diagnostics});
       if(frameOverlay&&visible>bestVisibility&&visible>.48){bestVisibility=visible;overlay=frameOverlay;}
     }
     if(!frames.length)return {available:false,reason:'Aucune silhouette complète détectée de façon exploitable.'};
