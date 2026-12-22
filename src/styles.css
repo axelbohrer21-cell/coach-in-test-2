@@ -1427,6 +1427,11 @@ button,a,input,select,textarea{touch-action:manipulation}
 .weather-vigilance[data-level=high]{border-color:rgba(255,118,95,.55);background:rgba(77,35,37,.32)}
 .weather-vigilance[data-level=high] .weather-alert-mark{background:#6c3036;color:#ffb0a5}
 @media(max-width:520px){.weather-panel{gap:15px;padding:16px}.weather-hero{gap:12px}.weather-illustration{flex-basis:62px;width:62px;height:62px;font-size:36px;border-radius:17px}.weather-risk-line{gap:9px}.weather-risk-line>strong{font-size:40px}.weather-risk-line>span{padding:8px 11px;font-size:12px}.weather-details{gap:9px}.weather-detail{align-items:flex-start;flex-direction:column;gap:8px;padding:12px}.weather-detail-icon{width:32px;height:32px;flex-basis:32px;font-size:22px}.weather-detail strong{font-size:20px}}
+.weather-city-picker{display:grid;gap:6px;margin:2px 0 4px;max-width:260px}
+.weather-city-picker label{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.weather-city-picker select{width:100%;min-height:44px;padding:10px 38px 10px 13px;border:1px solid rgba(103,196,239,.42);border-radius:12px;background:#102b42;color:#f2f7ff;font:inherit;font-size:15px;font-weight:750;outline:none}
+.weather-city-picker select:focus-visible{border-color:#64d2f5;box-shadow:0 0 0 3px rgba(100,210,245,.18)}
+@media(max-width:520px){.weather-city-picker{max-width:none;width:100%}.weather-city-picker select{min-height:46px}}
 /* Cadre collectif : libellé visible sur toute la hauteur du créneau */
 .calendar-group-frame{min-height:29px;justify-content:stretch;padding:0 5px}
 .calendar-group-frame-label{flex:1;min-height:25px;width:100%;justify-content:center;gap:7px;padding:3px 6px;background:transparent;border-radius:0;font-size:9px}
