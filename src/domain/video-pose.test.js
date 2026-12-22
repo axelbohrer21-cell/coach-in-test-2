@@ -275,7 +275,7 @@ test('kinematic phase segmentation excludes frames without reliable target track
   });
   const result=segmentTargetedKeyframesByKinematics(frames);
   assert.equal(result.available,false);
-  assert.match(result.note,/huit images avec une identité et une pose suivies/);
+  assert.match(result.note,/huit images consécutives avec une identité et une pose suivies/);
 });
 
 
