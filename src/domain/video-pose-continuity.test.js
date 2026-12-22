@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildPoseBodyReference, updatePoseContinuity } from './video-pose-continuity.js';
+
+function fullPose(xOffset = 0) {
+  return Array.from({ length: 33 }, (_, index) => ({
+    x: 0.2 + (index % 5) * 0.08 + xOffset,
+    y: 0.12 + Math.floor(index / 5) * 0.09,
+    visibility: 1
+  }));
+}
+
+test('reacquiert le joueur après deux observations valides sans raccorder une ancienne trajectoire', () => {
+  const first = updatePoseContinuity(fullPose(), null, 1000);
+  assert.equal(first.status, 'uncertain');
+  const second = updatePoseContinuity(fullPose(0.01), first.state, 1033);
+  assert.equal(second.status, 'tracked');
+  assert.equal(second.diagnostics.visible_landmarks, 33);
+});
+
+test('réinitialise le suivi après une image sans pose et ne conserve aucun squelette fantôme', () => {
+  const first = updatePoseContinuity(fullPose(), null, 1000);
+  const second = updatePoseContinuity(fullPose(), first.state, 1033);
+  assert.equal(second.status, 'tracked');
+  const lost = updatePoseContinuity([], second.state, 1066);
+  assert.equal(lost.status, 'lost');
+  assert.equal(lost.landmarks.length, 0);
+  assert.equal(lost.state.smoothed_landmarks, null);
+  const reacquired = updatePoseContinuity(fullPose(0.3), lost.state, 1099);
+  assert.equal(reacquired.status, 'uncertain');
+});
+
+test('ne lisse jamais une articulation non observée en recopiant son ancienne position', () => {
+  const first = updatePoseContinuity(fullPose(), null, 1000);
+  const second = updatePoseContinuity(fullPose(), first.state, 1033);
+  const raw = fullPose(0.02);
+  raw[15] = { ...raw[15], visibility: 0 };
+  const third = updatePoseContinuity(raw, second.state, 1066);
+  assert.equal(third.status, 'tracked');
+  assert.equal(third.landmarks[15].visibility, 0);
+  assert.equal(third.landmarks[15].x, raw[15].x);
+});
+
+test('calcule les repères corporels uniquement à partir de points réellement visibles', () => {
+  const pose = fullPose();
+  const reference = buildPoseBodyReference(pose);
+  assert.ok(reference.shoulder_center);
+  assert.ok(reference.pelvis_center);
+  assert.ok(reference.shoulder_width > 0);
+  pose[11] = { ...pose[11], visibility: 0 };
+  const partial = buildPoseBodyReference(pose);
+  assert.equal(partial.shoulder_center, null);
+  assert.equal(partial.shoulder_width, null);
+});
+
+test('réinitialise la réacquisition après un intervalle temporel trop long', () => {
+  const first = updatePoseContinuity(fullPose(), null, 1000);
+  const second = updatePoseContinuity(fullPose(), first.state, 1033);
+  assert.equal(second.status, 'tracked');
+  const gap = updatePoseContinuity(fullPose(), second.state, 1300);
+  assert.equal(gap.status, 'uncertain');
+});
