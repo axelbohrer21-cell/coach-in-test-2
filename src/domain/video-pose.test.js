@@ -127,7 +127,7 @@ test('best pose overlay is null when no frame image was exported',()=>{
   assert.equal(selectBestAnnotatedPoseFrame([{visibility:.99,overlay_data_url:null}]),null);
 });
 
-import { calculatePoseSampleCount, summarizePoseTrackingCoverage, classifyPoseJointTracking } from './video-pose.js';
+import { calculatePoseSampleCount, summarizePoseTrackingCoverage } from './video-pose.js';
 
 test('pose sampling targets thirty requested frames per second and caps at 600',()=>{
   assert.equal(calculatePoseSampleCount(1),30);
