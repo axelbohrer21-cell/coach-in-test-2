@@ -4,7 +4,7 @@ import { buildPoseBodyReference, updatePoseContinuity } from './video-pose-conti
 
 function fullPose(xOffset = 0) {
   return Array.from({ length: 33 }, (_, index) => ({
-    x: 0.2 + (index % 5) * 0.08 + xOffset,
+    x: 0.1 + (index % 5) * 0.08 + xOffset,
     y: 0.12 + Math.floor(index / 5) * 0.09,
     visibility: 1
   }));
@@ -65,10 +65,10 @@ test('interrompt la continuité sur un saut spatial brutal et exige une réacqui
   const first = updatePoseContinuity(fullPose(), null, 1000);
   const second = updatePoseContinuity(fullPose(0.01), first.state, 1033);
   assert.equal(second.status, 'tracked');
-  const jump = updatePoseContinuity(fullPose(0.31), second.state, 1066);
+  const jump = updatePoseContinuity(fullPose(0.55), second.state, 1066);
   assert.equal(jump.status, 'uncertain');
   assert.equal(jump.diagnostics.continuity_break, true);
-  const stable = updatePoseContinuity(fullPose(0.31), jump.state, 1099);
+  const stable = updatePoseContinuity(fullPose(0.55), jump.state, 1099);
   assert.equal(stable.status, 'tracked');
 });
 
