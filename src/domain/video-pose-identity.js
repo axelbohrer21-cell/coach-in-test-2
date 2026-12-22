@@ -31,7 +31,7 @@ function candidateQuality(landmarks) {
  * Missing detections never produce synthetic landmarks. During brief occlusion,
  * the identity descriptor is retained solely for matching a real reacquired pose.
  */
-export function selectLockedPoseCandidate(candidates, previousState = null, timestampMs = 0) {
+export function selectLockedPoseCandidate(candidates, previousState = null, timestampMs = 0, selectedCandidateIndex = null) {
   const timestamp = Number(timestampMs);
   const poses = (Array.isArray(candidates) ? candidates : []).map((landmarks,index) => ({
     landmarks, index, descriptor:describePose(landmarks), quality:candidateQuality(landmarks)
@@ -40,11 +40,26 @@ export function selectLockedPoseCandidate(candidates, previousState = null, time
   if (previousState?.expired) return {landmarks:null,status:'identity_lost',state:previousState,diagnostics:{candidate_count:poses.length,reason:'manual_reselection_required'}};
   if (!previousState?.locked) {
     if (!poses.length) return {landmarks:null,status:'not_selected',state:null,diagnostics:{candidate_count:0}};
-    const selected = poses.sort((a,b)=>b.quality-a.quality)[0];
+    // Never guess the coach's target when several people are visible. A caller may
+    // pass the candidate index selected explicitly by the coach; a single candidate
+    // remains safe to lock automatically.
+    const selected = Number.isInteger(selectedCandidateIndex)
+      ? poses.find(item => item.index === selectedCandidateIndex)
+      : poses.length === 1 ? poses[0] : null;
+    if (!selected) {
+      return {
+        landmarks:null,status:'selection_required',state:null,
+        diagnostics:{
+          candidate_count:poses.length,
+          reason:'multiple_people_detected_choose_target',
+          candidates:poses.map(item=>({index:item.index,quality:Number(item.quality.toFixed(3)),anchor:item.descriptor.anchor}))
+        }
+      };
+    }
     return {
       landmarks:selected.landmarks,status:'selected',
       state:{locked:true,last_seen_ms:timestamp,descriptor:selected.descriptor,velocity:{x:0,y:0},last_timestamp_ms:timestamp},
-      diagnostics:{candidate_count:poses.length,selected_index:selected.index,association_cost:0}
+      diagnostics:{candidate_count:poses.length,selected_index:selected.index,association_cost:0,selection_source:Number.isInteger(selectedCandidateIndex)?'explicit':'single_candidate'}
     };
   }
 
