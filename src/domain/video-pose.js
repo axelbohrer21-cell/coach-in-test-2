@@ -76,12 +76,33 @@ export function summarizeFrameMetrics(frames){
 }
 let poseRuntimeOverride=null;
 export function setPoseRuntimeForTests(runtime){poseRuntimeOverride=runtime||null;}
+function withVideoDeadline(promise,timeoutMs,message){
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(new Error(message)),timeoutMs);
+    Promise.resolve(promise).then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});
+  });
+}
+function waitForVideoEvent(video,eventName,{timeoutMs=15000,errorMessage='Le navigateur ne parvient pas à lire cette vidéo.'}={}){
+  return new Promise((resolve,reject)=>{
+    const cleanup=()=>{clearTimeout(timer);video.removeEventListener(eventName,onReady);video.removeEventListener('error',onError);video.removeEventListener('abort',onError);};
+    const onReady=()=>{cleanup();resolve();};
+    const onError=()=>{cleanup();reject(new Error(errorMessage));};
+    const timer=setTimeout(()=>{cleanup();reject(new Error('Délai dépassé pendant le décodage vidéo. Vérifie le format MP4/MOV et réessaie.'));},timeoutMs);
+    video.addEventListener(eventName,onReady,{once:true});
+    video.addEventListener('error',onError,{once:true});
+    video.addEventListener('abort',onError,{once:true});
+  });
+}
 async function loadMediaPipeRuntime(){
   if(poseRuntimeOverride)return poseRuntimeOverride;
   const mp=mediaPipeTasksVision;
   if(!mp?.FilesetResolver||!mp?.PoseLandmarker)throw new Error('Le moteur MediaPipe local est incomplet dans cette version de Coach In.');
   try{
-    const vision=await mp.FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_PATH);
+    const vision=await withVideoDeadline(
+      mp.FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_PATH),
+      30000,
+      'Le moteur biomécanique met trop de temps à charger ses fichiers WASM locaux. Recharge Coach In puis réessaie.'
+    );
     return {mp,vision,source:'Coach In (moteur intégré)'};
   }catch(error){
     const detail=error?.message||String(error);
@@ -174,22 +195,24 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
     // Safari/WebKit mobile can initialize WebGL successfully but return no pose landmarks on some devices. Prefer the stable WASM CPU path there; keep GPU-first elsewhere.
     const isWebKit=/AppleWebKit/i.test(navigator.userAgent)&&!/Chrome|Chromium|CriOS|Edg/i.test(navigator.userAgent);
     if(isWebKit){
-      landmarker=await mp.PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:'CPU'}});
+      landmarker=await withVideoDeadline(mp.PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:'CPU'}}),45000,'Le modèle biomécanique ne démarre pas sur cet appareil après 45 secondes. Vérifie la mémoire disponible et réessaie.');
     }else{
-      try{landmarker=await mp.PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:'GPU'}});}
-      catch(_){landmarker=await mp.PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:'CPU'}});}
+      try{landmarker=await withVideoDeadline(mp.PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:'GPU'}}),30000,'Initialisation GPU trop lente.');}
+      catch(_){landmarker=await withVideoDeadline(mp.PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{modelAssetPath:MODEL_URL,delegate:'CPU'}}),45000,'Le modèle biomécanique ne démarre pas sur cet appareil après 45 secondes. Vérifie la mémoire disponible et réessaie.');}
     }
     if(enableObjectDetection&&mp.ObjectDetector){
       const detectorOptions={runningMode:'VIDEO',scoreThreshold:.22,maxResults:10};
       try{
-        objectDetector=await mp.ObjectDetector.createFromOptions(vision,{...detectorOptions,baseOptions:{modelAssetPath:OBJECT_MODEL_URL,delegate:'CPU'}});
+        objectDetector=await withVideoDeadline(mp.ObjectDetector.createFromOptions(vision,{...detectorOptions,baseOptions:{modelAssetPath:OBJECT_MODEL_URL,delegate:'CPU'}}),20000,'Le détecteur d’objet local est trop lent à initialiser.');
       }catch(firstError){
-        try{objectDetector=await mp.ObjectDetector.createFromOptions(vision,{...detectorOptions,baseOptions:{modelAssetPath:OBJECT_MODEL_URL,delegate:'GPU'}});}
+        try{objectDetector=await withVideoDeadline(mp.ObjectDetector.createFromOptions(vision,{...detectorOptions,baseOptions:{modelAssetPath:OBJECT_MODEL_URL,delegate:'GPU'}}),20000,'Le détecteur d’objet local est trop lent à initialiser.');}
         catch(secondError){objectDetectionError=secondError?.message||firstError?.message||'Détecteur local de balle indisponible.';}
       }
     }else if(enableObjectDetection)objectDetectionError='Cette version du moteur MediaPipe ne fournit pas ObjectDetector.';
     video=document.createElement('video');video.muted=true;video.playsInline=true;video.preload='metadata';objectUrl=URL.createObjectURL(file);
-    await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('Vidéo illisible pour la détection de pose.'));video.src=objectUrl;});
+    const metadataReady=waitForVideoEvent(video,'loadedmetadata',{timeoutMs:15000,errorMessage:'Vidéo illisible pour la détection de pose. Vérifie le fichier puis réessaie.'});
+    video.src=objectUrl;video.load();await metadataReady;
+    if(!video.videoWidth||!video.videoHeight)throw new Error('Le navigateur a chargé la vidéo sans dimensions exploitables.');
     const duration=validateVideoDuration(Number(video.duration));
     const analysisStart=Math.max(0,Math.min(duration,Number(startSeconds)||0));
     const requestedEnd=endSeconds===null||endSeconds===undefined||endSeconds===''?Math.min(duration,analysisStart+12):Number(endSeconds);
@@ -203,7 +226,8 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
     const inferenceDurations=[];let inferenceStartedAt=0;const analysisWallStartedAt=typeof performance!=='undefined'?performance.now():Date.now();
     for(let i=0;i<sampleCount;i++){
       const seconds=analysisStart+analysisDuration*(i+.5)/sampleCount;
-      await new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=()=>reject(new Error('Impossible de parcourir la vidéo pour la détection de pose.'));video.currentTime=seconds;});
+      const seekReady=waitForVideoEvent(video,'seeked',{timeoutMs:10000,errorMessage:'Le navigateur ne parvient pas à décoder une image de la vidéo. Réexporte-la en MP4 H.264 puis réessaie.'});
+      video.currentTime=seconds;await seekReady;
       analysisContext.clearRect(0,0,analysisCanvas.width,analysisCanvas.height);analysisContext.drawImage(video,0,0,analysisCanvas.width,analysisCanvas.height);
       const frameTimestamp=Math.max(lastTimestamp+1,Math.round(seconds*1000));lastTimestamp=frameTimestamp;
       inferenceStartedAt=typeof performance!=='undefined'?performance.now():Date.now();
