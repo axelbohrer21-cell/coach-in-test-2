@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateAngle2D, scaledVideoDimensions, calculateFrameMetrics, summarizeFrameMetrics, segmentTargetedKeyframesByTime, segmentTargetedKeyframesByKinematics, shouldRenderPoseOverlay, classifyPoseJointTracking, classifyPoseIdentityTrackingStatus } from './video-pose.js';
+import { selectObservedPoseFrameForPlayback, calculateAngle2D, scaledVideoDimensions, calculateFrameMetrics, summarizeFrameMetrics, segmentTargetedKeyframesByTime, segmentTargetedKeyframesByKinematics, shouldRenderPoseOverlay, classifyPoseJointTracking, classifyPoseIdentityTrackingStatus } from './video-pose.js';
 
 test('masque le squelette si le suivi est incertain ou perdu',()=>{
   assert.equal(shouldRenderPoseOverlay(0.64),false);
@@ -422,4 +422,18 @@ test('conserve des statuts distincts pour occultation, identité incertaine et p
   assert.equal(classifyPoseIdentityTrackingStatus('not_selected'),'not_selected');
   assert.equal(classifyPoseIdentityTrackingStatus('locked'),null);
   assert.equal(classifyPoseIdentityTrackingStatus(null),null);
+});
+
+
+test('la lecture ne montre que la détection suivie la plus proche dans la tolérance temporelle', () => {
+  const valid = { timestamp: 1.02, tracking_status: 'tracked', landmarks: Array.from({length:33}, () => ({x:0.5,y:0.5})), joint_angles: {right_elbow: 140} };
+  const lost = { timestamp: 1.01, tracking_status: 'lost', landmarks: Array.from({length:33}, () => ({x:0.1,y:0.1})) };
+  const far = { timestamp: 1.2, tracking_status: 'tracked', landmarks: valid.landmarks };
+  assert.equal(selectObservedPoseFrameForPlayback([lost, far, valid], 1.0, 0.05), valid);
+  assert.equal(selectObservedPoseFrameForPlayback([lost, far], 1.0, 0.05), null);
+  assert.equal(selectObservedPoseFrameForPlayback([valid], Number.NaN), null);
+});
+
+test('la lecture refuse une pose suivie sans 33 repères', () => {
+  assert.equal(selectObservedPoseFrameForPlayback([{timestamp:1,tracking_status:'tracked',landmarks:Array(10).fill({})}],1), null);
 });
