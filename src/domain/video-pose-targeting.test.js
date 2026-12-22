@@ -202,3 +202,20 @@ test('un critère mesurable ne récupère pas la visibilité d’un autre critè
   const selected = selectTargetedPoseKeyframes(frames, ['Hauteur du coude'], 3);
   assert.deepEqual(selected.map(item => item.timestamp), [0.1]);
 });
+
+test('trois images-clés couvrent le début, le milieu et la fin sans utiliser de frames perdus', () => {
+  const frames = Array.from({ length:  9 }, (_, index) => {
+    const timestamp = index * 0.4;
+    return index === 4
+      ? { ...frame(timestamp, { right_elbow: 179 }), tracking_status: 'lost' }
+      : frame(timestamp, { right_elbow: 90 + index * 8 });
+  });
+  const selected = selectTargetedPoseKeyframes(frames, ['Angle du coude'], 3);
+  assert.equal(selected.length, 3);
+  assert.ok(selected[0].timestamp < 1.2);
+  assert.ok(selected[1].timestamp >= 1.2 && selected[1].timestamp < 2.4);
+  assert.ok(selected[2].timestamp >= 2.4);
+  assert.ok(selected.every(item => item.tracking_status === 'tracked'));
+  assert.ok(selected[1].timestamp - selected[0].timestamp >= 0.25);
+  assert.ok(selected[2].timestamp - selected[1].timestamp >= 0.25);
+});
