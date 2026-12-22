@@ -7,7 +7,7 @@ import { buildBiomechanicalOverlay } from './video-biomechanical-overlay.js';
 import { trackDetectedObjectCandidates } from './video-object-tracking.js';
 import { updatePoseContinuity } from './video-pose-continuity.js';
 import { selectLockedPoseCandidate } from './video-pose-identity.js';
-const MIN_SAMPLES=24,MAX_SAMPLES=600,SAMPLES_PER_SECOND=30,MAX_OVERLAYS=8;
+const MIN_SAMPLES=20,MAX_SAMPLES=1000,SAMPLES_PER_SECOND=30,MAX_OVERLAYS=8;
 export function shouldRenderPoseOverlay(visibility){const value=Number(visibility);return Number.isFinite(value)&&value>=.65;}
 const isUsablePosePoint=point=>Number.isFinite(Number(point?.x))&&Number.isFinite(Number(point?.y))&&Number(point.x)>=0&&Number(point.x)<=1&&Number(point.y)>=0&&Number(point.y)<=1&&Number.isFinite(Number(point?.visibility))&&Number(point.visibility)>=.45;
 export function classifyPoseJointTracking(landmarks){
@@ -16,8 +16,21 @@ export function classifyPoseJointTracking(landmarks){
 }
 export function calculatePoseSampleCount(durationSeconds,targetFps=SAMPLES_PER_SECOND){
   const duration=Number(durationSeconds),rate=Number(targetFps);
-  if(!Number.isFinite(duration)||duration<1||!Number.isFinite(rate)||![24,30,50].includes(rate))return 0;
+  if(!Number.isFinite(duration)||duration<1||!Number.isFinite(rate)||![20,24,30,50].includes(rate))return 0;
   return Math.min(MAX_SAMPLES,Math.max(MIN_SAMPLES,Math.floor(duration*rate)));
+}
+
+export function chooseAdaptivePoseSamplingRate(requestedFps,inferenceDurations=[]){
+  const requested=Number(requestedFps);
+  if(![20,24,30,50].includes(requested)||requested===20)return 20;
+  const samples=(Array.isArray(inferenceDurations)?inferenceDurations:[])
+    .map(Number).filter(value=>Number.isFinite(value)&&value>=0).sort((a,b)=>a-b);
+  if(samples.length<8)return requested;
+  const p95=samples[Math.min(samples.length-1,Math.ceil(samples.length*.95)-1)];
+  if(p95>55)return 20;
+  if(requested>=50&&p95>30)return 30;
+  if(requested>=30&&p95>45)return 20;
+  return requested;
 }
 const overlayIndices=count=>new Set(Array.from({length:Math.min(MAX_OVERLAYS,count)},(_,i)=>Math.round(i*(count-1)/(Math.min(MAX_OVERLAYS,count)-1||1))));
 const midpoint=(a,b)=>a&&b&&isUsablePosePoint(a)&&isUsablePosePoint(b)?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,visibility:Math.min(a.visibility??0,b.visibility??0)}:null;
@@ -170,7 +183,7 @@ function drawOverlay(canvas,video,landmarks,previous=null,timestamp=0,angles={},
   }
   return canvas.toDataURL('image/jpeg',.42);
 }
-export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indicators=[],handedness='right',targetFps=30,enableObjectDetection=false,targetCandidateIndex=null}={}){
+export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indicators=[],handedness='right',targetFps=50,enableObjectDetection=false,targetCandidateIndex=null}={}){
   let landmarker,objectDetector,video,objectUrl,analysisCanvas,objectDetectionError=null;
   try{
     const {mp,vision,source:runtimeSource}=await loadMediaPipeRuntime();
@@ -201,18 +214,20 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
     const analysisDuration=analysisEnd-analysisStart;
     if(analysisDuration<1)throw new Error('Choisis une séquence d’au moins 1 seconde.');
     if(analysisDuration>MAX_ANALYSIS_WINDOW_SECONDS)throw new Error('La fenêtre analysée ne peut pas dépasser 20 secondes.');
-    const sampleCount=calculatePoseSampleCount(analysisDuration,targetFps);
-    const OVERLAY_SAMPLE_INDICES=overlayIndices(sampleCount);
+    const requestedTargetFps=Number(targetFps);
+    const sampleCount=calculatePoseSampleCount(analysisDuration,requestedTargetFps);
+    if(!sampleCount)throw new Error('Cadence d’analyse invalide. Choisis 20, 24, 30 ou 50 images par seconde.');
     const frames=[],objectDetectionFrames=[],canvas=document.createElement('canvas');analysisCanvas=document.createElement('canvas');const analysisContext=analysisCanvas.getContext('2d',{alpha:false,willReadFrequently:false});if(!analysisContext)throw new Error('Canvas indisponible pour l’analyse vidéo.');const dimensions=scaledVideoDimensions(video.videoWidth,video.videoHeight,720);analysisCanvas.width=dimensions.width;analysisCanvas.height=dimensions.height;let overlay=null,bestVisibility=0,lastTimestamp=0;
-    const inferenceDurations=[];let inferenceStartedAt=0,poseContinuityState=null,poseIdentityState=null;const analysisWallStartedAt=typeof performance!=='undefined'?performance.now():Date.now();
-    for(let i=0;i<sampleCount;i++){
-      const seconds=analysisStart+analysisDuration*(i+.5)/sampleCount;
+    const inferenceDurations=[],overlayBuckets=new Set();let inferenceStartedAt=0,poseContinuityState=null,poseIdentityState=null,activeTargetFps=requestedTargetFps,rateDecisionMade=requestedTargetFps===20,actualSampleCount=0,nextSampleSeconds=analysisStart;const analysisWallStartedAt=typeof performance!=='undefined'?performance.now():Date.now();
+    while(nextSampleSeconds<analysisEnd&&actualSampleCount<MAX_SAMPLES){
+      const seconds=nextSampleSeconds+.5/activeTargetFps;
+      if(seconds>=analysisEnd)break;
+      nextSampleSeconds=seconds+.5/activeTargetFps;
       await new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=()=>reject(new Error('Impossible de parcourir la vidéo pour la détection de pose.'));video.currentTime=seconds;});
       analysisContext.clearRect(0,0,analysisCanvas.width,analysisCanvas.height);analysisContext.drawImage(video,0,0,analysisCanvas.width,analysisCanvas.height);
       const frameTimestamp=Math.max(lastTimestamp+1,Math.round(seconds*1000));lastTimestamp=frameTimestamp;
       inferenceStartedAt=typeof performance!=='undefined'?performance.now():Date.now();
       const result=landmarker.detectForVideo(analysisCanvas,frameTimestamp);
-      inferenceDurations.push(Math.max(0,(typeof performance!=='undefined'?performance.now():Date.now())-inferenceStartedAt));
       let ballDetections=[];
       if(objectDetector){
         try{
@@ -228,6 +243,12 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
         }catch(error){objectDetectionError=error?.message||'Erreur du détecteur local de balle.';try{objectDetector.close();}catch{}objectDetector=null;}
       }
       objectDetectionFrames.push({timestamp_ms:frameTimestamp,detections:ballDetections});
+      inferenceDurations.push(Math.max(0,(typeof performance!=='undefined'?performance.now():Date.now())-inferenceStartedAt));
+      actualSampleCount+=1;
+      if(!rateDecisionMade&&inferenceDurations.length>=8){
+        activeTargetFps=chooseAdaptivePoseSamplingRate(requestedTargetFps,inferenceDurations);
+        rateDecisionMade=true;
+      }
       const association=selectLockedPoseCandidate(result.landmarks||[],poseIdentityState,frameTimestamp,poseIdentityState?null:targetCandidateIndex);poseIdentityState=association.state;
       if(!association.landmarks){poseContinuityState={status:'lost',reacquire_count:0,timestamp_ms:frameTimestamp,smoothed_landmarks:null};frames.push({timestamp:Number(seconds.toFixed(3)),visibility:0,tracking_confidence:0,landmarks:[],joint_angles:{},biomechanical_overlay:null,frame_metrics:null,foot_spacing_image_ratio:null,overlay_data_url:null,tracking_status:association.status==='occluded'?'lost':'low_visibility',body_reference:null,tracking_diagnostics:{identity_status:association.status,...association.diagnostics}});continue;}
       const rawLandmarks=association.landmarks.map(roundPoint);const continuity=updatePoseContinuity(rawLandmarks,poseContinuityState,frameTimestamp);poseContinuityState=continuity.state;const landmarks=continuity.landmarks,visible=continuity.confidence,landmarkVisibilityRatio=continuity.diagnostics.visible_landmarks/33;const jointTracking=classifyPoseJointTracking(landmarks);
@@ -243,14 +264,14 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
       const jointAngles={left_knee:leftKnee,right_knee:rightKnee,left_elbow:leftElbow,right_elbow:rightElbow,left_hip:leftHip,right_hip:rightHip,left_arm_torso:leftArmTorso,right_arm_torso:rightArmTorso,leg_spread:legSpread};
       const frameMetrics=poseIsTracked?calculateFrameMetrics(landmarks):null;
       const previous=frames.length&&frames[frames.length-1].tracking_status==='tracked'?frames[frames.length-1].landmarks:null;
-      const frameOverlay=OVERLAY_SAMPLE_INDICES.has(i)&&continuity.status==='tracked'&&shouldRenderPoseOverlay(visible)?drawOverlay(canvas,analysisCanvas,landmarks,previous,seconds,jointAngles,indicators,handedness):null;
+      const overlayBucket=Math.min(MAX_OVERLAYS-1,Math.floor(((seconds-analysisStart)/analysisDuration)*MAX_OVERLAYS));const frameOverlay=!overlayBuckets.has(overlayBucket)&&continuity.status==='tracked'&&shouldRenderPoseOverlay(visible)?drawOverlay(canvas,analysisCanvas,landmarks,previous,seconds,jointAngles,indicators,handedness):null;if(frameOverlay)overlayBuckets.add(overlayBucket);
       frames.push({timestamp:Number(seconds.toFixed(3)),visibility:Number(landmarkVisibilityRatio.toFixed(2)),tracking_confidence:Number(visible.toFixed(2)),landmarks,joint_angles:jointAngles,biomechanical_overlay:poseIsTracked?buildBiomechanicalOverlay(landmarks,jointAngles):null,frame_metrics:frameMetrics,foot_spacing_image_ratio:footSpacing,overlay_data_url:frameOverlay,tracking_status:continuity.status==='tracked'?'tracked':continuity.status==='uncertain'?'low_visibility':'lost',joint_tracking:jointTracking,body_reference:continuity.body_reference,tracking_diagnostics:continuity.diagnostics});
       if(frameOverlay&&visible>bestVisibility&&visible>.48){bestVisibility=visible;overlay=frameOverlay;}
     }
     if(!frames.length)return {available:false,reason:'Aucune silhouette complète détectée de façon exploitable.'};
     const analysisWallSeconds=Math.max(.001,((typeof performance!=='undefined'?performance.now():Date.now())-analysisWallStartedAt)/1000);
     const ballTracking=objectDetector||objectDetectionFrames.some(frame=>frame.detections.length)?trackDetectedObjectCandidates(objectDetectionFrames):{status:'not_available',object_type:'ball',observations:[],tracked_frames:0,method:'mediapipe_local_object_detector',explanation:objectDetectionError||'Détecteur local non disponible.'};
-    const trackingCoverage=summarizePoseTrackingCoverage(frames,analysisDuration,analysisStart);const trackedSamples=frames.filter(frame=>frame.tracking_status==='tracked').length;const lowVisibilitySamples=frames.filter(frame=>frame.tracking_status==='low_visibility').length;const lostSamples=frames.filter(frame=>frame.tracking_status==='lost').length;return {available:true,model:'MediaPipe Pose Landmarker Lite · '+runtimeSource,frames,overlay_data_url:overlay,object_detection:{available:Boolean(objectDetector||ballTracking.tracked_frames),model:objectDetector||ballTracking.tracked_frames?'EfficientDet Lite0 INT8 · inférence locale':'indisponible',ball:ballTracking,error:objectDetectionError},summary:{frames_detected:trackedSamples,samples_with_pose:frames.filter(frame=>Array.isArray(frame.landmarks)&&frame.landmarks.length>=33).length,samples_tracked:trackedSamples,samples_low_visibility:lowVisibilitySamples,samples_lost:lostSamples,actual_detection_rate_hz:Number((trackedSamples/analysisDuration).toFixed(2)),tracking_coverage:trackingCoverage,target_selection_required:frames.some(frame=>frame.tracking_diagnostics?.identity_status==='selection_required'),samples_requested:sampleCount,analysis_start_seconds:Number(analysisStart.toFixed(2)),analysis_end_seconds:Number(analysisEnd.toFixed(2)),analysis_duration_seconds:Number(analysisDuration.toFixed(2)),requested_sample_rate_hz:Number((sampleCount/analysisDuration).toFixed(2)),target_sample_rate_hz:targetFps,processing_wall_seconds:Number(analysisWallSeconds.toFixed(2)),processing_throughput_fps:Number((sampleCount/analysisWallSeconds).toFixed(2)),inference_ms_p50:Number([...inferenceDurations].sort((a,b)=>a-b)[Math.floor(inferenceDurations.length*.5)]?.toFixed(2)||0),inference_ms_p95:Number([...inferenceDurations].sort((a,b)=>a-b)[Math.min(inferenceDurations.length-1,Math.floor(inferenceDurations.length*.95))]?.toFixed(2)||0),annotated_images:frames.filter(f=>Boolean(f.overlay_data_url)).length,metrics:summarizeFrameMetrics(frames),mean_visibility:Number((frames.reduce((s,f)=>s+f.visibility,0)/frames.length).toFixed(2)),mean_tracking_confidence:Number((frames.reduce((s,f)=>s+Number(f.tracking_confidence||0),0)/frames.length).toFixed(2)),best_frame_timestamp:frames.reduce((best,f)=>f.visibility>best.visibility?f:best,frames[0]).timestamp,measurements_note:sampleCount+' instants sont demandés sur une fenêtre de '+analysisDuration.toFixed(1)+' s à '+targetFps+' i/s (plafond '+MAX_SAMPLES+') ; cette valeur décrit la cadence demandée, pas une garantie de détection continue ; le débit de traitement est mesuré séparément ; jusqu’à 8 images sont annotées. Angles bras-tronc, coude et ouverture des jambes estimés en 2D image. Flèches cyan : orientation des pieds ; flèches orange : déplacement apparent des chevilles entre images, indicateur de mouvement et non mesure de force.'}};
+    const trackingCoverage=summarizePoseTrackingCoverage(frames,analysisDuration,analysisStart);const trackedSamples=frames.filter(frame=>frame.tracking_status==='tracked').length;const lowVisibilitySamples=frames.filter(frame=>frame.tracking_status==='low_visibility').length;const lostSamples=frames.filter(frame=>frame.tracking_status==='lost').length;return {available:true,model:'MediaPipe Pose Landmarker Lite · '+runtimeSource,frames,overlay_data_url:overlay,object_detection:{available:Boolean(objectDetector||ballTracking.tracked_frames),model:objectDetector||ballTracking.tracked_frames?'EfficientDet Lite0 INT8 · inférence locale':'indisponible',ball:ballTracking,error:objectDetectionError},summary:{frames_detected:trackedSamples,samples_with_pose:frames.filter(frame=>Array.isArray(frame.landmarks)&&frame.landmarks.length>=33).length,samples_tracked:trackedSamples,samples_low_visibility:lowVisibilitySamples,samples_lost:lostSamples,actual_detection_rate_hz:Number((trackedSamples/analysisDuration).toFixed(2)),tracking_coverage:trackingCoverage,target_selection_required:frames.some(frame=>frame.tracking_diagnostics?.identity_status==='selection_required'),samples_requested:actualSampleCount,requested_samples:sampleCount,actual_sample_rate_hz:Number((actualSampleCount/analysisDuration).toFixed(2)),effective_target_sample_rate_hz:activeTargetFps,sampling_fallback:activeTargetFps!==requestedTargetFps,analysis_start_seconds:Number(analysisStart.toFixed(2)),analysis_end_seconds:Number(analysisEnd.toFixed(2)),analysis_duration_seconds:Number(analysisDuration.toFixed(2)),requested_sample_rate_hz:Number((sampleCount/analysisDuration).toFixed(2)),target_sample_rate_hz:requestedTargetFps,processing_wall_seconds:Number(analysisWallSeconds.toFixed(2)),processing_throughput_fps:Number((sampleCount/analysisWallSeconds).toFixed(2)),inference_ms_p50:Number([...inferenceDurations].sort((a,b)=>a-b)[Math.floor(inferenceDurations.length*.5)]?.toFixed(2)||0),inference_ms_p95:Number([...inferenceDurations].sort((a,b)=>a-b)[Math.min(inferenceDurations.length-1,Math.floor(inferenceDurations.length*.95))]?.toFixed(2)||0),annotated_images:frames.filter(f=>Boolean(f.overlay_data_url)).length,metrics:summarizeFrameMetrics(frames),mean_visibility:Number((frames.reduce((s,f)=>s+f.visibility,0)/frames.length).toFixed(2)),mean_tracking_confidence:Number((frames.reduce((s,f)=>s+Number(f.tracking_confidence||0),0)/frames.length).toFixed(2)),best_frame_timestamp:frames.reduce((best,f)=>f.visibility>best.visibility?f:best,frames[0]).timestamp,measurements_note:actualSampleCount+' images ont été analysées sur '+analysisDuration.toFixed(1)+' s ; cadence demandée '+requestedTargetFps+' i/s, cadence effective '+activeTargetFps+' i/s'+(activeTargetFps!==requestedTargetFps?' après adaptation automatique pour préserver la stabilité':'')+' (plafond '+MAX_SAMPLES+') ; cette cadence ne garantit pas une détection continue ; le débit de traitement est mesuré séparément ; jusqu’à 8 images sont annotées. Angles bras-tronc, coude et ouverture des jambes estimés en 2D image. Flèches cyan : orientation des pieds ; flèches orange : déplacement apparent des chevilles entre images, indicateur de mouvement et non mesure de force.'}};
   }catch(error){return {available:false,reason:error?.message||'Détection de pose indisponible.'};}
   finally{try{landmarker?.close();}catch{}try{objectDetector?.close();}catch{}if(objectUrl)URL.revokeObjectURL(objectUrl);if(video){video.removeAttribute('src');video.load();}if(analysisCanvas){analysisCanvas.width=0;analysisCanvas.height=0;}}
 }
