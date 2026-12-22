@@ -330,6 +330,18 @@ test('visually observable but non-measurable criteria still receive three manual
 });
 
 
+test('targeted keyframes never fill the three slots with near-duplicate moments', () => {
+  const frames = Array.from({ length: 3 }, (_, index) => ({
+    timestamp: index * 0.1,
+    tracking_status: 'tracked',
+    overlay_data_url: 'data:image/jpeg;base64,frame' + index,
+    frame_metrics: { right_elbow_height_relative_to_shoulder_ratio: index / 10 }
+  }));
+  const selected = selectTargetedPoseKeyframes(frames, ['Hauteur du coude'], 3);
+  assert.equal(selected.length, 1);
+  assert.deepEqual(selected.map(frame => frame.timestamp), [0]);
+});
+
 test('targeted keyframes exclude every frame whose player identity or pose tracking is not reliable', () => {
   const invalidStatuses = ['lost', 'identity_uncertain', 'occluded', 'identity_lost', 'low_visibility', 'selection_required'];
   const frames = [
