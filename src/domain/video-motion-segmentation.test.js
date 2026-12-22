@@ -95,6 +95,8 @@ test("signale prudemment une inversion horizontale du bassin sans la présenter 
   const hipXs = [.5, .53, .56, .59, .62, .59, .56, .53, .5, .47, .44, .41];
   const frames = hipXs.map((hipX, i) => {
     const sample = frame(i / 10, .2 + Math.min(i, 7) * .065);
+    sample.landmarks[11] = { x: .42, y: .35, visibility: .99 };
+    sample.landmarks[12] = { x: .58, y: .35, visibility: .99 };
     sample.landmarks[23] = { x: hipX - .05, y: .58, visibility: .99 };
     sample.landmarks[24] = { x: hipX + .05, y: .58, visibility: .99 };
     return sample;
