@@ -403,6 +403,8 @@ $('#page-content').addEventListener('submit',async event=>{
  const form=event.target.closest('form[data-mental-response-form]');
  if(!form)return;
  event.preventDefault();
+ const unanswered=[...form.querySelectorAll('[data-mental-question-card]')].find(card=>card.dataset.answered!=='true');
+ if(unanswered){toast('Valide chaque question et lis sa slide explicative avant d’envoyer le cours.','error');unanswered.scrollIntoView({behavior:'smooth',block:'center'});return;}
  if(state.profile?.role!=='player'){toast('Cette rubrique est réservée aux joueurs.','error');return;}
  const submit=form.querySelector('button[type="submit"]');
  if(submit){submit.disabled=true;submit.textContent='Envoi des réponses…';}
@@ -449,7 +451,8 @@ $('#page-content').addEventListener('click',event=>{
  title.textContent=option.isBest?'Pourquoi cette réponse est utile':'Ce que cette réponse nous apprend';
  copy.textContent=option.feedback;
  transfer.textContent=course.situations[course.questions.indexOf(question)%course.situations.length]+' Le but est de choisir une action concrète que tu peux tester au prochain point.';
- slide.querySelector('input[type="hidden"]').value=(option.isBest?'Repère pertinent — ':'Piste à retravailler — ')+option.feedback;
+ slide.querySelector('input[name="question_'+question.id+'_label"]').value=option.label;
+ slide.querySelector('input[name="question_'+question.id+'_explanation"]').value=(option.isBest?'Repère pertinent — ':'Piste à retravailler — ')+option.feedback;
  slide.hidden=false;
  card.dataset.answered='true';
  button.textContent='Revoir mon explication';
