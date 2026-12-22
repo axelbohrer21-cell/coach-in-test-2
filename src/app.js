@@ -629,7 +629,7 @@ function renderVideoPosePlaybackOverlay(layer,video,mediaTime=Number(video.curre
   // Criterion labels are stored with each analysed frame, not inferred from
   // the DOM. This keeps the playback overlay tied to the exact frame evidence.
   const readings=filterPlaybackJointAngles(angles,pose.targeted_evidence?.criterion_labels||[]);
-  const angleText=readings.length?'<g class="video-centered-indicators"><rect x="245" y="24" width="510" height="'+(48+Math.ceil(readings.length/2)*42)+'" rx="22" fill="#071326" fill-opacity=".88" stroke="#c8f36a" stroke-opacity=".65" stroke-width="2"/><text x="500" y="58" text-anchor="middle" fill="#c8f36a" font-size="24" font-weight="800" letter-spacing="2">REPÈRES TECHNIQUES</text>'+readings.map(([key,label],i)=>'<text x="'+(i%2===0?365:635)+'" y="'+(96+Math.floor(i/2)*42)+'" text-anchor="middle" fill="#ffffff" font-size="28" font-weight="800">'+label+' · '+Math.round(angles[key])+'°</text>').join('')+'</g>':'';
+  const angleText=readings.length?'<g class="video-centered-indicators"><rect x="245" y="24" width="510" height="'+(48+Math.ceil(readings.length/2)*42)+'" rx="22" fill="#071326" fill-opacity=".88" stroke="#c8f36a" stroke-opacity=".65" stroke-width="2"/><text x="500" y="58" text-anchor="middle" fill="#c8f36a" font-size="24" font-weight="800" letter-spacing="2">REPÈRES TECHNIQUES</text>'+readings.map(({label,value},i)=>'<text x="'+(i%2===0?365:635)+'" y="'+(96+Math.floor(i/2)*42)+'" text-anchor="middle" fill="#ffffff" font-size="28" font-weight="800">'+label+' · '+Math.round(value)+'°</text>').join('')+'</g>':'';
   return '<g class="video-auto-pose-overlay" pointer-events="none">'+lines+joints+angleText+'</g>';
 }
 function isVideoAtPoseKeyframe(video,time=Number(video.currentTime)){
