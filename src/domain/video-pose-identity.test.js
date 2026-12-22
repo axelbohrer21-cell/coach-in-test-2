@@ -98,3 +98,27 @@ test('ne verrouille pas un candidat invalide pendant une occultation partielle',
   assert.equal(result.status,'occluded');
   assert.equal(result.landmarks,null);
 });
+
+
+test('ignore une image horodatée à l’identique sans corrompre la vitesse du suivi',()=>{
+  const first=selectLockedPoseCandidate([pose(0.3)],null,1000);
+  const duplicate=selectLockedPoseCandidate([pose(0.8)],first.state,1000);
+  assert.equal(duplicate.status,'identity_uncertain');
+  assert.equal(duplicate.landmarks,null);
+  assert.equal(duplicate.diagnostics.reason,'non_increasing_timestamp');
+  assert.equal(duplicate.state,first.state);
+  const nextPose=pose(0.32);
+  const next=selectLockedPoseCandidate([nextPose],duplicate.state,1033);
+  assert.equal(next.status,'locked');
+  assert.equal(next.landmarks,nextPose);
+  assert.ok(Math.abs(next.state.velocity.x)<2);
+});
+
+test('refuse une image arrivée dans le désordre sans modifier le dernier verrouillage',()=>{
+  const first=selectLockedPoseCandidate([pose(0.3)],null,1000);
+  const second=selectLockedPoseCandidate([pose(0.32)],first.state,1033);
+  const outOfOrder=selectLockedPoseCandidate([pose(0.1)],second.state,1016);
+  assert.equal(outOfOrder.status,'identity_uncertain');
+  assert.equal(outOfOrder.landmarks,null);
+  assert.equal(outOfOrder.state,second.state);
+});
