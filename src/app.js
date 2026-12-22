@@ -487,7 +487,7 @@ $('#page-content').addEventListener('click',event=>{
  status.textContent=option.isBest?'BON REPÈRE':'ON APPROFONDIT';
  title.textContent=option.isBest?'Pourquoi cette réponse est utile':'Ce que cette réponse nous apprend';
  copy.textContent=option.feedback;
- transfer.textContent=course.situations[course.questions.indexOf(question)%course.situations.length]+' Le but est de choisir une action concrète que tu peux tester au prochain point.';
+ transfer.textContent='Dans cette situation — « '+question.prompt+' » — le but est de choisir une action concrète que tu peux tester au prochain point.';
  slide.querySelector('input[name="question_'+question.id+'_label"]').value=option.label;
  slide.querySelector('input[name="question_'+question.id+'_explanation"]').value=(option.isBest?'Repère pertinent — ':'Piste à retravailler — ')+option.feedback;
  slide.hidden=false;
