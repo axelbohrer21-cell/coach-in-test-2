@@ -18,6 +18,7 @@ import { FFT_RANKINGS } from './domain/fft-ranking.js';
 import { normalizeVideoTimestampNotes, createVideoTimestampNote, formatVideoTimestamp } from './domain/video-notes.js';
 import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg, updateVideoAnnotationWindow, removeVideoAnnotation, moveVideoAnnotation, moveVideoAnnotationPoint } from './domain/video-annotations.js';
 import { estimateFrameDuration } from './domain/video-frame-timing.js';
+import { selectObservedPoseFrameForPlayback, filterPlaybackJointAngles } from './domain/video-pose.js';
 import { buildVideoLearningPlan } from './domain/video-pedagogy.js';
 import { calculateCustomAngle2D, summarizeCustomAngleSeries } from './domain/video-custom-angles.js';
 
@@ -35,17 +36,9 @@ const coachObjectives=()=>state.sessionObjectives?.length?state.sessionObjective
 import { buildSessionProgression } from './domain/session-progression.js';
 import { buildAdaptiveTrainingProgram } from './domain/intelligence.js';
 import { getCoachScheduleType } from './domain/coach-schedule.js';
-import { analyzeVideoPose, selectTargetedPoseKeyframes, segmentTargetedKeyframesByTime, segmentTargetedKeyframesByKinematics } from './domain/video-pose.js';
 import { validateVideoDuration, validateVideoAnalysisWindow } from './domain/video-constraints.js';
 import { getVideoIndicators, normalizeVideoIndicators } from './domain/video-indicators.js';
-import { buildTargetedVideoEvidence, describeTargetedKeyframeCriterion } from './domain/video-target-analysis.js';
-import { buildBiomechanicalToolPlan } from './domain/video-biomechanical-decision.js';
-import { createCoachFeedbackSnapshot } from './domain/video-coach-annotation.js';
-import { detectTennisGesture } from './domain/video-gesture-recognition.js';
-import { detectStrikeCandidates } from './domain/video-strike-events.js';
-import { detectBallNearHandCandidates } from './domain/video-ball-hand-proximity.js';
 import { solveCourtHomography, calibratedFootDistances } from './domain/court-calibration.js';
-import { trackSeededVideoObjectBidirectional, proposeBallRacketContact, combineRacketPointTracks, proposeBallRacketHeadProximity } from './domain/video-object-tracking.js';
 const courtCalibrationSelections=new Map();
 const videoAnnotationDrafts=new Map();
 
@@ -625,46 +618,18 @@ function trackPresentedVideoFrames(video){
 function renderVideoPosePlaybackOverlay(layer,video,mediaTime=Number(video.currentTime)){
   let frames=[];
   try{frames=JSON.parse(layer.dataset.poseFrames||'[]');}catch{return '';}
-  if(!Array.isArray(frames)||!frames.length)return '';
-  const time=Number(mediaTime);
-  if(!Number.isFinite(time))return '';
-  // Binary-search the two samples surrounding the presented video frame.
-  let low=0,high=frames.length-1;
-  while(low<high){const mid=(low+high)>>1;if(Number(frames[mid]?.timestamp||0)<time)low=mid+1;else high=mid;}
-  const rightIndex=low,leftIndex=Math.max(0,rightIndex-1);
-  const left=frames[leftIndex],right=frames[rightIndex];
-  const firstTime=Number(frames[0]?.timestamp),lastTime=Number(frames[frames.length-1]?.timestamp);
-  // Never extrapolate beyond the first/last analysed sample. Even a short edge
-  // interval must remain blank rather than displaying a pose at an unobserved time.
-  if(!Number.isFinite(firstTime)||!Number.isFinite(lastTime)||time<firstTime||time>lastTime)return '';
-  // A missing/uncertain inference is a hard tracking boundary: never interpolate across it.
-  if(left?.tracking_status!=='tracked'||right?.tracking_status!=='tracked'||!Array.isArray(left?.landmarks)||left.landmarks.length<33||!Array.isArray(right?.landmarks)||right.landmarks.length<33)return '';
-  const leftTime=Number(left?.timestamp),rightTime=Number(right?.timestamp);
-  // Never extrapolate or bridge a long detection gap: an absent pose is preferable
-  // to a convincing-looking skeleton at a position the model did not observe.
-  const nearestDelta=Math.min(Math.abs(time-leftTime),Math.abs(rightTime-time));
-  if(!Number.isFinite(leftTime)||!Number.isFinite(rightTime)||nearestDelta>0.10||rightTime-leftTime>0.10)return '';
-  const mix=rightIndex===leftIndex||rightTime<=leftTime?0:Math.max(0,Math.min(1,(time-leftTime)/(rightTime-leftTime)));
-  const leftPoints=Array.isArray(left?.landmarks)?left.landmarks:[];
-  const rightPoints=Array.isArray(right?.landmarks)?right.landmarks:[];
-  const landmarks=leftPoints.map((point,index)=>{
-    const next=rightPoints[index];
-    const aVisibility=Number(point?.visibility??0),bVisibility=Number(next?.visibility??0);
-    if(!next||!Number.isFinite(Number(point?.x))||!Number.isFinite(Number(point?.y))||!Number.isFinite(Number(next?.x))||!Number.isFinite(Number(next?.y))||aVisibility<0.45||bVisibility<0.45)return null;
-    return {...point,x:Number(point.x)+(Number(next.x)-Number(point.x))*mix,y:Number(point.y)+(Number(next.y)-Number(point.y))*mix,visibility:Math.min(aVisibility,bVisibility)};
-  });
+  const pose=selectObservedPoseFrameForPlayback(frames,mediaTime,0.05);
+  if(!pose)return '';
+  const landmarks=pose.landmarks;
+  const angles=pose.joint_angles||{};
   const links=[[0,1],[1,2],[2,3],[3,7],[0,4],[4,5],[5,6],[6,8],[9,10],[11,12],[11,13],[13,15],[15,17],[15,19],[15,21],[17,19],[12,14],[14,16],[16,18],[16,20],[16,22],[18,20],[11,23],[12,24],[23,24],[23,25],[25,27],[27,29],[27,31],[29,31],[24,26],[26,28],[28,30],[28,32],[30,32]];
   const visible=(index)=>{const point=landmarks[index];return point&&Number.isFinite(Number(point.x))&&Number.isFinite(Number(point.y))&&Number(point.visibility??0)>=0.45;};
   const lines=links.filter(([a,b])=>visible(a)&&visible(b)).map(([a,b])=>'<line x1="'+(landmarks[a].x*1000)+'" y1="'+(landmarks[a].y*1000)+'" x2="'+(landmarks[b].x*1000)+'" y2="'+(landmarks[b].y*1000)+'" stroke="#62e6c1" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>').join('');
   const joints=Array.from({length:33},(_,index)=>index).filter(visible).map(index=>'<circle cx="'+(landmarks[index].x*1000)+'" cy="'+(landmarks[index].y*1000)+'" r="8" fill="#ffe66d" stroke="#071326" stroke-width="3" vector-effect="non-scaling-stroke"/>').join('');
-  const leftAngles=left?.joint_angles||{},rightAngles=right?.joint_angles||{};
-  const angles={};
-  for(const key of new Set([...Object.keys(leftAngles),...Object.keys(rightAngles)])){
-    const a=Number(leftAngles[key]),b=Number(rightAngles[key]);
-    angles[key]=Number.isFinite(a)&&Number.isFinite(b)?a+(b-a)*mix:null;
-  }
-  const readings=[['left_elbow','Coude G'],['right_elbow','Coude D'],['left_knee','Genou G'],['right_knee','Genou D']].filter(([key])=>Number.isFinite(angles[key]));
-  const angleText=readings.length?'<g class="video-centered-indicators"><rect x="245" y="24" width="510" height="'+(48+Math.ceil(readings.length/2)*42)+'" rx="22" fill="#071326" fill-opacity=".88" stroke="#c8f36a" stroke-opacity=".65" stroke-width="2"/><text x="500" y="58" text-anchor="middle" fill="#c8f36a" font-size="24" font-weight="800" letter-spacing="2">REPÈRES TECHNIQUES</text>'+readings.map(([key,label],i)=>'<text x="'+(i%2===0?365:635)+'" y="'+(96+Math.floor(i/2)*42)+'" text-anchor="middle" fill="#ffffff" font-size="28" font-weight="800">'+label+' · '+Math.round(angles[key])+'°</text>').join('')+'</g>':'';
+  // Criterion labels are stored with each analysed frame, not inferred from
+  // the DOM. This keeps the playback overlay tied to the exact frame evidence.
+  const readings=filterPlaybackJointAngles(angles,pose.targeted_evidence?.criterion_labels||[]);
+  const angleText=readings.length?'<g class="video-centered-indicators"><rect x="245" y="24" width="510" height="'+(48+Math.ceil(readings.length/2)*42)+'" rx="22" fill="#071326" fill-opacity=".88" stroke="#c8f36a" stroke-opacity=".65" stroke-width="2"/><text x="500" y="58" text-anchor="middle" fill="#c8f36a" font-size="24" font-weight="800" letter-spacing="2">REPÈRES TECHNIQUES</text>'+readings.map(({label,value},i)=>'<text x="'+(i%2===0?365:635)+'" y="'+(96+Math.floor(i/2)*42)+'" text-anchor="middle" fill="#ffffff" font-size="28" font-weight="800">'+label+' · '+Math.round(value)+'°</text>').join('')+'</g>':'';
   return '<g class="video-auto-pose-overlay" pointer-events="none">'+lines+joints+angleText+'</g>';
 }
 function isVideoAtPoseKeyframe(video,time=Number(video.currentTime)){
@@ -1660,27 +1625,64 @@ async function saveCourtCalibration(analysisId){
 async function getVideoDuration(file){
   const objectUrl=URL.createObjectURL(file),video=document.createElement('video');
   video.muted=true;video.playsInline=true;video.preload='metadata';
-  const waitFor=(target,event)=>new Promise((resolve,reject)=>{
-    const done=()=>{cleanup();resolve();};
-    const fail=()=>{cleanup();reject(new Error('Impossible de décoder cette vidéo. Vérifie son format et son intégrité.'));};
-    const cleanup=()=>{target.removeEventListener(event,done);target.removeEventListener('error',fail);};
-    target.addEventListener(event,done,{once:true});target.addEventListener('error',fail,{once:true});
+  let timeoutId=null;
+  const waitForMetadata=()=>new Promise((resolve,reject)=>{
+    let settled=false;
+    const cleanup=()=>{
+      video.removeEventListener('loadedmetadata',done);
+      video.removeEventListener('error',fail);
+      if(timeoutId!==null)clearTimeout(timeoutId);
+    };
+    const finish=(callback,value)=>{
+      if(settled)return;
+      settled=true;cleanup();callback(value);
+    };
+    const done=()=>finish(resolve);
+    const fail=()=>finish(reject,new Error('Safari n’a pas réussi à lire les informations de cette vidéo. Essaie une vidéo MP4 ou MOV réexportée.'));
+    video.addEventListener('loadedmetadata',done,{once:true});
+    video.addEventListener('error',fail,{once:true});
+    timeoutId=setTimeout(()=>finish(reject,new Error('La préparation de la vidéo dépasse 15 secondes sur cet appareil. Vérifie le format de la vidéo, puis réessaie.')),15000);
+    video.src=objectUrl;
+    video.load();
+    if(video.readyState>=1)done();
   });
   try{
-    const metadataReady=waitFor(video,'loadedmetadata');video.src=objectUrl;await metadataReady;
+    await waitForMetadata();
     const duration=Number(video.duration),sourceWidth=Number(video.videoWidth),sourceHeight=Number(video.videoHeight);
     validateVideoDuration(duration);
     if(!sourceWidth||!sourceHeight)throw new Error('Les dimensions de la vidéo sont illisibles.');
     return duration;
-  }finally{URL.revokeObjectURL(objectUrl);video.removeAttribute('src');video.load();}
+  }finally{
+    if(timeoutId!==null)clearTimeout(timeoutId);
+    video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(objectUrl);
+  }
 }
 async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalysis,strokeType='general',handedness='right',cameraView='unknown',criterionId='',criterionLabel='',subtheme='',indicators=[]}){
+  const [targetAnalysis,biomechanics,objectTracking,poseDomain,strikeDetection,ballProximity]=await Promise.all([
+    import('./domain/video-target-analysis.js'),
+    import('./domain/video-biomechanical-decision.js'),
+    import('./domain/video-object-tracking.js'),
+    import('./domain/video-pose.js'),
+    import('./domain/video-strike-events.js'),
+    import('./domain/video-ball-hand-proximity.js')
+  ]);
+  const {buildTargetedVideoEvidence,describeTargetedKeyframeCriterion}=targetAnalysis;
+  const {buildBiomechanicalToolPlan}=biomechanics;
+  const {proposeBallRacketHeadProximity}=objectTracking;
+  const {selectTargetedPoseKeyframes,selectObservedPoseFrameForPlayback,segmentTargetedKeyframesByTime,segmentTargetedKeyframesByKinematics}=poseDomain;
+  const {detectStrikeCandidates}=strikeDetection;
+  const {detectBallNearHandCandidates}=ballProximity;
   if(!poseAnalysis?.available||!Array.isArray(poseAnalysis.frames)||poseAnalysis.frames.length<3){
     throw new Error(poseAnalysis?.reason||'Détection corporelle insuffisante : vérifie que le joueur est entièrement visible et que la vidéo est lisible sur cet appareil.');
   }
   const normalizedIndicators=normalizeVideoIndicators(indicators);
   const targetedEvidence=buildTargetedVideoEvidence(poseAnalysis,{strokeType,handedness,indicators:normalizedIndicators});
   const poseFrames=Array.isArray(poseAnalysis.frames)?poseAnalysis.frames:[];
+  // Persist the selected criterion with each analysed sample so the playback
+  // overlay can filter indicators using the same evidence as keyframe reports.
+  for(const frame of poseFrames){
+    frame.targeted_evidence={...(frame.targeted_evidence||{}),criterion_labels:normalizedIndicators};
+  }
   const previousObjectTracking=(state.videoAnalyses||[]).find(row=>row.id===analysisId)?.analysis_result?.local_object_tracking||{};
   // Mouvement du bras = candidat uniquement : aucun contact balle-raquette n'est inféré.
   targetedEvidence.strike_event_detection=detectStrikeCandidates(poseFrames,{handedness});
@@ -1721,37 +1723,37 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
   const gestureContext={coach_selected_gesture:strokeType,detected_gesture:poseAnalysis.gesture_detection?.gesture||null,detected_family:poseAnalysis.gesture_detection?.gesture_family||null,detection_status:poseAnalysis.gesture_detection?.status||'not_available',detection_confidence:poseAnalysis.gesture_detection?.confidence??null,coach_selection_is_authoritative:true};
   targetedEvidence.gesture_context=gestureContext;
   targetedEvidence.criterion_scope={requested_indicators:normalizedIndicators,measurement_scope:'strictly_requested_criteria_only',unrequested_body_parts_excluded:true};
-  const measurementKeyMatches=(key,criterion)=>{
+  const measurementKeyMatches=(key,criterion,handedness='right')=>{
     const label=String(criterion||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     const name=String(key||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     if(/rotation des epaules|orientation des epaules|rotation du bassin/.test(label))return false;
     if(/hauteur du coude/.test(label))return /elbow_height_relative_to_shoulder_ratio/.test(name);
     if(/position du coude|bras non dominant|bras libre/.test(label))return false;
-    if(/angle bras.tronc|angle du bras/.test(label))return /arm_torso/.test(name);
-    if(/angle du coude|flexion du coude/.test(label))return /elbow_interior_angle|elbow$/.test(name);
+    if(/angle bras.tronc|angle du bras/.test(label))return name===`${handedness==='left'?'left':'right'}_arm_torso`;
+    if(/^(?:coude|angle du coude|flexion du coude)$/.test(label))return /elbow_interior_angle|elbow$/.test(name);
     if(/genou|jambe|knee/.test(label))return /knee|genou/.test(name);
     if(/tronc|posture|inclinaison/.test(label))return /trunk|tronc|lean/.test(name);
-    if(/epaule|shoulder/.test(label))return /shoulder|epaule/.test(name);
-    if(/bassin|pelvis/.test(label))return /pelvis|hip|bassin/.test(name);
+    if(/epaule|shoulder/.test(label))return false; // L'inclinaison 2D de la ligne des épaules ne mesure pas leur rotation technique.
+    if(/^(?:bassin|pelvis)$/.test(label))return false; // Le déplacement du bassin est une mesure de trajectoire sur le clip, pas une mesure de cette image-clé.
     if(/appui|pied|foot|ecartement des appuis/.test(label))return /foot|pied|ankle|appui|stance_width|foot_spacing/.test(name);
-    if(/replacement|deplacement|trajectoire du bassin/.test(label))return /body_center_path_image_ratio/.test(name);
+    if(/replacement|deplacement|trajectoire du bassin/.test(label))return false; // Une trajectoire est une mesure de séquence, jamais une valeur instantanée d’image-clé.
     return false;
   };
-  const filterMeasurements=(source,criterion)=>Object.fromEntries(Object.entries(source||{}).filter(([key,value])=>measurementKeyMatches(key,criterion)&&typeof value==='number'&&Number.isFinite(value)));
+  const filterMeasurements=(source,criterion,handedness='right')=>Object.fromEntries(Object.entries(source||{}).filter(([key,value])=>measurementKeyMatches(key,criterion,handedness)&&typeof value==='number'&&Number.isFinite(value)));
   targetedEvidence.targeted_keyframes=selectedKeyframes.map((frame,index)=>({
     frame_id:'targeted-'+(index+1),
     timestamp_seconds:frame.timestamp,
     gesture_type:strokeType,
     criterion_labels:normalizedIndicators,
     measurement_scope:'requested_criteria_only',
-    selection_basis:normalizedIndicators.some(criterion=>Object.keys({...filterMeasurements(frame.joint_angles,criterion),...filterMeasurements(frame.frame_metrics,criterion)}).length>0)?'requested_criterion_measurement':'relevant_landmark_visibility_for_coach_review',
+    selection_basis:normalizedIndicators.some(criterion=>Object.keys({...filterMeasurements(frame.joint_angles,criterion,handedness),...filterMeasurements(frame.frame_metrics,criterion,handedness)}).length>0)?'requested_criterion_measurement':'relevant_landmark_visibility_for_coach_review',
     visibility:frame.visibility,
-    joint_angles_2d:Object.fromEntries(Object.entries(frame.joint_angles||{}).filter(([key,value])=>normalizedIndicators.some(criterion=>measurementKeyMatches(key,criterion))&&typeof value==='number'&&Number.isFinite(value))),
-    frame_metrics_2d:Object.fromEntries(Object.entries(frame.frame_metrics||{}).filter(([key,value])=>normalizedIndicators.some(criterion=>measurementKeyMatches(key,criterion))&&typeof value==='number'&&Number.isFinite(value))),
-    criterion_measurements:Object.fromEntries(normalizedIndicators.map(criterion=>[criterion,{...filterMeasurements(frame.joint_angles,criterion),...filterMeasurements(frame.frame_metrics,criterion)}]).filter(([,values])=>Object.keys(values).length>0)),
+    joint_angles_2d:Object.fromEntries(Object.entries(frame.joint_angles||{}).filter(([key,value])=>normalizedIndicators.some(criterion=>measurementKeyMatches(key,criterion,handedness))&&typeof value==='number'&&Number.isFinite(value))),
+    frame_metrics_2d:Object.fromEntries(Object.entries(frame.frame_metrics||{}).filter(([key,value])=>normalizedIndicators.some(criterion=>measurementKeyMatches(key,criterion,handedness))&&typeof value==='number'&&Number.isFinite(value))),
+    criterion_measurements:Object.fromEntries(normalizedIndicators.map(criterion=>[criterion,{...filterMeasurements(frame.joint_angles,criterion,handedness),...filterMeasurements(frame.frame_metrics,criterion,handedness)}]).filter(([,values])=>Object.keys(values).length>0)),
     criterion_observations:normalizedIndicators.map(criterion=>({
       criterion,
-      ...describeTargetedKeyframeCriterion(criterion,{...filterMeasurements(frame.joint_angles,criterion),...filterMeasurements(frame.frame_metrics,criterion)},handedness)
+      ...describeTargetedKeyframeCriterion(criterion,{...filterMeasurements(frame.joint_angles,criterion,handedness),...filterMeasurements(frame.frame_metrics,criterion,handedness)},handedness)
     })),
     overlay_available:Boolean(frame.overlay_data_url),
     evidence_status:'2d_pose_annotation_for_coach_review',
@@ -1769,7 +1771,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     temporal_coverage:'beginning_middle_end_when_evidence_exists',
     coach_validation_required:true,
     no_measurable_criterion_fallback:selectedKeyframes.length>0&&!selectedKeyframes.some(frame=>
-      normalizedIndicators.some(criterion=>Object.keys({...filterMeasurements(frame.joint_angles,criterion),...filterMeasurements(frame.frame_metrics,criterion)}).length>0)
+      normalizedIndicators.some(criterion=>Object.keys({...filterMeasurements(frame.joint_angles,criterion,handedness),...filterMeasurements(frame.frame_metrics,criterion,handedness)}).length>0)
     )
   };
   targetedEvidence.object_tracking={...previousObjectTracking,...(poseAnalysis.object_detection?.ball?{ball:poseAnalysis.object_detection.ball}:{})};
@@ -1805,6 +1807,10 @@ async function seekTrackingFrame(video, seconds){
 }
 
 async function trackVideoObjectFromCoachSeed(analysisId,objectType,x,y){
+  const [{trackSeededVideoObjectBidirectional,proposeBallRacketContact,combineRacketPointTracks,proposeBallRacketHeadProximity},{buildBiomechanicalToolPlan}]=await Promise.all([
+    import('./domain/video-object-tracking.js'),
+    import('./domain/video-biomechanical-decision.js')
+  ]);
   const analysis=(state.videoAnalyses||[]).find(row=>row.id===analysisId);
   const player=$('[data-video-player="'+analysisId+'"]');
   const status=player?.closest('.video-review-player')?.querySelector('[data-video-track-status]');
@@ -1882,7 +1888,40 @@ async function trackVideoObjectFromCoachSeed(analysisId,objectType,x,y){
     if(sourceVideo){sourceVideo.pause();sourceVideo.removeAttribute('src');sourceVideo.load();}
   }
 }
+
+const POSE_TARGET_CONNECTIONS=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[27,31],[28,30],[28,32]];
+function requestPoseTargetSelection({timestamp_seconds,frame_data_url,candidates}){
+  if(!Array.isArray(candidates)||!candidates.length)return Promise.resolve(null);
+  const dialog=$('#app-dialog');
+  if(!dialog)return Promise.resolve(null);
+  const cards=candidates.map((candidate,index)=>{
+    const points=Array.isArray(candidate.landmarks)?candidate.landmarks:[];
+    const lines=POSE_TARGET_CONNECTIONS.map(([a,b])=>{
+      const p=points[a],q=points[b];
+      if(!p||!q||Number(p.visibility??0)<.45||Number(q.visibility??0)<.45||![p.x,p.y,q.x,q.y].every(Number.isFinite))return '';
+      return '<line x1="'+(p.x*100).toFixed(2)+'" y1="'+(p.y*100).toFixed(2)+'" x2="'+(q.x*100).toFixed(2)+'" y2="'+(q.y*100).toFixed(2)+'" stroke="#22d3ee" stroke-width="1.1" stroke-linecap="round"/>';
+    }).join('');
+    const dots=points.map(point=>point&&Number(point.visibility??0)>=.55&&Number.isFinite(point.x)&&Number.isFinite(point.y)?'<circle cx="'+(point.x*100).toFixed(2)+'" cy="'+(point.y*100).toFixed(2)+'" r="1.15" fill="#f8fafc" stroke="#0891b2" stroke-width=".6"/>':'').join('');
+    return '<button type="button" class="pose-target-option" data-pose-target-index="'+candidate.index+'" style="position:relative;display:block;width:100%;padding:8px;border:1px solid var(--border);border-radius:14px;background:var(--surface);text-align:left;color:inherit"><span style="display:block;position:relative;overflow:hidden;border-radius:9px;aspect-ratio:16/9;background:#111827"><img src="'+frame_data_url+'" alt="Image de la vidéo au temps '+timestamp_seconds+' secondes" style="width:100%;height:100%;object-fit:contain;display:block"><svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">'+lines+dots+'</svg></span><strong style="display:block;padding:8px 2px 2px">Joueur '+(index+1)+'</strong><small>Choisir cette personne</small></button>';
+  }).join('');
+  return new Promise(resolve=>{
+    let settled=false;
+    const finish=value=>{if(settled)return;settled=true;dialog.removeEventListener('close',onClose);resolve(value);};
+    const onClose=()=>finish(null);
+    dialog.addEventListener('close',onClose,{once:true});
+    showDialog('<section class="panel" style="max-width:760px"><div class="dialog-head"><div><p class="eyebrow">VERROUILLAGE DU JOUEUR</p><h2>Quel joueur doit être analysé ?</h2><p class="muted">Choisis la personne à suivre. Coach In conservera cette identité et masquera le squelette si le suivi devient incertain.</p></div><button type="button" class="btn icon-btn" data-pose-target-cancel aria-label="Annuler">✕</button></div><p class="tiny muted">Image de référence à '+timestamp_seconds.toFixed(2)+' s · '+candidates.length+' personnes détectées</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">'+cards+'</div><div class="dialog-actions"><button type="button" class="btn subtle" data-pose-target-cancel>Annuler l’analyse</button></div></section>');
+    dialog.querySelectorAll('[data-pose-target-index]').forEach(button=>button.addEventListener('click',()=>{
+      const index=Number(button.dataset.poseTargetIndex);
+      if(!Number.isInteger(index))return;
+      finish(index);closeDialog();
+    }));
+    dialog.querySelectorAll('[data-pose-target-cancel]').forEach(button=>button.addEventListener('click',()=>{finish(null);closeDialog();}));
+  });
+}
+
 async function submitVideoAnalysis(form,{fromCamera=false}={}){
+  const {analyzeVideoPose}=await import('./domain/video-pose.js');
+  const {detectTennisGesture}=await import('./domain/video-gesture-recognition.js');
   const button=form.querySelector('button[type=submit]'),file=form.elements.video.files?.[0];
   const playerId=form.elements.player_id?.value||'';
   const title=String(form.elements.title?.value||'').normalize('NFC').replace(/\\s+/g,' ').trim().slice(0,120);
@@ -1918,7 +1957,8 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
     if(insertError)throw insertError;
     recordCreated=true;
     button.textContent='Suivi du joueur et analyse automatique…';
-    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:safeAnalysisStart,endSeconds:safeAnalysisEnd,indicators:[],handedness,enableObjectDetection:true});
+    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:safeAnalysisStart,endSeconds:safeAnalysisEnd,indicators:[],handedness,enableObjectDetection:true,onTargetSelectionRequired:requestPoseTargetSelection});
+    if(poseAnalysis.summary?.target_selection_required)throw new Error('Plusieurs joueurs sont visibles au début de la séquence. Pour éviter de suivre le mauvais joueur, recadre la vidéo pour isoler le joueur à analyser, puis relance.');
     if(poseAnalysis.available)poseAnalysis.gesture_detection=detectTennisGesture(poseAnalysis.frames,{handedness});
     const detected=poseAnalysis.gesture_detection||{};
     // A heuristic gesture is only a candidate. It must not silently select
@@ -1942,6 +1982,8 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
   }finally{if(button.isConnected){button.disabled=false;button.textContent='Lancer l’analyse automatique';}}
 }
 async function retryVideoAnalysis(analysisId){
+  const {analyzeVideoPose}=await import('./domain/video-pose.js');
+  const {detectTennisGesture}=await import('./domain/video-gesture-recognition.js');
   const row=(state.videoAnalyses||[]).find(item=>item.id===analysisId);
   const retryableStatus=['uploaded','failed','processing','completed'].includes(row?.status);
   if(!row||!row.video_path||!retryableStatus){toast('Cette vidéo ne peut pas être relancée. Vérifie que le fichier original est toujours conservé.','error');return;}
@@ -1956,7 +1998,8 @@ async function retryVideoAnalysis(analysisId){
     render('videos');
     toast('Reprise de l’analyse locale sur cet appareil…');
     const handedness=request.handedness||'right';
-    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:request.analysis_start_seconds??0,endSeconds:request.analysis_end_seconds??null,indicators:request.indicators||[],handedness,enableObjectDetection:true});
+    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:request.analysis_start_seconds??0,endSeconds:request.analysis_end_seconds??null,indicators:request.indicators||[],handedness,enableObjectDetection:true,onTargetSelectionRequired:requestPoseTargetSelection});
+    if(poseAnalysis.summary?.target_selection_required)throw new Error('Plusieurs joueurs sont visibles au début de la séquence. L’analyse est arrêtée pour ne pas verrouiller la mauvaise personne. Recadre la vidéo pour isoler le joueur à analyser, puis relance.');
     if(poseAnalysis.available)poseAnalysis.gesture_detection=detectTennisGesture(poseAnalysis.frames,{handedness});
     // Keep the analysis scope neutral until the coach explicitly confirms
     // a gesture; a heuristic candidate is evidence for review, not a decision.
@@ -2019,6 +2062,7 @@ async function patchVideoAnalysisResult(analysisId,patch,columns={}){
 }
 
 async function saveVideoChecklist(form){
+  const {createCoachFeedbackSnapshot}=await import('./domain/video-coach-annotation.js');
   const id=form.elements.analysis_id.value;
   const row=(state.videoAnalyses||[]).find(item=>item.id===id);
   if(!row||row.coach_id!==state.user.id||!Array.isArray(row.analysis_result?.coach_checklist)){toast('Grille technique introuvable ou non autorisée.','error');return;}

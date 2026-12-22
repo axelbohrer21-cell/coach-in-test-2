@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { segmentGesturePhases } from "./video-motion-segmentation.js";
+import { segmentGesturePhases, detectApparentHorizontalDirectionChanges } from "./video-motion-segmentation.js";
 
 function frame(timestamp, wristX, wristY = 0.5) {
   const landmarks = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.99 }));
   landmarks[16] = { x: wristX, y: wristY, visibility: 0.99 };
   landmarks[14] = { x: wristX - 0.04, y: wristY + 0.03, visibility: 0.99 };
   landmarks[12] = { x: 0.5, y: 0.4, visibility: 0.99 };
-  return { timestamp, landmarks };
+  return { timestamp, tracking_status: "tracked", landmarks };
 }
 
 test("segmente un mouvement de bras et conserve un statut de proxy", () => {
@@ -37,6 +37,7 @@ test("segmente avec un signal combiné poignet-coude-tronc-appuis et expose les 
     const progress = i < 4 ? 0 : i < 10 ? (i - 3) / 6 : 1;
     const frame = {
       timestamp: i / 10,
+      tracking_status: "tracked",
       landmarks: Array.from({ length: 33 }, () => ({ x: .5, y: .5, visibility: .98 }))
     };
     frame.landmarks[11] = { x: .42, y: .35, visibility: .98 };
@@ -69,4 +70,37 @@ test("refuse de certifier des phases si la visibilité du corps est insuffisante
   const result = segmentGesturePhases(frames);
   assert.equal(result.available, false);
   assert.equal(result.impact_detection, "not_detected");
+});
+
+
+test("ne relie pas deux vitesses de poignet à travers une image non suivie", () => {
+  const xs = [0.2,0.2,0.21,0.25,0.34,0.48,0.62,0.7,0.73,0.74,0.74,0.74];
+  const frames = xs.map((x, i) => frame(i / 10, x));
+  frames[5] = { ...frames[5], tracking_status: "identity_uncertain" };
+  const result = segmentGesturePhases(frames);
+  assert.equal(result.available, false);
+  assert.equal(result.impact_detection, "not_detected");
+});
+
+test("ne lisse pas une vitesse manquante en créant une observation intermédiaire", () => {
+  const xs = [0.2,0.2,0.21,0.25,0.34,0.48,0.62,0.7,0.73,0.74,0.74,0.74];
+  const frames = xs.map((x, i) => frame(i / 10, x));
+  frames[5] = { ...frames[5], tracking_status: "lost" };
+  const result = segmentGesturePhases(frames);
+  assert.equal(result.available, false);
+});
+
+
+test("signale prudemment une inversion horizontale du bassin sans la présenter comme une mesure de vitesse", () => {
+  const xs = [.40, .43, .46, .49, .52, .55, .52, .49, .46, .43, .40];
+  const samples = xs.map((x, index) => ({
+    timestamp: index / 10,
+    hips: { x, y: .58 }
+  }));
+  const changes = detectApparentHorizontalDirectionChanges(samples, .23);
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].confidence, "faible");
+  assert.equal(changes[0].direction, "vers la gauche dans l’image");
+  assert.match(changes[0].basis, /Inversion du déplacement horizontal apparent/);
+  assert.deepEqual(detectApparentHorizontalDirectionChanges(samples, 0), []);
 });

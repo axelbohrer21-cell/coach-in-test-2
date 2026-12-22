@@ -16,8 +16,10 @@ function median(values) {
 function mean(values) { return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null; }
 function smooth(values) {
   return values.map((value, index) => {
-    const window = values.slice(Math.max(0, index - 1), Math.min(values.length, index + 2)).filter(finite);
-    return window.length ? mean(window) : null;
+    // Never fill a missing velocity sample: it may represent an occlusion or identity gap.
+    if (!finite(value)) return null;
+    const neighbors = [values[index - 1], value, values[index + 1]].filter(finite);
+    return neighbors.length ? mean(neighbors) : null;
   });
 }
 function jointAngle(a, b, c) {
@@ -44,19 +46,61 @@ function sampleMotion(previous, current, dt, scale) {
   return totalWeight >= 0.35 ? signals.reduce((sum, item) => sum + item.value * item.weight, 0) / totalWeight : null;
 }
 
+export function detectApparentHorizontalDirectionChanges(samples, bodyScale) {
+  if (!Array.isArray(samples) || !finite(bodyScale) || !(bodyScale > 0)) return [];
+  const horizontal = samples.map((sample, index) => {
+    if (!index || !sample.hips || !samples[index - 1].hips) return null;
+    const dt = sample.timestamp - samples[index - 1].timestamp;
+    if (!(dt > 0) || dt > 0.35) return null;
+    return (sample.hips.x - samples[index - 1].hips.x) / bodyScale;
+  });
+  const directionChanges = [];
+  let previousDirection = 0, lastChangeTime = -Infinity;
+  for (let index = 0; index < horizontal.length; index += 1) {
+    const value = horizontal[index];
+    if (!finite(value) || Math.abs(value) < 0.08) continue;
+    const direction = Math.sign(value);
+    if (previousDirection && direction !== previousDirection &&
+        samples[index].timestamp - lastChangeTime >= 0.12) {
+      directionChanges.push({
+        timestamp_seconds: Number(samples[index].timestamp.toFixed(3)),
+        direction: direction > 0 ? "vers la droite dans l’image" : "vers la gauche dans l’image",
+        basis: "Inversion du déplacement horizontal apparent du centre du bassin entre deux images suivies.",
+        confidence: "faible"
+      });
+      lastChangeTime = samples[index].timestamp;
+    }
+    previousDirection = direction;
+  }
+  return directionChanges;
+}
+
 /**
  * Segmentation prudente à partir d'un profil cinématique 2D multi-articulations.
  * Les phases sont des repères de revue, jamais des preuves d'impact ni des mesures 3D.
  */
 export function segmentGesturePhases(frames, { handedness = "right" } = {}) {
-  if (!Array.isArray(frames) || frames.length < 8) return {
+  const observedFrames = Array.isArray(frames) ? frames.map((frame, sourceIndex) => ({ frame, sourceIndex })).filter(item => item.frame?.tracking_status === 'tracked' && Number.isFinite(Number(item.frame?.timestamp))) : [];
+  // Analyze only the longest uninterrupted tracked run. Combining separate runs could
+  // create a gesture phase that never existed continuously in the observed video.
+  let trackedFrames = [];
+  let currentRun = [];
+  for (const item of observedFrames) {
+    if (currentRun.length && item.sourceIndex !== currentRun[currentRun.length - 1].sourceIndex + 1) {
+      if (currentRun.length > trackedFrames.length) trackedFrames = currentRun;
+      currentRun = [];
+    }
+    currentRun.push(item);
+  }
+  if (currentRun.length > trackedFrames.length) trackedFrames = currentRun;
+  if (trackedFrames.length < 8) return {
     available: false, reason: "Pas assez d’images fiables pour segmenter le mouvement.", phases: [],
     impact_detection: "not_detected", method: "multi_joint_2d_motion"
   };
   const dominant = handedness === "left" ? "left" : "right";
   const wristIndex = dominant === "left" ? 15 : 16;
   const elbowIndex = dominant === "left" ? 13 : 14;
-  const samples = frames.map((frame, index) => {
+  const samples = trackedFrames.map(({ frame, sourceIndex }, index) => {
     const leftShoulder = point(frame, 11), rightShoulder = point(frame, 12);
     const leftHip = point(frame, 23), rightHip = point(frame, 24);
     const leftKnee = point(frame, 25), rightKnee = point(frame, 26);
@@ -67,6 +111,7 @@ export function segmentGesturePhases(frames, { handedness = "right" } = {}) {
     ].filter(finite);
     return {
       index,
+      sourceIndex,
       timestamp: Number(frame?.timestamp),
       wrist: point(frame, wristIndex),
       elbow: point(frame, elbowIndex),
@@ -85,11 +130,13 @@ export function segmentGesturePhases(frames, { handedness = "right" } = {}) {
   const speeds = samples.map((sample, index) => {
     if (!index) return null;
     const previous = samples[index - 1];
+    // A non-tracked source frame breaks temporal continuity even if the endpoints are close in time.
+    if (sample.sourceIndex !== previous.sourceIndex + 1) return null;
     return sampleMotion(previous, sample, sample.timestamp - previous.timestamp, bodyScale);
   });
   const smoothed = smooth(speeds);
   const valid = smoothed.map((speed, index) => ({ speed, index })).filter(row => finite(row.speed));
-  const minSamples = Math.max(4, Math.ceil((frames.length - 1) * 0.35));
+  const minSamples = Math.max(4, Math.ceil((trackedFrames.length - 1) * 0.35));
   if (valid.length < minSamples) return {
     available: false,
     reason: "Visibilité des articulations ou cadence insuffisante pour isoler les phases sans extrapolation.",
@@ -119,8 +166,11 @@ export function segmentGesturePhases(frames, { handedness = "right" } = {}) {
   const timeAt = index => Number(samples[index].timestamp.toFixed(3));
   const firstTime = timeAt(0), lastTime = timeAt(samples.length - 1);
   const onsetTime = timeAt(onsetIndex), peakTime = timeAt(peakIndex), endTime = timeAt(Math.max(onsetIndex, endIndex));
+  // Repère les inversions horizontales du centre du bassin comme indices
+  // 2D de changement de direction. Ce signal n'est pas une mesure de vitesse.
+  const directionChanges = detectApparentHorizontalDirectionChanges(samples, bodyScale);
   const visibilityRatio = mean(samples.map(sample => sample.visibility));
-  const validRatio = valid.length / Math.max(1, frames.length - 1);
+  const validRatio = valid.length / Math.max(1, trackedFrames.length - 1);
   const confidence = validRatio >= 0.8 && visibilityRatio >= 0.8 && active.length >= 4 ? "moyenne" : "faible";
   const phases = [];
   if (onsetIndex > 0) phases.push({
@@ -152,6 +202,7 @@ export function segmentGesturePhases(frames, { handedness = "right" } = {}) {
     },
     movement_window: { start_seconds: onsetTime, end_seconds: endTime },
     impact_detection: "not_detected",
+    direction_changes_2d: directionChanges,
     confidence,
     diagnostics: {
       valid_motion_samples: valid.length,

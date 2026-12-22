@@ -5,11 +5,16 @@ const MIN_VISIBILITY = 0.45;
 const INDICATOR_RULES = [
   { test: /hauteur du coude/i, metrics: ["left_elbow_height_relative_to_shoulder_ratio", "right_elbow_height_relative_to_shoulder_ratio"] },
   { test: /position du coude/i, metrics: [] },
+  { test: /^coude$/i, metrics: ["left_elbow", "right_elbow"] },
   { test: /angle du coude|flexion du coude/i, metrics: ["left_elbow", "right_elbow"] },
   { test: /angle bras.tronc|angle du bras/i, metrics: ["left_arm_torso", "right_arm_torso"] },
-  { test: /flexion des jambes|extension des jambes|flexion du genou/i, metrics: ["left_knee_flexion_proxy_deg", "right_knee_flexion_proxy_deg"] },
+  { test: /^(?:genou|jambes?)$/i, metrics: ["left_knee_flexion_proxy_deg", "right_knee_flexion_proxy_deg"] },
+  { test: /flexion des jambes|extension des jambes|(?:flexion|extension|angle) du genou/i, metrics: ["left_knee_flexion_proxy_deg", "right_knee_flexion_proxy_deg"] },
+  { test: /^(?:appuis?|pieds?)$/i, metrics: ["stance_width_to_body_height_ratio"] },
   { test: /placement des appuis|écartement des appuis|largeur des appuis/i, metrics: ["stance_width_to_body_height_ratio"] },
+  { test: /^(?:tronc|posture)$/i, metrics: ["trunk_lean_from_vertical_deg"] },
   { test: /position du tronc|inclinaison du tronc/i, metrics: ["trunk_lean_from_vertical_deg"] },
+  { test: /^(?:replacement|déplacement)$/i, metrics: ["body_center_path_image_ratio"] },
   { test: /replacement|déplacement latéral|trajectoire du bassin/i, metrics: ["body_center_path_image_ratio"] },
 ];
 
@@ -26,7 +31,7 @@ const METRIC_LABELS = {
   right_knee_flexion_proxy_deg: "Flexion 2D estimée du genou droit",
   stance_width_to_body_height_ratio: "Écartement relatif des appuis dans l’image",
   trunk_lean_from_vertical_deg: "Inclinaison apparente du tronc",
-  body_center_path_image_ratio: "Trajectoire apparente du bassin dans l’image",
+  body_center_path_image_ratio: "Distance cumulée apparente du bassin dans l’image",
 };
 
 const finite = value => typeof value === "number" && Number.isFinite(value);
@@ -52,9 +57,24 @@ function sourceMetricKey(key) {
   })[key] || key;
 }
 
+function longestContiguousTrackedRun(frames) {
+  const observed = (Array.isArray(frames) ? frames : []).map((frame, sourceIndex) => ({ frame, sourceIndex }))
+    .filter(item => item.frame?.tracking_status === "tracked" && Number.isFinite(Number(item.frame?.timestamp)));
+  let best = [], current = [];
+  for (const item of observed) {
+    if (current.length && item.sourceIndex !== current[current.length - 1].sourceIndex + 1) {
+      if (current.length > best.length) best = current;
+      current = [];
+    }
+    current.push(item);
+  }
+  if (current.length > best.length) best = current;
+  return best.map(item => item.frame);
+}
+
 function summarizeFramesMetric(frames, key) {
   const sourceKey = sourceMetricKey(key);
-  const values = (frames || []).filter(frame => frame.visibility >= MIN_VISIBILITY)
+  const values = (frames || []).filter(frame => frame?.tracking_status === 'tracked' && frame.visibility >= MIN_VISIBILITY)
     .map(frame => frame.frame_metrics?.[sourceKey] ?? frame.joint_angles?.[key])
     .filter(finite);
   if (values.length < 3) return null;
@@ -70,13 +90,17 @@ function summarizeFramesMetric(frames, key) {
 function summarizeMetric(pose, key) {
   const sourceKey = sourceMetricKey(key);
   const summary = pose?.summary?.metrics?.[sourceKey];
-  if (summary && (finite(summary.mean) || finite(summary.total))) return {
+  const validSamples = Number(summary?.valid_samples ?? summary?.count ?? 0);
+  // A summary is authoritative only when it explicitly carries enough valid
+  // observations. Otherwise, recompute from tracked frame-level evidence.
+  if (summary && Number.isInteger(validSamples) && validSamples >= 3 &&
+      (finite(summary.mean) || finite(summary.total))) return {
     label: METRIC_LABELS[key] || key,
     mean: finite(summary.mean) ? Number(summary.mean) : null,
     total: finite(summary.total) ? Number(summary.total) : null,
     min: finite(summary.min) ? Number(summary.min) : null,
     max: finite(summary.max) ? Number(summary.max) : null,
-    valid_samples: Math.max(0, Math.floor(Number(summary.valid_samples ?? summary.count ?? 0))),
+    valid_samples: validSamples,
   };
   return summarizeFramesMetric(pose?.frames || [], key);
 }
@@ -85,16 +109,20 @@ function targetedGuidance(indicator, measurements) {
   const value = String(indicator || "").toLocaleLowerCase("fr");
   const measured = (measurements || []).map(item => {
     const unit = item.key?.includes("ratio") ? " (ratio image)" : "°";
-    const average = Number.isFinite(item.mean) ? item.mean.toFixed(1).replace(".", ",") + unit : "non disponible";
+    const average = Number.isFinite(item.mean) ? item.mean.toFixed(1).replace(".", ",") + unit : null;
     const range = Number.isFinite(item.min) && Number.isFinite(item.max)
       ? " ; plage observée " + item.min.toFixed(1).replace(".", ",") + " à " + item.max.toFixed(1).replace(".", ",") + unit
       : "";
-    return item.label + " : moyenne " + average + range + " sur " + item.valid_samples + " images exploitables.";
+    if (item.key === "body_center_path_image_ratio" && Number.isFinite(item.total)) {
+      return item.label + " : " + item.total.toFixed(3).replace(".", ",") + " (ratio image cumulé), calculé sur " + item.valid_samples + " observations exploitables ; ce n’est ni une distance terrain ni une vitesse.";
+    }
+    return item.label + " : moyenne " + (average || "non disponible") + range + " sur " + item.valid_samples + " images exploitables.";
   }).join(" ");
   let focus = "Ce critère ne dispose pas encore d’une mesure automatique suffisamment fiable. Le coach doit le vérifier directement sur la vidéo et utiliser les repères de dessin pour matérialiser la zone à corriger.";
   if (/hauteur du coude/.test(value)) focus = "Comparer la hauteur du coude dominant à la ligne de l’épaule sur les images-clés. La valeur est un écart vertical relatif à la longueur apparente du tronc ; elle dépend du plan caméra et ne décrit pas à elle seule la qualité du geste.";
+  else if (/bras non dominant|bras libre/.test(value)) focus = "Observer uniquement le bras non dominant : son rôle d’équilibre, son orientation et son accompagnement pendant la préparation et la frappe. Ne pas lui attribuer les mesures du coude dominant ; une validation visuelle du coach est nécessaire.";
   else if (/coude|bras/.test(value)) focus = "Vérifier sur les images-clés si la position et l’angle du bras correspondent à l’intention du geste, notamment entre la préparation et l’accompagnement. Ajuster uniquement après validation visuelle du coach.";
-  else if (/épaule|rotation/.test(value)) focus = "Observer l’orientation des épaules et sa coordination avec le bassin au fil du geste. Chercher une organisation fluide et adaptée à la frappe, sans imposer un angle universel.";
+  else if (/épaule/.test(value)) focus = "Observer l’orientation apparente des épaules et sa coordination avec le bassin au fil du geste. Chercher une organisation fluide et adaptée à la frappe, sans imposer un angle universel.";
   else if (/bassin/.test(value)) focus = "Observer la coordination du bassin avec les épaules et les appuis. Vérifier si l’organisation corporelle sert bien la direction et l’intention de frappe.";
   else if (/genou|jambe|flexion|extension/.test(value)) focus = "Vérifier la flexion pendant la préparation puis l’extension au moment de pousser. La mesure 2D décrit une posture visible, mais ne suffit pas à juger la force ni le timing exact.";
   else if (/appui|équilibre|stance/.test(value)) focus = "Observer la largeur et la stabilité des appuis au moment où le joueur se prépare et frappe. Chercher une base adaptée à la balle, sans écarter les pieds artificiellement.";
@@ -132,18 +160,28 @@ export function describeTargetedKeyframeCriterion(indicator, values = {}, handed
   let observation = "";
   let technicalNote = "Repère descriptif 2D uniquement. Son adéquation technique dépend du coup, de la phase, de la morphologie et du point de vue caméra ; validation du coach requise.";
 
+  // Shoulder/pelvis tilt is not axial rotation. Do not let broad "inclinaison"
+  // matching fall through to the trunk metric for these explicit criteria.
+  if (/epaule|shoulder|bassin|pelvis/.test(label)) {
+    return {
+      status: "not_observable",
+      observation: "La rotation axiale de l’épaule ou du bassin n’est pas mesurable de façon fiable à partir de cette projection 2D.",
+      technical_note: "L’inclinaison apparente de la ligne des épaules ou du bassin ne permet pas de conclure à une rotation. Observation visuelle du coach requise."
+    };
+  }
+
   if (/hauteur du coude/.test(label)) {
-    metric = choose(side + "_elbow_height_relative_to_shoulder_ratio", "left_elbow_height_relative_to_shoulder_ratio", "right_elbow_height_relative_to_shoulder_ratio");
+    metric = choose(side + "_elbow_height_relative_to_shoulder_ratio");
     if (metric) {
       const position = Math.abs(metric.value) <= 0.015 ? "à hauteur apparente de l’épaule" : metric.value > 0 ? "au-dessus du niveau apparent de l’épaule" : "en dessous du niveau apparent de l’épaule";
       observation = "Coude " + position + " (écart vertical relatif : " + metric.value.toFixed(3) + ").";
       technicalNote = "La mesure décrit la hauteur projetée du coude par rapport à l’épaule, pas un défaut universel. Vérifier si cette position est adaptée à la phase et au coup observés.";
     }
-  } else if (/angle du coude|flexion du coude/.test(label)) {
-    metric = choose(side + "_elbow_interior_angle_deg", side + "_elbow", "left_elbow_interior_angle_deg", "right_elbow_interior_angle_deg");
+  } else if (/^(?:coude|angle du coude|flexion du coude)$/.test(label)) {
+    metric = choose(side + "_elbow_interior_angle_deg", side + "_elbow");
     if (metric) observation = "Angle apparent du coude : " + metric.value.toFixed(1) + "°.";
   } else if (/angle bras.tronc|angle du bras/.test(label)) {
-    metric = choose(side + "_arm_torso", "left_arm_torso", "right_arm_torso");
+    metric = choose(side + "_arm_torso");
     if (metric) observation = "Angle apparent bras-tronc : " + metric.value.toFixed(1) + "°.";
   } else if (/genou|jambe|flexion|extension/.test(label)) {
     const leftKnee = choose("left_knee_flexion_proxy_deg");
@@ -159,9 +197,6 @@ export function describeTargetedKeyframeCriterion(indicator, values = {}, handed
   } else if (/tronc|inclinaison|posture/.test(label)) {
     metric = choose("trunk_lean_from_vertical_deg");
     if (metric) observation = "Inclinaison apparente du tronc : " + metric.value.toFixed(1) + "°.";
-  } else if (/replacement|deplacement|trajectoire du bassin/.test(label)) {
-    metric = choose("body_center_path_image_ratio");
-    if (metric) observation = "Déplacement apparent du centre du corps : " + metric.value.toFixed(3) + " ratio image.";
   }
 
   if (!metric) {
@@ -177,17 +212,19 @@ export function describeTargetedKeyframeCriterion(indicator, values = {}, handed
 export function buildTargetedVideoEvidence(pose, { strokeType = "general", handedness = "right", indicators = [] } = {}) {
   const selected = [...new Set((Array.isArray(indicators) ? indicators : []).map(value => String(value || "").trim()).filter(Boolean))].slice(0, 20);
   const phases = segmentGesturePhases(pose?.frames || [], { handedness });
+  const contiguousTrackedFrames = longestContiguousTrackedRun(pose?.frames || []);
   const dominantSide = handedness === "left" ? "left" : "right";
   const evidence = selected.map(indicator => {
     const rule = INDICATOR_RULES.find(candidate => candidate.test.test(indicator));
     const candidateMetrics = rule?.metrics || [];
     const metricsForPlayer = candidateMetrics.filter(key =>
-      !["left_elbow", "right_elbow", "left_arm_torso", "right_arm_torso"].includes(key) ||
+      !["left_elbow", "right_elbow", "left_arm_torso", "right_arm_torso",
+        "left_elbow_height_relative_to_shoulder_ratio", "right_elbow_height_relative_to_shoulder_ratio"].includes(key) ||
       key.startsWith(dominantSide + "_")
     );
     const measurements = metricsForPlayer.map(key => ({ key, ...summarizeMetric(pose, key) })).filter(item => item.label && item.valid_samples >= 3);
     const phaseEvidence = phases.available ? phases.phases.map(phase => {
-      const phaseFrames = (pose?.frames || []).filter(frame =>
+      const phaseFrames = contiguousTrackedFrames.filter(frame =>
         Number(frame.timestamp) >= phase.start_seconds && Number(frame.timestamp) <= phase.end_seconds
       );
       const phaseMeasurements = metricsForPlayer.map(key => ({ key, ...summarizeFramesMetric(phaseFrames, key) }))
