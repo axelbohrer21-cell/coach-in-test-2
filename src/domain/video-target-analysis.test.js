@@ -14,6 +14,7 @@ function frames(count = 8) {
     landmarks[16] = { x, y: 0.4, visibility: 0.95 };
     return {
       timestamp: index * 0.1,
+      tracking_status: 'tracked',
       visibility: 0.9,
       landmarks,
       joint_angles: { right_elbow: 110 + index, left_elbow: 95 },
@@ -68,6 +69,24 @@ test('keeps axial shoulder and pelvis rotation for coach review while measuring 
   assert.equal(result.indicators[1].status, 'coach_visual_review_required');
   assert.equal(result.indicators[1].measurements.length, 0);
   assert.equal(result.indicators[2].measurements[0].total, 0.42);
+});
+
+
+test('criterion metrics ignore values attached to untracked or identity-uncertain frames', () => {
+  const reliable = frames(4);
+  const unreliable = {
+    ...reliable[0],
+    timestamp: 0.45,
+    tracking_status: 'identity_uncertain',
+    frame_metrics: { right_elbow_interior_angle_deg: 179 },
+    joint_angles: { right_elbow: 179 },
+  };
+  const result = buildTargetedVideoEvidence({
+    frames: [...reliable, unreliable],
+  }, { indicators: ['Angle du coude'] });
+  const elbow = result.indicators[0];
+  assert.equal(elbow.status, 'measured_context_only');
+  assert.ok(elbow.measurements.every(item => item.mean !== 179));
 });
 
 test('handles empty pose and empty indicator lists safely', () => {
