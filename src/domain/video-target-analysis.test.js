@@ -283,14 +283,24 @@ test('bassin and replacement keyframes do not present clip-level trajectory as a
   }
 });
 
-test('shoulder line tilt remains a visual reference, not a shoulder rotation measurement', () => {
-  for (const criterion of ['Épaule', 'Orientation des épaules', 'Rotation des épaules']) {
-    const result = describeTargetedKeyframeCriterion(criterion, {
-      shoulder_tilt_deg: 17,
-      shoulder_pelvis_tilt_difference_deg: 9,
-    });
-    assert.equal(result.status, 'not_observable');
+test('shoulder and pelvis inclination never fall through to a trunk angle measurement', () => {
+  const values = {
+    shoulder_tilt_deg: 17,
+    pelvis_tilt_deg: 12,
+    trunk_lean_from_vertical_deg: 24,
+    shoulder_pelvis_tilt_difference_deg: 9,
+  };
+  for (const criterion of [
+    'Épaule', 'Orientation des épaules', 'Rotation des épaules', 'Inclinaison des épaules',
+    'Bassin', 'Rotation du bassin', 'Inclinaison du bassin'
+  ]) {
+    const result = describeTargetedKeyframeCriterion(criterion, values);
+    assert.equal(result.status, 'not_observable', criterion);
+    assert.match(result.technical_note, /ne permet pas de conclure à une rotation/);
   }
+  const trunk = describeTargetedKeyframeCriterion('Inclinaison du tronc', values);
+  assert.equal(trunk.status, 'descriptive_2d');
+  assert.match(trunk.observation, /24.0°/);
 });
 
 
