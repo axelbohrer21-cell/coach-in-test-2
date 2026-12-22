@@ -85,3 +85,33 @@ test('les libellés courts Genou, Appuis, Tronc et Bassin activent uniquement le
   assert.equal(pelvis.highlightPelvisLine, true);
   assert.equal(pelvis.highlightFeet, false);
 });
+
+
+test('bras libre selects keyframes from the non-dominant arm landmarks', () => {
+  const makePoseFrame = (timestamp, leftVisibility, rightVisibility) => {
+    const landmarks = Array.from({ length: 33 }, () => ({ visibility: 0.1 }));
+    for (const index of [11, 13, 15]) landmarks[index] = { visibility: leftVisibility };
+    for (const index of [12, 14, 16]) landmarks[index] = { visibility: rightVisibility };
+    return { ...frame(timestamp), landmarks };
+  };
+  const frames = [
+    makePoseFrame(0.1, 0.2, 0.95),
+    makePoseFrame(0.5, 0.95, 0.2),
+  ];
+  const selected = selectTargetedPoseKeyframes(frames, ['Bras libre'], 1, 'right');
+  assert.deepEqual(selected.map(item => item.timestamp), [0.5]);
+});
+
+test('bras non dominant follows the opposite side for a left-handed player too', () => {
+  const landmarks = Array.from({ length: 33 }, () => ({ visibility: 0.1 }));
+  for (const index of [11, 13, 15]) landmarks[index] = { visibility: 0.95 };
+  for (const index of [12, 14, 16]) landmarks[index] = { visibility: 0.2 };
+  const selected = selectTargetedPoseKeyframes(
+    [{ ...frame(0.5), landmarks }],
+    ['Bras non dominant'],
+    1,
+    'left'
+  );
+  assert.equal(selected.length, 1);
+  assert.equal(selected[0].timestamp, 0.5);
+});
