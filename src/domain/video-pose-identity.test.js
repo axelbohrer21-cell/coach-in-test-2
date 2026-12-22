@@ -37,5 +37,7 @@ test('perd explicitement le verrouillage après une occultation trop longue',()=
   const first=selectLockedPoseCandidate([pose(0.3)],null,1000);
   const hidden=selectLockedPoseCandidate([],first.state,2100);
   assert.equal(hidden.status,'identity_lost');
-  assert.equal(hidden.state.locked,false);
+  assert.equal(hidden.state.locked,true);
+  assert.equal(hidden.state.expired,true);
+  assert.equal(selectLockedPoseCandidate([pose(0.3)],hidden.state,2133).status,'identity_lost');
 });
