@@ -5,7 +5,8 @@ const OBJECT_MODEL_URL='/mediapipe/efficientdet_lite0.tflite';
 import { MAX_ANALYSIS_WINDOW_SECONDS, validateVideoDuration } from './video-constraints.js';
 import { buildBiomechanicalOverlay } from './video-biomechanical-overlay.js';
 import { trackDetectedObjectCandidates } from './video-object-tracking.js';
-const MIN_SAMPLES=24,MAX_SAMPLES=600,SAMPLES_PER_SECOND=30,MAX_OVERLAYS=8;\nexport function shouldRenderPoseOverlay(visibility){const value=Number(visibility);return Number.isFinite(value)&&value>=.65;}
+const MIN_SAMPLES=24,MAX_SAMPLES=600,SAMPLES_PER_SECOND=30,MAX_OVERLAYS=8;
+export function shouldRenderPoseOverlay(visibility){const value=Number(visibility);return Number.isFinite(value)&&value>=.65;}
 export function classifyPoseJointTracking(landmarks){
   if(!Array.isArray(landmarks)||landmarks.length<33)return [];
   return landmarks.map((point,index)=>{const visibility=Number(point?.visibility??0);return {joint_index:index,status:visibility>=.65?'tracked':visibility>=.4?'low_confidence':'lost',visibility:Number((Number.isFinite(visibility)?visibility:0).toFixed(3))};});
