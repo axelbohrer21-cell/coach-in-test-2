@@ -1775,7 +1775,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
     temporal_coverage:'beginning_middle_end_when_evidence_exists',
     coach_validation_required:true,
     no_measurable_criterion_fallback:selectedKeyframes.length>0&&!selectedKeyframes.some(frame=>
-      normalizedIndicators.some(criterion=>Object.keys({...filterMeasurements(frame.joint_angles,criterion),...filterMeasurements(frame.frame_metrics,criterion)}).length>0)
+      normalizedIndicators.some(criterion=>Object.keys({...filterMeasurements(frame.joint_angles,criterion,handedness),...filterMeasurements(frame.frame_metrics,criterion,handedness)}).length>0)
     )
   };
   targetedEvidence.object_tracking={...previousObjectTracking,...(poseAnalysis.object_detection?.ball?{ball:poseAnalysis.object_detection.ball}:{})};
