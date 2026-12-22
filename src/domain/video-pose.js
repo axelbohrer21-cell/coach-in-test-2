@@ -7,6 +7,23 @@ import { trackDetectedObjectCandidates } from './video-object-tracking.js';
 import { updatePoseContinuity } from './video-pose-continuity.js';
 import { selectLockedPoseCandidate } from './video-pose-identity.js';
 const MIN_SAMPLES=20,MAX_SAMPLES=1000,SAMPLES_PER_SECOND=30,MAX_OVERLAYS=8;
+
+/** Return only a genuinely analysed, tracked pose close to the playback time. */
+export function selectObservedPoseFrameForPlayback(frames, mediaTime, maxGapSeconds = 0.05) {
+  if (!Array.isArray(frames) || !Number.isFinite(Number(mediaTime))) return null;
+  const time = Number(mediaTime);
+  const tolerance = Number.isFinite(Number(maxGapSeconds)) ? Math.max(0, Number(maxGapSeconds)) : 0.05;
+  let best = null, bestGap = Infinity;
+  for (const frame of frames) {
+    if (frame?.tracking_status !== 'tracked' ||
+        !Number.isFinite(frame?.timestamp) ||
+        !Array.isArray(frame?.landmarks) || frame.landmarks.length < 33) continue;
+    const gap = Math.abs(frame.timestamp - time);
+    if (gap <= tolerance && gap < bestGap) { best = frame; bestGap = gap; }
+  }
+  return best;
+}
+
 export function shouldRenderPoseOverlay(visibility){const value=Number(visibility);return Number.isFinite(value)&&value>=.65;}
 export function classifyPoseIdentityTrackingStatus(identityStatus){
   const status=String(identityStatus||'');
