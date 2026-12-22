@@ -377,7 +377,7 @@ function render(page) {
   if(page==='planning') loadWeatherForecast($('#weather-city-select')?.value||'marseille');
   if(page==='mental' && !state.mentalResponsesLoaded && !state.mentalResponsesLoading){
     state.mentalResponsesLoading=true;
-    mentalLearningService.loadCurrentUserResponses().then(rows=>{state.mentalResponses=rows;state.mentalResponsesLoaded=true;}).catch(error=>{state.mentalResponsesLoaded=true;toast(error.message||'Impossible de charger les réponses mentales.','error');}).finally(()=>{state.mentalResponsesLoading=false;if(state.currentPage==='mental')render('mental');});
+    mentalLearningService.loadCurrentUserResponses().then(async rows=>{state.mentalResponses=rows;state.mentalResponsesLoaded=true;try{state.mentalFeedback=await mentalLearningService.loadCurrentUserFeedback();state.mentalFeedbackLoaded=true;}catch(error){state.mentalFeedback=[];state.mentalFeedbackLoaded=false;if(!['PGRST205','42P01'].includes(error.code))console.warn('Coach In: retours mentaux indisponibles',error);}}).catch(error=>{state.mentalResponsesLoaded=true;toast(error.message||'Impossible de charger les réponses mentales.','error');}).finally(()=>{state.mentalResponsesLoading=false;if(state.currentPage==='mental')render('mental');});
   }
   subscribeToMessages();
   if(page==='messages')markVisibleConversationRead();
@@ -470,6 +470,22 @@ $('#page-content').addEventListener('submit',async event=>{
  }catch(error){toast(error.message||'Impossible de bloquer ce créneau.','error');}
 });
 
+$('#page-content').addEventListener('submit',async event=>{
+ const feedbackForm=event.target.closest('form[data-mental-feedback-form]');
+ if(!feedbackForm)return;
+ event.preventDefault();
+ const button=feedbackForm.querySelector('button[type="submit"]');
+ const feedback=String(new FormData(feedbackForm).get('feedback')||'').trim();
+ if(!feedback){toast('Écris ton retour avant de l’enregistrer.','error');return;}
+ if(button){button.disabled=true;button.textContent='Enregistrement…';}
+ try{
+  const saved=await mentalLearningService.saveCoachFeedback({responseId:feedbackForm.dataset.responseId,playerId:feedbackForm.dataset.playerId,feedback});
+  state.mentalFeedback=[saved,...(state.mentalFeedback||[]).filter(item=>item.response_id!==saved.response_id)];
+  state.mentalFeedbackLoaded=true;
+  toast('Retour pédagogique enregistré. Le joueur pourra le consulter.');
+  render('mental');
+ }catch(error){toast(error.message||'Impossible d’enregistrer le retour.','error');if(button){button.disabled=false;button.textContent='Réessayer';}}
+});
 $('#page-content').addEventListener('submit',async event=>{
  const form=event.target.closest('form[data-mental-response-form]');
  if(!form)return;
