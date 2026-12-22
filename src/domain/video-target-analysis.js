@@ -157,17 +157,17 @@ export function describeTargetedKeyframeCriterion(indicator, values = {}, handed
   let technicalNote = "Repère descriptif 2D uniquement. Son adéquation technique dépend du coup, de la phase, de la morphologie et du point de vue caméra ; validation du coach requise.";
 
   if (/hauteur du coude/.test(label)) {
-    metric = choose(side + "_elbow_height_relative_to_shoulder_ratio", "left_elbow_height_relative_to_shoulder_ratio", "right_elbow_height_relative_to_shoulder_ratio");
+    metric = choose(side + "_elbow_height_relative_to_shoulder_ratio");
     if (metric) {
       const position = Math.abs(metric.value) <= 0.015 ? "à hauteur apparente de l’épaule" : metric.value > 0 ? "au-dessus du niveau apparent de l’épaule" : "en dessous du niveau apparent de l’épaule";
       observation = "Coude " + position + " (écart vertical relatif : " + metric.value.toFixed(3) + ").";
       technicalNote = "La mesure décrit la hauteur projetée du coude par rapport à l’épaule, pas un défaut universel. Vérifier si cette position est adaptée à la phase et au coup observés.";
     }
   } else if (/^(?:coude|angle du coude|flexion du coude)$/.test(label)) {
-    metric = choose(side + "_elbow_interior_angle_deg", side + "_elbow", "left_elbow_interior_angle_deg", "right_elbow_interior_angle_deg");
+    metric = choose(side + "_elbow_interior_angle_deg", side + "_elbow");
     if (metric) observation = "Angle apparent du coude : " + metric.value.toFixed(1) + "°.";
   } else if (/angle bras.tronc|angle du bras/.test(label)) {
-    metric = choose(side + "_arm_torso", "left_arm_torso", "right_arm_torso");
+    metric = choose(side + "_arm_torso");
     if (metric) observation = "Angle apparent bras-tronc : " + metric.value.toFixed(1) + "°.";
   } else if (/genou|jambe|flexion|extension/.test(label)) {
     const leftKnee = choose("left_knee_flexion_proxy_deg");
