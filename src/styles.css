@@ -10924,3 +10924,9 @@ img, video, canvas, svg {
 .mental-drill-coach-guide>b{display:block;margin-top:7px;font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:#5261bf}
 .mental-drill-coach-guide>b:first-child{margin-top:0}
 .mental-drill-coach-guide p{margin:4px 0 0!important;font-size:12px!important;line-height:1.5;color:#465675!important}
+
+.mental-glossary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:0}
+.mental-glossary>div{padding:12px;border:1px solid #e4eaf5;border-radius:11px;background:#fff}
+.mental-glossary dt{font-size:12px;font-weight:900;color:#4f5dc0}
+.mental-glossary dd{margin:5px 0 0;color:#526174;font-size:12px;line-height:1.5}
+@media(max-width:620px){.mental-glossary{grid-template-columns:1fr}}
