@@ -144,6 +144,22 @@ test('measures elbow height separately from elbow flexion and maps leg extension
   assert.equal(result.indicators[1].status, 'measured_context_only');
 });
 
+test('a summary with fewer than three valid observations cannot create a measured indicator', () => {
+  const result = buildTargetedVideoEvidence({
+    frames: [
+      { tracking_status: 'tracked', visibility: 1, joint_angles: { right_elbow_interior_angle_deg: 118 } },
+      { tracking_status: 'tracked', visibility: 1, joint_angles: { right_elbow_interior_angle_deg: 122 } },
+      { tracking_status: 'lost', visibility: 0, joint_angles: { right_elbow_interior_angle_deg: 90 } },
+    ],
+    summary: { metrics: {
+      right_elbow_interior_angle_deg: { mean: 110, min: 90, max: 122, valid_samples: 2 }
+    } }
+  }, { indicators: ['Coude'] });
+  assert.equal(result.indicators[0].status, 'coach_visual_review_required');
+  assert.equal(result.indicators[0].measurements.length, 0);
+  assert.equal(result.manual_review_indicators, 1);
+});
+
 test('requires visual review for elbow position when no matching metric exists', () => {
   const result = buildTargetedVideoEvidence({ frames: frames() }, { indicators: ['Position du coude'] });
   assert.equal(result.indicators[0].status, 'coach_visual_review_required');
