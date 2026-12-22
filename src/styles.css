@@ -10662,3 +10662,7 @@ img, video, canvas, svg {
 @media (prefers-reduced-motion: reduce) {
   #auth-view *,#auth-view *::before,#auth-view *::after {animation:none !important;transition:none !important;scroll-behavior:auto !important;}
 }
+
+
+/* Auth visibility guard: hidden login must never cover the app. */
+#auth-view.auth-wrap.hidden{display:none!important;}
