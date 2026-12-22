@@ -268,3 +268,13 @@ test('bassin and replacement keyframes do not present clip-level trajectory as a
     assert.equal(result.status, 'not_observable');
   }
 });
+
+test('shoulder line tilt remains a visual reference, not a shoulder rotation measurement', () => {
+  for (const criterion of ['Épaule', 'Orientation des épaules', 'Rotation des épaules']) {
+    const result = describeTargetedKeyframeCriterion(criterion, {
+      shoulder_tilt_deg: 17,
+      shoulder_pelvis_tilt_difference_deg: 9,
+    });
+    assert.equal(result.status, 'not_observable');
+  }
+});
