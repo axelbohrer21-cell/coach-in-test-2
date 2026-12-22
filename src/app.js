@@ -6,6 +6,7 @@ import { dataService } from './services/data.js';
 import { pageMeta, renderPage, libraryItemsForCoach, libraryCard } from './views/pages.js';
 import { playerGameCardMarkup } from './views/player-experience.js';
 import { mentalLearningService } from './services/mental-learning.js';
+import { loadMentalDraft, saveMentalDraft, clearMentalDraft, getMentalDraftProgress } from './services/mental-drafts.js';
 import { mentalModules } from './views/mental-coaching.js';
 import { bookingService } from './services/booking.js';
 import { notificationService } from './services/notifications.js';
@@ -258,6 +259,75 @@ async function loadWorkspace() {
   }
 }
 
+let restoringMentalDrafts = false;
+
+function mentalDraftCardKey(card) {
+  if (card.matches('[data-mental-question-card]')) return 'question:' + card.dataset.questionId;
+  return String(card.dataset.textKind || 'answer') + ':' + String(card.dataset.textIndex || '0');
+}
+
+function saveMentalCourseDraft(form) {
+  if (restoringMentalDrafts || state.profile?.role !== 'player' || !state.user?.id || !form) return;
+  const moduleId = form.dataset.moduleId;
+  const values = Object.fromEntries(new FormData(form).entries());
+  const answered = {};
+  form.querySelectorAll('[data-mental-question-card],[data-mental-text-card]').forEach(card => {
+    answered[mentalDraftCardKey(card)] = card.dataset.answered === 'true';
+  });
+  if (!saveMentalDraft({ userId: state.user.id, moduleId, values, answered })) return;
+  const notice = form.querySelector('[data-mental-draft-notice]');
+  if (notice) {
+    notice.textContent = '✓ Brouillon enregistré automatiquement sur cet appareil.';
+    notice.hidden = false;
+  }
+  const courseCard = form.closest('.mental-player-course');
+  if (courseCard && !(state.mentalResponses || []).some(row => row.module_id === moduleId)) {
+    const progress = getMentalDraftProgress(state.user.id, moduleId, Object.keys(answered).length);
+    if (progress) {
+      let badge = courseCard.querySelector('.mental-course-draft-status');
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'mental-course-draft-status';
+        courseCard.querySelector('.mental-course-toggle')?.before(badge);
+      }
+      if (badge) badge.textContent = '↗ À REPRENDRE · ' + progress.percent + '%';
+    }
+  }
+}
+
+function restoreMentalCourseDrafts() {
+  if (state.profile?.role !== 'player' || !state.user?.id) return;
+  restoringMentalDrafts = true;
+  try {
+    document.querySelectorAll('form[data-mental-response-form]').forEach(form => {
+      const draft = loadMentalDraft(state.user.id, form.dataset.moduleId);
+      if (!draft) return;
+      Object.entries(draft.values).forEach(([name, value]) => {
+        form.querySelectorAll('[name]').forEach(field => {
+          if (field.name !== name) return;
+          if (field.type === 'radio' || field.type === 'checkbox') field.checked = String(field.value) === String(value);
+          else field.value = value;
+        });
+      });
+      const confidence = form.querySelector('[data-mental-confidence]');
+      const confidenceOutput = form.querySelector('[data-mental-confidence-output]');
+      if (confidence && confidenceOutput) confidenceOutput.textContent = confidence.value;
+      form.querySelectorAll('[data-mental-question-card],[data-mental-text-card]').forEach(card => {
+        if (draft.answered[mentalDraftCardKey(card)] !== true) return;
+        const button = card.querySelector('[data-mental-question-submit],[data-mental-text-submit]');
+        if (button) button.click();
+      });
+      const notice = form.querySelector('[data-mental-draft-notice]');
+      if (notice) {
+        notice.textContent = '↗ Brouillon retrouvé sur cet appareil. Tu peux reprendre là où tu t’étais arrêté.';
+        notice.hidden = false;
+      }
+    });
+  } finally {
+    restoringMentalDrafts = false;
+  }
+}
+
 function render(page) {
   if(page!=='videos') stopVideoCamera();
   const isCoach = state.profile?.role === 'coach';
@@ -298,6 +368,7 @@ function render(page) {
   $('#logout').hidden = true;
   try {
     $('#page-content').innerHTML=renderPage(page);
+    if(page==='mental') restoreMentalCourseDrafts();
   } catch (error) {
     console.error('Coach In page render failed:', page, error);
     $('#page-content').innerHTML='<section class="panel"><h2>Impossible d’afficher cette page</h2><p class="muted">Une erreur de chargement est survenue. Réessaie ; si le problème persiste, contacte ton administrateur.</p></section>';
@@ -412,6 +483,7 @@ $('#page-content').addEventListener('submit',async event=>{
   const values=Object.fromEntries(new FormData(form).entries());
   const answers={...values,confidence:Number(values.confidence||5)};
   const saved=await mentalLearningService.savePlayerResponse({moduleId:form.dataset.moduleId,moduleTitle:form.dataset.moduleTitle,answers});
+  clearMentalDraft(state.user.id, form.dataset.moduleId);
   state.mentalResponses=[saved,...(state.mentalResponses||[])];
   state.mentalResponsesLoaded=true;
   toast('Tes réponses ont été envoyées à ton coach.');
@@ -465,7 +537,7 @@ $('#page-content').addEventListener('click',event=>{
  slide.hidden=false;
  card.dataset.answered='true';
  textButton.textContent='Relire mon explication';
- slide.scrollIntoView({behavior:'smooth',block:'nearest'});
+ if(!restoringMentalDrafts)slide.scrollIntoView({behavior:'smooth',block:'nearest'});
 });
 $('#page-content').addEventListener('click',event=>{
  const button=event.target.closest('[data-mental-question-submit]');
@@ -494,6 +566,19 @@ $('#page-content').addEventListener('click',event=>{
  card.dataset.answered='true';
  button.textContent='Revoir mon explication';
  slide.scrollIntoView({behavior:'smooth',block:'nearest'});
+});
+$('#page-content').addEventListener('input',event=>{
+ const form=event.target.closest('form[data-mental-response-form]');
+ if(form)saveMentalCourseDraft(form);
+});
+$('#page-content').addEventListener('change',event=>{
+ const form=event.target.closest('form[data-mental-response-form]');
+ if(form)saveMentalCourseDraft(form);
+});
+$('#page-content').addEventListener('click',event=>{
+ const control=event.target.closest('[data-mental-question-submit],[data-mental-text-submit]');
+ const form=control?.closest('form[data-mental-response-form]');
+ if(form)saveMentalCourseDraft(form);
 });
 $('#page-content').addEventListener('click',async event=>{
  if(!event.target.closest('[data-mental-refresh]'))return;
