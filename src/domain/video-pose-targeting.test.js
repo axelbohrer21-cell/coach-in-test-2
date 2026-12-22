@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { selectTargetedPoseKeyframes } from './video-pose.js';
+import { getTargetedOverlaySpec, selectTargetedPoseKeyframes } from './video-pose.js';
 
 const image = 'data:image/jpeg;base64,AA==';
 const frame = (timestamp, joint_angles = {}, frame_metrics = {}) => ({
@@ -38,4 +38,14 @@ test('un critère genou utilise les mesures du genou, pas celles du coude', () =
   ];
   const selected = selectTargetedPoseKeyframes(frames, ['Flexion du genou'], 1);
   assert.deepEqual(selected.map(item => item.timestamp), [0.5]);
+});
+
+
+test('un critère nommé simplement Coude active uniquement le ciblage du coude dominant', () => {
+  const spec = getTargetedOverlaySpec(['Coude'], 'right');
+  assert.deepEqual(spec.angleTriplets.map(item => item.key), ['right_elbow']);
+  assert.deepEqual(spec.segments, [[12, 14], [14, 16]]);
+  assert.equal(spec.highlightFeet, false);
+  assert.equal(spec.highlightTrunk, false);
+  assert.deepEqual(spec.labels, ['Coude']);
 });
