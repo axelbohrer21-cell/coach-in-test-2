@@ -92,13 +92,19 @@ test("ne lisse pas une vitesse manquante en créant une observation intermédiai
 
 
 test("signale prudemment une inversion horizontale du bassin sans la présenter comme une mesure de vitesse", () => {
-  const hipXs = [.5, .53, .56, .59, .62, .59, .56, .53, .5, .47, .44, .41];
-  const frames = hipXs.map((hipX, i) => {
-    const sample = frame(i / 10, .2 + Math.min(i, 7) * .065);
+  const hipXs = Array.from({ length: 18 }, (_, i) =>
+    i < 9 ? .45 + i * .018 : .45 + (17 - i) * .018
+  );
+  const frames = Array.from({ length: 18 }, (_, i) => {
+    const progress = i < 4 ? 0 : i < 10 ? (i - 3) / 6 : 1;
+    const sample = frame(i / 10, .2 + Math.min(i, 10) * .055);
     sample.landmarks[11] = { x: .42, y: .35, visibility: .99 };
     sample.landmarks[12] = { x: .58, y: .35, visibility: .99 };
-    sample.landmarks[23] = { x: hipX - .05, y: .58, visibility: .99 };
-    sample.landmarks[24] = { x: hipX + .05, y: .58, visibility: .99 };
+    sample.landmarks[23] = { x: hipXs[i] - .05, y: .58, visibility: .99 };
+    sample.landmarks[24] = { x: hipXs[i] + .05, y: .58, visibility: .99 };
+    sample.landmarks[14] = { x: .55 + progress * .18, y: .45 - progress * .12, visibility: .99 };
+    sample.landmarks[25] = { x: .44, y: .72 - progress * .02, visibility: .99 };
+    sample.landmarks[26] = { x: .56, y: .72 - progress * .02, visibility: .99 };
     return sample;
   });
   const result = segmentGesturePhases(frames);
