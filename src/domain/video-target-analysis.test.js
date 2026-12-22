@@ -197,7 +197,7 @@ test('short criterion labels resolve only their matching evidence metrics', () =
       trunk_lean_from_vertical_deg: { mean: 11, min: 8, max: 14, valid_samples: 8 },
       body_center_path_image_ratio: { total: 0.31, valid_samples: 8 },
     } },
-  }, { indicators: ['Coude', 'Genou', 'Appuis', 'Tronc', 'Bassin'] });
+  }, { indicators: ['Coude', 'Genou', 'Appuis', 'Tronc', 'Replacement'] });
   assert.deepEqual(result.indicators.map(item => item.status), Array(5).fill('measured_context_only'));
   assert.ok(result.indicators[0].measurements.every(item => item.key.includes('elbow')));
   assert.ok(result.indicators[1].measurements.every(item => item.key.includes('knee')));
