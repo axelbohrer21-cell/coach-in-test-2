@@ -158,3 +158,24 @@ test('réacquiert la même cible après une occultation brève lorsque sa positi
   assert.equal(reacquired.landmarks,target);
   assert.equal(reacquired.diagnostics.selected_index,0);
 });
+
+test('refuse toute réacquisition automatique après occultation longue même si un candidat revient à la position initiale',()=>{
+  const first=selectLockedPoseCandidate([pose(0.30)],null,1000);
+  const hidden=selectLockedPoseCandidate([],first.state,2001);
+  assert.equal(hidden.status,'identity_lost');
+  const apparentSamePlayer=pose(0.30);
+  const returned=selectLockedPoseCandidate([apparentSamePlayer],hidden.state,2034);
+  assert.equal(returned.status,'identity_lost');
+  assert.equal(returned.landmarks,null);
+  assert.equal(returned.diagnostics.reason,'manual_reselection_required');
+});
+
+test('masque la cible lorsque deux candidats restent trop proches au moment de la réacquisition',()=>{
+  const first=selectLockedPoseCandidate([pose(0.30)],null,1000);
+  const hidden=selectLockedPoseCandidate([],first.state,1100);
+  const a=pose(0.38);
+  const b=pose(0.385);
+  const result=selectLockedPoseCandidate([a,b],hidden.state,1133);
+  assert.equal(result.status,'identity_uncertain');
+  assert.equal(result.landmarks,null);
+});
