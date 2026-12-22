@@ -53,7 +53,15 @@ test('calcule les repères corporels uniquement à partir de points réellement 
   assert.equal(partial.shoulder_width, null);
 });
 
-test('ne considère pas les articulations hors image comme des observations visibles', () => {\n  const pose = fullPose();\n  pose.forEach(point => { point.x = 1.2; });\n  const result = updatePoseContinuity(pose, null, 1000);\n  assert.equal(result.status, 'lost');\n  assert.equal(result.diagnostics.visible_landmarks, 0);\n});\n\ntest('interrompt la continuité sur un saut spatial brutal et exige une réacquisition stable', () => {
+test('ne considère pas les articulations hors image comme des observations visibles', () => {
+  const pose = fullPose();
+  pose.forEach(point => { point.x = 1.2; });
+  const result = updatePoseContinuity(pose, null, 1000);
+  assert.equal(result.status, 'lost');
+  assert.equal(result.diagnostics.visible_landmarks, 0);
+});
+
+test('interrompt la continuité sur un saut spatial brutal et exige une réacquisition stable', () => {
   const first = updatePoseContinuity(fullPose(), null, 1000);
   const second = updatePoseContinuity(fullPose(0.01), first.state, 1033);
   assert.equal(second.status, 'tracked');
