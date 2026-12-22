@@ -56,6 +56,9 @@ export function selectLockedPoseCandidate(candidates, previousState = null, time
         }
       };
     }
+    if (!Number.isFinite(timestamp) || timestamp < 0) {
+      return {landmarks:null,status:'identity_uncertain',state:null,diagnostics:{candidate_count:poses.length,reason:'invalid_timestamp'}};
+    }
     return {
       landmarks:selected.landmarks,status:'selected',
       state:{locked:true,last_seen_ms:timestamp,descriptor:selected.descriptor,velocity:{x:0,y:0},last_timestamp_ms:timestamp},
@@ -64,8 +67,10 @@ export function selectLockedPoseCandidate(candidates, previousState = null, time
   }
 
   const elapsed = timestamp - Number(previousState.last_seen_ms);
-  if (!Number.isFinite(elapsed) || elapsed < 0) {
-    return {landmarks:null,status:'identity_uncertain',state:previousState,diagnostics:{candidate_count:poses.length,reason:'invalid_timestamp'}};
+  // A repeated or out-of-order frame must not create an artificial near-infinite
+  // velocity (dt≈0), nor update the identity anchor. Keep the last valid lock.
+  if (!Number.isFinite(timestamp) || elapsed <= 0) {
+    return {landmarks:null,status:'identity_uncertain',state:previousState,diagnostics:{candidate_count:poses.length,reason:'non_increasing_timestamp'}};
   }
   if (!poses.length) {
     const expired = elapsed > MAX_OCCLUSION_MS;
@@ -79,7 +84,7 @@ export function selectLockedPoseCandidate(candidates, previousState = null, time
     return {landmarks:null,status:'identity_lost',state:{locked:true,expired:true},diagnostics:{candidate_count:poses.length,occlusion_ms:elapsed}};
   }
 
-  const dt = Math.max(0.001, elapsed / 1000);
+  const dt = elapsed / 1000;
   const old = previousState.descriptor;
   const velocity = previousState.velocity || {x:0,y:0};
   const predicted = {x:old.anchor.x+velocity.x*dt,y:old.anchor.y+velocity.y*dt};
