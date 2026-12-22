@@ -1951,9 +1951,6 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
     button.textContent='Suivi du joueur et analyse automatique…';
     const poseAnalysis=await analyzeVideoPose(file,{startSeconds:safeAnalysisStart,endSeconds:safeAnalysisEnd,indicators:[],handedness,enableObjectDetection:true,onTargetSelectionRequired:requestPoseTargetSelection});
     if(poseAnalysis.summary?.target_selection_required)throw new Error('Plusieurs joueurs sont visibles au début de la séquence. Pour éviter de suivre le mauvais joueur, recadre la vidéo pour isoler le joueur à analyser, puis relance.');
-    if(poseAnalysis.summary?.target_candidate_index!==null&&poseAnalysis.summary?.target_candidate_index!==undefined){
-      await supabase.from('coach_video_analyses').update({analysis_result:{local_request:{theme,objective,stroke_type:'auto',handedness,camera_view:cameraView,criterion_id:'',criterion_label:'Analyse automatique complète',subtheme:'Analyse automatique',indicators:[],analysis_start_seconds:safeAnalysisStart,analysis_end_seconds:safeAnalysisEnd,target_candidate_index:poseAnalysis.summary.target_candidate_index,analysis_mode:'automatic_video_first'}}}).eq('id',analysisId).eq('coach_id',state.user.id);
-    }
     if(poseAnalysis.available)poseAnalysis.gesture_detection=detectTennisGesture(poseAnalysis.frames,{handedness});
     const detected=poseAnalysis.gesture_detection||{};
     // A heuristic gesture is only a candidate. It must not silently select
@@ -1991,7 +1988,7 @@ async function retryVideoAnalysis(analysisId){
     render('videos');
     toast('Reprise de l’analyse locale sur cet appareil…');
     const handedness=request.handedness||'right';
-    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:request.analysis_start_seconds??0,endSeconds:request.analysis_end_seconds??null,indicators:request.indicators||[],handedness,enableObjectDetection:true,targetCandidateIndex:request.target_candidate_index??null,onTargetSelectionRequired:requestPoseTargetSelection});
+    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:request.analysis_start_seconds??0,endSeconds:request.analysis_end_seconds??null,indicators:request.indicators||[],handedness,enableObjectDetection:true,onTargetSelectionRequired:requestPoseTargetSelection});
     if(poseAnalysis.summary?.target_selection_required)throw new Error('Plusieurs joueurs sont visibles au début de la séquence. L’analyse est arrêtée pour ne pas verrouiller la mauvaise personne. Recadre la vidéo pour isoler le joueur à analyser, puis relance.');
     if(poseAnalysis.available)poseAnalysis.gesture_detection=detectTennisGesture(poseAnalysis.frames,{handedness});
     // Keep the analysis scope neutral until the coach explicitly confirms
