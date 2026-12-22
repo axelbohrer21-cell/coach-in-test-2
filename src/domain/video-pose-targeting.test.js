@@ -56,3 +56,18 @@ test('un libellé contenant le mot coude reconnaît le critère sans activer les
   assert.equal(spec.highlightFeet, false);
   assert.equal(spec.highlightTrunk, false);
 });
+
+test('le critère exact Coude sélectionne selon son angle mesuré', () => {
+  const frames = [
+    frame(0.1, { right_elbow: 95 }),
+    frame(0.5, { right_elbow: 145 }),
+    frame(0.9, { right_elbow: 110 })
+  ];
+  const selected = selectTargetedPoseKeyframes(frames, ['Coude'], 1);
+  assert.deepEqual(selected.map(item => item.timestamp), [0.5]);
+});
+
+test('une observation de position du coude ne se transforme pas en mesure d angle', () => {
+  const frames = [frame(0.1, { right_elbow: 95 }), frame(0.5, { right_elbow: 145 })];
+  assert.deepEqual(selectTargetedPoseKeyframes(frames, ['Position du coude'], 8), []);
+});
