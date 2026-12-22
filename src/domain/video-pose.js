@@ -78,7 +78,7 @@ export function summarizePoseTrackingCoverage(frames,durationSeconds,startSecond
   if(!Array.isArray(frames)||!frames.length||!validDuration||!validStart)return {sample_count:0,detected_samples:0,coverage_ratio:0,longest_gap_seconds:validDuration?Number(duration.toFixed(3)):null};
   const end=start+duration;
   const ordered=[...frames].filter(frame=>Number.isFinite(Number(frame?.timestamp))&&Number(frame.timestamp)>=start&&Number(frame.timestamp)<=end).sort((a,b)=>a.timestamp-b.timestamp);
-  const detected=ordered.filter(frame=>Array.isArray(frame.landmarks)&&frame.landmarks.length>=33&&Number(frame.visibility)>=.65);
+  const detected=ordered.filter(frame=>frame?.tracking_status==='tracked'&&Array.isArray(frame.landmarks)&&frame.landmarks.length>=33&&Number(frame.visibility)>=.65);
   let longest=0,previous=start;
   for(const frame of detected){const time=Number(frame.timestamp);longest=Math.max(longest,time-previous);previous=time;}
   longest=Math.max(longest,end-previous);
@@ -88,10 +88,10 @@ export function summarizeFrameMetrics(frames){
   const keys=['shoulder_tilt_deg','pelvis_tilt_deg','shoulder_pelvis_tilt_difference_deg','trunk_lean_from_vertical_deg','left_knee_flexion_proxy_deg','right_knee_flexion_proxy_deg','left_elbow_interior_angle_deg','right_elbow_interior_angle_deg','left_elbow_height_relative_to_shoulder_ratio','right_elbow_height_relative_to_shoulder_ratio','stance_width_to_body_height_ratio'];
   const metrics={};
   for(const key of keys){
-    const values=frames.map(f=>f.frame_metrics?.[key]).filter(v=>typeof v==='number'&&Number.isFinite(v)).sort((a,b)=>a-b);
+    const values=frames.filter(f=>f?.tracking_status==='tracked').map(f=>f.frame_metrics?.[key]).filter(v=>typeof v==='number'&&Number.isFinite(v)).sort((a,b)=>a-b);
     if(values.length)metrics[key]={mean:Number((values.reduce((s,v)=>s+v,0)/values.length).toFixed(2)),min:values[0],max:values[values.length-1],median:Number(values[Math.floor(values.length/2)].toFixed(2)),valid_samples:values.length};
   }
-  const centers=frames.map(f=>f.frame_metrics).filter(m=>typeof m?.body_center_x==='number'&&typeof m?.body_center_y==='number');
+  const centers=frames.filter(f=>f?.tracking_status==='tracked').map(f=>f.frame_metrics).filter(m=>typeof m?.body_center_x==='number'&&typeof m?.body_center_y==='number');
   if(centers.length>1){
     const path=centers.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.body_center_x-centers[i].body_center_x,p.body_center_y-centers[i].body_center_y),0);
     metrics.body_center_path_image_ratio={total:Number(path.toFixed(4)),valid_samples:centers.length,note:'Déplacement apparent du centre du bassin dans l’image, non vitesse réelle.'};
@@ -459,7 +459,7 @@ export function segmentTargetedKeyframesByKinematics(frames, { handedness = 'rig
     return { index,timestamp:Number(frame.timestamp),visibility:Number(frame.visibility)||0,speed,elbowAngle,kneeFlexion:knees.length?knees.reduce((a,b)=>a+b,0)/knees.length:null };
   }).filter(row=>Number.isFinite(row.timestamp));
   const usable=rows.filter(row=>Number.isFinite(row.speed));
-  if(usable.length<Math.max(5,Math.ceil(frames.length*.45))) return { ...empty, note:'Visibilité ou continuité temporelle insuffisante du poignet dominant ; aucune phase cinématique proposée.' };
+  if(usable.length<Math.max(5,Math.ceil(trackedFrames.length*.45))) return { ...empty, note:'Visibilité ou continuité temporelle insuffisante du poignet dominant ; aucune phase cinématique proposée.' };
   const smoothed=usable.map((row,i)=>({...row,speed:usable.slice(Math.max(0,i-1),Math.min(usable.length,i+2)).reduce((sum,item)=>sum+item.speed,0)/usable.slice(Math.max(0,i-1),Math.min(usable.length,i+2)).length}));
   const peak=smoothed.reduce((best,row)=>row.speed>best.speed?row:best,smoothed[0]);
   const first=rows[0].timestamp,last=rows[rows.length-1].timestamp;
