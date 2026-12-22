@@ -8,9 +8,10 @@ import { trackDetectedObjectCandidates } from './video-object-tracking.js';
 import { updatePoseContinuity } from './video-pose-continuity.js';
 const MIN_SAMPLES=24,MAX_SAMPLES=600,SAMPLES_PER_SECOND=30,MAX_OVERLAYS=8;
 export function shouldRenderPoseOverlay(visibility){const value=Number(visibility);return Number.isFinite(value)&&value>=.65;}
+const isUsablePosePoint=point=>Number.isFinite(Number(point?.x))&&Number.isFinite(Number(point?.y))&&Number(point.x)>=0&&Number(point.x)<=1&&Number(point.y)>=0&&Number(point.y)<=1&&Number.isFinite(Number(point?.visibility))&&Number(point.visibility)>=.45;
 export function classifyPoseJointTracking(landmarks){
   if(!Array.isArray(landmarks)||landmarks.length<33)return [];
-  return landmarks.map((point,index)=>{const visibility=Number(point?.visibility??0);return {joint_index:index,status:visibility>=.65?'tracked':visibility>=.4?'low_confidence':'lost',visibility:Number((Number.isFinite(visibility)?visibility:0).toFixed(3))};});
+  return landmarks.map((point,index)=>{const raw=Number(point?.visibility??0),visibility=Number.isFinite(raw)?Math.max(0,Math.min(1,raw)):0;const usable=isUsablePosePoint(point);return {joint_index:index,status:usable&&visibility>=.65?'tracked':usable&&visibility>=.45?'low_confidence':'lost',visibility:Number(visibility.toFixed(3))};});
 }
 export function calculatePoseSampleCount(durationSeconds,targetFps=SAMPLES_PER_SECOND){
   const duration=Number(durationSeconds),rate=Number(targetFps);
@@ -91,7 +92,7 @@ async function loadMediaPipeRuntime(){
   }
 }
 const CONNECTIONS=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[27,31],[28,30],[28,32],[15,17],[15,19],[16,18],[16,20]];
-export const calculateAngle2D=(a,b,c)=>{if(!a||!b||!c||[a,b,c].some(p=>(p.visibility??0)<.45))return null;const u=[a.x-b.x,a.y-b.y],v=[c.x-b.x,c.y-b.y],d=Math.hypot(...u)*Math.hypot(...v);if(!d)return null;return Math.round(Math.acos(Math.max(-1,Math.min(1,(u[0]*v[0]+u[1]*v[1])/d)))*180/Math.PI);};
+export const calculateAngle2D=(a,b,c)=>{if(!a||!b||!c||[a,b,c].some(p=>!isUsablePosePoint(p)))return null;const u=[a.x-b.x,a.y-b.y],v=[c.x-b.x,c.y-b.y],d=Math.hypot(...u)*Math.hypot(...v);if(!d)return null;return Math.round(Math.acos(Math.max(-1,Math.min(1,(u[0]*v[0]+u[1]*v[1])/d)))*180/Math.PI);};
 export function scaledVideoDimensions(width,height,maxDimension=720){
   const w=Number(width),h=Number(height),limit=Math.max(1,Number(maxDimension)||720);
   if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0)return {width:0,height:0};
