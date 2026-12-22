@@ -438,7 +438,10 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8, ha
  */
 export function segmentTargetedKeyframesByKinematics(frames, { handedness = 'right', startSeconds = null, endSeconds = null } = {}) {
   const empty = { available:false, method:'landmark_kinematics_peak_velocity', phases:[], impact_detection:'not_detected', coach_validation_required:true };
-  if (!Array.isArray(frames) || frames.length < 8) return { ...empty, note:'Au moins huit images de pose sont nécessaires pour estimer les variations cinématiques.' };
+  const trackedFrames = Array.isArray(frames) ? frames.filter(frame =>
+    frame?.tracking_status === 'tracked' && Number.isFinite(frame?.timestamp)
+  ) : [];
+  if (trackedFrames.length < 8) return { ...empty, note:'Au moins huit images avec une identité et une pose suivies de façon fiable sont nécessaires pour estimer les variations cinématiques.' };
   const dominantWrist = handedness === 'left' ? 15 : 16;
   const dominantShoulder = handedness === 'left' ? 11 : 12;
   const dominantElbow = handedness === 'left' ? 13 : 14;
@@ -446,9 +449,9 @@ export function segmentTargetedKeyframesByKinematics(frames, { handedness = 'rig
     const p = frame?.landmarks?.[id];
     return p && (p.visibility ?? 0) >= .55 && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null;
   };
-  const rows = frames.map((frame,index) => {
+  const rows = trackedFrames.map((frame,index) => {
     const wrist=point(frame,dominantWrist), shoulder=point(frame,dominantShoulder), elbow=point(frame,dominantElbow);
-    const previous=frames[index-1], priorWrist=previous?point(previous,dominantWrist):null;
+    const previous=trackedFrames[index-1], priorWrist=previous?point(previous,dominantWrist):null;
     const dt=previous?Number(frame.timestamp)-Number(previous.timestamp):null;
     const speed=wrist&&priorWrist&&Number.isFinite(dt)&&dt>0&&dt<=.5?Math.hypot(wrist.x-priorWrist.x,wrist.y-priorWrist.y)/dt:null;
     const elbowAngle=wrist&&shoulder&&elbow?calculateAngle2D(shoulder,elbow,wrist):null;
