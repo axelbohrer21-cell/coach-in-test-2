@@ -94,24 +94,36 @@ mentalModules.forEach(course => {
   course.durationMinutes = 44 + course.drills.reduce((total,drill)=>total+Number.parseInt(drill[1],10),0);
 });
 
-function answerLabel(key) {
-  const labels = {drill_1:'Exercice 1',drill_2:'Exercice 2',drill_3:'Exercice 3',reflection_1:'Mon ressenti',reflection_2:'Ce que je retiens',reflection_3:'Mon prochain ajustement',confidence:'Confiance / disponibilité (sur 10)',goal:'Mon objectif'};
+function answerLabel(key, course) {
+  const labels = {confidence:'Confiance / disponibilité (sur 10)',goal:'Mon objectif personnel'};
   const questionMatch=key.match(/^question_q(\d+)_(label|explanation)$/);
-  if(questionMatch)return 'Question '+questionMatch[1]+' — '+(questionMatch[2]==='label'?'réponse choisie':'explication pédagogique');
-  const exerciseMatch=key.match(/^(drill|reflection)_(\d+)_explanation$/);
-  if(exerciseMatch)return (exerciseMatch[1]==='drill'?'Exercice ':'Débriefing ')+exerciseMatch[2]+' — explication pédagogique';
+  if(questionMatch){
+    const number=Number(questionMatch[1]);
+    const prompt=course?.questions?.[number-1]?.prompt;
+    return 'Question '+number+' — '+(prompt||'Compréhension du thème')+' · '+(questionMatch[2]==='label'?'réponse choisie':'explication pédagogique');
+  }
+  const drillMatch=key.match(/^drill_(\d+)$/);
+  if(drillMatch){const drill=course?.drills?.[Number(drillMatch[1])-1];return 'Exercice '+drillMatch[1]+' — '+(drill?.[0]||'Observation du joueur');}
+  const reflectionMatch=key.match(/^reflection_(\d+)$/);
+  if(reflectionMatch)return 'Débriefing — '+(course?.debrief?.[Number(reflectionMatch[1])-1]||'Retour du joueur');
+  const explanationMatch=key.match(/^(drill|reflection)_(\d+)_explanation$/);
+  if(explanationMatch){
+    const number=Number(explanationMatch[2]);
+    const detail=explanationMatch[1]==='drill'?course?.drills?.[number-1]?.[0]:course?.debrief?.[number-1];
+    return (explanationMatch[1]==='drill'?'Exercice ':'Débriefing ')+number+' — explication liée à « '+(detail||'la réponse')+' »';
+  }
   if(key==='goal_explanation')return 'Objectif personnel — repère pédagogique';
   if(key==='confidence_explanation')return 'Auto-évaluation — repère pédagogique';
   return labels[key] || key;
 }
-function mentalResponseAnswersMarkup(answers = {}) {
-  return Object.entries(answers).filter(([,value]) => String(value ?? '').trim() !== '').map(([key,value]) => '<div class="mental-response-answer"><b>'+esc(answerLabel(key))+'</b><p>'+esc(value)+'</p></div>').join('');
+function mentalResponseAnswersMarkup(answers = {}, course = null) {
+  return Object.entries(answers).filter(([,value]) => String(value ?? '').trim() !== '').map(([key,value]) => '<div class="mental-response-answer"><b>'+esc(answerLabel(key,course))+'</b><p>'+esc(value)+'</p></div>').join('');
 }
 function coachMentalResponsesPanel() {
   const rows = [...(state.mentalResponses || [])].sort((a,b) => String(b.submitted_at).localeCompare(String(a.submitted_at)));
   const playerName = id => { const player=(state.players||[]).find(row=>row.id===id); return player ? [player.first_name,player.last_name].filter(Boolean).join(' ') : 'Joueur de ton effectif'; };
   return '<section class="mental-coach-inbox"><div class="mental-inbox-heading"><div><p class="eyebrow">SUIVI INDIVIDUEL</p><h3>Les réponses de mes joueurs</h3><p>Les réponses sont privées et visibles uniquement par le joueur concerné et son coach principal.</p></div><button type="button" class="btn ghost" data-mental-refresh>Actualiser</button></div>' +
-    (rows.length ? '<div class="mental-response-list">'+rows.map(row=>'<details class="mental-response-card"><summary><span class="mental-response-avatar">✦</span><span class="mental-response-identity"><b>'+esc(playerName(row.player_id))+'</b><small>'+esc(row.module_title)+' · '+formatDate(row.submitted_at,{day:'2-digit',month:'short',year:'numeric'})+'</small></span><span class="mental-response-open">Voir les réponses ＋</span></summary><div class="mental-response-body">'+mentalResponseAnswersMarkup(row.answers||{})+'</div></details>').join('')+'</div>' : '<div class="mental-response-empty"><span>🧠</span><b>Aucune réponse pour le moment</b><p>Quand un joueur terminera un cours, ses réponses apparaîtront ici.</p></div>')+'</section>';
+    (rows.length ? '<div class="mental-response-list">'+rows.map(row=>'<details class="mental-response-card"><summary><span class="mental-response-avatar">✦</span><span class="mental-response-identity"><b>'+esc(playerName(row.player_id))+'</b><small>'+esc(row.module_title)+' · '+formatDate(row.submitted_at,{day:'2-digit',month:'short',year:'numeric'})+'</small></span><span class="mental-response-open">Voir les réponses ＋</span></summary><div class="mental-response-body">'+mentalResponseAnswersMarkup(row.answers||{},mentalModules.find(course=>course.id===row.module_id))+'</div></details>').join('')+'</div>' : '<div class="mental-response-empty"><span>🧠</span><b>Aucune réponse pour le moment</b><p>Quand un joueur terminera un cours, ses réponses apparaîtront ici.</p></div>')+'</section>';
 }
 function playerQuestionMarkup(course,question,index) {
   return '<article class="mental-player-question" data-mental-question-card data-question-id="'+esc(question.id)+'"><div class="mental-question-kicker">QUESTION '+String(index+1).padStart(2,'0')+' / 03</div><h4>'+esc(question.prompt)+'</h4><div class="mental-answer-options">'+question.options.map((option,optionIndex)=>'<label class="mental-answer-option"><input type="radio" name="question_'+question.id+'" value="'+esc(option.value)+'" required><span class="mental-answer-letter">'+String.fromCharCode(65+optionIndex)+'</span><span>'+esc(option.label)+'</span></label>').join('')+'</div><button type="button" class="btn ghost mental-question-submit" data-mental-question-submit>Valider ma réponse</button><section class="mental-explanation-slide" data-mental-explanation hidden aria-live="polite"><div class="mental-explanation-top"><span>SLIDE EXPLICATIVE</span><b data-feedback-status></b></div><h5 data-feedback-title></h5><p data-feedback-copy></p><div class="mental-explanation-coach"><b>À quoi penser sur le court ?</b><p data-feedback-transfer></p></div><input type="hidden" name="question_'+question.id+'_label" value=""><input type="hidden" name="question_'+question.id+'_explanation" value=""></section></article>';
