@@ -332,3 +332,20 @@ test('wrist, racket, toss and contact never inherit body measurements as automat
   assert.match(result.indicators[2].improvement_focus, /lancer/);
   assert.match(result.indicators[3].improvement_focus, /contact/);
 });
+
+
+test('free-arm guidance stays on the non-dominant arm and never borrows dominant elbow evidence', () => {
+  const pose = {
+    frames: frames(),
+    summary: { metrics: {
+      right_elbow_interior_angle_deg: { mean: 121, min: 110, max: 132, valid_samples: 8 },
+    } },
+  };
+  for (const indicator of ['Bras libre', 'Bras non dominant']) {
+    const item = buildTargetedVideoEvidence(pose, { indicators: [indicator] }).indicators[0];
+    assert.equal(item.status, 'coach_visual_review_required');
+    assert.equal(item.measurements.length, 0);
+    assert.match(item.improvement_focus, /bras non dominant/);
+    assert.doesNotMatch(item.improvement_focus, /angle du bras/);
+  }
+});
