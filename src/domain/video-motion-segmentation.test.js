@@ -92,7 +92,7 @@ test("ne lisse pas une vitesse manquante en créant une observation intermédiai
 
 
 test("signale prudemment une inversion horizontale du bassin sans la présenter comme une mesure de vitesse", () => {
-  const hipXs = [.4, .43, .46, .49, .52, .49, .46, .43, .4, .37, .34, .31];
+  const hipXs = [.5, .53, .56, .59, .62, .59, .56, .53, .5, .47, .44, .41];
   const frames = hipXs.map((hipX, i) => {
     const sample = frame(i / 10, .2 + Math.min(i, 7) * .065);
     sample.landmarks[23] = { x: hipX - .05, y: .58, visibility: .99 };
