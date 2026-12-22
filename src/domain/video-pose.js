@@ -438,10 +438,22 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8, ha
  */
 export function segmentTargetedKeyframesByKinematics(frames, { handedness = 'right', startSeconds = null, endSeconds = null } = {}) {
   const empty = { available:false, method:'landmark_kinematics_peak_velocity', phases:[], impact_detection:'not_detected', coach_validation_required:true };
-  const trackedFrames = Array.isArray(frames) ? frames.filter(frame =>
-    frame?.tracking_status === 'tracked' && Number.isFinite(frame?.timestamp)
+  const observedFrames = Array.isArray(frames) ? frames.map((frame, sourceIndex) => ({ frame, sourceIndex })).filter(item =>
+    item.frame?.tracking_status === 'tracked' && Number.isFinite(item.frame?.timestamp)
   ) : [];
-  if (trackedFrames.length < 8) return { ...empty, note:'Au moins huit images avec une identité et une pose suivies de façon fiable sont nécessaires pour estimer les variations cinématiques.' };
+  // Never bridge a lost/uncertain frame by treating later observations as adjacent.
+  let trackedRun = [];
+  let currentRun = [];
+  for (const item of observedFrames) {
+    if (currentRun.length && item.sourceIndex !== currentRun[currentRun.length - 1].sourceIndex + 1) {
+      if (currentRun.length > trackedRun.length) trackedRun = currentRun;
+      currentRun = [];
+    }
+    currentRun.push(item);
+  }
+  if (currentRun.length > trackedRun.length) trackedRun = currentRun;
+  const trackedFrames = trackedRun.map(item => item.frame);
+  if (trackedFrames.length < 8) return { ...empty, note:'Au moins huit images consécutives avec une identité et une pose suivies de façon fiable sont nécessaires pour estimer les variations cinématiques.' };
   const dominantWrist = handedness === 'left' ? 15 : 16;
   const dominantShoulder = handedness === 'left' ? 11 : 12;
   const dominantElbow = handedness === 'left' ? 13 : 14;
