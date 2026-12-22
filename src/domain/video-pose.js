@@ -40,6 +40,14 @@ export function chooseAdaptivePoseSamplingRate(requestedFps,inferenceDurations=[
   if(requested>=30&&p95>45)return 20;
   return requested;
 }
+
+export function updateAdaptivePoseSamplingRate(currentFps,requestedFps,inferenceDurations=[]){
+  const current=Number(currentFps),requested=Number(requestedFps);
+  if(![20,24,30,50].includes(current)||![20,24,30,50].includes(requested))return 20;
+  // La cadence peut diminuer si la charge augmente, mais ne remonte pas
+  // automatiquement pendant une même analyse : cela évite les oscillations.
+  return Math.min(current,chooseAdaptivePoseSamplingRate(requested,inferenceDurations));
+}
 const midpoint=(a,b)=>a&&b&&isUsablePosePoint(a)&&isUsablePosePoint(b)?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,visibility:Math.min(a.visibility??0,b.visibility??0)}:null;
 const lineTilt=(a,b)=>a&&b&&isUsablePosePoint(a)&&isUsablePosePoint(b)?Number((Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI).toFixed(1)):null;
 const verticalLean=(top,bottom)=>top&&bottom&&isUsablePosePoint(top)&&isUsablePosePoint(bottom)?Number((Math.atan2(top.x-bottom.x,bottom.y-top.y)*180/Math.PI).toFixed(1)):null;
@@ -242,7 +250,7 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
     const sampleCount=calculatePoseSampleCount(analysisDuration,requestedTargetFps);
     if(!sampleCount)throw new Error('Cadence d’analyse invalide. Choisis 20, 24, 30 ou 50 images par seconde.');
     const frames=[],objectDetectionFrames=[],canvas=document.createElement('canvas');analysisCanvas=document.createElement('canvas');const analysisContext=analysisCanvas.getContext('2d',{alpha:false,willReadFrequently:false});if(!analysisContext)throw new Error('Canvas indisponible pour l’analyse vidéo.');const dimensions=scaledVideoDimensions(video.videoWidth,video.videoHeight,720);analysisCanvas.width=dimensions.width;analysisCanvas.height=dimensions.height;let overlay=null,bestVisibility=0,lastTimestamp=0;
-    const inferenceDurations=[],overlayBuckets=new Set();let inferenceStartedAt=0,poseContinuityState=null,poseIdentityState=null,activeTargetFps=requestedTargetFps,rateDecisionMade=requestedTargetFps===20,actualSampleCount=0,nextSampleSeconds=analysisStart;const analysisWallStartedAt=typeof performance!=='undefined'?performance.now():Date.now();
+    const inferenceDurations=[],overlayBuckets=new Set();let inferenceStartedAt=0,poseContinuityState=null,poseIdentityState=null,activeTargetFps=requestedTargetFps,actualSampleCount=0,nextSampleSeconds=analysisStart;const analysisWallStartedAt=typeof performance!=='undefined'?performance.now():Date.now();
     while(nextSampleSeconds<analysisEnd&&actualSampleCount<MAX_SAMPLES){
       const seconds=nextSampleSeconds+.5/activeTargetFps;
       if(seconds>=analysisEnd)break;
@@ -269,9 +277,9 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
       objectDetectionFrames.push({timestamp_ms:frameTimestamp,detections:ballDetections});
       inferenceDurations.push(Math.max(0,(typeof performance!=='undefined'?performance.now():Date.now())-inferenceStartedAt));
       actualSampleCount+=1;
-      if(!rateDecisionMade&&inferenceDurations.length>=8){
-        activeTargetFps=chooseAdaptivePoseSamplingRate(requestedTargetFps,inferenceDurations);
-        rateDecisionMade=true;
+      if(inferenceDurations.length>=8&&inferenceDurations.length%8===0){
+        const recentInferenceDurations=inferenceDurations.slice(-8);
+        activeTargetFps=updateAdaptivePoseSamplingRate(activeTargetFps,requestedTargetFps,recentInferenceDurations);
       }
       let association=selectLockedPoseCandidate(result.landmarks||[],poseIdentityState,frameTimestamp,poseIdentityState?null:targetCandidateIndex);
       if(!poseIdentityState&&association.status==='selection_required'&&typeof onTargetSelectionRequired==='function'){
