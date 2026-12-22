@@ -166,12 +166,12 @@ export function getTargetedOverlaySpec(indicators=[],handedness='right'){
     else if(/hauteur du coude|position du coude/i.test(value)){addArmSegments(dominant);spec.highlightElbowHeight=/hauteur du coude/i.test(value);spec.labels.push(value);}
     else if(/angle bras.tronc|angle du bras/i.test(value)){const sh=side(dominant,'shoulder'),hip=side(dominant,'hip'),el=side(dominant,'elbow');addArmSegments(dominant);spec.angleTriplets.push({a:hip,b:sh,c:el,key:dominant+'_arm_torso'});spec.labels.push(value);}
     else if(/\b(?:coude|angle du coude|flexion du coude|elbow angle)\b/i.test(value)){addArm(dominant);spec.labels.push(value);}
-    else if(/flexion des jambes|extension des jambes|genou/i.test(value)){addLeg('left');addLeg('right');spec.labels.push(value);}
+    else if(/\b(?:genou|jambes?|flexion des jambes|extension des jambes|knee)\b/i.test(value)){addLeg('left');addLeg('right');spec.labels.push(value);}
     else if(/orientation des épaules|rotation des épaules/i.test(value)){spec.highlightShoulderLine=true;spec.labels.push(value);}
-    else if(/rotation du bassin/i.test(value)){spec.highlightPelvisLine=true;spec.labels.push(value);}
-    else if(/placement des appuis|position d'attente|split.step|premier pas|équilibre/i.test(value)){spec.highlightFeet=true;spec.labels.push(value);}
-    else if(/position du tronc|inclinaison du tronc/i.test(value)){spec.highlightTrunk=true;spec.labels.push(value);}
-    else if(/replacement|déplacement latéral/i.test(value)){spec.highlightPelvisPath=true;spec.highlightFeet=true;spec.labels.push(value);}
+    else if(/\b(?:bassin|rotation du bassin|pelvis)\b/i.test(value)){spec.highlightPelvisLine=true;spec.labels.push(value);}
+    else if(/\b(?:appuis?|pieds?|placement des appuis|position d'attente|split.step|premier pas|équilibre|stance)\b/i.test(value)){spec.highlightFeet=true;spec.labels.push(value);}
+    else if(/\b(?:tronc|position du tronc|inclinaison du tronc|posture)\b/i.test(value)){spec.highlightTrunk=true;spec.labels.push(value);}
+    else if(/\b(?:replacement|déplacement latéral|déplacement|trajectoire)\b/i.test(value)){spec.highlightPelvisPath=true;spec.highlightFeet=true;spec.labels.push(value);}
   }
   return {...spec,labels:[...new Set(spec.labels)].slice(0,3)};
 }
