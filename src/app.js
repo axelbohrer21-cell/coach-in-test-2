@@ -620,31 +620,18 @@ function renderVideoPosePlaybackOverlay(layer,video,mediaTime=Number(video.curre
   if(!Array.isArray(frames)||!frames.length)return '';
   const time=Number(mediaTime);
   if(!Number.isFinite(time))return '';
-  // Binary-search the two samples surrounding the presented video frame.
+  // Select the nearest actually analysed frame. Playback must not synthesize
+  // an in-between skeleton: every displayed pose comes from a real inference.
   let low=0,high=frames.length-1;
   while(low<high){const mid=(low+high)>>1;if(Number(frames[mid]?.timestamp||0)<time)low=mid+1;else high=mid;}
-  const rightIndex=low,leftIndex=Math.max(0,rightIndex-1);
-  const left=frames[leftIndex],right=frames[rightIndex];
-  const firstTime=Number(frames[0]?.timestamp),lastTime=Number(frames[frames.length-1]?.timestamp);
-  // Never extrapolate beyond the first/last analysed sample. Even a short edge
-  // interval must remain blank rather than displaying a pose at an unobserved time.
-  if(!Number.isFinite(firstTime)||!Number.isFinite(lastTime)||time<firstTime||time>lastTime)return '';
-  // A missing/uncertain inference is a hard tracking boundary: never interpolate across it.
-  if(left?.tracking_status!=='tracked'||right?.tracking_status!=='tracked'||!Array.isArray(left?.landmarks)||left.landmarks.length<33||!Array.isArray(right?.landmarks)||right.landmarks.length<33)return '';
-  const leftTime=Number(left?.timestamp),rightTime=Number(right?.timestamp);
-  // Never extrapolate or bridge a long detection gap: an absent pose is preferable
-  // to a convincing-looking skeleton at a position the model did not observe.
-  const nearestDelta=Math.min(Math.abs(time-leftTime),Math.abs(rightTime-time));
-  if(!Number.isFinite(leftTime)||!Number.isFinite(rightTime)||nearestDelta>0.10||rightTime-leftTime>0.10)return '';
-  const mix=rightIndex===leftIndex||rightTime<=leftTime?0:Math.max(0,Math.min(1,(time-leftTime)/(rightTime-leftTime)));
-  const leftPoints=Array.isArray(left?.landmarks)?left.landmarks:[];
-  const rightPoints=Array.isArray(right?.landmarks)?right.landmarks:[];
-  const landmarks=leftPoints.map((point,index)=>{
-    const next=rightPoints[index];
-    const aVisibility=Number(point?.visibility??0),bVisibility=Number(next?.visibility??0);
-    if(!next||!Number.isFinite(Number(point?.x))||!Number.isFinite(Number(point?.y))||!Number.isFinite(Number(next?.x))||!Number.isFinite(Number(next?.y))||aVisibility<0.45||bVisibility<0.45)return null;
-    return {...point,x:Number(point.x)+(Number(next.x)-Number(point.x))*mix,y:Number(point.y)+(Number(next.y)-Number(point.y))*mix,visibility:Math.min(aVisibility,bVisibility)};
-  });
+  const right=frames[low],left=frames[Math.max(0,low-1)];
+  const rightTime=Number(right?.timestamp),leftTime=Number(left?.timestamp);
+  const nearest=Math.abs(time-leftTime)<=Math.abs(rightTime-time)?left:right;
+  const nearestTime=Number(nearest?.timestamp);
+  if(!Number.isFinite(nearestTime)||Math.abs(time-nearestTime)>0.05)return '';
+  if(nearest?.tracking_status!=='tracked'||!Array.isArray(nearest?.landmarks)||nearest.landmarks.length<33)return '';
+  const landmarks=nearest.landmarks;
+  const angles=nearest?.joint_angles||{};
   const links=[[0,1],[1,2],[2,3],[3,7],[0,4],[4,5],[5,6],[6,8],[9,10],[11,12],[11,13],[13,15],[15,17],[15,19],[15,21],[17,19],[12,14],[14,16],[16,18],[16,20],[16,22],[18,20],[11,23],[12,24],[23,24],[23,25],[25,27],[27,29],[27,31],[29,31],[24,26],[26,28],[28,30],[28,32],[30,32]];
   const visible=(index)=>{const point=landmarks[index];return point&&Number.isFinite(Number(point.x))&&Number.isFinite(Number(point.y))&&Number(point.visibility??0)>=0.45;};
   const lines=links.filter(([a,b])=>visible(a)&&visible(b)).map(([a,b])=>'<line x1="'+(landmarks[a].x*1000)+'" y1="'+(landmarks[a].y*1000)+'" x2="'+(landmarks[b].x*1000)+'" y2="'+(landmarks[b].y*1000)+'" stroke="#62e6c1" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>').join('');
