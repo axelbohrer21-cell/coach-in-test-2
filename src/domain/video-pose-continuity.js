@@ -1,5 +1,4 @@
 const MIN_VISIBILITY = 0.45;
-const TRACKED_VISIBILITY = 0.65;
 const CORE = [11, 12, 23, 24];
 const ARMS = [11, 13, 15, 12, 14, 16];
 const LEGS = [23, 25, 27, 24, 26, 28];
@@ -13,6 +12,8 @@ const visibilityOf = point => {
 const validPoint = point =>
   Number.isFinite(Number(point?.x)) &&
   Number.isFinite(Number(point?.y)) &&
+  Number(point.x) >= 0 && Number(point.x) <= 1 &&
+  Number(point.y) >= 0 && Number(point.y) <= 1 &&
   visibilityOf(point) >= MIN_VISIBILITY;
 
 function regionScore(landmarks, indices) {
