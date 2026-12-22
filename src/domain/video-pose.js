@@ -388,10 +388,10 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8, ha
     if (/poignet|wrist/.test(label)) return focusSide === 'left' ? [13, 15] : [14, 16];
     if (/coude|bras/.test(label)) return focusSide === 'left' ? [11, 13, 15] : [12, 14, 16];
     if (/genou|jambe|knee|flexion des jambes|extension des jambes/.test(label)) return [23, 24, 25, 26, 27, 28];
-    if (/appui|pied|foot|stance|ecartement/.test(label)) return [23, 24, 25, 26, 27, 28, 31, 32];
+    if (/appui|pied|foot|stance|ecartement|equilibre|split.step|premier pas|position d'attente/.test(label)) return [23, 24, 25, 26, 27, 28, 31, 32];
     if (/tronc|posture|inclinaison|epaule|shoulder/.test(label)) return [11, 12, 23, 24];
     if (/bassin|pelvis|replacement|deplacement|trajectoire/.test(label)) return [23, 24, 25, 26];
-    return Array.from({ length: 33 }, (_, index) => index);
+    return [];
   };
   const visibilityFor = (frame, label) => {
     const indices = landmarkIndicesFor(label);
