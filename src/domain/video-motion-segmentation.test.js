@@ -37,6 +37,7 @@ test("segmente avec un signal combiné poignet-coude-tronc-appuis et expose les 
     const progress = i < 4 ? 0 : i < 10 ? (i - 3) / 6 : 1;
     const frame = {
       timestamp: i / 10,
+      tracking_status: "tracked",
       landmarks: Array.from({ length: 33 }, () => ({ x: .5, y: .5, visibility: .98 }))
     };
     frame.landmarks[11] = { x: .42, y: .35, visibility: .98 };
