@@ -425,11 +425,12 @@ test('conserve des statuts distincts pour occultation, identité incertaine et p
 });
 
 
-test('la lecture ne montre que la détection suivie la plus proche dans la tolérance temporelle', () => {
+test('la lecture masque le squelette si l’image analysée la plus proche est perdue', () => {
   const valid = { timestamp: 1.02, tracking_status: 'tracked', landmarks: Array.from({length:33}, () => ({x:0.5,y:0.5})), joint_angles: {right_elbow: 140} };
   const lost = { timestamp: 1.01, tracking_status: 'lost', landmarks: Array.from({length:33}, () => ({x:0.1,y:0.1})) };
   const far = { timestamp: 1.2, tracking_status: 'tracked', landmarks: valid.landmarks };
-  assert.equal(selectObservedPoseFrameForPlayback([lost, far, valid], 1.0, 0.05), valid);
+  assert.equal(selectObservedPoseFrameForPlayback([lost, far, valid], 1.0, 0.05), null);
+  assert.equal(selectObservedPoseFrameForPlayback([valid, lost], 1.015, 0.05), valid);
   assert.equal(selectObservedPoseFrameForPlayback([lost, far], 1.0, 0.05), null);
   assert.equal(selectObservedPoseFrameForPlayback([valid], Number.NaN), null);
 });
