@@ -161,6 +161,7 @@ import { selectTargetedPoseKeyframes } from './video-pose.js';
 test('targeted keyframes prioritize measured extremes for the requested criterion', () => {
   const frames = Array.from({ length: 8 }, (_, index) => ({
     timestamp: index * 0.5,
+    tracking_status: 'tracked',
     overlay_data_url: 'data:image/jpeg;base64,frame' + index,
     frame_metrics: { left_knee_flexion_proxy_deg: index === 5 ? 62 : 20 + index },
   }));
@@ -174,6 +175,7 @@ test('elbow-height keyframes are ranked by relative elbow height, not elbow angl
   const heights = [0.1, 0.2, 0.9, 0.3, 0.4, 0.5, 0.6, 0.7];
   const frames = heights.map((height, index) => ({
     timestamp: index * 0.5,
+    tracking_status: 'tracked',
     overlay_data_url: 'data:image/jpeg;base64,frame' + index,
     frame_metrics: {
       right_elbow_height_relative_to_shoulder_ratio: height,
@@ -189,6 +191,7 @@ test('arm-trunk keyframes are ranked using arm-trunk deviation, not an unrelated
   const values = [90, 91, 89, 90];
   const frames = values.map((value, index) => ({
     timestamp: index * 0.5,
+    tracking_status: 'tracked',
     overlay_data_url: 'data:image/jpeg;base64,frame' + index,
     joint_angles: { right_arm_torso: value, right_elbow: index === 0 ? 179 : 80 },
   }));
@@ -199,6 +202,7 @@ test('arm-trunk keyframes are ranked using arm-trunk deviation, not an unrelated
 test('targeted keyframes do not invent images or exceed the requested cap', () => {
   const frames = Array.from({ length: 12 }, (_, index) => ({
     timestamp: index,
+    tracking_status: 'tracked',
     overlay_data_url: index % 2 ? null : 'data:image/jpeg;base64,frame',
     frame_metrics: { trunk_lean_from_vertical_deg: index },
   }));
@@ -210,6 +214,7 @@ test('targeted keyframes do not invent images or exceed the requested cap', () =
 test('targeted keyframes do not rank axial shoulder rotation from a 2D shoulder-line tilt', () => {
   const frames = Array.from({ length: 8 }, (_, index) => ({
     timestamp: index,
+    tracking_status: 'tracked',
     overlay_data_url: 'data:image/jpeg;base64,frame' + index,
     frame_metrics: { shoulder_pelvis_tilt_difference_deg: index * 3 },
   }));
@@ -217,7 +222,9 @@ test('targeted keyframes do not rank axial shoulder rotation from a 2D shoulder-
 });
 
 test('segmentTargetedKeyframesByTime maps selected frames into temporal thirds without claiming biomechanical phases',()=>{
-  const frames=[{timestamp:1},{timestamp:4},{timestamp:8}];
+  const frames=[{timestamp: 1},
+    tracking_status: 'tracked',{timestamp: 4},
+    tracking_status: 'tracked',{timestamp:8}];
   const result=segmentTargetedKeyframesByTime(frames,0,9);
   assert.equal(result.available,true);
   assert.equal(result.method,'equal_temporal_thirds');
@@ -227,7 +234,8 @@ test('segmentTargetedKeyframesByTime maps selected frames into temporal thirds w
   assert.match(result.note,/contact balle-raquette ne sont pas détectés/);
 });
 test('segmentTargetedKeyframesByTime rejects invalid time windows',()=>{
-  assert.equal(segmentTargetedKeyframesByTime([{timestamp:1}],2,2).available,false);
+  assert.equal(segmentTargetedKeyframesByTime([{timestamp: 1}],
+    tracking_status: 'tracked',2,2).available,false);
   assert.deepEqual(segmentTargetedKeyframesByTime(null,0,2).phases,[]);
 });
 
@@ -237,7 +245,8 @@ test('kinematic phase segmentation detects a wrist-motion peak without claiming 
     const x=[.1,.12,.15,.22,.35,.55,.72,.82,.87,.89,.9][i];
     const landmarks=Array.from({length:33},()=>({x:.5,y:.5,visibility:1}));
     landmarks[16]={x,y:.2,visibility:1};landmarks[14]={x:x-.04,y:.25,visibility:1};landmarks[12]={x:.5,y:.3,visibility:1};
-    return {timestamp:i*.1,visibility:.95,landmarks,frame_metrics:{left_knee_flexion_proxy_deg:20+i,right_knee_flexion_proxy_deg:22+i}};
+    return {timestamp: i*.1,
+    tracking_status: 'tracked',visibility:.95,landmarks,frame_metrics:{left_knee_flexion_proxy_deg:20+i,right_knee_flexion_proxy_deg:22+i}};
   });
   const result=segmentTargetedKeyframesByKinematics(frames);
   assert.equal(result.available,true);
@@ -250,7 +259,8 @@ test('kinematic phase segmentation detects a wrist-motion peak without claiming 
 });
 test('kinematic phase segmentation refuses insufficient or poorly visible wrist data',()=>{
   assert.equal(segmentTargetedKeyframesByKinematics([]).available,false);
-  const frames=Array.from({length:10},(_,i)=>({timestamp:i*.1,landmarks:[]}));
+  const frames=Array.from({length:10},(_,i)=>({timestamp: i*.1,
+    tracking_status: 'tracked',landmarks:[]}));
   assert.equal(segmentTargetedKeyframesByKinematics(frames).available,false);
 });
 
@@ -258,6 +268,7 @@ test('kinematic phase segmentation refuses insufficient or poorly visible wrist 
 test('three targeted keyframes cover the beginning, middle and end of the clip when evidence exists', () => {
   const frames = Array.from({ length:  12 }, (_, index) => ({
     timestamp: index,
+    tracking_status: 'tracked',
     overlay_data_url: 'data:image/jpeg;base64,frame' + index,
     frame_metrics: { right_elbow_height_relative_to_shoulder_ratio: index / 10 }
   }));
@@ -272,6 +283,7 @@ test('three targeted keyframes cover the beginning, middle and end of the clip w
 test('visually observable but non-measurable criteria still receive three manual-review keyframes', () => {
   const frames = Array.from({ length: 9 }, (_, index) => ({
     timestamp: index,
+    tracking_status: 'tracked',
     visibility: 0.9,
     overlay_data_url: 'data:image/jpeg;base64,frame' + index,
     landmarks: Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.9 }))
@@ -280,6 +292,32 @@ test('visually observable but non-measurable criteria still receive three manual
   assert.equal(selected.length, 3);
   assert.deepEqual(selected.map(frame => frame.timestamp), [0, 3, 6]);
   assert.ok(selected.every(frame => !frame.frame_metrics));
+});
+
+
+test('targeted keyframes exclude every frame whose player identity or pose tracking is not reliable', () => {
+  const invalidStatuses = ['lost', 'identity_uncertain', 'occluded', 'identity_lost', 'low_visibility', 'selection_required'];
+  const frames = [
+    { timestamp: 0, tracking_status: 'tracked', overlay_data_url: 'data:image/jpeg;base64,valid', frame_metrics: { right_elbow_height_relative_to_shoulder_ratio: 0.5 } },
+    ...invalidStatuses.map((status, index) => ({
+      timestamp: index + 1,
+      tracking_status: status,
+      overlay_data_url: 'data:image/jpeg;base64,invalid',
+      frame_metrics: { right_elbow_height_relative_to_shoulder_ratio: 100 + index },
+    })),
+  ];
+  const selected = selectTargetedPoseKeyframes(frames, ['Hauteur du coude'], 8);
+  assert.deepEqual(selected.map(frame => frame.timestamp), [0]);
+});
+
+test('targeted keyframes return no image when all annotated frames are untracked', () => {
+  const frames = ['lost', 'identity_uncertain', 'occluded'].map((status, index) => ({
+    timestamp: index,
+    tracking_status: status,
+    overlay_data_url: 'data:image/jpeg;base64,unreliable',
+    frame_metrics: { trunk_lean_from_vertical_deg: 90 },
+  }));
+  assert.deepEqual(selectTargetedPoseKeyframes(frames, ['Inclinaison du tronc'], 3), []);
 });
 
 test('pose tracking coverage counts explicit lost frames and measures the longest unsupported interval',()=>{
