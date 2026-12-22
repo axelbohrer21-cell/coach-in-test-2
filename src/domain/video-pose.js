@@ -437,7 +437,10 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8, ha
           item.frame.timestamp >= lower &&
           (third === 2 ? item.frame.timestamp <= upper : item.frame.timestamp < upper)
         ).sort(byScore);
-        if (candidates.length) chosen.push(candidates[0]);
+        const candidate = candidates.find(item =>
+          chosen.every(other => Math.abs(other.frame.timestamp - item.frame.timestamp) >= 0.25)
+        );
+        if (candidate) chosen.push(candidate);
       }
     }
   }
@@ -445,10 +448,6 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8, ha
   for (const item of [...ranked].sort(byScore)) {
     if (chosen.length >= limit) break;
     if (!chosen.includes(item) && chosen.every(other => Math.abs(other.frame.timestamp - item.frame.timestamp) >= 0.25)) chosen.push(item);
-  }
-  for (const item of ranked) {
-    if (chosen.length >= limit) break;
-    if (!chosen.includes(item)) chosen.push(item);
   }
   return chosen.slice(0, limit).map(item => item.frame).sort((a, b) => a.timestamp - b.timestamp);
 }
