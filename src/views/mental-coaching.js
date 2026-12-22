@@ -38,12 +38,12 @@ function courseMarkup(course) {
       ${section('01','Comprendre',`<p>${esc(course.intro)}</p>`)}
       ${section('02','Les mots à comprendre',`<dl class="mental-glossary">${course.glossary.map(item=>`<div><dt>${esc(item[0])}</dt><dd>${esc(item[1])}</dd></div>`).join('')}</dl>`)}
       ${section('03','Objectifs pédagogiques',`<ul>${course.objectives.map(item=>`<li>${esc(item)}</li>`).join('')}</ul>`)}
-      ${section('03','Situations concrètes au tennis',`<ul>${course.situations.map(item=>`<li>${esc(item)}</li>`).join('')}</ul>`)}
-      ${section('04','Méthodes du coach',`<p>${esc(course.coach)}</p>`)}
-      ${section('05','Questions de compréhension et décryptage',`<div class="mental-coach-question-list">${course.questions.map((question,index)=>coachQuestionMarkup(course,question,index)).join('')}</div>`)}
-      ${section('06','Exercices sur le court',`<div class="mental-drills">${course.drills.map((drill,index)=>`<article class="mental-drill"><div class="mental-drill-head"><span>EXERCICE 0${index+1}</span><b>${esc(drill[0])}</b><em>${esc(drill[1])}</em></div><p>${esc(drill[2])}</p><div class="mental-success"><strong>Critère de réussite</strong><span>${esc(drill[3])}</span></div><div class="mental-drill-coach-guide"><b>À observer</b><p>${esc(drill[4])}</p><b>Question de débrief</b><p>${esc(drill[5])}</p></div></article>`).join('')}</div>`)}
-      ${section('07','Transfert en compétition',`<p>${esc(course.transfer)}</p>`)}
-      ${section('08','Débriefing joueur',`<ul class="mental-questions">${course.debrief.map(item=>`<li>${esc(item)}</li>`).join('')}</ul>`)}
+      ${section('04','Situations concrètes au tennis',`<ul>${course.situations.map(item=>`<li>${esc(item)}</li>`).join('')}</ul>`)}
+      ${section('05','Méthodes du coach',`<p>${esc(course.coach)}</p>`)}
+      ${section('06','Questions de compréhension et décryptage',`<div class="mental-coach-question-list">${course.questions.map((question,index)=>coachQuestionMarkup(course,question,index)).join('')}</div>`)}
+      ${section('07','Exercices sur le court',`<div class="mental-drills">${course.drills.map((drill,index)=>`<article class="mental-drill"><div class="mental-drill-head"><span>EXERCICE 0${index+1}</span><b>${esc(drill[0])}</b><em>${esc(drill[1])}</em></div><p>${esc(drill[2])}</p><div class="mental-success"><strong>Critère de réussite</strong><span>${esc(drill[3])}</span></div><div class="mental-drill-coach-guide"><b>À observer</b><p>${esc(drill[4])}</p><b>Question de débrief</b><p>${esc(drill[5])}</p></div></article>`).join('')}</div>`)}
+      ${section('08','Transfert en compétition',`<p>${esc(course.transfer)}</p>`)}
+      ${section('09','Débriefing joueur',`<ul class="mental-questions">${course.debrief.map(item=>`<li>${esc(item)}</li>`).join('')}</ul>`)}
       ${lessonTimelineMarkup(course)}
       <div class="mental-takeaway"><span>À RETENIR</span><strong>${esc(course.takeaway)}</strong></div>
     </div>
@@ -117,7 +117,7 @@ function playerCourseMarkup(course) {
     section('01','Comprendre', '<p>'+esc(course.intro)+'</p>') +
     section('02','Les mots à comprendre','<dl class="mental-glossary">'+course.glossary.map(item=>'<div><dt>'+esc(item[0])+'</dt><dd>'+esc(item[1])+'</dd></div>').join('')+'</dl>') +
     section('03','Ce que tu vas apprendre','<ul>'+course.objectives.map(item=>'<li>'+esc(item)+'</li>').join('')+'</ul>') +
-    section('03','Situations dans lesquelles tu peux te reconnaître','<ul>'+course.situations.map(item=>'<li>'+esc(item)+'</li>').join('')+'</ul>') +
+    section('04','Situations dans lesquelles tu peux te reconnaître','<ul>'+course.situations.map(item=>'<li>'+esc(item)+'</li>').join('')+'</ul>') +
     '<div class="mental-player-form-heading"><span>TON PARCOURS · '+course.durationMinutes+' MINUTES MINIMUM</span><h4>On avance étape par étape</h4><p>Lis les explications, réponds aux trois questions et découvre une slide qui t’aide à comprendre chaque réponse.</p></div>' +
     lessonTimelineMarkup(course,true) +
     '<form class="mental-player-response-form" data-mental-response-form data-module-id="'+esc(course.id)+'" data-module-title="'+esc(course.title)+'"><div class="mental-player-form-heading"><span>ÉTAPE 1 · COMPRENDRE</span><h4>Trois questions pour réfléchir</h4><p>Il n’y a pas de piège. Choisis la réponse qui te semble la plus utile, puis lis l’explication avant de continuer.</p></div><div class="mental-player-question-list">'+course.questions.map((question,index)=>playerQuestionMarkup(course,question,index)).join('')+'</div><div class="mental-player-form-heading"><span>ÉTAPE 2 · EXPÉRIMENTER</span><h4>Mes exercices sur le court</h4><p>Chaque exercice travaille une compétence différente. Prends le temps de faire les répétitions et de noter ce que tu observes.</p></div><div class="mental-player-exercise-grid">' +
