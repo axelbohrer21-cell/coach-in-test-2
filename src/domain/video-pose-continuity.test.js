@@ -79,3 +79,27 @@ test('réinitialise la réacquisition après un intervalle temporel trop long', 
   const gap = updatePoseContinuity(fullPose(), second.state, 1300);
   assert.equal(gap.status, 'uncertain');
 });
+
+test('suit un changement de direction rapide sans retard de lissage', () => {
+  const first = updatePoseContinuity(fullPose(), null, 1000);
+  const second = updatePoseContinuity(fullPose(0.01), first.state, 1033);
+  assert.equal(second.status, 'tracked');
+  const movingRight = updatePoseContinuity(fullPose(0.09), second.state, 1066);
+  assert.equal(movingRight.status, 'tracked');
+  const reversalRaw = fullPose(-0.07);
+  const reversal = updatePoseContinuity(reversalRaw, movingRight.state, 1099);
+  assert.equal(reversal.status, 'tracked');
+  // Une inversion rapide doit suivre la détection réelle, sans moyenne qui reste derrière.
+  assert.ok(Math.abs(reversal.landmarks[11].x - reversalRaw[11].x) < 0.00001);
+  assert.ok(Math.abs(reversal.landmarks[12].x - reversalRaw[12].x) < 0.00001);
+});
+
+test('lisse légèrement les petites variations lorsque le joueur est presque immobile', () => {
+  const first = updatePoseContinuity(fullPose(), null, 1000);
+  const second = updatePoseContinuity(fullPose(0.01), first.state, 1033);
+  const raw = fullPose(0.011);
+  const result = updatePoseContinuity(raw, second.state, 1066);
+  assert.equal(result.status, 'tracked');
+  assert.ok(result.landmarks[11].x > second.landmarks[11].x);
+  assert.ok(result.landmarks[11].x < raw[11].x);
+});
