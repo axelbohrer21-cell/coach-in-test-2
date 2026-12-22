@@ -368,7 +368,7 @@ export function selectTargetedPoseKeyframes(frames, indicators = [], max = 8, ha
   const visibilityFor = (frame, label) => {
     const indices = landmarkIndicesFor(label);
     const values = indices.map(index => frame?.landmarks?.[index]?.visibility)
-      .filter(value => typeof value === 'number' && Number.isFinite(value));
+      .filter(value => typeof value === 'number' && Number.isFinite(value) && value >= 0.45);
     if (values.length < Math.min(2, indices.length)) return null;
     return values.reduce((sum, value) => sum + value, 0) / values.length;
   };
