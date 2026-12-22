@@ -617,20 +617,10 @@ function trackPresentedVideoFrames(video){
 function renderVideoPosePlaybackOverlay(layer,video,mediaTime=Number(video.currentTime)){
   let frames=[];
   try{frames=JSON.parse(layer.dataset.poseFrames||'[]');}catch{return '';}
-  if(!Array.isArray(frames)||!frames.length)return '';
-  const time=Number(mediaTime);
-  if(!Number.isFinite(time))return '';
-  // Select the nearest actually analysed frame. Playback must not synthesize
-  // an in-between skeleton: every displayed pose comes from a real inference.
-  let low=0,high=frames.length-1;
-  while(low<high){const mid=(low+high)>>1;if(Number(frames[mid]?.timestamp||0)<time)low=mid+1;else high=mid;}
-  const right=frames[low],left=frames[Math.max(0,low-1)];
-  const rightTime=Number(right?.timestamp),leftTime=Number(left?.timestamp);
-  const nearest=Math.abs(time-leftTime)<=Math.abs(rightTime-time)?left:right;
-  const nearestTime=Number(nearest?.timestamp);
-  if(!Number.isFinite(nearestTime)||Math.abs(time-nearestTime)>0.05)return '';
-  if(nearest?.tracking_status!=='tracked'||!Array.isArray(nearest?.landmarks)||nearest.landmarks.length<33)return '';
-  const landmarks=nearest.landmarks;
+  const pose=selectObservedPoseFrameForPlayback(frames,mediaTime,0.05);
+  if(!pose)return '';
+  const landmarks=pose.landmarks;
+  const angles=pose.joint_angles||{};
   const angles=nearest?.joint_angles||{};
   const links=[[0,1],[1,2],[2,3],[3,7],[0,4],[4,5],[5,6],[6,8],[9,10],[11,12],[11,13],[13,15],[15,17],[15,19],[15,21],[17,19],[12,14],[14,16],[16,18],[16,20],[16,22],[18,20],[11,23],[12,24],[23,24],[23,25],[25,27],[27,29],[27,31],[29,31],[24,26],[26,28],[28,30],[28,32],[30,32]];
   const visible=(index)=>{const point=landmarks[index];return point&&Number.isFinite(Number(point.x))&&Number.isFinite(Number(point.y))&&Number(point.visibility??0)>=0.45;};
@@ -1659,7 +1649,7 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
   const {buildTargetedVideoEvidence,describeTargetedKeyframeCriterion}=targetAnalysis;
   const {buildBiomechanicalToolPlan}=biomechanics;
   const {proposeBallRacketHeadProximity}=objectTracking;
-  const {selectTargetedPoseKeyframes,segmentTargetedKeyframesByTime,segmentTargetedKeyframesByKinematics}=poseDomain;
+  const {selectTargetedPoseKeyframes,selectObservedPoseFrameForPlayback,segmentTargetedKeyframesByTime,segmentTargetedKeyframesByKinematics}=poseDomain;
   const {detectStrikeCandidates}=strikeDetection;
   const {detectBallNearHandCandidates}=ballProximity;
   if(!poseAnalysis?.available||!Array.isArray(poseAnalysis.frames)||poseAnalysis.frames.length<3){
