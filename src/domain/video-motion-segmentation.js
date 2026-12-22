@@ -49,14 +49,15 @@ function sampleMotion(previous, current, dt, scale) {
  * Les phases sont des repères de revue, jamais des preuves d'impact ni des mesures 3D.
  */
 export function segmentGesturePhases(frames, { handedness = "right" } = {}) {
-  if (!Array.isArray(frames) || frames.length < 8) return {
+  const trackedFrames = Array.isArray(frames) ? frames.filter(frame => frame?.tracking_status === 'tracked' && Number.isFinite(Number(frame?.timestamp))) : [];
+  if (trackedFrames.length < 8) return {
     available: false, reason: "Pas assez d’images fiables pour segmenter le mouvement.", phases: [],
     impact_detection: "not_detected", method: "multi_joint_2d_motion"
   };
   const dominant = handedness === "left" ? "left" : "right";
   const wristIndex = dominant === "left" ? 15 : 16;
   const elbowIndex = dominant === "left" ? 13 : 14;
-  const samples = frames.map((frame, index) => {
+  const samples = trackedFrames.map((frame, index) => {
     const leftShoulder = point(frame, 11), rightShoulder = point(frame, 12);
     const leftHip = point(frame, 23), rightHip = point(frame, 24);
     const leftKnee = point(frame, 25), rightKnee = point(frame, 26);
@@ -89,7 +90,7 @@ export function segmentGesturePhases(frames, { handedness = "right" } = {}) {
   });
   const smoothed = smooth(speeds);
   const valid = smoothed.map((speed, index) => ({ speed, index })).filter(row => finite(row.speed));
-  const minSamples = Math.max(4, Math.ceil((frames.length - 1) * 0.35));
+  const minSamples = Math.max(4, Math.ceil((trackedFrames.length - 1) * 0.35));
   if (valid.length < minSamples) return {
     available: false,
     reason: "Visibilité des articulations ou cadence insuffisante pour isoler les phases sans extrapolation.",
@@ -120,7 +121,7 @@ export function segmentGesturePhases(frames, { handedness = "right" } = {}) {
   const firstTime = timeAt(0), lastTime = timeAt(samples.length - 1);
   const onsetTime = timeAt(onsetIndex), peakTime = timeAt(peakIndex), endTime = timeAt(Math.max(onsetIndex, endIndex));
   const visibilityRatio = mean(samples.map(sample => sample.visibility));
-  const validRatio = valid.length / Math.max(1, frames.length - 1);
+  const validRatio = valid.length / Math.max(1, trackedFrames.length - 1);
   const confidence = validRatio >= 0.8 && visibilityRatio >= 0.8 && active.length >= 4 ? "moyenne" : "faible";
   const phases = [];
   if (onsetIndex > 0) phases.push({
