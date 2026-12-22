@@ -182,7 +182,7 @@ test('bare elbow criterion describes only its measured elbow angle on a keyframe
     right_knee_flexion_proxy_deg: 38,
   }, 'right');
   assert.equal(result.status, 'descriptive_2d');
-  assert.match(result.observation, /Angle apparent du coude : 121,0°/);
+  assert.match(result.observation, /Angle apparent du coude : 121\.0°/);
   assert.doesNotMatch(result.observation, /genou/i);
 });
 
