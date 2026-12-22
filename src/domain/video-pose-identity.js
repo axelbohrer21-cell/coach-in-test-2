@@ -88,14 +88,18 @@ export function selectLockedPoseCandidate(candidates, previousState = null, time
   const old = previousState.descriptor;
   const velocity = previousState.velocity || {x:0,y:0};
   const predicted = {x:old.anchor.x+velocity.x*dt,y:old.anchor.y+velocity.y*dt};
+  // If any plausible candidate contradicts the previous motion, the old
+  // velocity is stale for this frame. Score every candidate against the last
+  // observed anchor; otherwise a distractor on the extrapolated path can win.
+  const reversalObserved = poses.some(item => {
+    const d = item.descriptor;
+    const dx = d.anchor.x - old.anchor.x;
+    const dy = d.anchor.y - old.anchor.y;
+    return dx * velocity.x + dy * velocity.y < -0.0004;
+  });
+  const candidatePrediction = reversalObserved ? old.anchor : predicted;
   const ranked = poses.map(item => {
     const d = item.descriptor;
-    const displacement = { x: d.anchor.x - old.anchor.x, y: d.anchor.y - old.anchor.y };
-    // A rapid reversal invalidates the previous velocity extrapolation for this
-    // candidate. Compare it to the last observed anchor instead of chasing the
-    // stale predicted position and accidentally locking onto a nearby opponent.
-    const reversesVelocity = displacement.x * velocity.x + displacement.y * velocity.y < -0.0004;
-    const candidatePrediction = reversesVelocity ? old.anchor : predicted;
     const distance = Math.hypot(d.anchor.x-candidatePrediction.x,d.anchor.y-candidatePrediction.y);
     const scale = Math.abs(Math.log(d.torso/old.torso));
     const shape = Math.abs(d.shoulder_to_torso-old.shoulder_to_torso) + 0.7*Math.abs(d.hip_to_torso-old.hip_to_torso);
