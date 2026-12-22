@@ -263,6 +263,18 @@ test('kinematic phase segmentation refuses insufficient or poorly visible wrist 
   assert.equal(segmentTargetedKeyframesByKinematics(frames).available,false);
 });
 
+test('kinematic phase segmentation excludes frames without reliable target tracking',()=>{
+  const frames=Array.from({length:12},(_,i)=>{
+    const landmarks=Array.from({length:33},()=>({x:.5,y:.5,visibility:.9}));
+    landmarks[16]={x:.3+(i%4)*.08,y:.4,visibility:.95};
+    return {timestamp:i*.1,tracking_status:i%3===0?'identity_uncertain':'tracked',visibility:.9,landmarks,
+      frame_metrics:{left_knee_flexion_proxy_deg:20,right_knee_flexion_proxy_deg:22}};
+  });
+  const result=segmentTargetedKeyframesByKinematics(frames);
+  assert.equal(result.available,false);
+  assert.match(result.note,/huit images avec une identité et une pose suivies/);
+});
+
 
 test('three targeted keyframes cover the beginning, middle and end of the clip when evidence exists', () => {
   const frames = Array.from({ length:  12 }, (_, index) => ({
