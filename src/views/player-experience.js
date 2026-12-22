@@ -89,9 +89,46 @@ export function playerMatchesPage() {
 
 export function clubLifePage(isCoach=false) {
   const events=[...(state.clubEvents||[])].sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at)));
-  const upcoming=events.filter(row=>new Date(row.starts_at)>=new Date());
-  const past=events.filter(row=>new Date(row.starts_at)<new Date());
-  const eventCard=row=>{const link=safeHttpUrl(row.signup_url);return `<article class="club-event-card"><div class="club-event-date"><strong>${new Date(row.starts_at).toLocaleDateString('fr-FR',{day:'2-digit'})}</strong><span>${new Date(row.starts_at).toLocaleDateString('fr-FR',{month:'short'})}</span></div><div class="club-event-body"><span class="eyebrow">${safe(row.event_type||'Événement')}</span><h3>${safe(row.title)}</h3><p>${safe(row.description||'')}</p><small>◷ ${formatStamp(row.starts_at)} ${row.ends_at?' → '+new Date(row.ends_at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):''} · ◉ ${safe(row.location||'Lieu à confirmer')}</small>${link?'<a class="btn subtle club-signup" href="'+link+'" target="_blank" rel="noopener noreferrer">Informations / inscription ↗</a>':''}</div>${isCoach&&row.created_by===state.user?.id?'<button class="btn danger" data-delete-club-event="'+safe(row.id)+'">Supprimer</button>':''}</article>`;};
+  const now=Date.now();
+  const upcoming=events.filter(row=>new Date(row.ends_at||row.starts_at).getTime()>=now);
+  const past=events.filter(row=>new Date(row.ends_at||row.starts_at).getTime()<now);
+  const dateRange=row=>{
+    const start=new Date(row.starts_at);
+    const end=row.ends_at?new Date(row.ends_at):start;
+    if(Number.isNaN(start.getTime())) return 'Date à confirmer';
+    const day=value=>value.toLocaleDateString('fr-FR',{day:'numeric'});
+    const month=value=>value.toLocaleDateString('fr-FR',{month:'long'});
+    const year=value=>value.toLocaleDateString('fr-FR',{year:'numeric'});
+    const sameDay=start.toDateString()===end.toDateString();
+    const sameMonth=start.getMonth()===end.getMonth()&&start.getFullYear()===end.getFullYear();
+    if(sameDay) return start.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+    if(sameMonth) return `Du ${day(start)} au ${day(end)} ${month(end)} ${year(end)}`;
+    return `Du ${start.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})} au ${end.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})}`;
+  };
+  const timeRange=row=>{
+    const start=new Date(row.starts_at);
+    const end=row.ends_at?new Date(row.ends_at):null;
+    if(Number.isNaN(start.getTime())) return '';
+    const time=value=>value.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+    if(!end) return time(start);
+    if(start.toDateString()===end.toDateString()) return `${time(start)} – ${time(end)}`;
+    return `Début ${time(start)} · Fin ${time(end)}`;
+  };
+  const eventCard=row=>{
+    const link=safeHttpUrl(row.signup_url);
+    const start=new Date(row.starts_at);
+    return `<article class="club-event-card">
+      <div class="club-event-date"><strong>${Number.isNaN(start.getTime())?'—':start.toLocaleDateString('fr-FR',{day:'2-digit'})}</strong><span>${Number.isNaN(start.getTime())?'':start.toLocaleDateString('fr-FR',{month:'short'})}</span></div>
+      <div class="club-event-body">
+        <div class="club-event-meta"><span class="club-event-type">${safe(row.event_type||'Événement')}</span><span class="club-event-date-range">▣ ${safe(dateRange(row))}</span></div>
+        <h3>${safe(row.title)}</h3>
+        ${row.description?'<p>'+safe(row.description)+'</p>':''}
+        <div class="club-event-details"><span>◷ ${safe(timeRange(row)||'Horaire à confirmer')}</span><span>⌖ ${safe(row.location||'Lieu à confirmer')}</span></div>
+        ${link?'<a class="btn subtle club-signup" href="'+link+'" target="_blank" rel="noopener noreferrer">Informations / inscription ↗</a>':''}
+      </div>
+      ${isCoach&&row.created_by===state.user?.id?'<button class="btn danger" data-delete-club-event="'+safe(row.id)+'">Supprimer</button>':''}
+    </article>`;
+  };
   return `
     <section class="welcome-panel club-life-hero"><div><p class="eyebrow">MON CLUB · LA VIE DU CLUB</p><h2>Le tennis se vit aussi en dehors du court.</h2><p>Retrouve ici les tournois, animations, stages et rendez-vous proposés par le club.</p></div><div class="welcome-mark">♧</div></section>
     ${isCoach?`<section class="panel"><div class="section-heading"><div><p class="eyebrow">COMMUNICATION CLUB</p><h2>Publier un événement</h2></div><span class="tag">Visible par les joueurs</span></div><form id="club-event-form" class="form-grid">
