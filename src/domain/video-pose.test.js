@@ -437,3 +437,18 @@ test('la lecture ne montre que la détection suivie la plus proche dans la tolé
 test('la lecture refuse une pose suivie sans 33 repères', () => {
   assert.equal(selectObservedPoseFrameForPlayback([{timestamp:1,tracking_status:'tracked',landmarks:Array(10).fill({})}],1), null);
 });
+
+
+test('les angles affichés en lecture restent limités aux critères réellement enregistrés sur l’image', () => {
+  const angles = { left_elbow: 132, right_elbow: 145, left_knee: 118, right_knee: 121 };
+  assert.deepEqual(filterPlaybackJointAngles(angles, ['Angle du coude droit']), [
+    { key: 'left_elbow', label: 'Coude G', value: 132 },
+    { key: 'right_elbow', label: 'Coude D', value: 145 }
+  ]);
+  assert.deepEqual(filterPlaybackJointAngles(angles, ['Flexion du genou']), [
+    { key: 'left_knee', label: 'Genou G', value: 118 },
+    { key: 'right_knee', label: 'Genou D', value: 121 }
+  ]);
+  assert.deepEqual(filterPlaybackJointAngles(angles, ['Déplacement du bassin']), []);
+  assert.deepEqual(filterPlaybackJointAngles(angles, []), []);
+});
