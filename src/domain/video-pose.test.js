@@ -84,6 +84,18 @@ test('calculateFrameMetrics refuses ratios when torso or body endpoints are not 
   const lowShoulderMetrics=calculateFrameMetrics(points);
   assert.equal(lowShoulderMetrics.stance_width_to_body_height_ratio,null);
 });
+test('summarizeFrameMetrics never bridges pelvis movement across an untracked source frame',()=>{
+  const result=summarizeFrameMetrics([
+    {tracking_status:'tracked',frame_metrics:{body_center_x:.1,body_center_y:.2}},
+    {tracking_status:'identity_uncertain',frame_metrics:{body_center_x:.5,body_center_y:.5}},
+    {tracking_status:'tracked',frame_metrics:{body_center_x:.9,body_center_y:.8}},
+    {tracking_status:'tracked',frame_metrics:{body_center_x:.95,body_center_y:.8}},
+  ]);
+  assert.equal(result.body_center_path_image_ratio.valid_samples,2);
+  assert.equal(result.body_center_path_image_ratio.observed_segments,1);
+  assert.equal(result.body_center_path_image_ratio.total,.05);
+});
+
 test('summarizeFrameMetrics reports only metrics that have valid samples',()=>{
   const result=summarizeFrameMetrics([
     {tracking_status:'tracked',frame_metrics:{trunk_lean_from_vertical_deg:5,body_center_x:.4,body_center_y:.5}},
