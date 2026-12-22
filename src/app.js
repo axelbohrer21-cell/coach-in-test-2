@@ -41,6 +41,7 @@ import { getVideoIndicators, normalizeVideoIndicators } from './domain/video-ind
 import { buildTargetedVideoEvidence, describeTargetedKeyframeCriterion } from './domain/video-target-analysis.js';
 import { buildBiomechanicalToolPlan } from './domain/video-biomechanical-decision.js';
 import { createCoachFeedbackSnapshot } from './domain/video-coach-annotation.js';
+import * as tus from 'tus-js-client';
 import { detectTennisGesture } from './domain/video-gesture-recognition.js';
 import { detectStrikeCandidates } from './domain/video-strike-events.js';
 import { detectBallNearHandCandidates } from './domain/video-ball-hand-proximity.js';
@@ -1922,13 +1923,47 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
     const extension=file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4';
     videoPath=state.user.id+'/'+playerId+'/'+analysisId+'/original.'+extension;
     button.textContent='Envoi de la vidéo vers Coach In…';
-    let uploadTimer;
-    const uploadResult=await Promise.race([
-      supabase.storage.from('coach-in-videos').upload(videoPath,file,{contentType:videoMime,upsert:false}),
-      new Promise((_,reject)=>{uploadTimer=setTimeout(()=>reject(new Error('L’envoi de la vidéo prend trop de temps ou la connexion est interrompue. Vérifie le réseau puis réessaie.')),120000);})
-    ]).finally(()=>clearTimeout(uploadTimer));
-    const {error:uploadError}=uploadResult;
-    if(uploadError)throw new Error('Échec de l’envoi de la vidéo : '+(uploadError.message||String(uploadError)));
+    if(file.size>6*1024*1024){
+      const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
+      if(sessionError)throw new Error('Session expirée : reconnecte-toi avant de transférer la vidéo.');
+      const accessToken=sessionData?.session?.access_token;
+      if(!accessToken)throw new Error('Session absente : reconnecte-toi avant de transférer la vidéo.');
+      const projectRef=new URL(supabase.supabaseUrl).hostname.split('.')[0];
+      const endpoint=`https://${projectRef}.storage.supabase.co/storage/v1/upload/resumable`;
+      await new Promise((resolve,reject)=>{
+        let settled=false,timer=null;
+        const finish=(error)=>{if(settled)return;settled=true;if(timer)clearTimeout(timer);if(error)reject(error);else resolve();};
+        const upload=new tus.Upload(file,{
+          endpoint,
+          retryDelays:[0,3000,5000,10000,20000],
+          headers:{authorization:`Bearer ${accessToken}`,apikey:supabase.supabaseKey},
+          metadata:{bucketName:'coach-in-videos',objectName:videoPath,contentType:videoMime,cacheControl:'3600'},
+          chunkSize:6*1024*1024,
+          uploadDataDuringCreation:true,
+          removeFingerprintOnSuccess:true,
+          fingerprint:(source)=>Promise.resolve(['coach-in-video',videoPath,source.size,source.lastModified].join(':')),
+          onError:error=>finish(new Error('Échec du transfert résumable : '+(error?.message||String(error)))),
+          onProgress:(bytesUploaded,bytesTotal)=>{
+            const percent=bytesTotal?Math.min(100,Math.floor(bytesUploaded/bytesTotal*100)):0;
+            button.textContent=`Envoi de la vidéo vers Coach In… ${percent}%`;
+          },
+          onSuccess:()=>finish()
+        });
+        timer=setTimeout(()=>{upload.abort();finish(new Error('Le transfert vidéo dépasse le délai autorisé. Vérifie ta connexion puis réessaie.'));},180000);
+        upload.findPreviousUploads().then(previous=>{
+          if(previous.length)upload.resumeFromPreviousUpload(previous[0]);
+          upload.start();
+        }).catch(error=>finish(error));
+      });
+    }else{
+      let uploadTimer;
+      const uploadResult=await Promise.race([
+        supabase.storage.from('coach-in-videos').upload(videoPath,file,{contentType:videoMime,upsert:false}),
+        new Promise((_,reject)=>{uploadTimer=setTimeout(()=>reject(new Error('L’envoi de la vidéo prend trop de temps ou la connexion est interrompue. Vérifie le réseau puis réessaie.')),120000);})
+      ]).finally(()=>clearTimeout(uploadTimer));
+      const {error:uploadError}=uploadResult;
+      if(uploadError)throw new Error('Échec de l’envoi de la vidéo : '+(uploadError.message||String(uploadError)));
+    }
     uploaded=true;
     button.textContent='Enregistrement de la vidéo…';
     const {error:insertError}=await supabase.from('coach_video_analyses').insert({
