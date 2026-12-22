@@ -6,6 +6,7 @@ import { MAX_ANALYSIS_WINDOW_SECONDS, validateVideoDuration } from './video-cons
 import { buildBiomechanicalOverlay } from './video-biomechanical-overlay.js';
 import { trackDetectedObjectCandidates } from './video-object-tracking.js';
 import { updatePoseContinuity } from './video-pose-continuity.js';
+import { selectLockedPoseCandidate } from './video-pose-identity.js';
 const MIN_SAMPLES=24,MAX_SAMPLES=600,SAMPLES_PER_SECOND=30,MAX_OVERLAYS=8;
 export function shouldRenderPoseOverlay(visibility){const value=Number(visibility);return Number.isFinite(value)&&value>=.65;}
 const isUsablePosePoint=point=>Number.isFinite(Number(point?.x))&&Number.isFinite(Number(point?.y))&&Number(point.x)>=0&&Number(point.x)<=1&&Number(point.y)>=0&&Number(point.y)<=1&&Number.isFinite(Number(point?.visibility))&&Number(point.visibility)>=.45;
@@ -173,7 +174,7 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
   let landmarker,objectDetector,video,objectUrl,analysisCanvas,objectDetectionError=null;
   try{
     const {mp,vision,source:runtimeSource}=await loadMediaPipeRuntime();
-    const options={runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.45,minPosePresenceConfidence:.45,minTrackingConfidence:.45};
+    const options={runningMode:'VIDEO',numPoses:4,minPoseDetectionConfidence:.45,minPosePresenceConfidence:.45,minTrackingConfidence:.45};
     // Safari/WebKit mobile can initialize WebGL successfully but return no pose landmarks on some devices. Prefer the stable WASM CPU path there; keep GPU-first elsewhere.
     const isWebKit=/AppleWebKit/i.test(navigator.userAgent)&&!/Chrome|Chromium|CriOS|Edg/i.test(navigator.userAgent);
     if(isWebKit){
@@ -203,7 +204,7 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
     const sampleCount=calculatePoseSampleCount(analysisDuration,targetFps);
     const OVERLAY_SAMPLE_INDICES=overlayIndices(sampleCount);
     const frames=[],objectDetectionFrames=[],canvas=document.createElement('canvas');analysisCanvas=document.createElement('canvas');const analysisContext=analysisCanvas.getContext('2d',{alpha:false,willReadFrequently:false});if(!analysisContext)throw new Error('Canvas indisponible pour l’analyse vidéo.');const dimensions=scaledVideoDimensions(video.videoWidth,video.videoHeight,720);analysisCanvas.width=dimensions.width;analysisCanvas.height=dimensions.height;let overlay=null,bestVisibility=0,lastTimestamp=0;
-    const inferenceDurations=[];let inferenceStartedAt=0,poseContinuityState=null;const analysisWallStartedAt=typeof performance!=='undefined'?performance.now():Date.now();
+    const inferenceDurations=[];let inferenceStartedAt=0,poseContinuityState=null,poseIdentityState=null;const analysisWallStartedAt=typeof performance!=='undefined'?performance.now():Date.now();
     for(let i=0;i<sampleCount;i++){
       const seconds=analysisStart+analysisDuration*(i+.5)/sampleCount;
       await new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=()=>reject(new Error('Impossible de parcourir la vidéo pour la détection de pose.'));video.currentTime=seconds;});
@@ -227,8 +228,9 @@ export async function analyzeVideoPose(file,{startSeconds=0,endSeconds=null,indi
         }catch(error){objectDetectionError=error?.message||'Erreur du détecteur local de balle.';try{objectDetector.close();}catch{}objectDetector=null;}
       }
       objectDetectionFrames.push({timestamp_ms:frameTimestamp,detections:ballDetections});
-      const points=result.landmarks?.[0];if(!points){poseContinuityState={status:'lost',reacquire_count:0,timestamp_ms:frameTimestamp,smoothed_landmarks:null};frames.push({timestamp:Number(seconds.toFixed(3)),visibility:0,landmarks:[],joint_angles:{},biomechanical_overlay:null,frame_metrics:null,foot_spacing_image_ratio:null,overlay_data_url:null,tracking_status:'lost',body_reference:null});continue;}
-      const rawLandmarks=points.map(roundPoint);const continuity=updatePoseContinuity(rawLandmarks,poseContinuityState,frameTimestamp);poseContinuityState=continuity.state;const landmarks=continuity.landmarks,visible=continuity.confidence,landmarkVisibilityRatio=continuity.diagnostics.visible_landmarks/33;const jointTracking=classifyPoseJointTracking(landmarks);
+      const association=selectLockedPoseCandidate(result.landmarks||[],poseIdentityState,frameTimestamp);poseIdentityState=association.state;
+      if(!association.landmarks){poseContinuityState={status:'lost',reacquire_count:0,timestamp_ms:frameTimestamp,smoothed_landmarks:null};frames.push({timestamp:Number(seconds.toFixed(3)),visibility:0,tracking_confidence:0,landmarks:[],joint_angles:{},biomechanical_overlay:null,frame_metrics:null,foot_spacing_image_ratio:null,overlay_data_url:null,tracking_status:association.status==='occluded'?'lost':'low_visibility',body_reference:null,tracking_diagnostics:{identity_status:association.status,...association.diagnostics}});continue;}
+      const rawLandmarks=association.landmarks.map(roundPoint);const continuity=updatePoseContinuity(rawLandmarks,poseContinuityState,frameTimestamp);poseContinuityState=continuity.state;const landmarks=continuity.landmarks,visible=continuity.confidence,landmarkVisibilityRatio=continuity.diagnostics.visible_landmarks/33;const jointTracking=classifyPoseJointTracking(landmarks);
       const poseIsTracked=continuity.status==='tracked';
       const leftKnee=poseIsTracked?calculateAngle2D(landmarks[23],landmarks[25],landmarks[27]):null,rightKnee=poseIsTracked?calculateAngle2D(landmarks[24],landmarks[26],landmarks[28]):null;
       const leftElbow=poseIsTracked?calculateAngle2D(landmarks[11],landmarks[13],landmarks[15]):null,rightElbow=poseIsTracked?calculateAngle2D(landmarks[12],landmarks[14],landmarks[16]):null;
