@@ -1882,6 +1882,37 @@ async function trackVideoObjectFromCoachSeed(analysisId,objectType,x,y){
     if(sourceVideo){sourceVideo.pause();sourceVideo.removeAttribute('src');sourceVideo.load();}
   }
 }
+
+const POSE_TARGET_CONNECTIONS=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[27,31],[28,30],[28,32]];
+function requestPoseTargetSelection({timestamp_seconds,frame_data_url,candidates}){
+  if(!Array.isArray(candidates)||!candidates.length)return Promise.resolve(null);
+  const dialog=$('#app-dialog');
+  if(!dialog)return Promise.resolve(null);
+  const cards=candidates.map((candidate,index)=>{
+    const points=Array.isArray(candidate.landmarks)?candidate.landmarks:[];
+    const lines=POSE_TARGET_CONNECTIONS.map(([a,b])=>{
+      const p=points[a],q=points[b];
+      if(!p||!q||Number(p.visibility??0)<.45||Number(q.visibility??0)<.45||![p.x,p.y,q.x,q.y].every(Number.isFinite))return '';
+      return '<line x1="'+(p.x*100).toFixed(2)+'" y1="'+(p.y*100).toFixed(2)+'" x2="'+(q.x*100).toFixed(2)+'" y2="'+(q.y*100).toFixed(2)+'" stroke="#22d3ee" stroke-width="1.1" stroke-linecap="round"/>';
+    }).join('');
+    const dots=points.map(point=>point&&Number(point.visibility??0)>=.55&&Number.isFinite(point.x)&&Number.isFinite(point.y)?'<circle cx="'+(point.x*100).toFixed(2)+'" cy="'+(point.y*100).toFixed(2)+'" r="1.15" fill="#f8fafc" stroke="#0891b2" stroke-width=".6"/>':'').join('');
+    return '<button type="button" class="pose-target-option" data-pose-target-index="'+candidate.index+'" style="position:relative;display:block;width:100%;padding:8px;border:1px solid var(--border);border-radius:14px;background:var(--surface);text-align:left;color:inherit"><span style="display:block;position:relative;overflow:hidden;border-radius:9px;aspect-ratio:16/9;background:#111827"><img src="'+frame_data_url+'" alt="Image de la vidéo au temps '+timestamp_seconds+' secondes" style="width:100%;height:100%;object-fit:contain;display:block"><svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">'+lines+dots+'</svg></span><strong style="display:block;padding:8px 2px 2px">Joueur '+(index+1)+'</strong><small>Choisir cette personne</small></button>';
+  }).join('');
+  return new Promise(resolve=>{
+    let settled=false;
+    const finish=value=>{if(settled)return;settled=true;dialog.removeEventListener('close',onClose);resolve(value);};
+    const onClose=()=>finish(null);
+    dialog.addEventListener('close',onClose,{once:true});
+    showDialog('<section class="panel" style="max-width:760px"><div class="dialog-head"><div><p class="eyebrow">VERROUILLAGE DU JOUEUR</p><h2>Quel joueur doit être analysé ?</h2><p class="muted">Choisis la personne à suivre. Coach In conservera cette identité et masquera le squelette si le suivi devient incertain.</p></div><button type="button" class="btn icon-btn" data-pose-target-cancel aria-label="Annuler">✕</button></div><p class="tiny muted">Image de référence à '+timestamp_seconds.toFixed(2)+' s · '+candidates.length+' personnes détectées</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">'+cards+'</div><div class="dialog-actions"><button type="button" class="btn subtle" data-pose-target-cancel>Annuler l’analyse</button></div></section>');
+    dialog.querySelectorAll('[data-pose-target-index]').forEach(button=>button.addEventListener('click',()=>{
+      const index=Number(button.dataset.poseTargetIndex);
+      if(!Number.isInteger(index))return;
+      finish(index);closeDialog();
+    }));
+    dialog.querySelectorAll('[data-pose-target-cancel]').forEach(button=>button.addEventListener('click',()=>{finish(null);closeDialog();}));
+  });
+}
+
 async function submitVideoAnalysis(form,{fromCamera=false}={}){
   const button=form.querySelector('button[type=submit]'),file=form.elements.video.files?.[0];
   const playerId=form.elements.player_id?.value||'';
@@ -1918,8 +1949,11 @@ async function submitVideoAnalysis(form,{fromCamera=false}={}){
     if(insertError)throw insertError;
     recordCreated=true;
     button.textContent='Suivi du joueur et analyse automatique…';
-    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:safeAnalysisStart,endSeconds:safeAnalysisEnd,indicators:[],handedness,enableObjectDetection:true});
+    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:safeAnalysisStart,endSeconds:safeAnalysisEnd,indicators:[],handedness,enableObjectDetection:true,onTargetSelectionRequired:requestPoseTargetSelection});
     if(poseAnalysis.summary?.target_selection_required)throw new Error('Plusieurs joueurs sont visibles au début de la séquence. Pour éviter de suivre le mauvais joueur, recadre la vidéo pour isoler le joueur à analyser, puis relance.');
+    if(poseAnalysis.summary?.target_candidate_index!==null&&poseAnalysis.summary?.target_candidate_index!==undefined){
+      await supabase.from('coach_video_analyses').update({analysis_result:{local_request:{theme,objective,stroke_type:'auto',handedness,camera_view:cameraView,criterion_id:'',criterion_label:'Analyse automatique complète',subtheme:'Analyse automatique',indicators:[],analysis_start_seconds:safeAnalysisStart,analysis_end_seconds:safeAnalysisEnd,target_candidate_index:poseAnalysis.summary.target_candidate_index,analysis_mode:'automatic_video_first'}}}).eq('id',analysisId).eq('coach_id',state.user.id);
+    }
     if(poseAnalysis.available)poseAnalysis.gesture_detection=detectTennisGesture(poseAnalysis.frames,{handedness});
     const detected=poseAnalysis.gesture_detection||{};
     // A heuristic gesture is only a candidate. It must not silently select
@@ -1957,7 +1991,7 @@ async function retryVideoAnalysis(analysisId){
     render('videos');
     toast('Reprise de l’analyse locale sur cet appareil…');
     const handedness=request.handedness||'right';
-    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:request.analysis_start_seconds??0,endSeconds:request.analysis_end_seconds??null,indicators:request.indicators||[],handedness,enableObjectDetection:true,targetCandidateIndex:request.target_candidate_index??null});
+    const poseAnalysis=await analyzeVideoPose(file,{startSeconds:request.analysis_start_seconds??0,endSeconds:request.analysis_end_seconds??null,indicators:request.indicators||[],handedness,enableObjectDetection:true,targetCandidateIndex:request.target_candidate_index??null,onTargetSelectionRequired:requestPoseTargetSelection});
     if(poseAnalysis.summary?.target_selection_required)throw new Error('Plusieurs joueurs sont visibles au début de la séquence. L’analyse est arrêtée pour ne pas verrouiller la mauvaise personne. Recadre la vidéo pour isoler le joueur à analyser, puis relance.');
     if(poseAnalysis.available)poseAnalysis.gesture_detection=detectTennisGesture(poseAnalysis.frames,{handedness});
     // Keep the analysis scope neutral until the coach explicitly confirms
