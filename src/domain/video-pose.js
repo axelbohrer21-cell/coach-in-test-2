@@ -165,7 +165,7 @@ export function getTargetedOverlaySpec(indicators=[],handedness='right'){
     if(/bras non dominant|bras libre/i.test(value)){addArmSegments(opposite);spec.labels.push(value);}
     else if(/hauteur du coude|position du coude/i.test(value)){addArmSegments(dominant);spec.highlightElbowHeight=/hauteur du coude/i.test(value);spec.labels.push(value);}
     else if(/angle bras.tronc|angle du bras/i.test(value)){const sh=side(dominant,'shoulder'),hip=side(dominant,'hip'),el=side(dominant,'elbow');addArmSegments(dominant);spec.angleTriplets.push({a:hip,b:sh,c:el,key:dominant+'_arm_torso'});spec.labels.push(value);}
-    else if(/angle du coude|flexion du coude|elbow angle/i.test(value)){addArm(dominant);spec.labels.push(value);}
+    else if(/(?:^|\\b)(?:coude|angle du coude|flexion du coude|elbow angle)(?:\\b|$)/i.test(value)){addArm(dominant);spec.labels.push(value);}
     else if(/flexion des jambes|extension des jambes|genou/i.test(value)){addLeg('left');addLeg('right');spec.labels.push(value);}
     else if(/orientation des épaules|rotation des épaules/i.test(value)){spec.highlightShoulderLine=true;spec.labels.push(value);}
     else if(/rotation du bassin/i.test(value)){spec.highlightPelvisLine=true;spec.labels.push(value);}
