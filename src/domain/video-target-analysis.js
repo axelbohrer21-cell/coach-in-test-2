@@ -52,6 +52,21 @@ function sourceMetricKey(key) {
   })[key] || key;
 }
 
+function longestContiguousTrackedRun(frames) {
+  const observed = (Array.isArray(frames) ? frames : []).map((frame, sourceIndex) => ({ frame, sourceIndex }))
+    .filter(item => item.frame?.tracking_status === "tracked" && Number.isFinite(Number(item.frame?.timestamp)));
+  let best = [], current = [];
+  for (const item of observed) {
+    if (current.length && item.sourceIndex !== current[current.length - 1].sourceIndex + 1) {
+      if (current.length > best.length) best = current;
+      current = [];
+    }
+    current.push(item);
+  }
+  if (current.length > best.length) best = current;
+  return best.map(item => item.frame);
+}
+
 function summarizeFramesMetric(frames, key) {
   const sourceKey = sourceMetricKey(key);
   const values = (frames || []).filter(frame => frame?.tracking_status === 'tracked' && frame.visibility >= MIN_VISIBILITY)
@@ -177,6 +192,7 @@ export function describeTargetedKeyframeCriterion(indicator, values = {}, handed
 export function buildTargetedVideoEvidence(pose, { strokeType = "general", handedness = "right", indicators = [] } = {}) {
   const selected = [...new Set((Array.isArray(indicators) ? indicators : []).map(value => String(value || "").trim()).filter(Boolean))].slice(0, 20);
   const phases = segmentGesturePhases(pose?.frames || [], { handedness });
+  const contiguousTrackedFrames = longestContiguousTrackedRun(pose?.frames || []);
   const dominantSide = handedness === "left" ? "left" : "right";
   const evidence = selected.map(indicator => {
     const rule = INDICATOR_RULES.find(candidate => candidate.test.test(indicator));
@@ -187,7 +203,7 @@ export function buildTargetedVideoEvidence(pose, { strokeType = "general", hande
     );
     const measurements = metricsForPlayer.map(key => ({ key, ...summarizeMetric(pose, key) })).filter(item => item.label && item.valid_samples >= 3);
     const phaseEvidence = phases.available ? phases.phases.map(phase => {
-      const phaseFrames = (pose?.frames || []).filter(frame =>
+      const phaseFrames = contiguousTrackedFrames.filter(frame =>
         Number(frame.timestamp) >= phase.start_seconds && Number(frame.timestamp) <= phase.end_seconds
       );
       const phaseMeasurements = metricsForPlayer.map(key => ({ key, ...summarizeFramesMetric(phaseFrames, key) }))
