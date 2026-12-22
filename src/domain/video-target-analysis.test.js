@@ -292,12 +292,11 @@ test('stance and displacement descriptions remain limited to observed image-plan
   assert.doesNotMatch(stance.observation, /stabilité|force|distance terrain|vitesse/i);
   const missingStance = describeTargetedKeyframeCriterion('Placement des appuis', {});
   assert.equal(missingStance.status, 'not_observable');
+  // Cumulative clip displacement is not an instantaneous keyframe measurement.
   const displacement = describeTargetedKeyframeCriterion('Déplacement', {
     body_center_path_image_ratio: 0.31
   });
-  assert.equal(displacement.status, 'descriptive_2d');
-  assert.match(displacement.observation, /0\.310/);
-  assert.doesNotMatch(displacement.observation, /mètres|vitesse|distance terrain/i);
+  assert.equal(displacement.status, 'not_observable');
   const missingDisplacement = describeTargetedKeyframeCriterion('Déplacement', {});
   assert.equal(missingDisplacement.status, 'not_observable');
 });
