@@ -147,3 +147,14 @@ test('conserve la bonne identité lors d’un changement de direction rapide mal
   assert.equal(reversed.diagnostics.selected_index,1);
   assert.equal(reversed.landmarks[11].x,reversedTarget[11].x);
 });
+
+test('réacquiert la même cible après une occultation brève lorsque sa position et sa morphologie restent cohérentes',()=>{
+  const first=selectLockedPoseCandidate([pose(0.30)],null,1000);
+  const hidden=selectLockedPoseCandidate([],first.state,1066);
+  assert.equal(hidden.status,'occluded');
+  const target=pose(0.32);
+  const reacquired=selectLockedPoseCandidate([target],hidden.state,1099);
+  assert.equal(reacquired.status,'locked');
+  assert.equal(reacquired.landmarks,target);
+  assert.equal(reacquired.diagnostics.selected_index,0);
+});
