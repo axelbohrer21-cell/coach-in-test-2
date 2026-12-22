@@ -194,9 +194,6 @@ export function describeTargetedKeyframeCriterion(indicator, values = {}, handed
   } else if (/appui|pied|stance|ecartement/.test(label)) {
     metric = choose("stance_width_to_body_height_ratio", "foot_spacing_image_ratio");
     if (metric) observation = "Écartement relatif des appuis dans l’image : " + metric.value.toFixed(3) + ".";
-  } else if (/replacement|deplacement|trajectoire/.test(label)) {
-    metric = choose("body_center_path_image_ratio");
-    if (metric) observation = "Distance cumulée apparente du bassin dans l’image : " + metric.value.toFixed(3) + " (ratio image, pas une distance terrain ni une vitesse).";
   } else if (/tronc|inclinaison|posture/.test(label)) {
     metric = choose("trunk_lean_from_vertical_deg");
     if (metric) observation = "Inclinaison apparente du tronc : " + metric.value.toFixed(1) + "°.";
