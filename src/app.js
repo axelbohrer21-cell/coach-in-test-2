@@ -18,6 +18,7 @@ import { FFT_RANKINGS } from './domain/fft-ranking.js';
 import { normalizeVideoTimestampNotes, createVideoTimestampNote, formatVideoTimestamp } from './domain/video-notes.js';
 import { normalizeVideoAnnotations, createVideoAnnotation, renderVideoAnnotationSvg, updateVideoAnnotationWindow, removeVideoAnnotation, moveVideoAnnotation, moveVideoAnnotationPoint } from './domain/video-annotations.js';
 import { estimateFrameDuration } from './domain/video-frame-timing.js';
+import { selectObservedPoseFrameForPlayback } from './domain/video-pose.js';
 import { buildVideoLearningPlan } from './domain/video-pedagogy.js';
 import { calculateCustomAngle2D, summarizeCustomAngleSeries } from './domain/video-custom-angles.js';
 
