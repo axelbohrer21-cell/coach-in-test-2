@@ -91,10 +91,23 @@ export function summarizeFrameMetrics(frames){
     const values=frames.filter(f=>f?.tracking_status==='tracked').map(f=>f.frame_metrics?.[key]).filter(v=>typeof v==='number'&&Number.isFinite(v)).sort((a,b)=>a-b);
     if(values.length)metrics[key]={mean:Number((values.reduce((s,v)=>s+v,0)/values.length).toFixed(2)),min:values[0],max:values[values.length-1],median:Number(values[Math.floor(values.length/2)].toFixed(2)),valid_samples:values.length};
   }
-  const centers=frames.filter(f=>f?.tracking_status==='tracked').map(f=>f.frame_metrics).filter(m=>typeof m?.body_center_x==='number'&&typeof m?.body_center_y==='number');
-  if(centers.length>1){
-    const path=centers.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.body_center_x-centers[i].body_center_x,p.body_center_y-centers[i].body_center_y),0);
-    metrics.body_center_path_image_ratio={total:Number(path.toFixed(4)),valid_samples:centers.length,note:'Déplacement apparent du centre du bassin dans l’image, non vitesse réelle.'};
+  const centerObservations=(Array.isArray(frames)?frames:[]).map((frame,sourceIndex)=>({frame,sourceIndex}))
+    .filter(item=>item.frame?.tracking_status==='tracked'&&Number.isFinite(Number(item.frame?.timestamp))&&
+      typeof item.frame?.frame_metrics?.body_center_x==='number'&&Number.isFinite(item.frame.frame_metrics.body_center_x)&&
+      typeof item.frame?.frame_metrics?.body_center_y==='number'&&Number.isFinite(item.frame.frame_metrics.body_center_y));
+  // Do not add a path segment across an untracked source frame: that would
+  // turn two disconnected observations into a fictitious continuous trajectory.
+  let pathTotal=0,pathSegments=0;
+  for(let i=1;i<centerObservations.length;i++){
+    const previous=centerObservations[i-1],current=centerObservations[i];
+    if(current.sourceIndex!==previous.sourceIndex+1)continue;
+    pathTotal+=Math.hypot(current.frame.frame_metrics.body_center_x-previous.frame.frame_metrics.body_center_x,
+      current.frame.frame_metrics.body_center_y-previous.frame.frame_metrics.body_center_y);
+    pathSegments++;
+  }
+  if(pathSegments>0){
+    metrics.body_center_path_image_ratio={total:Number(pathTotal.toFixed(4)),valid_samples:pathSegments+1,
+      observed_segments:pathSegments,note:'Déplacement apparent du centre du bassin dans l’image, calculé uniquement entre images suivies consécutives ; non vitesse réelle.'};
   }
   return metrics;
 }
