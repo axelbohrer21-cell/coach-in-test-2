@@ -278,3 +278,26 @@ test('shoulder line tilt remains a visual reference, not a shoulder rotation mea
     assert.equal(result.status, 'not_observable');
   }
 });
+
+
+test('keyframe descriptions never fall back to the non-dominant arm when the dominant side is missing', () => {
+  const rightMissing = describeTargetedKeyframeCriterion('Coude', {
+    left_elbow_interior_angle_deg: 94,
+  }, 'right');
+  assert.equal(rightMissing.status, 'not_observable');
+
+  const leftMissing = describeTargetedKeyframeCriterion('Coude', {
+    right_elbow_interior_angle_deg: 126,
+  }, 'left');
+  assert.equal(leftMissing.status, 'not_observable');
+
+  const rightArmMissing = describeTargetedKeyframeCriterion('Angle bras-tronc', {
+    left_arm_torso: 41,
+  }, 'right');
+  assert.equal(rightArmMissing.status, 'not_observable');
+
+  const leftHeightMissing = describeTargetedKeyframeCriterion('Hauteur du coude', {
+    right_elbow_height_relative_to_shoulder_ratio: 0.12,
+  }, 'left');
+  assert.equal(leftHeightMissing.status, 'not_observable');
+});
