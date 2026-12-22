@@ -259,6 +259,20 @@ test('short keyframe criteria describe only directly measured genou, appuis and 
   assert.doesNotMatch(trunk.observation, /appuis/i);
 });
 
+test('replacement path is reported as cumulative apparent image displacement, never as speed or field distance', () => {
+  const result = buildTargetedVideoEvidence({
+    frames: frames(),
+    summary: { metrics: {
+      body_center_path_image_ratio: { total: 0.31, valid_samples: 8, observed_segments: 7 },
+    } },
+  }, { indicators: ['Replacement'] });
+  const item = result.indicators[0];
+  assert.equal(item.status, 'measured_context_only');
+  assert.match(item.measurement_summary, /0,310 \(ratio image cumulé\)/);
+  assert.match(item.measurement_summary, /ni une distance terrain ni une vitesse/);
+  assert.doesNotMatch(item.measurement_summary, /moyenne non disponible/);
+});
+
 test('bassin and replacement keyframes do not present clip-level trajectory as an instantaneous measure', () => {
   for (const criterion of ['Bassin', 'Replacement', 'Déplacement']) {
     const result = describeTargetedKeyframeCriterion(criterion, {
