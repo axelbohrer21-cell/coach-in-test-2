@@ -1660,6 +1660,11 @@ async function runStoredVideoPoseAnalysis({analysisId,theme,objective,poseAnalys
   const normalizedIndicators=normalizeVideoIndicators(indicators);
   const targetedEvidence=buildTargetedVideoEvidence(poseAnalysis,{strokeType,handedness,indicators:normalizedIndicators});
   const poseFrames=Array.isArray(poseAnalysis.frames)?poseAnalysis.frames:[];
+  // Persist the selected criterion with each analysed sample so the playback
+  // overlay can filter indicators using the same evidence as keyframe reports.
+  for(const frame of poseFrames){
+    frame.targeted_evidence={...(frame.targeted_evidence||{}),criterion_labels:normalizedIndicators};
+  }
   const previousObjectTracking=(state.videoAnalyses||[]).find(row=>row.id===analysisId)?.analysis_result?.local_object_tracking||{};
   // Mouvement du bras = candidat uniquement : aucun contact balle-raquette n'est inféré.
   targetedEvidence.strike_event_detection=detectStrikeCandidates(poseFrames,{handedness});
