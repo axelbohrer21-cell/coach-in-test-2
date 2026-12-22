@@ -19,16 +19,16 @@ export function calculatePoseSampleCount(durationSeconds,targetFps=SAMPLES_PER_S
   return Math.min(MAX_SAMPLES,Math.max(MIN_SAMPLES,Math.floor(duration*rate)));
 }
 const overlayIndices=count=>new Set(Array.from({length:Math.min(MAX_OVERLAYS,count)},(_,i)=>Math.round(i*(count-1)/(Math.min(MAX_OVERLAYS,count)-1||1))));
-const midpoint=(a,b)=>a&&b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,visibility:Math.min(a.visibility??0,b.visibility??0)}:null;
-const lineTilt=(a,b)=>a&&b&&Math.min(a.visibility??0,b.visibility??0)>=.45?Number((Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI).toFixed(1)):null;
-const verticalLean=(top,bottom)=>top&&bottom&&Math.min(top.visibility??0,bottom.visibility??0)>=.45?Number((Math.atan2(top.x-bottom.x,bottom.y-top.y)*180/Math.PI).toFixed(1)):null;
+const midpoint=(a,b)=>a&&b&&isUsablePosePoint(a)&&isUsablePosePoint(b)?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,visibility:Math.min(a.visibility??0,b.visibility??0)}:null;
+const lineTilt=(a,b)=>a&&b&&isUsablePosePoint(a)&&isUsablePosePoint(b)?Number((Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI).toFixed(1)):null;
+const verticalLean=(top,bottom)=>top&&bottom&&isUsablePosePoint(top)&&isUsablePosePoint(bottom)?Number((Math.atan2(top.x-bottom.x,bottom.y-top.y)*180/Math.PI).toFixed(1)):null;
 const angleDifference=(a,b)=>a===null||b===null?null:Number((((a-b+90)%180+180)%180-90).toFixed(1));
 export function calculateFrameMetrics(landmarks){
   if(!Array.isArray(landmarks)||landmarks.length<33)return null;
   const shoulders=midpoint(landmarks[11],landmarks[12]),hips=midpoint(landmarks[23],landmarks[24]),ankles=midpoint(landmarks[27],landmarks[28]);
   const shoulderTilt=lineTilt(landmarks[11],landmarks[12]),pelvisTilt=lineTilt(landmarks[23],landmarks[24]);
   const bodyHeight=shoulders&&ankles&&shoulders.visibility>=.45&&ankles.visibility>=.45?Math.hypot(shoulders.x-ankles.x,shoulders.y-ankles.y):null;const torsoLength=shoulders&&hips&&shoulders.visibility>=.45&&hips.visibility>=.45?Math.hypot(shoulders.x-hips.x,shoulders.y-hips.y):null;
-  const visible=(...ids)=>ids.every(i=>(landmarks[i]?.visibility??0)>=.45);
+  const visible=(...ids)=>ids.every(i=>isUsablePosePoint(landmarks[i]));
   const kneeL=visible(23,25,27)?calculateAngle2D(landmarks[23],landmarks[25],landmarks[27]):null;
   const kneeR=visible(24,26,28)?calculateAngle2D(landmarks[24],landmarks[26],landmarks[28]):null;
   const elbowL=visible(11,13,15)?calculateAngle2D(landmarks[11],landmarks[13],landmarks[15]):null;
