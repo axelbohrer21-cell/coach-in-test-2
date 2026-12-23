@@ -66,6 +66,28 @@ main{max-width:1120px;margin:auto;padding:16px clamp(16px,4vw,48px) 50px;positio
 .map-stop:not(:disabled):focus-visible{outline:2px solid #ffe18a;outline-offset:7px;border-radius:16px}
 .map-stop:not(:disabled):active .island{transform:scale(.94) rotate(-8deg)}
 
+
+/* Scène d'accueil : une invitation visuelle vers l'aventure, sans interaction décorative. */
+.hero{position:relative;isolation:isolate;padding:12px 4px 20px}
+.hero-copy{position:relative;z-index:2}
+.hero-kicker{display:flex;align-items:center;gap:9px;letter-spacing:.13em}
+.kicker-dot{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#8ee9dc;box-shadow:0 0 12px #8ee9dc}
+.hero h1{ text-shadow:0 5px 28px #080f2788}
+.hero h1 span{display:inline-block;text-shadow:0 0 28px #ffd47744}
+.hero-copy>p{font-size:clamp(14px,1.6vw,16px);line-height:1.75;color:#dce6f7}
+.hero-art{isolation:isolate;overflow:visible}
+.hero-art .planet{z-index:1}
+.hero-art .storm{z-index:0}
+.hero-art .ball{z-index:3}
+.hero-halo{position:absolute;z-index:2;left:50%;top:50%;width:82%;height:34%;border:1px solid #d5faff33;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%) rotate(-24deg);box-shadow:0 0 24px #a5baff12,inset 0 0 16px #a5baff0d}
+.halo-front{width:70%;height:25%;transform:translate(-50%,-50%) rotate(28deg);border-color:#ffe6a533}
+.hero-comet{position:absolute;z-index:2;left:17%;top:22%;width:72px;height:2px;pointer-events:none;transform:rotate(-28deg);background:linear-gradient(90deg,transparent,#b5f8eeaa,transparent);filter:drop-shadow(0 0 5px #9deee9);animation:cometDrift 5s ease-in-out infinite alternate}
+@keyframes cometDrift{to{translate:38px 19px;opacity:.35}}
+.hero-art-caption{position:absolute;z-index:4;bottom:2px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:7px 13px;border:1px solid #d5faff22;border-radius:99px;background:#0d1d35bb;color:#dce8f8;font-size:9px;letter-spacing:.15em;box-shadow:0 8px 24px #050c1b55}
+.hero-art-caption span{color:#ffe18a;margin-right:5px}
+@media(max-width:720px){.hero{padding:4px 0 12px}.hero-art{height:205px}.hero-art-caption{bottom:0;font-size:8px}.hero-comet{left:12%;top:17%}}
+@media(prefers-reduced-motion:reduce){.hero-comet{animation:none!important}}
+
 /* Trois biomes décoratifs : aube, tempête et lumière du stade. */
 .island:after{content:"";position:absolute;z-index:0;pointer-events:none;inset:5px;border-radius:inherit;opacity:.75}
 .island-one:after{background:radial-gradient(ellipse at 25% 28%,#e2fff0aa 0 7%,transparent 8%),radial-gradient(ellipse at 72% 62%,#8de6d755 0 12%,transparent 13%),linear-gradient(145deg,transparent 48%,#e1fff033 49% 52%,transparent 53%)}
@@ -149,7 +171,7 @@ main{max-width:1120px;margin:auto;padding:16px clamp(16px,4vw,48px) 50px;positio
 <body><div class="scene"><div class="stars"></div>
 <header><div class="brand">COACH <span>IN</span> · MENTAL</div><div class="stats"><div class="pill">✦ <b id="xp">0</b> XP</div><div class="pill" id="rank">Explorateur</div></div></header>
 <main>
-<section class="hero"><div class="hero-copy"><div class="eyebrow">MONDE 1 · CONSTRUIRE · NIVEAU 01</div><h1>La tempête<br><span style="color:#ffd477">intérieure</span></h1><p>Une faute, une pensée, une sensation… Entre dans l'île des émotions et découvre ce qui se passe en toi quand le match ne se déroule pas comme prévu.</p><div class="pill" style="display:inline-block">● 3 missions · 1 aventure · 1 titre à gagner</div></div><div class="hero-art"><div class="storm"></div><div class="planet"></div><div class="ball" id="worldBall"></div><span class="fragment fragment-a" id="fragmentA">✦</span><span class="fragment fragment-b" id="fragmentB">✧</span><span class="fragment fragment-c" id="fragmentC">✦</span><div class="ball-whisper" id="ballWhisper" aria-live="polite">Je t’accompagne ✨</div></div></section>
+<section class="hero"><div class="hero-copy"><div class="eyebrow hero-kicker"><span class="kicker-dot"></span> TON VOYAGE MENTAL · MONDE 01</div><h1>La tempête<br><span style="color:#ffd477">intérieure</span></h1><p>Une faute, une pensée, une sensation… Entre dans l'île des émotions et découvre ce qui se passe en toi quand le match ne se déroule pas comme prévu.</p><div class="pill" style="display:inline-block">● 3 missions · 1 aventure · 1 titre à gagner</div></div><div class="hero-art"><span class="hero-halo halo-back" aria-hidden="true"></span><span class="hero-halo halo-front" aria-hidden="true"></span><span class="hero-comet" aria-hidden="true"></span><div class="storm"></div><div class="planet"></div><div class="ball" id="worldBall"></div><div class="hero-art-caption" aria-hidden="true"><span>✦</span> TON AVENTURE COMMENCE ICI</div><span class="fragment fragment-a" id="fragmentA">✦</span><span class="fragment fragment-b" id="fragmentB">✧</span><span class="fragment fragment-c" id="fragmentC">✦</span><div class="ball-whisper" id="ballWhisper" aria-live="polite">Je t’accompagne ✨</div></div></section>
 <section class="memory-world" aria-live="polite"><div><div class="eyebrow">TON UNIVERS ÉVOLUE</div><h2>Les fragments de lumière</h2><p id="fragmentMessage">Chaque page de ton carnet révèle un fragment de ton aventure.</p></div><div class="fragment-track"><span class="fragment-slot" id="slotA">✧</span><span class="fragment-slot" id="slotB">✧</span><span class="fragment-slot" id="slotC">✧</span></div><div class="discovery-event" id="discoveryEvent"><button type="button" id="discoveryOpen" class="discovery-trigger" disabled>✦ Découvrir une surprise</button><div class="discovery-panel" id="discoveryPanel" hidden><strong>La lumière te pose une question…</strong><p>Quand tu repenses à un point important, quel indice remarques-tu le plus facilement ?</p><div class="discovery-choices"><button type="button" data-discovery="body">Dans mon corps</button><button type="button" data-discovery="thought">Dans mes pensées</button><button type="button" data-discovery="action">Dans ce que je fais</button></div><p class="discovery-feedback" id="discoveryFeedback" aria-live="polite"></p></div></div></section>\n<section class="strategy-card" id="strategyCard" aria-live="polite"><div class="eyebrow">TON OUTIL PERSONNEL</div><h3>Mon repère entre les points</h3><p id="strategyIntro">Une routine que tu as construite pendant ton aventure.</p><div class="strategy-steps" id="strategySteps"></div><p class="strategy-cue" id="strategyCue"></p><p style="font-size:11px;color:#aab4d1">À tester à l’entraînement, puis à adapter selon ce qui te convient. Enregistré uniquement sur ce navigateur.</p></section>\n<section class="competency-panel" aria-live="polite"><div class="eyebrow">TON PARCOURS MENTAL</div><h2>Les trois repères de l’explorateur</h2><p>Chaque mission terminée révèle un repère. Ce sont des apprentissages à entraîner, pas une note sur ta personnalité.</p><div class="competency-list" id="competencyList"><div class="competency"><span class="sigil">◈</span><strong>Reconnaître</strong><small>À découvrir</small></div><div class="competency"><span class="sigil">◇</span><strong>Comprendre</strong><small>À découvrir</small></div><div class="competency"><span class="sigil">✧</span><strong>Expérimenter</strong><small>À découvrir</small></div></div></section>
 <div class="section-title"><div><div class="eyebrow">TON AVENTURE</div><h2>Choisis ton prochain passage</h2></div><div class="muted" id="progressText">0 / 3 missions</div></div>
 <div class="world-map" id="worldMap" aria-label="Carte immersive des trois zones">
