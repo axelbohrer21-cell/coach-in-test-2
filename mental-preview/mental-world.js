@@ -45,14 +45,16 @@ function rebuildMapRoute(){
  const map=$('worldMap'),svg=map&&map.querySelector('.map-route');if(!map||!svg)return false;
  const svgRect=svg.getBoundingClientRect();if(!svgRect.width||!svgRect.height)return false;
  const points=[...map.querySelectorAll('.map-stop .island')].map(el=>{const r=el.getBoundingClientRect();return{x:((r.left+r.width/2-svgRect.left)/svgRect.width)*900,y:((r.top+r.height/2-svgRect.top)/svgRect.height)*250}});
- if(points.length!==3||points.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)))return false;
+ const exit=map.querySelector('#worldExit');
+ if(exit){const r=exit.getBoundingClientRect();points.push({x:((r.left+r.width/2-svgRect.left)/svgRect.width)*900,y:((r.top+r.height/2-svgRect.top)/svgRect.height)*250})}
+ if(points.length!==4||points.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)))return false;
  // Courbe de Catmull–Rom convertie en Bézier : chaque mission est un point d'ancrage exact.
  const d=points.map((p,i)=>{if(i===0)return 'M '+p.x.toFixed(2)+' '+p.y.toFixed(2);const prev=points[i-1],before=points[Math.max(0,i-2)],next=points[Math.min(points.length-1,i+1)];const c1={x:prev.x+(p.x-before.x)/6,y:prev.y+(p.y-before.y)/6};const c2={x:p.x-(next.x-prev.x)/6,y:p.y-(next.y-prev.y)/6};return 'C '+c1.x.toFixed(2)+' '+c1.y.toFixed(2)+' '+c2.x.toFixed(2)+' '+c2.y.toFixed(2)+' '+p.x.toFixed(2)+' '+p.y.toFixed(2)}).join(' ');
  svg.querySelectorAll('path').forEach(path=>path.setAttribute('d',d));
  return true;
 }
 function routeProgressForStop(path,index){
- const length=path.getTotalLength();if(index<=0)return 0;if(index>=2)return 1;
+ const length=path.getTotalLength();if(index<=0)return 0;if(index>=3)return 1;
  const target=document.querySelectorAll('.map-stop .island')[index];if(!target)return .5;
  const r=target.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,svg=path.ownerSVGElement,rect=svg.getBoundingClientRect();
  const tx=(cx-rect.left)/rect.width*900,ty=(cy-rect.top)/rect.height*250;
@@ -64,7 +66,7 @@ function moveMapBall(index){
  const ball=$('mapCompanion'),map=$('worldMap');if(!ball||!map)return;
  if(!rebuildMapRoute())return;
  const svg=map.querySelector('.map-route'),path=svg.querySelector('.route-desktop');if(!path)return;
- const length=path.getTotalLength(),target=routeProgressForStop(path,Math.max(0,Math.min(2,index)));
+ const length=path.getTotalLength(),target=routeProgressForStop(path,Math.max(0,Math.min(3,index)));
  const from=Number.isFinite(Number(ball.dataset.routeProgress))?Number(ball.dataset.routeProgress):0;
  const to=target,rect=svg.getBoundingClientRect(),mapRect=map.getBoundingClientRect();
  const pointAt=t=>{const p=path.getPointAtLength(length*t);return{x:rect.left-mapRect.left+p.x/900*rect.width,y:rect.top-mapRect.top+p.y/250*rect.height}};
@@ -77,7 +79,7 @@ function moveMapBall(index){
  ball._routeFrame=requestAnimationFrame(frame);
 }
 function celebrateUnlockedStop(index){const stops=document.querySelectorAll('.map-stop');const stop=stops[index];if(!stop)return;stops.forEach(el=>el.classList.remove('just-unlocked'));void stop.offsetWidth;stop.classList.add('just-unlocked');const ball=$('mapCompanion');if(ball){ball.classList.remove('arrived');ball.classList.add('arrived');setTimeout(()=>ball.classList.remove('arrived'),700)}setTimeout(()=>stop.classList.remove('just-unlocked'),1250)}
-function update(){ xp=calculateMissionXP(completed);renderCompetencies(); $('xp').textContent=xp;$('progressText').textContent=completed.filter(Boolean).length+" / 3 missions";completed.forEach((v,i)=>{const b=$('start'+i);if(v){b.classList.add('done-stop');b.querySelector('small').textContent='✓ Zone explorée · Rejouer';b.disabled=false}else if(i===0||completed.slice(0,i).every(Boolean)){b.classList.remove('locked-stop');b.disabled=false;b.querySelector('small').textContent=i===0?'Découvrir · Zone ouverte':'Passage ouvert · Continuer'}else{b.classList.add('locked-stop');b.disabled=true;b.querySelector('small').textContent='Passage verrouillé'}});if(completed.every(Boolean)){$('rewardState').innerHTML='<span class="xp-pop">Titre obtenu · +100 XP</span>'}else{$('rewardState').textContent='À débloquer'}const nextStop=completed.findIndex(v=>!v);document.querySelectorAll(".map-stop").forEach((stop,i)=>stop.classList.toggle("current-stop",i===(nextStop<0?2:nextStop)));moveMapBall(nextStop<0?2:nextStop);try{localStorage.setItem('coachin-mental-demo',JSON.stringify({completed,xp}))}catch(e){}refreshFragments()}
+function update(){ xp=calculateMissionXP(completed);renderCompetencies(); $('xp').textContent=xp;$('progressText').textContent=completed.filter(Boolean).length+" / 3 missions";completed.forEach((v,i)=>{const b=$('start'+i);if(v){b.classList.add('done-stop');b.querySelector('small').textContent='✓ Zone explorée · Rejouer';b.disabled=false}else if(i===0||completed.slice(0,i).every(Boolean)){b.classList.remove('locked-stop');b.disabled=false;b.querySelector('small').textContent=i===0?'Découvrir · Zone ouverte':'Passage ouvert · Continuer'}else{b.classList.add('locked-stop');b.disabled=true;b.querySelector('small').textContent='Passage verrouillé'}});if(completed.every(Boolean)){$('rewardState').innerHTML='<span class="xp-pop">Titre obtenu · +100 XP</span>'}else{$('rewardState').textContent='À débloquer'}const nextStop=completed.findIndex(v=>!v);document.querySelectorAll(".map-stop").forEach((stop,i)=>stop.classList.toggle("current-stop",i===(nextStop<0?2:nextStop)));const exit=$("worldExit");if(exit)exit.classList.toggle("open",completed.every(Boolean));moveMapBall(nextStop<0?3:nextStop);try{localStorage.setItem('coachin-mental-demo',JSON.stringify({completed,xp}))}catch(e){}refreshFragments()}
 function openMission(i){
  if(i>0&&!completed.slice(0,i).every(Boolean))return;
  const overlay=$('overlay');if(!overlay)return;
