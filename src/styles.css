@@ -11409,3 +11409,8 @@ img, video, canvas, svg {
 @keyframes mentalChestOpen{0%{transform:scale(.65) rotate(-10deg);filter:brightness(.7)}55%{transform:scale(1.3) rotate(8deg);filter:brightness(1.6)}100%{transform:scale(1);filter:brightness(1)}}
 @keyframes mentalWorldCelebrate{0%{filter:brightness(1)}35%{filter:brightness(1.28)}100%{filter:brightness(1)}}
 @media(prefers-reduced-motion:reduce){.mental-path-world.is-celebrating,.mental-world-celebration,.mental-world-celebration>span,.mental-path-world.is-celebrating .mental-world-chest{animation:none!important}}
+
+/* Univers Mental immersif intégré dans la rubrique de l’application */
+.mental-world-integration{width:100%;min-width:0;margin:-8px 0 0;overflow:hidden;border-radius:22px;background:#10172c;box-shadow:0 18px 48px rgba(8,15,32,.18)}
+.mental-world-frame{display:block;width:100%;height:calc(100dvh - 150px);min-height:640px;max-height:980px;border:0;background:#10172c}
+@media(max-width:700px){.mental-world-integration{margin:-12px -12px 0;width:calc(100% + 24px);border-radius:16px}.mental-world-frame{height:calc(100dvh - 132px);min-height:620px;max-height:none}}
