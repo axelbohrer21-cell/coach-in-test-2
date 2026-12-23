@@ -17,7 +17,7 @@ test.describe('Mental Performance — univers joueur', () => {
     await expect(page.locator('#overlay .modal')).toHaveCount(1);
 
     await page.locator('#game .choice').first().click();
-    await page.getByRole('button', { name: /observer|valider|découvrir|continuer/i }).first().click();
+    await page.getByRole('button', { name: 'Valider mon choix' }).click();
     await expect(page.locator('#feedback')).toHaveClass(/show/);
   });
 
