@@ -21,7 +21,7 @@ test.describe('Mental Performance — univers joueur', () => {
     await expect(page.locator('#feedback')).toHaveClass(/show/);
   });
 
-  test('la balle suit un trajet ascendant des trois missions jusqu’au portail', async ({ page }) => {
+  test('la balle suit un trajet descendant des trois missions jusqu’au portail', async ({ page }) => {
     await page.goto('/mental-preview/index.html');
     const geometry = await page.evaluate(() => {
       const centerY = selector => {
