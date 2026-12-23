@@ -11309,3 +11309,12 @@ img, video, canvas, svg {
 @keyframes mentalBallTravel{0%,100%{translate:0 0;rotate:-2deg}50%{translate:0 -7px;rotate:4deg}}
 @media(max-width:680px){.mental-player-ball{width:25px;height:25px}.mental-player-ball:before,.mental-player-ball:after{height:33px}}
 @media(prefers-reduced-motion:reduce){.mental-player-marker{animation:none}}
+
+
+/* Déplacement réel de la balle dans le niveau : une étape visuelle par mission */
+.mental-player-marker{transition:left .65s cubic-bezier(.2,.8,.2,1),top .4s ease,translate .25s ease;will-change:left}
+.mental-path-node-wrap.is-current-level{position:relative}
+.mental-path-node-wrap.is-current-level:before{content:"";position:absolute;z-index:2;top:15px;left:24%;right:24%;height:3px;border-radius:4px;background:linear-gradient(90deg,#d9f6ff55,#d9f6ff1a);pointer-events:none}
+.mental-path-node-wrap.is-current-level .mental-player-marker{z-index:4}
+.mental-player-marker small{min-width:82px;text-align:center}
+@media(prefers-reduced-motion:reduce){.mental-player-marker{transition:none}}
