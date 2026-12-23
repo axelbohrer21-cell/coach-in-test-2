@@ -89,7 +89,7 @@ export function renderPage(page) {
   if (page === 'group-calendar') return groupCalendarPage();
   if (page === 'sessions') return sessionsPage(isCoach);
   if (page === 'physical' && isCoach) return physicalTrainingPage();
-  if (page === 'mental') return isCoach ? mentalCoachingPage() : playerMentalCoachingPage();
+  if (page === 'mental') return isCoach ? mentalCoachingPage() : '<section class="mental-world-integration" aria-label="Univers mental interactif"><iframe class="mental-world-frame" src="/mental-preview/index.html?embedded=1" title="Univers mental Coach In" loading="eager" allow="fullscreen"></iframe></section>';
   if (page === 'videos') return videoAnalysisPage(isCoach);
   if (page === 'reports') return reportsPage(isCoach);
   if (page === 'bookings') return bookingsPage(isCoach);
