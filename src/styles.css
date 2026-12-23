@@ -11364,3 +11364,33 @@ img, video, canvas, svg {
 @media(prefers-reduced-motion:reduce){
  .mental-player-marker,.mental-player-ball,.mental-path-node-wrap.is-current-level .mental-course-summary{animation:none}
 }
+
+
+/* Vitrine de trophées — collection visuelle liée aux mondes réellement terminés */
+.mental-trophy-shelf{max-width:780px;margin:34px auto;padding:22px;border:1px solid #34516a;border-radius:26px;background:linear-gradient(145deg,#132c43,#0c1e30);box-shadow:0 12px 30px #0003}
+.mental-trophy-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:18px}
+.mental-trophy-heading h3{margin:2px 0;color:#f5fbff;font-size:20px}
+.mental-trophy-heading p:last-child{margin:4px 0 0;color:#a9c1d3;font-size:12px}
+.mental-trophy-count{display:grid;place-items:center;min-width:50px;height:50px;border:2px solid #d6bd69;border-radius:17px;background:#3c3420;color:#ffe79b;font-weight:1000;font-size:16px}
+.mental-trophy-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.mental-trophy{min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:7px;padding:16px 9px;border:1px solid #ffffff20;border-radius:20px;background:#ffffff08}
+.mental-trophy-art{width:64px;height:64px;display:grid;place-items:center;border-radius:20px;background:#ffffff10;font-size:35px;filter:grayscale(1);opacity:.45}
+.mental-trophy b{color:#e4edf5;font-size:12px;line-height:1.3}
+.mental-trophy small{color:#91aabd;font-size:10px}
+.mental-trophy em{font-size:8px;font-style:normal;font-weight:1000;letter-spacing:.8px;color:#8da2b4}
+.mental-trophy.is-earned{border-color:#b4e87866;background:linear-gradient(145deg,#28563b55,#ffffff08);animation:mentalTrophyReveal .7s ease-out both}
+.mental-trophy.is-earned .mental-trophy-art{filter:none;opacity:1;background:radial-gradient(circle,#fff2b0,#d6a53c 65%,#80551e);box-shadow:0 0 0 4px #f6d46b22,0 8px 18px #0005;animation:mentalTrophyFloat 3s ease-in-out infinite}
+.mental-trophy.is-earned b{color:#dfffad}
+.mental-trophy.is-earned em{color:#b9ee83}
+@keyframes mentalTrophyReveal{0%{opacity:0;transform:translateY(12px) scale(.92)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes mentalTrophyFloat{0%,100%{translate:0 0}50%{translate:0 -4px}}
+@media(max-width:680px){
+ .mental-trophy-shelf{margin:26px 8px;padding:16px;border-radius:22px}
+ .mental-trophy-grid{gap:7px}
+ .mental-trophy{padding:12px 5px}
+ .mental-trophy-art{width:50px;height:50px;border-radius:16px;font-size:27px}
+ .mental-trophy b{font-size:10px}
+ .mental-trophy small{font-size:9px}
+ .mental-trophy em{font-size:7px}
+}
+@media(prefers-reduced-motion:reduce){.mental-trophy,.mental-trophy-art{animation:none!important}}
