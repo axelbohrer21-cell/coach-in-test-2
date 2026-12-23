@@ -236,9 +236,9 @@ main{max-width:1120px;margin:auto;padding:16px clamp(16px,4vw,48px) 50px;positio
   .map-route .route-desktop{display:none}
   .map-route .route-mobile{display:initial}
   .map-stop{width:46%;min-width:0;gap:7px;padding:4px 3px;text-align:center}
-  .stop-one{left:1%;top:8%}
-  .stop-two{left:27%;top:39%}
-  .stop-three{right:1%;top:72%}
+  .stop-one{left:1%;top:6%}
+  .stop-two{right:1%;left:auto;top:37%}
+  .stop-three{left:1%;right:auto;top:69%}
   .world-exit{bottom:0;left:50%;font-size:8px}.exit-core{width:34px;height:34px}
   .map-stop strong{display:block;max-width:100%;padding:5px 9px;border:1px solid #ffffff20;border-radius:10px;background:#101b32d9;box-shadow:0 4px 14px #050b1b66;font-size:12px;line-height:1.25;text-wrap:balance}
   .map-stop small{display:block;max-width:100%;padding:3px 7px;border-radius:8px;background:#101b32b8;color:#dce7fa;font-size:10px;line-height:1.25;text-wrap:balance}
@@ -248,7 +248,7 @@ main{max-width:1120px;margin:auto;padding:16px clamp(16px,4vw,48px) 50px;positio
 @media(max-width:390px){
   .world-map{height:530px;min-height:530px}
   .map-stop{width:48%}
-  .stop-two{left:25%;top:39%}
+  .stop-two{right:1%;left:auto;top:37%}
   .map-stop strong{font-size:11px;padding:5px 6px}
   .map-stop small{font-size:9px}
 }
@@ -362,6 +362,26 @@ main{max-width:1120px;margin:auto;padding:16px clamp(16px,4vw,48px) 50px;positio
  .bridge-two{left:55%;top:72%;width:38%;height:34px;transform:rotate(61deg)}
  .bank-one{left:7%;top:27%;width:49%;transform:rotate(38deg)}
  .bank-two{left:48%;top:69%;width:50%;transform:rotate(-29deg)}
+}
+
+/* Reconstruction géographique : la route est prioritaire, les franchissements
+   sont intégrés au tracé et les éléments de décor restent hors de son axe. */
+.world-map .map-route{z-index:3;overflow:visible}
+.world-map .map-stop{z-index:7}
+.world-map .map-companion{z-index:9}
+.world-map .world-exit{z-index:8}
+.world-map .ravine-bank{z-index:2;pointer-events:none}
+.world-map .landform.ravine{z-index:2;pointer-events:none}
+.world-map .scenic-bridge{z-index:5;pointer-events:none}
+.world-map .scenic-bridge .bridge-planks{box-shadow:0 2px 5px #02081799,inset 0 2px 5px #fff3}
+.world-map .terrain-shelf,.world-map .terrain-meadow,.world-map .rock-spire,
+.world-map .path-flora{z-index:1;pointer-events:none}
+@media(max-width:720px){
+ .world-map .map-stop{width:47%;min-width:0}
+ .world-map .map-route .route-shoulder{stroke-width:51}
+ .world-map .map-route .route-edge{stroke-width:39}
+ .world-map .map-route .route-road{stroke-width:31}
+ .world-map .scenic-bridge{max-width:29%;min-width:82px}
 }
 </style></head>
 <body><div class="scene"><div class="stars"></div>
