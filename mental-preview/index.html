@@ -321,6 +321,19 @@ main{max-width:1120px;margin:auto;padding:16px clamp(16px,4vw,48px) 50px;positio
 .world-map .route-centerline{stroke:#f0d7a2;stroke-width:2;stroke-dasharray:1 17;opacity:.9}
 .world-map .route-energy{stroke-width:5}
 @media(max-width:720px){.world-map .route-shoulder{stroke-width:54}.world-map .route-edge{stroke-width:43}.world-map .route-road{stroke-width:32}}
+
+/* Relief de l'aventure : plateaux rocheux, talus végétalisés et zones de transition. */
+.terrain-shelf{position:absolute;z-index:1;pointer-events:none;border-radius:48%;filter:drop-shadow(0 9px 7px #02081777)}
+.shelf-west{left:-7%;top:30%;width:43%;height:22%;transform:rotate(-18deg);background:linear-gradient(155deg,#688b8b55 0%,#385b65bb 42%,#182c49cc 78%);clip-path:polygon(0 28%,18% 8%,40% 18%,58% 0,83% 19%,100% 47%,87% 79%,52% 100%,17% 82%)}
+.shelf-east{right:-8%;top:51%;width:42%;height:24%;transform:rotate(17deg);background:linear-gradient(145deg,#8b789455,#5a5575bb 48%,#172b48dd);clip-path:polygon(0 40%,20% 12%,46% 0,68% 18%,100% 34%,86% 82%,51% 100%,16% 78%)}
+.terrain-shelf:after{content:"";position:absolute;inset:13% 12%;border-top:2px solid #d5e6cf44;border-radius:50%;filter:blur(1px)}
+.terrain-meadow{position:absolute;z-index:2;pointer-events:none;width:24%;height:14%;border-radius:50%;background:radial-gradient(ellipse,#68b99b55,#2d766b33 55%,transparent 72%);filter:blur(3px)}
+.meadow-one{left:5%;top:68%}.meadow-two{right:4%;top:23%;width:20%;height:12%}
+.rock-spire{position:absolute;z-index:2;pointer-events:none;width:28px;height:42px;background:linear-gradient(115deg,#a8b9b8,#526a78 48%,#26364f);clip-path:polygon(50% 0,75% 30%,100% 42%,83% 100%,12% 94%,0 48%,28% 30%);filter:drop-shadow(0 5px 4px #02081799);opacity:.8}
+.spire-one{left:9%;top:39%;transform:rotate(-12deg) scale(.8)}.spire-two{right:8%;top:55%;transform:rotate(15deg) scale(1.05)}
+.path-flora{position:absolute;z-index:4;pointer-events:none;width:28px;height:25px;border-radius:50% 50% 42% 42%;background:radial-gradient(ellipse at 50% 85%,#f2d78a 0 8%,transparent 10%),radial-gradient(ellipse at 30% 60%,#7ed5a1 0 22%,transparent 24%),radial-gradient(ellipse at 70% 55%,#a2e3a9 0 24%,transparent 26%);filter:drop-shadow(0 0 6px #7ed5a155);opacity:.85}
+.flora-one{left:15%;top:78%}.flora-two{right:16%;top:34%}.flora-three{left:49%;top:14%;transform:scale(.7)}
+@media(max-width:720px){.shelf-west{left:-12%;top:31%;width:48%;height:18%}.shelf-east{right:-13%;top:53%;width:49%;height:19%}.spire-one{left:5%;top:42%;transform:scale(.65)}.spire-two{right:4%;top:58%;transform:scale(.75)}.flora-one{left:7%;top:79%}.flora-two{right:7%;top:35%}}
 </style></head>
 <body><div class="scene"><div class="stars"></div>
 <header><div class="brand">COACH <span>IN</span> · MENTAL</div><div class="stats"><div class="pill">✦ <b id="xp">0</b> XP</div><div class="pill" id="rank">Explorateur</div></div></header>
@@ -343,6 +356,7 @@ main{max-width:1120px;margin:auto;padding:16px clamp(16px,4vw,48px) 50px;positio
 <span class="scenery-ridge ridge-back" aria-hidden="true"></span>
 <span class="scenery-ridge ridge-front" aria-hidden="true"></span>
 <span class="scenery-moon" aria-hidden="true"></span>
+<div class="terrain-shelf shelf-west" aria-hidden="true"></div><div class="terrain-shelf shelf-east" aria-hidden="true"></div><div class="terrain-meadow meadow-one" aria-hidden="true"></div><div class="terrain-meadow meadow-two" aria-hidden="true"></div><span class="rock-spire spire-one" aria-hidden="true"></span><span class="rock-spire spire-two" aria-hidden="true"></span><span class="path-flora flora-one" aria-hidden="true"></span><span class="path-flora flora-two" aria-hidden="true"></span><span class="path-flora flora-three" aria-hidden="true"></span>
 <div class="landform ravine ravine-one" aria-hidden="true"></div>
 <div class="landform ravine ravine-two" aria-hidden="true"></div>
 <div class="scenic-bridge bridge-one" aria-hidden="true"><span class="bridge-rail"></span><span class="bridge-planks"></span><span class="bridge-rail"></span></div>
