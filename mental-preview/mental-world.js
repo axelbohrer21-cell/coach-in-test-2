@@ -41,49 +41,67 @@ let ballReactTimer=null;function reactBall(kind,stage){const ball=$('worldBall')
 function renderCompetencies(){const names=[['◈','Reconnaître','Mettre des mots sur ses ressentis et repérer ses signaux.'],['◇','Comprendre','Distinguer situation, pensée, émotion et réaction.'],['✧','Expérimenter','Tester des stratégies et construire ses repères.']];const root=$('competencyList');if(!root)return;root.innerHTML='';names.forEach((item,i)=>{const done=!!completed[i];const card=document.createElement('div');card.className='competency'+(done?' unlocked':'');const sigil=document.createElement('span');sigil.className='sigil';sigil.textContent=item[0];const title=document.createElement('strong');title.textContent=item[1];const note=document.createElement('small');note.textContent=done?'Repère découvert ✓':item[2];card.append(sigil,title,note);root.appendChild(card)})}
 function refreshStrategy(){const card=$('strategyCard');if(!card)return;let data=null;try{data=JSON.parse(localStorage.getItem('coachin-mental-strategy')||'null')}catch(e){}if(!data||!Array.isArray(data.steps)||!data.steps.length){card.classList.remove('visible');return}const list=$('strategySteps');list.innerHTML='';data.steps.forEach((step,i)=>{const chip=document.createElement('span');chip.className='strategy-step';chip.textContent=(i+1)+'. '+step;list.appendChild(chip)});$('strategyCue').textContent=data.cue?'Mon mot-clé : « '+data.cue+' »':'';$('strategyIntro').textContent='Ta routine est prête à être testée. Elle contient '+data.steps.length+' repère(s) choisi(s) par toi.';card.classList.add('visible')}
 function refreshFragments(){let journalCount=0;try{const entries=JSON.parse(localStorage.getItem('coachin-mental-journal')||'[]');journalCount=Array.isArray(entries)?Math.min(entries.length,3):0}catch(e){}const missionCount=completed.filter(Boolean).length;const lightCount=Math.min(3,Math.max(journalCount,missionCount));['A','B','C'].forEach((letter,i)=>{const slot=$('slot'+letter),fragment=$('fragment'+letter);if(slot){slot.classList.toggle('found',i<lightCount);slot.textContent=i<lightCount?'✦':'✧'}if(fragment)fragment.classList.toggle('visible',i<lightCount)});let discoveries=[];try{discoveries=JSON.parse(localStorage.getItem('coachin-mental-discoveries')||'[]')}catch(e){}[0,1,2].forEach(i=>{const stop=$('start'+i);if(!stop)return;const done=discoveries.includes(i);stop.classList.toggle('discovery-awake',completed[i]&&!done);stop.classList.toggle('discovery-complete',done);const icons=['☁️','🔎','🌈'];const awakened=['🌤️','🔭','🌈'];const mastered=['☀️','💡','🌟'];const icon=stop.querySelector('.island-icon');if(icon)icon.textContent=done?mastered[i]:completed[i]?awakened[i]:icons[i];});const messages=['La balle attend tes premières découvertes : explore une mission ou écris dans ton carnet.','Une première lumière apparaît : ton aventure commence à transformer l’île.','Deux lumières éclairent le chemin : tes découvertes deviennent visibles dans ton univers.','Les trois lumières rayonnent : l’île s’éveille grâce à ton exploration.'];$('fragmentMessage').textContent=messages[lightCount];const surprise=$('discoveryOpen');if(surprise){let done=[];try{done=JSON.parse(localStorage.getItem('coachin-mental-discoveries')||'[]')}catch(e){}const available=Math.min(3,missionCount);const next=discoveryStages.findIndex((_,i)=>i<available&&!done.includes(i));surprise.disabled=next<0;surprise.textContent=next<0?(available===0?'✦ Surprise verrouillée':'✦ Toutes les surprises découvertes'):(next===0?'✦ Découvrir la surprise':'✦ Découvrir la surprise suivante');}if(lightCount===0){$('discoveryPanel').hidden=true;$('discoveryFeedback').textContent=''}$('worldBall').classList.toggle('awake',lightCount>0);const map=$('worldMap'),art=document.querySelector('.hero-art');[map,art].forEach(scene=>{if(!scene)return;scene.classList.remove('world-awake-1','world-awake-2','world-awake-3');if(lightCount)scene.classList.add('world-awake-'+lightCount)});['worldBall','mapCompanion'].forEach(id=>{const orb=$(id);if(!orb)return;orb.classList.remove('evolution-1','evolution-2','evolution-3');if(lightCount)orb.classList.add('evolution-'+lightCount)})}
+function activeMapRoad(svg){
+ const mobile=window.matchMedia('(max-width:720px)').matches;
+ return svg&&svg.querySelector(mobile?'.route-mobile.route-road':'.route-desktop.route-road');
+}
+function mapViewBox(svg){
+ const box=svg.viewBox&&svg.viewBox.baseVal;
+ return box&&box.width&&box.height?{x:box.x,y:box.y,width:box.width,height:box.height}:{x:0,y:0,width:900,height:250};
+}
 function rebuildMapRoute(){
  const map=$('worldMap'),svg=map&&map.querySelector('.map-route');if(!map||!svg)return false;
- const svgRect=svg.getBoundingClientRect();if(!svgRect.width||!svgRect.height)return false;
- const points=[...map.querySelectorAll('.map-stop .island')].map(el=>{const r=el.getBoundingClientRect();return{x:((r.left+r.width/2-svgRect.left)/svgRect.width)*900,y:((r.top+r.height/2-svgRect.top)/svgRect.height)*250}});
+ const rect=svg.getBoundingClientRect();if(!rect.width||!rect.height)return false;
+ const vb=mapViewBox(svg),toSvg=(x,y)=>({x:((x-rect.left)/rect.width)*vb.width+vb.x,y:((y-rect.top)/rect.height)*vb.height+vb.y});
+ const stops=[...map.querySelectorAll('.map-stop .island')];
  const exit=map.querySelector('#worldExit');
- if(exit){const r=exit.getBoundingClientRect();points.push({x:((r.left+r.width/2-svgRect.left)/svgRect.width)*900,y:((r.top+r.height/2-svgRect.top)/svgRect.height)*250})}
- if(points.length!==4||points.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)))return false;
- // Sentier sinueux : des points de passage intermédiaires font serpenter la route
- // entre les îles, tout en conservant chaque mission et le portail comme ancrages.
- const routePoints=[points[0]];
- for(let i=0;i<points.length-1;i++){
-   const a=points[i],b=points[i+1],dx=b.x-a.x,dy=b.y-a.y,dist=Math.hypot(dx,dy)||1;
-   const side=i%2===0?1:-1,offset=Math.min(92,Math.max(34,dist*.23));
-   routePoints.push({x:(a.x+b.x)/2-(dy/dist)*offset*side,y:(a.y+b.y)/2+(dx/dist)*offset*side});
-   routePoints.push(b);
+ if(stops.length!==3||!exit)return false;
+ const anchors=stops.map(el=>{const r=el.getBoundingClientRect();return toSvg(r.left+r.width/2,r.top+r.height/2)});
+ const er=exit.getBoundingClientRect();anchors.push(toSvg(er.left+er.width/2,er.top+er.height/2));
+ if(anchors.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)))return false;
+ // Une route unique relie les quatre lieux. Les légers déports créent des virages
+ // entre les missions, sans jamais faire quitter le chemin des îles ou du portail.
+ const routePoints=[anchors[0]];
+ for(let i=0;i<anchors.length-1;i++){
+  const p=anchors[i],q=anchors[i+1],dx=q.x-p.x,dy=q.y-p.y,len=Math.hypot(dx,dy)||1;
+  const side=i%2===0?1:-1;
+  const offset=Math.min(34,Math.max(12,len*.12));
+  routePoints.push({x:(p.x+q.x)/2-(dy/len)*offset*side,y:(p.y+q.y)/2+(dx/len)*offset*side});
+  routePoints.push(q);
  }
- // Catmull–Rom convertie en Bézier : la balle et les couches du chemin partagent la même courbe.
- const d=routePoints.map((p,i)=>{if(i===0)return 'M '+p.x.toFixed(2)+' '+p.y.toFixed(2);const prev=routePoints[i-1],before=routePoints[Math.max(0,i-2)],next=routePoints[Math.min(routePoints.length-1,i+1)];const c1={x:prev.x+(p.x-before.x)/6,y:prev.y+(p.y-before.y)/6};const c2={x:p.x-(next.x-prev.x)/6,y:p.y-(next.y-prev.y)/6};return 'C '+c1.x.toFixed(2)+' '+c1.y.toFixed(2)+' '+c2.x.toFixed(2)+' '+c2.y.toFixed(2)+' '+p.x.toFixed(2)+' '+p.y.toFixed(2)}).join(' ');
+ // Courbe douce, sans angles cassés ni grandes boucles qui coupent les îles.
+ const d=routePoints.map((p,i)=>{
+  if(i===0)return 'M '+p.x.toFixed(2)+' '+p.y.toFixed(2);
+  const prev=routePoints[i-1],before=routePoints[Math.max(0,i-2)],next=routePoints[Math.min(routePoints.length-1,i+1)];
+  const c1={x:prev.x+(p.x-before.x)/6,y:prev.y+(p.y-before.y)/6};
+  const c2={x:p.x-(next.x-prev.x)/6,y:p.y-(next.y-prev.y)/6};
+  return 'C '+c1.x.toFixed(2)+' '+c1.y.toFixed(2)+' '+c2.x.toFixed(2)+' '+c2.y.toFixed(2)+' '+p.x.toFixed(2)+' '+p.y.toFixed(2);
+ }).join(' ');
  svg.querySelectorAll('path').forEach(path=>path.setAttribute('d',d));
- // Les ponts et les ravins sont ancrés sur la vraie courbe du sentier.
- // Leur position et leur angle sont recalculés après chaque redimensionnement.
- const road=svg.querySelector('.route-desktop');
- if(road){
-   const mapRect=map.getBoundingClientRect(),length=road.getTotalLength();
-   const placeCrossing=(progress,n)=>{
-     const p=road.getPointAtLength(length*progress),before=road.getPointAtLength(Math.max(0,length*progress-3)),after=road.getPointAtLength(Math.min(length,length*progress+3));
-     const x=p.x/900*svgRect.width,y=p.y/250*svgRect.height;
-     const tangent=Math.atan2(after.y-before.y,after.x-before.x)*180/Math.PI;
-     const ravine=map.querySelector('.ravine-'+n),bridge=map.querySelector('.bridge-'+n),bank=map.querySelector('.bank-'+n);
-     [ravine,bridge,bank].forEach(el=>{if(el){el.style.left=x+'px';el.style.top=y+'px'}});
-     if(ravine)ravine.style.transform='translate(-50%,-50%) rotate('+(tangent+90)+'deg)';
-     if(bridge)bridge.style.transform='translate(-50%,-50%) rotate('+tangent+'deg)';
-     if(bank)bank.style.transform='translate(-50%,-50%) rotate('+(tangent+90)+'deg)';
-   };
-   placeCrossing(.29,'one');placeCrossing(.72,'two');
- }
+ const road=activeMapRoad(svg);
+ if(!road)return false;
+ const length=road.getTotalLength();
+ // Les franchissements sont posés sur deux tronçons entre les îles.
+ // Le ravin coupe la route ; le tablier du pont suit exactement sa tangente.
+ const placeCrossing=(progress,n)=>{
+  const at=length*progress,p=road.getPointAtLength(at);
+  const before=road.getPointAtLength(Math.max(0,at-2)),after=road.getPointAtLength(Math.min(length,at+2));
+  const tangent=Math.atan2(after.y-before.y,after.x-before.x)*180/Math.PI;
+  const px=(p.x-vb.x)/vb.width*rect.width,py=(p.y-vb.y)/vb.height*rect.height;
+  const ravine=map.querySelector('.ravine-'+n),bridge=map.querySelector('.bridge-'+n),bank=map.querySelector('.bank-'+n);
+  [ravine,bridge,bank].forEach(el=>{if(el){el.style.left=px+'px';el.style.top=py+'px'}});
+  if(ravine){ravine.style.width='34%';ravine.style.height='48px';ravine.style.transform='translate(-50%,-50%) rotate('+(tangent+90)+'deg)'}
+  if(bridge){bridge.style.width='24%';bridge.style.height='29px';bridge.style.transform='translate(-50%,-50%) rotate('+tangent+'deg)'}
+  if(bank){bank.style.width='38%';bank.style.transform='translate(-50%,-50%) rotate('+(tangent+90)+'deg)'}
+ };
+ placeCrossing(.36,'one');placeCrossing(.76,'two');
  return true;
 }
 function routeProgressForStop(path,index){
  const length=path.getTotalLength();if(index<=0)return 0;if(index>=3)return 1;
  const target=document.querySelectorAll('.map-stop .island')[index];if(!target)return .5;
  const r=target.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,svg=path.ownerSVGElement,rect=svg.getBoundingClientRect();
- const tx=(cx-rect.left)/rect.width*900,ty=(cy-rect.top)/rect.height*250;
+ const vb=mapViewBox(svg),tx=(cx-rect.left)/rect.width*vb.width+vb.x,ty=(cy-rect.top)/rect.height*vb.height+vb.y;
  let best=0,bestDistance=Infinity;const samples=240;
  for(let i=0;i<=samples;i++){const t=i/samples,p=path.getPointAtLength(length*t),dist=(p.x-tx)**2+(p.y-ty)**2;if(dist<bestDistance){bestDistance=dist;best=t}}
  return best;
@@ -91,11 +109,11 @@ function routeProgressForStop(path,index){
 function moveMapBall(index){
  const ball=$('mapCompanion'),map=$('worldMap');if(!ball||!map)return;
  if(!rebuildMapRoute())return;
- const svg=map.querySelector('.map-route'),path=svg.querySelector('.route-desktop');if(!path)return;
+ const svg=map.querySelector('.map-route'),path=activeMapRoad(svg);if(!path)return;
  const length=path.getTotalLength(),target=routeProgressForStop(path,Math.max(0,Math.min(3,index)));
  const from=Number.isFinite(Number(ball.dataset.routeProgress))?Number(ball.dataset.routeProgress):0;
  const to=target,rect=svg.getBoundingClientRect(),mapRect=map.getBoundingClientRect();
- const pointAt=t=>{const p=path.getPointAtLength(length*t);return{x:rect.left-mapRect.left+p.x/900*rect.width,y:rect.top-mapRect.top+p.y/250*rect.height}};
+ const vb=mapViewBox(svg),pointAt=t=>{const p=path.getPointAtLength(length*t);return{x:rect.left-mapRect.left+(p.x-vb.x)/vb.width*rect.width,y:rect.top-mapRect.top+(p.y-vb.y)/vb.height*rect.height}};
  const start=pointAt(from);ball.style.left=start.x+'px';ball.style.top=start.y+'px';
  if(ball._routeFrame)cancelAnimationFrame(ball._routeFrame);
  ball.classList.add('travel');ball.classList.remove('arrived');
