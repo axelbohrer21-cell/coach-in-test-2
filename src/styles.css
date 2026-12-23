@@ -11122,3 +11122,61 @@ img, video, canvas, svg {
 .mental-player-coach-feedback p{margin:0;color:#303b64;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
 .mental-player-coach-feedback small{display:block;margin-top:10px;color:#64748b}
 @media(max-width:640px){.mental-feedback-actions{align-items:stretch;flex-direction:column}.mental-feedback-actions .btn{width:100%}}
+
+
+/* ===== PARCOURS MENTAL JOUEUR — univers ludique de progression ===== */
+.mental-player-platform{max-width:1120px;margin:0 auto}
+.mental-player-platform .mental-player-hero{position:relative;overflow:hidden;border:1px solid #4765a0;background:radial-gradient(circle at 82% 30%,#7853a8 0,transparent 28%),linear-gradient(120deg,#143f70,#31316e 58%,#663b83);border-radius:28px;box-shadow:0 18px 45px #02081755}
+.mental-player-platform .mental-hero-copy h2{font-size:clamp(34px,6vw,58px);line-height:.98;letter-spacing:-2px}
+.mental-player-platform .mental-hero-copy h2 em{color:#ffe27a;font-style:normal}
+.mental-player-platform .mental-hero-stats{display:flex;gap:10px;flex-wrap:wrap}
+.mental-player-platform .mental-hero-stats span{padding:9px 12px;border:1px solid #ffffff30;border-radius:14px;background:#ffffff13;color:#e8f3ff;font-size:11px}
+.mental-player-platform .mental-hero-stats b{display:block;color:#fff;font-size:20px}
+.mental-path-progress{margin:18px 0 28px;padding:20px 22px;border:1px solid #345477;border-radius:22px;background:linear-gradient(120deg,#102b49,#172c4e)}
+.mental-path-progress-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.mental-path-progress-head h3{margin:0;font-size:20px}
+.mental-path-progress-head strong{font-size:22px;color:#ffe27a}
+.mental-path-progress-track,.mental-path-mini-progress{height:12px;overflow:hidden;border-radius:99px;background:#07172b;border:1px solid #34506f}
+.mental-path-progress-track{margin-top:14px}
+.mental-path-progress-track span,.mental-path-mini-progress span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#4bd7a4,#b9ed69);transition:width .35s ease}
+.mental-path-progress p{margin:9px 0 0;color:#a9bfd9;font-size:12px}
+.mental-path-world{margin:26px 0 34px}
+.mental-path-world-head{display:flex;align-items:center;gap:13px;margin-bottom:16px}
+.mental-path-world-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:16px;background:linear-gradient(145deg,#2c5e87,#493b82);font-size:24px;box-shadow:0 6px 18px #0003}
+.mental-path-world-head .eyebrow{margin-bottom:3px}
+.mental-path-world-head h3{margin:0;font-size:21px}
+.mental-path-world-head p{margin:4px 0 0;color:var(--muted);font-size:12px}
+.mental-path-world-count{margin-left:auto;padding:7px 10px;border-radius:99px;background:#1a3452;color:#b9d6f4;font-size:10px;font-weight:850;white-space:nowrap}
+.mental-path-nodes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.mental-path-node-wrap{position:relative;min-width:0}
+.mental-path-node{height:100%;border:1px solid #314c6d;border-radius:20px;background:linear-gradient(145deg,#132b48,#0b1c31);overflow:hidden;transition:transform .18s,border-color .18s,box-shadow .18s}
+.mental-path-node:hover{transform:translateY(-3px);border-color:#6a91c4;box-shadow:0 12px 28px #0003}
+.mental-path-node .mental-course-summary{display:flex;align-items:center;gap:11px;min-height:94px;padding:14px;list-style:none;cursor:pointer}
+.mental-path-node .mental-course-summary::-webkit-details-marker{display:none}
+.mental-path-level{width:38px;height:38px;flex:none;display:grid;place-items:center;border-radius:13px;background:linear-gradient(145deg,#315b82,#273d69);border:1px solid #5b83ae;color:#fff;font-weight:950}
+.mental-path-node.is-complete .mental-path-level{background:linear-gradient(145deg,#168e6b,#2bbd8c);border-color:#69e0b5}
+.mental-path-node .mental-course-icon{width:39px;height:39px;flex:none;display:grid;place-items:center;border-radius:13px;background:#ffffff12;font-size:19px}
+.mental-path-node .mental-course-heading{min-width:0;flex:1}
+.mental-path-node .mental-course-heading strong{font-size:14px}
+.mental-path-node .mental-course-heading small{font-size:11px}
+.mental-path-status{padding:5px 7px;border-radius:99px;background:#243c59;color:#bfd0e6;font-size:8px;font-weight:900;letter-spacing:.5px;white-space:nowrap}
+.mental-path-node.is-complete .mental-path-status{background:#145b4c;color:#8ef0c8}
+.mental-path-node.is-progress .mental-path-status{background:#624a20;color:#ffdc91}
+.mental-path-node .mental-course-content{padding:0 14px 15px}
+.mental-path-intro{padding:12px;border-radius:13px;background:#152f4c;margin-bottom:14px}
+.mental-path-intro b{font-size:12px;color:#ffe18a}
+.mental-path-intro p{margin:4px 0 10px;color:#c4d5e9;font-size:12px}
+.mental-path-mini-progress{height:7px}
+.mental-path-node .mental-player-exercise-grid{display:grid;grid-template-columns:1fr;gap:12px}
+.mental-path-node .mental-player-exercise{padding:14px;border-radius:15px;background:#10243b}
+.mental-path-node .mental-player-submit{margin-top:14px}
+.mental-path-node .mental-player-submit span{font-size:11px}
+.mental-player-platform .mental-player-history{margin-top:32px}
+@media(max-width:680px){
+ .mental-path-nodes{grid-template-columns:1fr;gap:10px}
+ .mental-path-node .mental-course-summary{min-height:86px;padding:12px;gap:8px}
+ .mental-path-status{font-size:7px;padding:5px}
+ .mental-path-world-head h3{font-size:18px}
+ .mental-path-progress{padding:16px}
+ .mental-player-platform .mental-hero-art{transform:scale(.8);transform-origin:right center}
+}
