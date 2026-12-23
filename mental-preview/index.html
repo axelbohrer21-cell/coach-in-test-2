@@ -69,6 +69,18 @@ main{max-width:1120px;margin:auto;padding:16px clamp(16px,4vw,48px) 50px;positio
 
 
 
+
+/* Profondeur du paysage : aurores, reliefs lointains et lune décorative. */
+.scenery-aurora{position:absolute;z-index:0;pointer-events:none;width:68%;height:44%;border-radius:50%;filter:blur(19px);opacity:.2;transform:rotate(-18deg);animation:auroraBreathe 8s ease-in-out infinite alternate}
+.aurora-one{left:16%;top:20%;background:linear-gradient(100deg,#64e6d955,#a98aff77,#ffe4a044)}
+.aurora-two{right:-7%;top:43%;width:48%;height:30%;background:linear-gradient(90deg,#7ce8ef44,#d7aaff66);animation-delay:-4s}
+@keyframes auroraBreathe{to{opacity:.42;transform:rotate(-12deg) scale(1.08)}}
+.scenery-ridge{position:absolute;z-index:0;left:-4%;right:-4%;bottom:-2%;height:25%;pointer-events:none;clip-path:polygon(0 75%,12% 40%,23% 68%,38% 18%,52% 62%,67% 31%,81% 70%,92% 38%,100% 72%,100% 100%,0 100%)}
+.ridge-back{background:linear-gradient(180deg,#8296c733,#263e6c99);filter:blur(2px);transform:scaleY(1.25);transform-origin:bottom}
+.ridge-front{height:15%;background:linear-gradient(180deg,#80c8bd22,#101f3cbb);clip-path:polygon(0 45%,18% 72%,31% 35%,47% 76%,63% 28%,79% 68%,100% 40%,100% 100%,0 100%)}
+.scenery-moon{position:absolute;z-index:0;right:17%;top:13%;width:35px;height:35px;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 34% 30%,#fff8d9,#e7d8aa 58%,#b5a7d4);box-shadow:0 0 23px #fff0c966,0 0 55px #b6a8ff33;opacity:.72}
+@media(max-width:680px){.scenery-moon{right:12%;top:10%;width:28px;height:28px}.scenery-aurora{width:85%}.scenery-ridge{height:20%}}
+@media(prefers-reduced-motion:reduce){.scenery-aurora{animation:none!important}}
 /* Décor de l'univers : nuages, halos et étoiles restent non interactifs. */
 .scenery-cloud{position:absolute;z-index:0;width:92px;height:26px;border-radius:50px;background:linear-gradient(180deg,#c7e9ef55,#879dcf18);filter:blur(1px);opacity:.62;pointer-events:none;animation:cloudDrift 13s ease-in-out infinite alternate}
 .scenery-cloud:before,.scenery-cloud:after{content:"";position:absolute;bottom:7px;border-radius:50%;background:inherit}
@@ -127,6 +139,11 @@ main{max-width:1120px;margin:auto;padding:16px clamp(16px,4vw,48px) 50px;positio
 <span class="scenery-star star-one" aria-hidden="true">✦</span>
 <span class="scenery-star star-two" aria-hidden="true">✧</span>
 <span class="scenery-star star-three" aria-hidden="true">✧</span>
+<span class="scenery-aurora aurora-one" aria-hidden="true"></span>
+<span class="scenery-aurora aurora-two" aria-hidden="true"></span>
+<span class="scenery-ridge ridge-back" aria-hidden="true"></span>
+<span class="scenery-ridge ridge-front" aria-hidden="true"></span>
+<span class="scenery-moon" aria-hidden="true"></span>
 <div class="map-companion" id="mapCompanion" aria-label="Ta balle voyage sur le chemin"><span></span><span class="landing-ring" aria-hidden="true"></span></div>
 <span class="map-treasure treasure-one" aria-hidden="true"><span>✧</span></span>
 <span class="map-treasure treasure-two" aria-hidden="true"><span>◇</span></span>
