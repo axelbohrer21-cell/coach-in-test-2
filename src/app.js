@@ -513,9 +513,14 @@ $('#page-content').addEventListener('submit',async event=>{
   });
   const completed=cards.length-missing.length;
   const answers={...values,confidence:Number(values.confidence||5),_completion:{completed,total:cards.length,percent:cards.length?Math.round(completed/cards.length*100):100,missing}};
+  const previousResponses=[...(state.mentalResponses||[])];
+  const worldSets=[['focus','confidence','emotions','routines'],['pressure','imagery','mistakes','tactics'],['motivation','breathing','competition']];
+  const countCompletedWorld=(responses,ids)=>{const latest=new Map();[...responses].sort((a,b)=>String(b.submitted_at).localeCompare(String(a.submitted_at))).forEach(row=>{if(!latest.has(row.module_id))latest.set(row.module_id,row);});return ids.every(id=>{const a=latest.get(id)?.answers||{};return [1,2,3].every(n=>String(a['drill_'+n]||'').trim());});};
   const saved=await mentalLearningService.savePlayerResponse({moduleId:form.dataset.moduleId,moduleTitle:form.dataset.moduleTitle,answers});
   clearMentalDraft(state.user.id, form.dataset.moduleId);
-  state.mentalResponses=[saved,...(state.mentalResponses||[])];
+  state.mentalResponses=[saved,...previousResponses];
+  const newlyEarned=worldSets.findIndex(ids=>!countCompletedWorld(previousResponses,ids)&&countCompletedWorld(state.mentalResponses,ids));
+  state.mentalNewlyEarnedWorld=newlyEarned>=0?newlyEarned:null;
   state.mentalResponsesLoaded=true;
   toast('Tes réponses ont été envoyées à ton coach.');
   render('mental');
