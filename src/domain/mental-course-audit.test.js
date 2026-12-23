@@ -1,3 +1,4 @@
+// CI verification copy of the isolated Coach In reference branch.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
