@@ -65,6 +65,18 @@ main{max-width:1120px;margin:auto;padding:16px clamp(16px,4vw,48px) 50px;positio
 .map-stop:not(:disabled):hover{filter:brightness(1.16);transform:translateY(-3px)}
 .map-stop:not(:disabled):focus-visible{outline:2px solid #ffe18a;outline-offset:7px;border-radius:16px}
 .map-stop:not(:disabled):active .island{transform:scale(.94) rotate(-8deg)}
+
+/* Trois biomes décoratifs : aube, tempête et lumière du stade. */
+.island:after{content:"";position:absolute;z-index:0;pointer-events:none;inset:5px;border-radius:inherit;opacity:.75}
+.island-one:after{background:radial-gradient(ellipse at 25% 28%,#e2fff0aa 0 7%,transparent 8%),radial-gradient(ellipse at 72% 62%,#8de6d755 0 12%,transparent 13%),linear-gradient(145deg,transparent 48%,#e1fff033 49% 52%,transparent 53%)}
+.island-two:after{background:repeating-linear-gradient(125deg,transparent 0 13px,#e6d6ff22 14px 16px,transparent 17px 27px),radial-gradient(ellipse at 70% 25%,#e8caff99,transparent 22%),radial-gradient(ellipse at 28% 72%,#7d76d888,transparent 28%)}
+.island-three:after{background:radial-gradient(ellipse at 50% 20%,#fff0bdcc 0 9%,transparent 10%),linear-gradient(90deg,transparent 42%,#fff0b944 48% 52%,transparent 58%),radial-gradient(ellipse at 50% 85%,#ffb87a88,transparent 34%)}
+.island-one{box-shadow:0 0 34px #75e7e777,0 15px 28px #030916aa,inset 0 5px 12px #ffffff38}
+.island-two{box-shadow:0 0 24px #a88aff44,0 15px 28px #030916aa,inset 0 5px 12px #ffffff38}
+.island-three{box-shadow:0 0 24px #ffcf7a44,0 15px 28px #030916aa,inset 0 5px 12px #ffffff38}
+.island-icon{z-index:2}
+@media(prefers-reduced-motion:reduce){.island,.island-glow{animation:none!important;transition:none!important}}
+
 /* Chaque découverte transforme sa propre île. */
 
 
