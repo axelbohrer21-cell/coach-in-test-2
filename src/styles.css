@@ -11269,3 +11269,31 @@ img, video, canvas, svg {
  .mental-path-node-wrap:nth-child(odd):after{right:0}
  .mental-path-node-wrap:nth-child(even):after{left:0}
 }
+
+
+/* Exploration du monde : repères de décor et joueur placé sur la prochaine étape */
+.mental-world-scene{position:relative;z-index:1;display:flex;align-items:center;gap:12px;max-width:560px;margin:0 auto 15px;padding:12px 16px;border:1px solid #ffffff24;border-radius:17px;background:linear-gradient(100deg,#ffffff12,#ffffff04);backdrop-filter:blur(5px)}
+.mental-world-scene>span{width:45px;height:45px;display:grid;place-items:center;flex:none;border-radius:14px;background:#ffffff16;font-size:26px;box-shadow:inset 0 1px 5px #ffffff22}
+.mental-world-scene b{display:block;color:#f5fbff;font-size:11px;letter-spacing:1.5px}
+.mental-world-scene small{display:block;margin-top:4px;color:#b5cfdf;font-size:10px}
+.mental-world-1 .mental-world-scene{background:linear-gradient(100deg,#1d765e66,#ffffff05)}
+.mental-world-2 .mental-world-scene{background:linear-gradient(100deg,#9b552d66,#ffffff05)}
+.mental-world-3 .mental-world-scene{background:linear-gradient(100deg,#55439b77,#ffffff05)}
+.mental-path-node-wrap.is-current-level{padding-top:31px}
+.mental-player-marker{position:absolute;z-index:3;top:-2px;left:50%;display:flex;align-items:center;gap:7px;transform:translateX(-50%);padding:4px 11px 4px 5px;border:1px solid #b9f4ff;border-radius:30px;background:linear-gradient(100deg,#f7ffff,#bfeeff);color:#16445e;box-shadow:0 4px 0 #428ca5,0 8px 18px #0005;white-space:nowrap;animation:mentalMarkerBounce 2s ease-in-out infinite}
+.mental-player-marker>span{width:27px;height:27px;display:grid;place-items:center;border-radius:50%;background:#fff;font-size:17px}
+.mental-player-marker small{font-size:8px;font-weight:1000;letter-spacing:.7px}
+.mental-path-node-wrap.is-current-level .mental-course-summary{border-color:#b8f1ff;box-shadow:0 0 0 3px #8ce7ff33,0 7px 0 #0a263b,0 13px 22px #0006}
+.mental-hero-art{position:relative}
+.mental-hero-mascot{position:absolute;right:-16px;bottom:-20px;width:62px;height:62px;display:grid;place-items:center;border:3px solid #ffffffaa;border-radius:22px;background:linear-gradient(145deg,#fff1a7,#ffb84f);font-size:37px;box-shadow:0 6px 0 #b96c2d,0 12px 20px #0004;transform:rotate(8deg);animation:mentalMarkerBounce 3s ease-in-out infinite}
+@keyframes mentalMarkerBounce{0%,100%{translate:0 0}50%{translate:0 -5px}}
+@media(max-width:680px){
+ .mental-world-scene{margin-bottom:12px;padding:10px 12px}
+ .mental-world-scene>span{width:39px;height:39px;font-size:22px}
+ .mental-player-marker{top:0;padding:3px 8px 3px 4px}
+ .mental-player-marker>span{width:23px;height:23px;font-size:15px}
+ .mental-player-marker small{font-size:7px}
+ .mental-path-node-wrap.is-current-level{padding-top:28px}
+ .mental-hero-mascot{right:-7px;bottom:-12px;width:49px;height:49px;font-size:29px}
+}
+@media(prefers-reduced-motion:reduce){.mental-player-marker,.mental-hero-mascot{animation:none}}
