@@ -177,6 +177,27 @@ main{max-width:1120px;margin:auto;padding:16px clamp(16px,4vw,48px) 50px;positio
 .threshold-orb:before{right:25px}.threshold-orb:after{left:25px;background:#b5a4ff;box-shadow:0 0 9px #b5a4ff}
 @media(max-width:680px){.world-threshold{height:38px;margin-top:0}.world-threshold:before{left:4%;right:4%}}
 @media(prefers-reduced-motion:no-preference){.threshold-orb{animation:thresholdPulse 3.8s ease-in-out infinite}@keyframes thresholdPulse{0%,100%{opacity:.7;transform:translate(-50%,-50%) scale(.8)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.25)}}}
+
+/* Carte mobile : les trois escales gardent des zones de lecture distinctes. */
+@media(max-width:720px){
+  .world-map{height:510px;min-height:510px}
+  .map-stop{width:46%;min-width:0;gap:7px;padding:4px 3px;text-align:center}
+  .stop-one{left:1%;top:5%}
+  .stop-two{left:27%;top:38%}
+  .stop-three{right:1%;top:70%}
+  .map-stop strong{display:block;max-width:100%;padding:5px 9px;border:1px solid #ffffff20;border-radius:10px;background:#101b32d9;box-shadow:0 4px 14px #050b1b66;font-size:12px;line-height:1.25;text-wrap:balance}
+  .map-stop small{display:block;max-width:100%;padding:3px 7px;border-radius:8px;background:#101b32b8;color:#dce7fa;font-size:10px;line-height:1.25;text-wrap:balance}
+  .map-stop .island{flex:0 0 auto}
+  .map-companion{z-index:3}
+}
+@media(max-width:390px){
+  .world-map{height:530px;min-height:530px}
+  .map-stop{width:48%}
+  .stop-two{left:25%;top:38%}
+  .map-stop strong{font-size:11px;padding:5px 6px}
+  .map-stop small{font-size:9px}
+}
+@media(prefers-reduced-motion:reduce){.map-stop strong,.map-stop small{scroll-behavior:auto;transition:none!important}}
 </style></head>
 <body><div class="scene"><div class="stars"></div>
 <header><div class="brand">COACH <span>IN</span> · MENTAL</div><div class="stats"><div class="pill">✦ <b id="xp">0</b> XP</div><div class="pill" id="rank">Explorateur</div></div></header>
