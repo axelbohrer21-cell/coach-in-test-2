@@ -337,6 +337,7 @@ function render(page) {
   const isPlayer = !isCoach && !isAdmin;
   const navItems = isCoach ? [...coachNav, ...(isAdmin ? adminNav : [])] : isAdmin ? [['coaches','Gestion des coachs','♙']] : playerNav;
   if (!navItems.some(item => item[0] === page) && !(isCoach && page === 'availability')) page = 'dashboard';
+  const previousPage = state.currentPage;
   state.currentPage = page;
   subscribeToNotifications();
   const cutoff=Date.now()-7*24*60*60*1000;
@@ -369,6 +370,12 @@ function render(page) {
   try {
     $('#page-content').innerHTML=renderPage(page);
     if(page==='mental') restoreMentalCourseDrafts();
+    if(page==='mental' && state.profile?.role==='player' && previousPage!=='mental'){
+      requestAnimationFrame(()=>{
+        const marker=document.querySelector('#page-content .mental-player-marker');
+        if(marker) marker.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center',inline:'nearest'});
+      });
+    }
   } catch (error) {
     console.error('Coach In page render failed:', page, error);
     $('#page-content').innerHTML='<section class="panel"><h2>Impossible d’afficher cette page</h2><p class="muted">Une erreur de chargement est survenue. Réessaie ; si le problème persiste, contacte ton administrateur.</p></section>';
