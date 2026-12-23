@@ -344,7 +344,7 @@ function moveMapBall(index){
  const mobile=window.matchMedia('(max-width:680px)').matches;
  const path=svg.querySelector(mobile?'.route-mobile':' .route-desktop');
  if(!path)return;
- const length=path.getTotalLength(),targets=[0,.5,1],target=targets[Math.max(0,Math.min(2,index))];
+ const length=path.getTotalLength(),targets=mobile?[0,.69,1]:[0,.47,1],target=targets[Math.max(0,Math.min(2,index))];
  const from=Number.isFinite(Number(ball.dataset.routeProgress))?Number(ball.dataset.routeProgress):0;
  const to=target,rect=svg.getBoundingClientRect(),mapRect=map.getBoundingClientRect();
  const pointAt=t=>{const p=path.getPointAtLength(length*t);return{x:rect.left-mapRect.left+p.x/900*rect.width,y:rect.top-mapRect.top+p.y/250*rect.height}};
