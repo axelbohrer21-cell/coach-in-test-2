@@ -413,7 +413,7 @@ test('les cours particuliers restent possibles pendant les vacances hors stages,
     let holidayCourt4Allowed = false;
     try {
       await bookingService.request({
-        coachId: 'coach-b', date: '2026-12-21', time: '10:00', duration: 60, court: 4
+        coachId: 'coach-b', date: '2026-12-28', time: '10:00', duration: 60, court: 4
       });
       holidayCourt4Allowed = true;
     } catch {}
