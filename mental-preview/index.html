@@ -336,29 +336,32 @@ main{max-width:1120px;margin:auto;padding:16px clamp(16px,4vw,48px) 50px;positio
 @media(max-width:720px){.shelf-west{left:-12%;top:31%;width:48%;height:18%}.shelf-east{right:-13%;top:53%;width:49%;height:19%}.spire-one{left:5%;top:42%;transform:scale(.65)}.spire-two{right:4%;top:58%;transform:scale(.75)}.flora-one{left:7%;top:79%}.flora-two{right:7%;top:35%}}
 
 /* Intégration du sentier au relief : ravins creusés, parois en strates et tabliers porteurs. */
-.landform.ravine{z-index:2;height:58px;border:0;border-radius:48%;overflow:visible;background:linear-gradient(180deg,#09182acc 0%,#071326 35%,#030a18 74%,#0b1c2b 100%);box-shadow:0 16px 18px #02081799,inset 0 9px 13px #000b}
-.landform.ravine:before{inset:5px 5%;border-radius:50%;background:linear-gradient(180deg,#5ca9b433,transparent 36%,#02081799 100%),repeating-linear-gradient(105deg,transparent 0 13px,#a4d5dc0c 14px 16px)}
+/* Deux franchissements lisibles : le pont coupe le ravin à angle droit et rejoint ses berges. */
+.landform.ravine{z-index:2;height:54px;border:0;border-radius:48%;overflow:visible;background:linear-gradient(180deg,#09182acc 0%,#071326 35%,#030a18 74%,#0b1c2b 100%);box-shadow:0 16px 18px #02081799,inset 0 9px 13px #000b;outline:1px solid #8ccbd022}
+.landform.ravine:before{inset:5px 5%;border-radius:50%;background:linear-gradient(180deg,#5ca9b433,transparent 36%,#02081799 100%),repeating-linear-gradient(105deg,transparent 0 13px,#a4d5dc0c 14px 16px);box-shadow:inset 0 3px 0 #b6e4df33,inset 0 -7px 8px #0009}
 .landform.ravine:after{left:7%;right:7%;bottom:-10px;height:17px;background:linear-gradient(180deg,#071326,#020712);filter:blur(5px)}
-.landform.ravine{outline:1px solid #8ccbd022}
-.landform.ravine-one:before,.landform.ravine-two:before{box-shadow:inset 0 3px 0 #b6e4df33,inset 0 -7px 8px #0009}
-.scenic-bridge{z-index:6;width:27%;height:43px;grid-template-rows:8px 1fr 8px;gap:1px;filter:drop-shadow(0 10px 7px #020817cc)}
+/* Les deux ravins suivent la diagonale du sentier ; les ponts les traversent, au même centre. */
+.ravine-one{left:14%;top:23%;width:38%;height:58px;transform:rotate(38deg)}
+.ravine-two{left:57%;top:69%;width:39%;height:58px;transform:rotate(-29deg)}
+.scenic-bridge{z-index:6;width:31%;height:43px;display:grid;grid-template-rows:8px 1fr 8px;gap:1px;pointer-events:none;filter:drop-shadow(0 10px 7px #020817cc)}
 .bridge-planks{border-top:3px solid #f0d19a;border-bottom:3px solid #61432f;background:repeating-linear-gradient(90deg,#79543b 0 5px,#d2a16a 5px 8px,#986b48 8px 12px);box-shadow:inset 0 3px 5px #fff4,inset 0 -4px 5px #21162988}
 .bridge-rail{background:linear-gradient(180deg,#fff0c1,#bd9562 42%,#604637 78%,#302d3b);border:1px solid #ffe8b499;box-shadow:0 0 10px #f4d18b55,0 3px 3px #02081799}
 .scenic-bridge:before,.scenic-bridge:after{top:12px;width:10px;height:42px;background:linear-gradient(90deg,#202c40,#b18b62 42%,#3b4050);box-shadow:0 7px 8px #020817cc}
 .scenic-bridge:before{left:13%}.scenic-bridge:after{right:13%}
-.bridge-one{left:21%;top:42%;width:29%;transform:rotate(-18deg)}
-.bridge-two{right:13%;top:65%;width:27%;transform:rotate(20deg)}
-/* Les talus rejoignent les bords des ravins : plus de simple bande sombre posée à plat. */
-.ravine-bank{position:absolute;z-index:3;pointer-events:none;height:15px;border-radius:50%;background:linear-gradient(180deg,#91aaa0aa,#3d5867 55%,#172b43);filter:drop-shadow(0 5px 4px #020817aa)}
-.bank-one{left:16%;top:46%;width:35%;transform:rotate(-18deg)}
-.bank-two{right:10%;top:69%;width:30%;transform:rotate(21deg)}
+/* Rotation perpendiculaire au ravin : les deux extrémités du tablier touchent la berge. */
+.bridge-one{left:17%;top:24%;width:32%;transform:rotate(128deg)}
+.bridge-two{left:60%;top:70%;width:32%;transform:rotate(61deg)}
+.ravine-bank{position:absolute;z-index:3;pointer-events:none;height:13px;border-radius:50%;background:linear-gradient(180deg,#91aaaacc,#3d5867 55%,#172b43);filter:drop-shadow(0 5px 4px #020817aa)}
+.bank-one{left:12%;top:22%;width:42%;transform:rotate(38deg)}
+.bank-two{left:55%;top:68%;width:43%;transform:rotate(-29deg)}
 .ravine-bank:after{content:"";position:absolute;left:8%;right:8%;top:2px;height:2px;border-radius:50%;background:#d7e8d566}
 @media(max-width:720px){
- .landform.ravine-one{left:15%;top:48%;width:38%;height:46px}
- .landform.ravine-two{right:8%;top:69%;width:33%;height:43px}
- .bridge-one{left:17%;top:45%;width:34%;height:38px;transform:rotate(-22deg)}
- .bridge-two{right:8%;top:68%;width:32%;height:36px;transform:rotate(23deg)}
- .bank-one{left:12%;top:48%;width:42%}.bank-two{right:5%;top:70%;width:37%}
+ .landform.ravine-one{left:9%;top:28%;width:45%;height:47px;transform:rotate(38deg)}
+ .landform.ravine-two{left:51%;top:70%;width:45%;height:47px;transform:rotate(-29deg)}
+ .bridge-one{left:13%;top:29%;width:38%;height:36px;transform:rotate(128deg)}
+ .bridge-two{left:55%;top:72%;width:38%;height:34px;transform:rotate(61deg)}
+ .bank-one{left:7%;top:27%;width:49%;transform:rotate(38deg)}
+ .bank-two{left:48%;top:69%;width:50%;transform:rotate(-29deg)}
 }
 </style></head>
 <body><div class="scene"><div class="stars"></div>
