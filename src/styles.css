@@ -11345,3 +11345,22 @@ img, video, canvas, svg {
  .mental-path-node-wrap:nth-child(even){transform:translateX(7%)}
  .mental-path-world+.mental-path-world{margin-top:30px}
 }
+
+
+/* Animation d'arrivée de la balle sur la prochaine étape */
+.mental-player-marker{animation:mentalBallArrive .85s cubic-bezier(.18,.85,.25,1.15) both,mentalBallTravel 2s ease-in-out .9s infinite}
+.mental-player-ball{animation:mentalBallSpin 1.4s cubic-bezier(.2,.8,.2,1) both}
+.mental-path-node-wrap.is-current-level .mental-course-summary{animation:mentalNextLevelGlow 2.8s ease-in-out infinite}
+@keyframes mentalBallArrive{
+ 0%{opacity:0;translate:-22px -18px;scale:.55}
+ 65%{opacity:1;translate:5px 3px;scale:1.13}
+ 100%{opacity:1;translate:0 0;scale:1}
+}
+@keyframes mentalBallSpin{0%{rotate:-160deg}100%{rotate:0deg}}
+@keyframes mentalNextLevelGlow{
+ 0%,100%{box-shadow:0 0 0 2px #8ce7ff22,0 7px 0 #0a263b,0 13px 22px #0006}
+ 50%{box-shadow:0 0 0 5px #8ce7ff44,0 7px 0 #0a263b,0 13px 22px #0006}
+}
+@media(prefers-reduced-motion:reduce){
+ .mental-player-marker,.mental-player-ball,.mental-path-node-wrap.is-current-level .mental-course-summary{animation:none}
+}
