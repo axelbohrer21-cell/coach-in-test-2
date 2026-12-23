@@ -11230,3 +11230,42 @@ img, video, canvas, svg {
  .mental-path-status{font-size:7px;padding:4px 6px}
 }
 @media(prefers-reduced-motion:reduce){.mental-path-node-wrap,.mental-path-node,.mental-path-node .mental-course-summary{transition:none!important}}
+
+
+/* Univers de progression : énergie des mondes et trophées réellement gagnés */
+.mental-player-platform .mental-path-world{isolation:isolate}
+.mental-player-platform .mental-path-world:after{content:"";position:absolute;z-index:-1;inset:auto -12% -90px;height:220px;background:radial-gradient(ellipse,#3b9c9b20,transparent 68%);pointer-events:none}
+.mental-world-progress{position:relative;z-index:1;max-width:520px;margin:0 auto 16px;padding:12px 15px;border:1px solid #ffffff1b;border-radius:15px;background:#071a2b99}
+.mental-world-progress>div:first-child{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;color:#a9c8dd;font-size:9px;font-weight:950;letter-spacing:1px}
+.mental-world-progress b{color:#f9dc79;font-size:15px}
+.mental-world-progress .mental-path-mini-progress{height:8px;background:#071321;border-color:#416177}
+.mental-world-progress .mental-path-mini-progress span{background:linear-gradient(90deg,#4de0b0,#b9ed69)}
+.mental-path-worlds{position:relative}
+.mental-path-worlds:before{content:"";position:absolute;z-index:-1;top:2%;bottom:2%;left:50%;width:2px;background:linear-gradient(#48c8b355,#8b78df55,#f4b65b55);filter:blur(1px)}
+.mental-path-node-wrap:after{content:"";position:absolute;z-index:-1;top:50%;width:18%;height:4px;border-radius:8px;background:repeating-linear-gradient(90deg,#6b9db2 0 8px,transparent 8px 14px);opacity:.65}
+.mental-path-node-wrap:nth-child(odd):after{right:4%}
+.mental-path-node-wrap:nth-child(even):after{left:4%}
+.mental-world-checkpoint{position:relative;z-index:1;display:flex;align-items:center;gap:13px;max-width:490px;margin:24px auto 0;padding:15px 18px;border:2px solid #52677a;border-radius:20px;background:linear-gradient(145deg,#182c3d,#102235);box-shadow:0 6px 0 #081624,0 12px 22px #0004;color:#d9e8f4}
+.mental-world-chest{width:48px;height:48px;display:grid;place-items:center;flex:none;border-radius:15px;background:#243c50;font-size:25px;filter:grayscale(.45)}
+.mental-world-checkpoint>div{min-width:0;flex:1}
+.mental-world-checkpoint b{display:block;color:#f4d98a;font-size:12px}
+.mental-world-checkpoint small{display:block;margin-top:4px;color:#a9bfd0;font-size:10px;line-height:1.45}
+.mental-world-reward-icon{font-size:27px;filter:grayscale(.8);opacity:.55}
+.mental-world-checkpoint.is-earned{border-color:#9ee86f;background:linear-gradient(145deg,#286d49,#174c40);box-shadow:0 6px 0 #103b31,0 12px 22px #0004}
+.mental-world-checkpoint.is-earned .mental-world-chest{background:#75d94c;filter:none;box-shadow:inset 0 2px 5px #ffffff55}
+.mental-world-checkpoint.is-earned b{color:#d7ff9f}
+.mental-world-checkpoint.is-earned small{color:#d0f2d6}
+.mental-world-checkpoint.is-earned .mental-world-reward-icon{filter:none;opacity:1;animation:mentalBallFloat 3s ease-in-out infinite}
+.mental-world-1 .mental-path-world-head{border-color:#4ac8b344}
+.mental-world-2 .mental-path-world-head{border-color:#ffb15a44}
+.mental-world-3 .mental-path-world-head{border-color:#b49aff55}
+@media(max-width:680px){
+ .mental-world-progress{margin-bottom:13px}
+ .mental-world-checkpoint{width:92%;padding:12px;gap:9px}
+ .mental-world-chest{width:42px;height:42px;font-size:22px}
+ .mental-world-checkpoint b{font-size:11px}
+ .mental-world-reward-icon{font-size:23px}
+ .mental-path-node-wrap:after{width:12%}
+ .mental-path-node-wrap:nth-child(odd):after{right:0}
+ .mental-path-node-wrap:nth-child(even):after{left:0}
+}
