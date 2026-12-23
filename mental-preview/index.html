@@ -252,6 +252,11 @@ main{max-width:1120px;margin:auto;padding:16px clamp(16px,4vw,48px) 50px;positio
   .map-stop small{font-size:9px}
 }
 @media(prefers-reduced-motion:reduce){.map-stop strong,.map-stop small{scroll-behavior:auto;transition:none!important}}
+
+/* Correctif iPhone : les éléments purement décoratifs ne doivent jamais recouvrir les zones de mission. */
+#worldMap > :not(.map-stop){pointer-events:none!important}
+#worldMap .map-stop{z-index:30!important;pointer-events:auto!important;touch-action:manipulation!important;isolation:isolate}
+#worldMap .map-stop *{pointer-events:none!important}
 </style></head>
 <body><div class="scene"><div class="stars"></div>
 <header><div class="brand">COACH <span>IN</span> · MENTAL</div><div class="stats"><div class="pill">✦ <b id="xp">0</b> XP</div><div class="pill" id="rank">Explorateur</div></div></header>
