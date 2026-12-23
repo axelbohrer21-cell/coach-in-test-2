@@ -48,8 +48,17 @@ function rebuildMapRoute(){
  const exit=map.querySelector('#worldExit');
  if(exit){const r=exit.getBoundingClientRect();points.push({x:((r.left+r.width/2-svgRect.left)/svgRect.width)*900,y:((r.top+r.height/2-svgRect.top)/svgRect.height)*250})}
  if(points.length!==4||points.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)))return false;
- // Courbe de Catmull–Rom convertie en Bézier : chaque mission est un point d'ancrage exact.
- const d=points.map((p,i)=>{if(i===0)return 'M '+p.x.toFixed(2)+' '+p.y.toFixed(2);const prev=points[i-1],before=points[Math.max(0,i-2)],next=points[Math.min(points.length-1,i+1)];const c1={x:prev.x+(p.x-before.x)/6,y:prev.y+(p.y-before.y)/6};const c2={x:p.x-(next.x-prev.x)/6,y:p.y-(next.y-prev.y)/6};return 'C '+c1.x.toFixed(2)+' '+c1.y.toFixed(2)+' '+c2.x.toFixed(2)+' '+c2.y.toFixed(2)+' '+p.x.toFixed(2)+' '+p.y.toFixed(2)}).join(' ');
+ // Sentier sinueux : des points de passage intermédiaires font serpenter la route
+ // entre les îles, tout en conservant chaque mission et le portail comme ancrages.
+ const routePoints=[points[0]];
+ for(let i=0;i<points.length-1;i++){
+   const a=points[i],b=points[i+1],dx=b.x-a.x,dy=b.y-a.y,dist=Math.hypot(dx,dy)||1;
+   const side=i%2===0?1:-1,offset=Math.min(92,Math.max(34,dist*.23));
+   routePoints.push({x:(a.x+b.x)/2-(dy/dist)*offset*side,y:(a.y+b.y)/2+(dx/dist)*offset*side});
+   routePoints.push(b);
+ }
+ // Catmull–Rom convertie en Bézier : la balle et les couches du chemin partagent la même courbe.
+ const d=routePoints.map((p,i)=>{if(i===0)return 'M '+p.x.toFixed(2)+' '+p.y.toFixed(2);const prev=routePoints[i-1],before=routePoints[Math.max(0,i-2)],next=routePoints[Math.min(routePoints.length-1,i+1)];const c1={x:prev.x+(p.x-before.x)/6,y:prev.y+(p.y-before.y)/6};const c2={x:p.x-(next.x-prev.x)/6,y:p.y-(next.y-prev.y)/6};return 'C '+c1.x.toFixed(2)+' '+c1.y.toFixed(2)+' '+c2.x.toFixed(2)+' '+c2.y.toFixed(2)+' '+p.x.toFixed(2)+' '+p.y.toFixed(2)}).join(' ');
  svg.querySelectorAll('path').forEach(path=>path.setAttribute('d',d));
  return true;
 }
