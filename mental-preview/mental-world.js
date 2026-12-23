@@ -60,6 +60,23 @@ function rebuildMapRoute(){
  // Catmull–Rom convertie en Bézier : la balle et les couches du chemin partagent la même courbe.
  const d=routePoints.map((p,i)=>{if(i===0)return 'M '+p.x.toFixed(2)+' '+p.y.toFixed(2);const prev=routePoints[i-1],before=routePoints[Math.max(0,i-2)],next=routePoints[Math.min(routePoints.length-1,i+1)];const c1={x:prev.x+(p.x-before.x)/6,y:prev.y+(p.y-before.y)/6};const c2={x:p.x-(next.x-prev.x)/6,y:p.y-(next.y-prev.y)/6};return 'C '+c1.x.toFixed(2)+' '+c1.y.toFixed(2)+' '+c2.x.toFixed(2)+' '+c2.y.toFixed(2)+' '+p.x.toFixed(2)+' '+p.y.toFixed(2)}).join(' ');
  svg.querySelectorAll('path').forEach(path=>path.setAttribute('d',d));
+ // Les ponts et les ravins sont ancrés sur la vraie courbe du sentier.
+ // Leur position et leur angle sont recalculés après chaque redimensionnement.
+ const road=svg.querySelector('.route-desktop');
+ if(road){
+   const mapRect=map.getBoundingClientRect(),length=road.getTotalLength();
+   const placeCrossing=(progress,n)=>{
+     const p=road.getPointAtLength(length*progress),before=road.getPointAtLength(Math.max(0,length*progress-3)),after=road.getPointAtLength(Math.min(length,length*progress+3));
+     const x=p.x/900*svgRect.width,y=p.y/250*svgRect.height;
+     const tangent=Math.atan2(after.y-before.y,after.x-before.x)*180/Math.PI;
+     const ravine=map.querySelector('.ravine-'+n),bridge=map.querySelector('.bridge-'+n),bank=map.querySelector('.bank-'+n);
+     [ravine,bridge,bank].forEach(el=>{if(el){el.style.left=x+'px';el.style.top=y+'px'}});
+     if(ravine)ravine.style.transform='translate(-50%,-50%) rotate('+(tangent+90)+'deg)';
+     if(bridge)bridge.style.transform='translate(-50%,-50%) rotate('+tangent+'deg)';
+     if(bank)bank.style.transform='translate(-50%,-50%) rotate('+(tangent+90)+'deg)';
+   };
+   placeCrossing(.29,'one');placeCrossing(.72,'two');
+ }
  return true;
 }
 function routeProgressForStop(path,index){
