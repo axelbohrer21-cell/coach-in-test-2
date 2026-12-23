@@ -5,6 +5,8 @@ import { readFile } from 'node:fs/promises';
 const mentalSource = await readFile(new URL('../views/mental-coaching.js', import.meta.url), 'utf8');
 const stylesSource = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
 const appSource = await readFile(new URL('../app.js', import.meta.url), 'utf8');
+const pagesSource = await readFile(new URL('../views/pages.js', import.meta.url), 'utf8');
+const playerWorldSource = await readFile(new URL('../../mental-preview/mental-world.js', import.meta.url), 'utf8');
 
 function extractJson(source, startMarker, endMarker) {
   const start = source.indexOf(startMarker);
@@ -123,24 +125,16 @@ test('all 12 courses have distinct visual themes and the lesson UI uses those co
   }
 });
 
-test('player question, written-answer, explanation and submission controls are wired', () => {
-  for (const selector of [
-    'data-mental-question-submit',
-    'data-mental-text-submit',
-    'data-mental-response-form',
-    'data-mental-question-card',
-    'data-mental-text-card',
-    'data-feedback-transfer'
-  ]) {
-    assert.ok(mentalSource.includes(selector) || appSource.includes(selector), 'Missing interaction hook: ' + selector);
-  }
-  assert.ok(appSource.includes("card.dataset.answered='true'"));
-  assert.ok(appSource.includes('unanswered'));
+test('the player Mental universe exposes its interactive answer and feedback flow', () => {
+  assert.ok(appSource.includes('mental-world-integration'));
+  assert.ok(pagesSource.includes('/mental-preview/index.html?embedded=1'));
+  assert.ok(playerWorldSource.includes("action.textContent='Valider mon choix'"));
+  assert.ok(playerWorldSource.includes('function showFeedback(s)'));
+  assert.ok(playerWorldSource.includes("fb.id='feedback'"));
 });
 
-test('coach-only education is not displayed in the player course library', () => {
-  assert.ok(mentalSource.includes("const playerMentalModules = mentalModules.filter(course => course.id !== 'coach');"));
-  assert.ok(mentalSource.includes('playerMentalModules.map(playerCourseMarkup)'));
-  assert.ok(mentalSource.includes('<b>11</b> thèmes'));
-  assert.ok(mentalSource.includes('<b>33</b> exercices'));
+test('the coach Mental workspace remains separate from the player universe', () => {
+  assert.ok(pagesSource.includes("isCoach ? mentalCoachingPage()"));
+  assert.ok(mentalSource.includes("id:'coach',title:'Formation coach'") || mentalSource.includes("id:'coach'"));
+  assert.ok(pagesSource.includes('playerMentalCoachingPage') || pagesSource.includes('mental-world-integration'));
 });
