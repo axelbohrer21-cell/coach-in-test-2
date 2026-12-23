@@ -11180,3 +11180,53 @@ img, video, canvas, svg {
  .mental-path-progress{padding:16px}
  .mental-player-platform .mental-hero-art{transform:scale(.8);transform-origin:right center}
 }
+
+
+/* COACH IN — parcours en chemin continu, inspiré des cartes de progression ludiques */
+.mental-player-platform{max-width:900px;padding-bottom:34px}
+.mental-player-platform .mental-player-hero{min-height:250px;padding:clamp(22px,5vw,42px);display:flex;align-items:center}
+.mental-path-progress{position:relative;max-width:680px;margin:22px auto 42px}
+.mental-path-world{position:relative;margin:0 auto 52px;max-width:760px;padding:22px 18px 34px;border:1px solid #29415b;border-radius:30px;background:radial-gradient(ellipse at 50% 10%,#244b6833,transparent 58%),linear-gradient(180deg,#0d2033,#10263a 72%,#0b1c2d);overflow:hidden}
+.mental-path-world:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.38;background-image:radial-gradient(circle at 8% 18%,#a7e8ff 0 2px,transparent 3px),radial-gradient(circle at 88% 38%,#a7e8ff 0 2px,transparent 3px),radial-gradient(circle at 18% 82%,#a7e8ff 0 1.5px,transparent 2.5px),radial-gradient(circle at 76% 88%,#a7e8ff 0 2px,transparent 3px)}
+.mental-path-world-head{position:relative;z-index:1;margin:0 auto 22px;max-width:560px;padding:13px 16px;border:1px solid #ffffff20;border-radius:20px;background:#ffffff0b}
+.mental-path-world-icon{width:54px;height:54px;border-radius:18px;background:linear-gradient(145deg,#39c9a0,#1d7b91);box-shadow:0 7px 0 #0b425b,0 12px 22px #0005}
+.mental-path-world-count{background:#1b4058;color:#b9e8ff}
+.mental-path-nodes{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:18px;padding:8px 0 4px}
+.mental-path-nodes:before{content:"";position:absolute;top:24px;bottom:28px;left:50%;width:7px;transform:translateX(-50%);border-radius:20px;background:repeating-linear-gradient(to bottom,#4b8190 0 12px,transparent 12px 21px);opacity:.65}
+.mental-path-node-wrap{position:relative;width:min(100%,520px);display:flex;justify-content:center;min-height:112px}
+.mental-path-node-wrap:nth-child(odd){transform:translateX(-12%)}
+.mental-path-node-wrap:nth-child(even){transform:translateX(12%)}
+.mental-path-node{width:min(100%,390px);height:auto;overflow:visible;border:0;background:transparent;box-shadow:none}
+.mental-path-node:hover{transform:translateY(-3px);border-color:transparent;box-shadow:none}
+.mental-path-node .mental-course-summary{position:relative;z-index:1;min-height:106px;padding:13px 17px;border:3px solid #8fc9d5;border-radius:28px;background:linear-gradient(145deg,#1c5271,#17354f);box-shadow:0 7px 0 #0a263b,0 13px 22px #0005;gap:12px}
+.mental-path-node .mental-course-summary:after{content:"";position:absolute;inset:5px;border:1px solid #ffffff2b;border-radius:20px;pointer-events:none}
+.mental-path-level{width:52px;height:52px;border-radius:18px;background:linear-gradient(145deg,#f8cf52,#f09a27);border:3px solid #ffe99b;color:#52320c;font-size:17px;box-shadow:0 4px 0 #a75a13}
+.mental-path-node .mental-course-icon{width:48px;height:48px;border-radius:16px;background:#ffffff18;font-size:23px}
+.mental-path-node .mental-course-heading strong{font-size:15px;color:#fff}
+.mental-path-node .mental-course-heading small{color:#c1e1f3}
+.mental-path-status{background:#284e69;color:#d4efff}
+.mental-path-node.is-complete .mental-course-summary{border-color:#8de86d;background:linear-gradient(145deg,#3b9b42,#176a50);box-shadow:0 7px 0 #10432f,0 13px 22px #0005}
+.mental-path-node.is-complete .mental-path-level{background:linear-gradient(145deg,#9bf15b,#4ecb32);border-color:#d6ff9b;color:#17451c;box-shadow:0 4px 0 #247a1b}
+.mental-path-node.is-progress .mental-course-summary{border-color:#ffcf66;background:linear-gradient(145deg,#9a6827,#67421e)}
+.mental-path-node.is-new .mental-course-summary{filter:saturate(.82)}
+.mental-path-node .mental-course-content{margin-top:13px;padding:18px;border:1px solid #41627e;border-radius:22px;background:#10263b;box-shadow:0 12px 25px #0004}
+.mental-path-intro{background:#1a3b54}
+.mental-path-world:nth-child(2) .mental-path-world-icon{background:linear-gradient(145deg,#ffb84e,#e66a32);box-shadow:0 7px 0 #88401f,0 12px 22px #0005}
+.mental-path-world:nth-child(3) .mental-path-world-icon{background:linear-gradient(145deg,#b38aff,#6552c9);box-shadow:0 7px 0 #3c347c,0 12px 22px #0005}
+.mental-player-history{max-width:760px;margin:0 auto}
+@media(max-width:680px){
+ .mental-player-platform{padding:0 0 28px}
+ .mental-path-world{margin-bottom:30px;padding:16px 10px 24px;border-radius:24px}
+ .mental-path-nodes{gap:14px}
+ .mental-path-nodes:before{left:50%;width:5px}
+ .mental-path-node-wrap{width:100%;min-height:100px}
+ .mental-path-node-wrap:nth-child(odd){transform:translateX(-5%)}
+ .mental-path-node-wrap:nth-child(even){transform:translateX(5%)}
+ .mental-path-node{width:min(94%,390px)}
+ .mental-path-node .mental-course-summary{min-height:96px;padding:10px 11px;gap:8px;border-radius:23px}
+ .mental-path-level{width:43px;height:43px;font-size:14px}
+ .mental-path-node .mental-course-icon{width:39px;height:39px;font-size:19px}
+ .mental-path-node .mental-course-heading strong{font-size:13px}
+ .mental-path-status{font-size:7px;padding:4px 6px}
+}
+@media(prefers-reduced-motion:reduce){.mental-path-node-wrap,.mental-path-node,.mental-path-node .mental-course-summary{transition:none!important}}
