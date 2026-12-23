@@ -82,6 +82,16 @@ main{max-width:1120px;margin:auto;padding:16px clamp(16px,4vw,48px) 50px;positio
 
 
 
+
+/* Reflets et ombres d'îles : renforcer l'impression de relief sans ajouter d'action. */
+.map-stop .island{filter:drop-shadow(0 11px 12px #02081788)}
+.map-stop .island-glow{box-shadow:0 0 18px #bceaff22}
+.island-one .island-glow{border-color:#b4fff077;box-shadow:0 0 20px #7cebd755}
+.island-two .island-glow{border-color:#d6bdff77;box-shadow:0 0 20px #aa8cff55}
+.island-three .island-glow{border-color:#ffe2a077;box-shadow:0 0 20px #ffc66a55}
+.world-map:before{z-index:0;pointer-events:none;background-image:radial-gradient(#ffffff44 1px,transparent 1.5px),radial-gradient(#9de9ed22 1px,transparent 2px);background-size:35px 35px,73px 67px;background-position:0 0,17px 22px}
+@media(prefers-reduced-motion:reduce){.map-stop .island,.map-stop .island-glow{filter:none!important}}
+
 /* Profondeur du paysage : aurores, reliefs lointains et lune décorative. */
 .scenery-aurora{position:absolute;z-index:0;pointer-events:none;width:68%;height:44%;border-radius:50%;filter:blur(19px);opacity:.2;transform:rotate(-18deg);animation:auroraBreathe 8s ease-in-out infinite alternate}
 .aurora-one{left:16%;top:20%;background:linear-gradient(100deg,#64e6d955,#a98aff77,#ffe4a044)}
@@ -106,12 +116,12 @@ main{max-width:1120px;margin:auto;padding:16px clamp(16px,4vw,48px) 50px;positio
 @keyframes starTwinkle{0%,100%{opacity:.35;scale:.8}50%{opacity:1;scale:1.2}}
 @media(prefers-reduced-motion:reduce){.scenery-cloud,.scenery-star{animation:none!important}}
 /* Ornements lumineux purement décoratifs : aucun clic ni progression. */
-.map-treasure{position:absolute;z-index:2;display:grid;place-items:center;width:34px;height:34px;border:1px solid #ffe6a755;border-radius:50%;background:radial-gradient(circle,#fff0b944,#17274699 72%);color:#ffe8a5;box-shadow:0 0 22px #ffe18a55;pointer-events:none;transform:translate(-50%,-50%);animation:treasureFloat 3.8s ease-in-out infinite}
-.map-treasure span{font-size:23px;line-height:1;text-shadow:0 0 13px #ffe18a}
-.treasure-one{left:28%;top:24%}.treasure-two{left:63%;top:22%;animation-delay:1.2s}.treasure-three{left:75%;top:77%;animation-delay:2.1s}
-@keyframes treasureFloat{50%{translate:0 -7px;opacity:.72}}
-@media(max-width:680px){.treasure-one{left:24%;top:42%}.treasure-two{left:72%;top:43%}.treasure-three{left:62%;top:88%}}
-@media(prefers-reduced-motion:reduce){.map-treasure{animation:none!important}}
+.scenery-ornament{position:absolute;z-index:2;display:grid;place-items:center;width:34px;height:34px;border:1px solid #ffe6a755;border-radius:50%;background:radial-gradient(circle,#fff0b944,#17274699 72%);color:#ffe8a5;box-shadow:0 0 22px #ffe18a55;pointer-events:none;transform:translate(-50%,-50%);animation:ornamentDrift 3.8s ease-in-out infinite}
+.scenery-ornament span{font-size:23px;line-height:1;text-shadow:0 0 13px #ffe18a}
+.ornament-one{left:28%;top:24%}.ornament-two{left:63%;top:22%;animation-delay:1.2s}.ornament-three{left:75%;top:77%;animation-delay:2.1s}
+@keyframes ornamentDrift{50%{translate:0 -7px;opacity:.72}}
+@media(max-width:680px){.ornament-one{left:24%;top:42%}.ornament-two{left:72%;top:43%}.ornament-three{left:62%;top:88%}}
+@media(prefers-reduced-motion:reduce){.scenery-ornament{animation:none!important}}
 .map-stop .island{transition:filter .65s ease,box-shadow .65s ease,transform .65s ease}
 .map-stop.discovery-awake .island{filter:brightness(1.13) saturate(1.18);box-shadow:0 0 28px #ffe18a55,0 15px 28px #030916aa}
 .map-stop.discovery-complete .island{filter:brightness(1.28) saturate(1.35);box-shadow:0 0 42px #ffe18a99,0 0 70px #8ee9ed44,0 15px 28px #030916aa}
@@ -157,9 +167,9 @@ main{max-width:1120px;margin:auto;padding:16px clamp(16px,4vw,48px) 50px;positio
 <span class="scenery-ridge ridge-front" aria-hidden="true"></span>
 <span class="scenery-moon" aria-hidden="true"></span>
 <div class="map-companion" id="mapCompanion" aria-label="Ta balle voyage sur le chemin"><span></span><span class="landing-ring" aria-hidden="true"></span></div>
-<span class="map-treasure treasure-one" aria-hidden="true"><span>✧</span></span>
-<span class="map-treasure treasure-two" aria-hidden="true"><span>◇</span></span>
-<span class="map-treasure treasure-three" aria-hidden="true"><span>✦</span></span>
+<span class="scenery-ornament ornament-one" aria-hidden="true"><span>✧</span></span>
+<span class="scenery-ornament ornament-two" aria-hidden="true"><span>◇</span></span>
+<span class="scenery-ornament ornament-three" aria-hidden="true"><span>✦</span></span>
 <button class="map-stop stop-one" id="start0"><span class="island island-one"><span class="island-icon">☁️</span><span class="island-glow"></span></span><strong>La météo intérieure</strong><small>Découvrir · Zone ouverte</small></button>
 <button class="map-stop stop-two locked-stop" id="start1" disabled><span class="island island-two"><span class="island-icon">🔎</span><span class="island-glow"></span></span><strong>Les signaux cachés</strong><small>Comprendre · Passage verrouillé</small></button>
 <button class="map-stop stop-three locked-stop" id="start2" disabled><span class="island island-three"><span class="island-icon">🌈</span><span class="island-glow"></span></span><strong>Traverser la tempête</strong><small>Expérimenter · Passage verrouillé</small></button>
