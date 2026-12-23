@@ -126,7 +126,7 @@ test('all 12 courses have distinct visual themes and the lesson UI uses those co
 });
 
 test('the player Mental universe exposes its interactive answer and feedback flow', () => {
-  assert.ok(appSource.includes('mental-world-integration'));
+  assert.ok(pagesSource.includes('mental-world-integration'));
   assert.ok(pagesSource.includes('/mental-preview/index.html?embedded=1'));
   assert.ok(playerWorldSource.includes("action.textContent='Valider mon choix'"));
   assert.ok(playerWorldSource.includes('function showFeedback(s)'));
