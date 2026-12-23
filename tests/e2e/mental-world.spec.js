@@ -40,9 +40,9 @@ test.describe('Mental Performance — univers joueur', () => {
         routeEndY: svg.top + end.y / 250 * svg.height
       };
     });
-    expect(geometry.first).toBeGreaterThan(geometry.second);
-    expect(geometry.second).toBeGreaterThan(geometry.third);
-    expect(geometry.third).toBeGreaterThan(geometry.exit);
+    expect(geometry.first).toBeLessThan(geometry.second);
+    expect(geometry.second).toBeLessThan(geometry.third);
+    expect(geometry.third).toBeLessThan(geometry.exit);
     expect(Math.abs(geometry.routeEndY - geometry.exit)).toBeLessThan(3);
   });
 
