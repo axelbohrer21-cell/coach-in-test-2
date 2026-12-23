@@ -146,6 +146,6 @@ test('coach-only education is excluded from the player mental journey', () => {
   assert.ok(mentalSource.includes("playerMentalModules.find(course=>course.id===id)"));
   assert.ok(mentalSource.includes("const totalDrills=playerMentalModules.length*3;"));
   assert.ok(mentalSource.includes("const journeyComplete=completedThemes===playerMentalModules.length;"));
-  assert.ok(mentalSource.includes("class=\"mental-player-library mental-player-platform\""));
+  assert.ok(mentalSource.includes("mental-library mental-player-library mental-player-platform"));
   assert.ok(mentalSource.includes("const courses=group.ids.map(id=>playerMentalModules.find(course=>course.id===id)).filter(Boolean);"));
 });
