@@ -490,14 +490,22 @@ $('#page-content').addEventListener('submit',async event=>{
  const form=event.target.closest('form[data-mental-response-form]');
  if(!form)return;
  event.preventDefault();
- const unanswered=[...form.querySelectorAll('[data-mental-question-card],[data-mental-text-card]')].find(card=>card.dataset.answered!=='true');
- if(unanswered){toast('Valide chaque question et lis sa slide explicative avant d’envoyer le cours.','error');unanswered.scrollIntoView({behavior:'smooth',block:'center'});return;}
  if(state.profile?.role!=='player'){toast('Cette rubrique est réservée aux joueurs.','error');return;}
  const submit=form.querySelector('button[type="submit"]');
  if(submit){submit.disabled=true;submit.textContent='Envoi des réponses…';}
  try{
   const values=Object.fromEntries(new FormData(form).entries());
-  const answers={...values,confidence:Number(values.confidence||5)};
+  const cards=[...form.querySelectorAll('[data-mental-question-card],[data-mental-text-card]')];
+  const missing=cards.filter(card=>{
+   if(card.dataset.answered==='true')return false;
+   const field=card.querySelector('input[type="radio"],textarea,input[type="range"]');
+   return !field || (field.type==='radio' ? !card.querySelector('input[type="radio"]:checked') : !String(field.value||'').trim());
+  }).map(card=>{
+   const heading=card.querySelector('h4,label span');
+   return heading?.textContent?.trim()||'Élément non renseigné';
+  });
+  const completed=cards.length-missing.length;
+  const answers={...values,confidence:Number(values.confidence||5),_completion:{completed,total:cards.length,percent:cards.length?Math.round(completed/cards.length*100):100,missing}};
   const saved=await mentalLearningService.savePlayerResponse({moduleId:form.dataset.moduleId,moduleTitle:form.dataset.moduleTitle,answers});
   clearMentalDraft(state.user.id, form.dataset.moduleId);
   state.mentalResponses=[saved,...(state.mentalResponses||[])];
