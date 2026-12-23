@@ -86,18 +86,23 @@ function openMission(i){
  selected=[];overlay.hidden=false;overlay.style.display='flex';overlay.classList.add('open');overlay.setAttribute('aria-hidden','false');
  try{reactBall('default','start');moveMapBall(i);renderStep()}catch(error){console.error('Ouverture mission impossible',error);overlay.classList.add('open');}
 }
-// Ouverture robuste : gestion directe sur chaque île et délégation au niveau de la carte.
+// Une seule délégation de clic évite les doubles ouvertures sur iPhone et desktop.
 [0,1,2].forEach(i=>{
  const stop=$('start'+i);if(!stop)return;
- stop.type='button';stop.disabled=i>0&&!completed.slice(0,i).every(Boolean);
- stop.style.pointerEvents='auto';stop.setAttribute('aria-haspopup','dialog');
- stop.onclick=event=>{event.preventDefault();event.stopPropagation();if(!stop.disabled)openMission(i)};
- stop.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();if(!stop.disabled)openMission(i)},true);
+ stop.type='button';
+ stop.disabled=i>0&&!completed.slice(0,i).every(Boolean);
+ stop.style.pointerEvents='auto';
+ stop.setAttribute('aria-haspopup','dialog');
 });
 const mentalMap=$('worldMap');
 if(mentalMap)mentalMap.addEventListener('click',event=>{
- const stop=event.target.closest&&event.target.closest('.map-stop');if(!stop)return;
- const i=Number(stop.id.replace('start',''));if(Number.isInteger(i)&&i>=0&&i<3&&!stop.disabled){event.preventDefault();openMission(i)}
+ const stop=event.target.closest&&event.target.closest('.map-stop');
+ if(!stop||!mentalMap.contains(stop))return;
+ const i=Number(stop.id.replace('start',''));
+ if(!Number.isInteger(i)||i<0||i>=missions.length||stop.disabled)return;
+ event.preventDefault();
+ event.stopPropagation();
+ openMission(i);
 },true);
 
 function saveMentalTrace(s,answer){try{let trace=JSON.parse(localStorage.getItem('coachin-mental-thread')||'[]');if(!Array.isArray(trace))trace=[];trace=trace.filter(x=>!(x.mission===missionIndex&&x.step===stepIndex));trace.push({mission:missionIndex,step:stepIndex,kind:s.kind,prompt:s.q,answer:String(answer),date:new Date().toISOString()});localStorage.setItem('coachin-mental-thread',JSON.stringify(trace.slice(-40)));return true}catch(e){return false}}
