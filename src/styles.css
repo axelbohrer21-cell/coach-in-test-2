@@ -11297,3 +11297,15 @@ img, video, canvas, svg {
  .mental-hero-mascot{right:-7px;bottom:-12px;width:49px;height:49px;font-size:29px}
 }
 @media(prefers-reduced-motion:reduce){.mental-player-marker,.mental-hero-mascot{animation:none}}
+
+
+/* Le joueur est une balle de tennis, sans mascotte humanoïde ou animale */
+.mental-player-marker{gap:8px;padding:4px 12px 4px 5px}
+.mental-player-ball{position:relative;width:29px;height:29px;display:block;flex:none;border:1px solid #d5f78b;border-radius:50%;background:radial-gradient(circle at 30% 25%,#eaff9b 0 7%,#b5e94a 34%,#86c92d 72%,#5c9d1c 100%);box-shadow:inset -3px -4px 5px #397a1d66,inset 2px 2px 4px #ffffffaa,0 2px 3px #255a2b66;overflow:hidden}
+.mental-player-ball:before,.mental-player-ball:after{content:"";position:absolute;top:-5px;width:13px;height:37px;border:2px solid #f7ffe2;border-radius:50%;opacity:.95}
+.mental-player-ball:before{left:-5px;transform:rotate(24deg)}
+.mental-player-ball:after{right:-5px;transform:rotate(24deg)}
+.mental-player-marker{animation:mentalBallTravel 1.8s ease-in-out infinite}
+@keyframes mentalBallTravel{0%,100%{translate:0 0;rotate:-2deg}50%{translate:0 -7px;rotate:4deg}}
+@media(max-width:680px){.mental-player-ball{width:25px;height:25px}.mental-player-ball:before,.mental-player-ball:after{height:33px}}
+@media(prefers-reduced-motion:reduce){.mental-player-marker{animation:none}}
